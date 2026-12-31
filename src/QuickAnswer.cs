@@ -49,7 +49,7 @@ internal static class QuickAnswer
         return m.Groups["d"].Success?"space "+m.Groups["d"].Value.ToUpperInvariant():"space";
     }
     /// <summary>All that can be answered without a model, so nothing is prepared for it while the person still talks.</summary>
-    internal static bool Knows(string cmd)=>Read(cmd,DateTime.UtcNow,TimeZoneInfo.Utc,CultureInfo.InvariantCulture)!=null || Machine(cmd)!=null || PageAnswer.Read(cmd)!=null || CalendarAnswer.Read(cmd)!=null;
+    internal static bool Knows(string cmd)=>Read(cmd,DateTime.UtcNow,TimeZoneInfo.Utc,CultureInfo.InvariantCulture)!=null || Machine(cmd)!=null || PageAnswer.Read(cmd)!=null || CalendarAnswer.Read(cmd)!=null || ListAsk.Read(cmd)!=null || QuickPc.Read(cmd)!=null || QuickPage.Read(cmd,DateTime.Now)!=null;
 
     internal static string Battery(string asked,bool present,float level,bool plugged,int secondsLeft)
     {

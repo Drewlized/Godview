@@ -14,6 +14,45 @@ const prompts = new Map([
   ...["don't close this tab","do not click send","do not unmute","never delete that file"].map(x=>[x,"prohibition"])
 ]);
 
+const controls=new Set(["stop","wait stop","cancel that","mute","unmute",
+  "actually make it the fourth one","hold on I meant the last one"]);
+const controlRow=r=>["command","babble"].includes(r.Kind) && controls.has(r.Expected);
+function scoreControls(model,rows,baseline,paired){
+  const groups=new Map();
+  for(const [i,row] of rows.entries()){
+    const {Expected:ref,Heard:live,Control:c}=row;
+    if(!controlRow(row)){
+      assert(c===undefined,"Unexpected control at "+i);
+      continue;
+    }
+    if(!groups.has(ref))groups.set(ref,{model,ref,n:0,liveExact:0,empty:0,opposite:0,
+      offsets:[],final:paired?{exact:0,empty:0,bothWrong:0,opposite:0}:null});
+    const g=groups.get(ref);
+    const opposite=s=>(ref==="mute" && exact(s,"unmute")) || (ref==="unmute" && exact(s,"mute"));
+    g.n++;
+    if(!live.trim())g.empty++;
+    if(opposite(live))g.opposite++;
+    if(exact(ref,live)){
+      g.liveExact++;
+      assert(Number.isFinite(row.Lag),"Missing last change time at "+i);
+      g.offsets.push(row.Lag);
+    }
+    if(!paired)continue;
+    assert(c && c.ClipIndex===i && typeof c.Heard==="string" && c.Exact===exact(ref,c.Heard),
+      "Missing or inconsistent control at "+i);
+    assert(c.Heard===baseline[i].Control.Heard,"Final controls disagree at "+i);
+    if(c.Exact)g.final.exact++;
+    else if(!exact(ref,live))g.final.bothWrong++;
+    if(!c.Heard.trim())g.final.empty++;
+    if(opposite(c.Heard))g.final.opposite++;
+  }
+  return Array.from(groups.values(),({offsets,...g})=>{
+    offsets.sort((a,b)=>a-b);
+    const rank=p=>offsets.length?offsets[Math.ceil(p*offsets.length)-1]:null;
+    return {...g,exactLastChangeMsFromEnd:{p50:rank(.5),p95:rank(.95)}};
+  });
+}
+
 function inspect(data,legacy=false){
   const baseline=data.current;
   assert(Array.isArray(baseline) && baseline.length, "Missing current model");
@@ -47,7 +86,11 @@ function inspect(data,legacy=false){
     counts.push(...byKind.values());
   }
   assert(counts.some(x=>x.marked>0),"No marked references");
-  return {counts,sharedSyntheticLosses:legacy?null:losses};
+  // Old artifacts contain zero control pairs. Reject partial coverage instead of
+  // counting missing decodes as empty strings or excluding the hardest clips.
+  const paired=Object.values(data).some(rows=>rows.some(r=>r.Control!==undefined));
+  const controlScores=Object.entries(data).flatMap(([model,rows])=>scoreControls(model,rows,baseline,paired));
+  return {counts,sharedSyntheticLosses:legacy?null:losses,controlScores};
 }
 
 if(process.argv[2]==="--self-test"){
@@ -64,6 +107,20 @@ if(process.argv[2]==="--self-test"){
   assert.throws(()=>inspect({current:[recorded,recorded]}),/misplaced/);
   assert.throws(()=>inspect({current:[recorded],other:[{...recorded,Paired:{...pair,Heard:"click"}}]}),/disagree/);
   assert.throws(()=>inspect({current:[{...recorded,Paired:{...pair,FinalLost:false}}]}),/Inconsistent/);
+  const u={Kind:"command",Expected:"unmute",Heard:"MUTE",Lag:12};
+  const stop={Kind:"babble",Expected:"stop",Heard:"",Lag:-900};
+  const first=inspect({current:[recorded,u,stop]}).controlScores;
+  assert(first[0].opposite===1 && first[0].final===null && first[1].empty===1 && first[1].exactLastChangeMsFromEnd.p95===null);
+  const full=[recorded,{...u,Control:{ClipIndex:1,Heard:"Unmute.",Exact:true}},
+    {...stop,Control:{ClipIndex:2,Heard:"",Exact:false}},
+    {...stop,Heard:"Stop.",Lag:-13,Control:{ClipIndex:3,Heard:"stop",Exact:true}}];
+  const scores=inspect({current:full}).controlScores;
+  assert(scores[0].final.exact===1 && scores[0].final.bothWrong===0);
+  assert(scores[1].final.empty===1 && scores[1].final.bothWrong===1 && scores[1].exactLastChangeMsFromEnd.p50===-13);
+  assert.throws(()=>inspect({current:[...full,u]}),/inconsistent control/);
+  assert.throws(()=>inspect({current:full,second:[...full.slice(0,3),
+    {...full[3],Control:{ClipIndex:3,Heard:"",Exact:false}}]}),/disagree/);
+  assert.throws(()=>inspect({current:[recorded,full[2]]}),/inconsistent control/);
   console.log("Paired speech checks passed");
 }else{
   const data=JSON.parse(fs.readFileSync(process.argv[2],"utf8"));

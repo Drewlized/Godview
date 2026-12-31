@@ -60,6 +60,10 @@ internal static class ScreenFacts
             var (least,most)=kind is "date" or "day"?("earliest","latest"):kind=="time"?("earliest","latest"):kind=="duration"?("shortest","longest"):("lowest","highest");
             // Two in the first place is worth saying.
             string Names(double amount)=>string.Join(" and ",given.Where(x=>x.Amount==amount).Select(x=>x.Name));
+            if(Limit(question,kind,given.Select(x=>x.Amount).ToArray()) is {} limit){
+                var fit=given.Where(x=>limit.Fits(x.Amount)).Select(x=>$"{x.Name} ({x.Said})").ToArray();
+                facts.Add($"{head} {limit.Said}: {(fit.Length==0?"none":fit.Length==given.Length?"all of them":"only "+string.Join(" and ",fit))}.");
+            }
             facts.Add($"{head}: {most} is {Names(high.Amount)} with {high.Said}, {least} is {Names(low.Amount)} with {low.Said}.");
         }
         // Down a column. The name is the first thing in each row, and the heading is above.
@@ -93,7 +97,36 @@ internal static class ScreenFacts
         }
         if(Price.IsMatch(question) && notes.Pieces.Count(p=>Read(p.Text) is {} v && v.Kind.StartsWith("money",StringComparison.Ordinal))<2 && !notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\d\s?(?:€|£|kr)|[$€£¥]\s?\d")))
             return "There are no prices in this window.\n";
+        // Better reviews are more stars. How many people wrote one is something else.
+        if(Better.IsMatch(question) && facts.Any(f=>Rated.IsMatch(f)))facts.RemoveAll(f=>Regex.IsMatch(f,@"^(?:reviews|ratings|votes)\b",I));
         return facts.Count==0?"":"Compared exactly for you:\n"+string.Join("\n",facts.Distinct().Take(8))+"\n";
+    }
+    static readonly Regex Better=new(@"\b(?:better|best|good|highest|top|worst|worse)\b.*\b(?:review|rat(?:ed|ing)|score)",I);
+    static readonly Regex Rated=new(@"^(?:stars?|rating|score)\b(?!s)",I);
+    static readonly string[] Numbers=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"];
+    // "Before nine", "under $50", "at least 16 GB": which ones fit, worked out instead of guessed.
+    static (Func<double,bool> Fits,string Said)? Limit(string question,string kind,double[] given){
+        bool time=kind=="time";
+        var m=Regex.Match(question,@"\b(?<w>before|by|until|till|no later than|after|later than|from|under|below|less than|cheaper than|up to|at most|within|over|above|more than|at least)\s+(?<v>(?:[$€£¥]\s?)?\d[\d.,:]*(?:\s?(?:am|pm|[KMGT]B|kg|km|cm|mm|hours?|hrs?|h|minutes?|mins?|min|g|m|€|£))?|"+string.Join("|",Numbers)+@")\b(?<p>\s?(?:am|pm|o[’']?clock|hours?|minutes?))?",I);
+        if(!m.Success)return null;
+        string word=m.Groups["w"].Value.ToLowerInvariant(),value=m.Groups["v"].Value.Trim().TrimEnd('.',',')+m.Groups["p"].Value;
+        value=Regex.Replace(value,@"^("+string.Join("|",Numbers)+@")\b",x=>Array.IndexOf(Numbers,x.Value.ToLowerInvariant()).ToString(CultureInfo.InvariantCulture),I);
+        double limit;string shown;
+        if(time){
+            var t=Regex.Match(value,@"^(?<h>\d{1,2})(?::(?<m>[0-5]\d))?\s?(?<p>am|pm)?",I);
+            if(!t.Success || Regex.IsMatch(value,@"[$€£]|hour|min|\d\s?[a-z]",I) && !t.Groups["p"].Success && !Regex.IsMatch(value,"clock",I))return null;
+            int h=int.Parse(t.Groups["h"].Value);if(h>23)return null;
+            string p=t.Groups["p"].Value.ToLowerInvariant();
+            limit=(p==""?h:h%12+(p=="pm"?12:0))*60+(t.Groups["m"].Success?int.Parse(t.Groups["m"].Value):0);
+            // "Nine" is the morning or the evening, whichever is nearer to what the window shows.
+            if(p=="" && h is >0 and <12 && !value.StartsWith('0') && Math.Abs(limit+720-given.Average())<Math.Abs(limit-given.Average()))limit+=720;
+            shown=$"{(int)limit/60:00}:{(int)limit%60:00}";
+        }else{
+            if(Read(value) is not {} v || v.Kind.Split(' ')[0]!=kind.Split(' ')[0] || v.Kind.StartsWith("number",StringComparison.Ordinal) || v.Kind.StartsWith("money",StringComparison.Ordinal) && v.Kind.Split(' ')[1]!=kind.Split(' ')[1])return null;
+            limit=v.Amount;shown=value;
+        }
+        Func<double,bool> fits=word switch{"before" or "under" or "below" or "less than" or "cheaper than"=>a=>a<limit,"after" or "later than" or "over" or "above" or "more than"=>a=>a>limit,"from" or "at least"=>a=>a>=limit,_=>a=>a<=limit};
+        return (fits,$"{word} {shown}");
     }
     static string Plain(string kind)=>kind.Split(' ')[0] switch{"money"=>"Price","size"=>"Size","date" or "day"=>"Date","duration"=>"Time needed","time"=>"Time","weight"=>"Weight","length"=>"Length",_=>kind.Contains(' ')&&kind.Length>7?kind[7..]:"Number"};
 }

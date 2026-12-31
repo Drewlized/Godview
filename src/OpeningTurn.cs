@@ -89,7 +89,11 @@ public partial class Popup{
     }
     // Made while nothing happens, so the first click on the menu doesn't wait for it.
     void PrepareMenuLight()=>Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,()=>{
-        try{if(openingChoice.Menu!=Openings.None && !ReducedMotion && !Dispatcher.HasShutdownStarted)menuLight??=NewMenuLight();}
+        try{if(openingChoice.Menu!=Openings.None && !ReducedMotion && !Dispatcher.HasShutdownStarted)menuLight??=NewMenuLight();else return;
+            // One style at a time, so nothing else has to wait.
+            foreach(var s in Openings.Menus)if(openingChoice.Menu==s.Id || openingChoice.Menu==Openings.Mix)
+                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,()=>{try{MenuDrawing.Rehearse(s);}catch(Exception e) when(e is InvalidOperationException or ArgumentException){}});
+        }
         catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
     });
     bool SaveOpening(OpeningChoice choice){
@@ -186,16 +190,7 @@ public partial class Popup{
             var light=menuLight??=NewMenuLight();
             // Windows gives a click on a clear place to the program behind. The bar has clear places of its own, the window doesn't.
             if(moment==Moment.Open)Background=barely;
-            light.Play(new(style,moment,()=>Spots(corner),(look,toPixels)=>{
-                PanelRoot.Opacity=look.Opacity;
-                if(look.Shape==null){PanelRoot.OpacityMask=null;return;}
-                var origin=PanelRoot.PointFromScreen(new(toPixels.OffsetX,toPixels.OffsetY));var unit=PanelRoot.PointFromScreen(new(toPixels.OffsetX+1000,toPixels.OffsetY));
-                double k=(unit.X-origin.X)/1000*toPixels.M11;
-                var shape=look.Shape.CloneCurrentValue();shape.Transform=new MatrixTransform(k,0,0,k,origin.X,origin.Y);
-                // A mask and not a clip: what is still hidden can already be clicked.
-                var all=new Rect(0,0,Math.Max(1,PanelRoot.ActualWidth),Math.Max(1,PanelRoot.ActualHeight));
-                PanelRoot.OpacityMask=new DrawingBrush(new GeometryDrawing(Brushes.Black,null,shape)){Viewbox=all,ViewboxUnits=BrushMappingMode.Absolute,Viewport=all,ViewportUnits=BrushMappingMode.Absolute};
-            },ShowAllOfMenu,Take:()=>{
+            light.Play(new(style,moment,()=>Spots(corner),(look,toPixels)=>MenuOverlay.Mask(PanelRoot,look,toPixels),ShowAllOfMenu,Take:()=>{
                 // Drawn whole, and out of sight again before Windows shows anything.
                 double seen=PanelRoot.Opacity;try{ShowAllOfMenu();return PictureOfMenu(OnScreen(PanelRoot));}finally{PanelRoot.Opacity=seen;}
             }));

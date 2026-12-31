@@ -115,8 +115,7 @@ public partial class Popup
                 new ButtonRow("Hear this voice",()=>preview!=null?"Stop":"Play",()=>_=HearVoice()){Words="how you sound|your voice sample|(?:this|your) voice"},
                 new ListRow("Microphone",AudioSetup.Microphones,()=>AudioSetup.SavedMicrophone,id=>{
                     // Listening goes on with the new microphone. It never stops without a word.
-                    panelTrouble=AudioSetup.ChooseMicrophone(voice,id)?"":AudioTrouble;
-                    if(panelTrouble=="")Later(ListenAgain);
+                    panelTrouble=Listens(id)?"":AudioTrouble;
                 }),
                 new ButtonRow("Test how well it hears you",()=>"Start",()=>ComingSettings.MicrophoneTest!(),"About 5 minutes",true){Show=()=>ComingSettings.MicrophoneTest!=null,Words="microphone test|hearing test"},
                 new SwitchRow("Keep listening",()=>Follow.IsChecked==true,v=>{Follow.IsChecked=v;Keep();RefreshSpeechStatus();},"The microphone stays on until you stop it"){Words="always listening|listening all the time",
@@ -144,6 +143,8 @@ public partial class Popup
                 new SwitchRow("Keep timers after a restart",()=>ComingSettings.KeepTimers!.Get(),v=>ComingSettings.KeepTimers!.Set(v)){Show=()=>ComingSettings.KeepTimers!=null,Words="keeping timers(?: after a restart)?"},
                 new ButtonRow("Memory",()=>"Open",()=>OpenMemory(this,new()),"What Godview keeps because you asked",true){Words="memory|memory window"},
                 new ButtonRow("Hand tracking",()=>"Open",()=>Camera(this,new()),"Uses the camera",true),
+                new SwitchRow("Very large AI for hard questions",()=>brain.LargeAllowed,v=>{AllowLarge(v);ModelInfo();},"27B, its own download. Fills most of a 16 GB graphics card"){Words="very large (?:ai|model)|large (?:ai|model)",
+                    AskOn=new("Use the very large AI for hard questions? It needs about 14 GB of disk and most of a 16 GB graphics card, and only answers if it’s on this PC.","Use it",true)},
                 new ButtonRow("AI model",()=>"Open",()=>FullMenu(3),brain.Profile=="Manual"?brain.Model:brain.Profile,true){Words="ai models?|models? page"},
                 new ButtonRow("Godview updates",()=>"Check",()=>{Caption("Checking for Godview updates…");CheckGodviewUpdates(new System.Windows.Controls.Button(),new());},Leaves:true){Words="(?:a )?new versions?(?: of (?:you|godview))?"},
                 new ButtonRow("Recent activity",()=>"Show",()=>RecentActivity(this,new()),Leaves:true){Words="recent activity|activity"},

@@ -107,6 +107,8 @@ internal sealed class World
     }
     internal static string OneSpelling(string effect){
         string e=Regex.Replace(effect.Trim(),@"[.!?]+$","");
+        if(Regex.Match(e,@"^path:https://www\.google\.com/search\?q=(.+)$") is {Success:true} asked)return "search:Google:"+Uri.UnescapeDataString(asked.Groups[1].Value);
+        if(Regex.Match(e,@"^path:https://www\.youtube\.com/results\?search_query=(.+)$") is {Success:true} watched)return "search:YouTube:"+Uri.UnescapeDataString(watched.Groups[1].Value);
         foreach(var (path,app) in new[]{(@"\\notepad\.exe$","Notepad"),(@"\\calc\.exe$","Calculator"),(@"\\mspaint\.exe$","Paint"),(@"\\explorer\.exe$","File Explorer"),(@"microsoft-edge:$","Microsoft Edge")})
             e=Regex.Replace(e,"(?i)^path:.*"+path,"app:"+app);
         return e switch{"unmute"=>"volume:unmute","tab:close"=>e,_=>Regex.Replace(e,"^key:Escape$","key:Esc")};

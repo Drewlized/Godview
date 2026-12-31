@@ -20,7 +20,7 @@ with TemporaryDirectory() as directory:
 <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><NuGetAudit>false</NuGetAudit></PropertyGroup>
 <ItemGroup><PackageReference Include="NAudio.WinMM" Version="2.2.1"/></ItemGroup>
 </Project>""", encoding="utf-8")
-    for name in ("Input48.cs", "MicHealth.cs", "Hush.cs"):
+    for name in ("Input48.cs", "MicHealth.cs", "SpeechBacklog.cs", "PacketOrder.cs", "AutoLevel.cs", "Hush.cs"):
         (root / name).write_bytes((src / name).read_bytes())
     capture = Path(__file__).with_name("CaptureFixture.cs").read_text(encoding="utf-8")
     (root / "CaptureFixture.cs").write_text(capture.replace(
@@ -35,8 +35,9 @@ with TemporaryDirectory() as directory:
     streaming = (src / "Streaming.cs").read_text(encoding="utf-8")
     stream_fixture = Path(__file__).with_name("StreamingFixture.cs").read_text(encoding="utf-8")
     (root / "StreamingFixture.cs").write_text(stream_fixture.replace(
-        "// STREAMING", section(streaming, "    public async Task Listen(", "    public void Dispose()=>decoder.Dispose();")
-        .replace("public async Task Listen(", "async Task Listen(")), encoding="utf-8")
+        "// STREAMING", section(streaming, "    public Task Listen(", "    public void Dispose()=>decoder.Dispose();")
+        .replace("public Task Listen(", "Task Listen(")
+        .replace("internal static async Task Listen(", "static async Task Listen(")), encoding="utf-8")
     preferences = (src / "Preferences.cs").read_text(encoding="utf-8")
     preview_fixture = Path(__file__).with_name("PreviewFixture.cs").read_text(encoding="utf-8")
     (root / "PreviewFixture.cs").write_text(preview_fixture.replace(

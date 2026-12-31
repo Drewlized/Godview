@@ -23,6 +23,12 @@ internal interface IExplorer
     /// <summary>Puts one item in the Recycle Bin and returns its path there ("" when unknown). Throws instead of deleting for good.</summary>
     string Recycle(string path);
     string? Place(string name);
+    /// <summary>Shows what fits the words in this folder, in the same window. Null when the results are in view.</summary>
+    (string? Why,bool Nothing) Search(ExplorerView view,string words)=>("I can’t search folders here.",false);
+    /// <summary>The folder whose search results are in view, or "".</summary>
+    string Searched(ExplorerView view)=>"";
+    /// <summary>Opens the Properties window of Windows for the folder in view, or for one item in it.</summary>
+    string? Properties(ExplorerView view,string? path)=>"I can’t open Properties here.";
 }
 
 /// <summary>
@@ -79,9 +85,9 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
             if(!job.SureDest && !job.Sure && explorer.Views().FirstOrDefault(v=>v.Window==front)==null)return DirectStep.Other;
         }
         return WithView(job,view=>job.Verb switch{
-            FileVerb.Sort=>Sort(job,view!),FileVerb.View=>View(job,view!),FileVerb.Invert or FileVerb.Select or FileVerb.Deselect=>Mark(job,view!),
+            FileVerb.Sort=>Sort(job,view!),FileVerb.Search=>Search(job,view!),FileVerb.Properties when job.Items==null=>Properties(job,view!),FileVerb.View=>View(job,view!),FileVerb.Invert or FileVerb.Select or FileVerb.Deselect=>Mark(job,view!),
             _=>Pick(job,view,job.Items!,paths=>job.Verb switch{
-                FileVerb.Count=>Count(job,view,paths),FileVerb.Rename=>Rename(paths[0],job.Names[0]),FileVerb.Recycle=>Recycle(paths),_=>Carry(job,view,paths)})});
+                FileVerb.Count=>Count(job,view,paths),FileVerb.Rename=>Rename(paths[0],job.Names[0]),FileVerb.Properties=>Properties(view,paths[0]),FileVerb.Recycle=>Recycle(paths),_=>Carry(job,view,paths)})});
     }
 
     /// <summary>The window in front, the only one, or a question. A job on a named place needs no window.</summary>
@@ -111,12 +117,12 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
             if(chosen.Length==0)return job.Verb==FileVerb.Count?DirectStep.Say($"Nothing is selected in “{view.Title}”."):
                 DirectStep.Say($"Nothing is selected in “{view.Title}”. Select the files, or say which ones, such as “all PDFs”.");
             if(set.Except is {} skip){var (out_,_)=Match(skip,chosen,null);chosen=chosen.Except(out_).ToArray();}
-            if(chosen.Length>1 && set.One)return DirectStep.Say($"{chosen.Length} items are selected. Select only one to rename it.");
+            if(chosen.Length>1 && set.One)return DirectStep.Say($"{chosen.Length} items are selected. Select only one{(job.Verb==FileVerb.Rename?" to rename it":"")}.");
             return then(chosen);
         }
         folder=set.Place!=""?explorer.Place(set.Place)??"":view!.Folder;
         if(folder=="" || !Directory.Exists(folder))return DirectStep.Say(set.Place!=""?$"I couldn’t find your {set.Place} folder.":$"“{view!.Title}” is not an ordinary folder. Open the folder that has the files.");
-        if(Barred(folder) is {} why && job.Verb is not (FileVerb.Count or FileVerb.Select or FileVerb.Deselect))return DirectStep.Say($"I left {Label(folder)} alone because {why}.");
+        if(Barred(folder) is {} why && job.Verb is not (FileVerb.Count or FileVerb.Select or FileVerb.Deselect or FileVerb.Properties))return DirectStep.Say($"I left {Label(folder)} alone because {why}.");
         string[] all;
         try{all=Listing(folder);}
         catch(Exception e)when(e is IOException or UnauthorizedAccessException){return DirectStep.Say($"Windows didn’t let me read {Label(folder)}.");}
@@ -172,11 +178,32 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
     }
     DirectStep View(FileJob job,ExplorerView view)=>new(){Summary=$"Show “{view.Title}” as {job.By}?",Button="Continue",
         Run=gate=>One("show as "+job.By,gate,"“"+view.Title+"”",()=>explorer.Show(view,job.By),$"“{view.Title}” now shows {job.By}.")};
-    static (JobReport,Exception?) One(string asked,Action gate,string name,Func<string?> act,string done)
+    DirectStep Search(FileJob job,ExplorerView view)
+    {
+        string folder=view.Folder!=""?view.Folder:explorer.Searched(view);
+        if(folder=="")return DirectStep.Say($"I can’t search “{view.Title}” itself. Open an ordinary folder first, or say “on Google” to search the web.");
+        string words=Show(job.Names[0]);bool nothing=false;
+        return new(){Summary=$"Search {Label(folder)} for {words}?",Button="Search",
+            Run=gate=>One("search for "+words,gate,Label(folder),()=>{var (why,none)=explorer.Search(view with{Folder=folder},job.Names[0]);nothing=none;return why;},
+                ()=>$"Searched {Label(folder)} for {words}"+(nothing?" and found nothing so far. Say “on Google” to search the web.":"."))};
+    }
+    DirectStep Properties(FileJob job,ExplorerView view)
+    {
+        if(view.Selected.Length>1 && job.By=="")return DirectStep.Say($"{view.Selected.Length} items are selected. Select only one.");
+        // One selected folder is "this folder", the same as when it is moved or deleted.
+        if(view.Selected is [var only] && (job.By=="" || Directory.Exists(only)))return Properties(view,only);
+        if(view.Folder=="")return DirectStep.Say($"“{view.Title}” is not an ordinary folder.");
+        return new(){Summary=$"Open the properties of {Label(view.Folder)}?",Button="Open",
+            Run=gate=>One("properties",gate,Label(view.Folder),()=>explorer.Properties(view,null),$"Here are the properties of {Label(view.Folder)}.")};
+    }
+    DirectStep Properties(ExplorerView? view,string path)=>view==null?DirectStep.Say("Open that folder in File Explorer first, then ask again."):new(){Summary=$"Open the properties of {Show(path)}?",Button="Open",
+        Run=gate=>One("properties",gate,Show(path),()=>explorer.Properties(view,path),$"Here are the properties of {Show(path)}.")};
+    static (JobReport,Exception?) One(string asked,Action gate,string name,Func<string?> act,string done)=>One(asked,gate,name,act,()=>done);
+    static (JobReport,Exception?) One(string asked,Action gate,string name,Func<string?> act,Func<string> done)
     {
         var run=new JobRun(asked,gate);
         if(run.Next(name)){if(act() is {} why)run.Failed(name,why);else run.Done(name);}
-        return (run.Report(r=>r.Stopped?"Stopped. Nothing was changed.":r.Failed>0?r.Items[0].Why:done),run.Reason);
+        return (run.Report(r=>r.Stopped?"Stopped. Nothing was changed.":r.Failed>0?r.Items[0].Why:done()),run.Reason);
     }
     DirectStep Mark(FileJob job,ExplorerView view)
     {

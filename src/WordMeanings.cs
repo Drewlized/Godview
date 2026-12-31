@@ -27,12 +27,20 @@ internal static class WordMeanings
         string s=Regex.Replace(cmd.Trim().Replace('’','\''),@"[?!.\s]+$","",Opt);
         if(s.Length>90)return null;
         const string word=@"[""“']?(?:the word |the term )?[""“']?(?<w>[a-z]+(?:-[a-z]+)?)[""”']?";
-        var m=Regex.Match(s,Lead+@"(?:define "+word+"|what(?: does|'s| is) "+word+@" (?:mean|meaning)|what "+word+@" means|(?:what's |what is |give me )?(?:the |a )?(?:definition|meaning|dictionary definition) (?:of|for) "+word+")$",Opt);
+        var m=Regex.Match(s,Lead+@"(?:define "+word+"|what(?: does|'s| is) "+word+@" (?:mean|meaning)|what "+word+@" means|(?:what's |what is |give me )?(?:the |a )?(?:exact )?(?:definition|meaning|dictionary definition) (?:of|for) "+word+"|(?:get|give|find) me the (?:definition|meaning) of "+word+")$",Opt);
         if(!m.Success)return null;
         string w=m.Groups["w"].Value.ToLowerInvariant();
         return w is "this" or "that" or "it" or "these" or "those" or "he" or "she" or "they" or "you" or "i" or "we" or "me" or "here" or "what" or "one" or "screen" or "button" or "life"?null:w;
     }
-    internal static string? Read(string cmd)=>Asked(cmd) is {} word?Meaning(word):null;
+    internal static string? Read(string cmd)=>Asked(cmd) is {} word?Meaning(word):Thing(cmd);
+    /// <summary>"What is a transistor", when the list has exactly one meaning for it.</summary>
+    static string? Thing(string cmd)
+    {
+        var m=Regex.Match(cmd.Trim().TrimEnd('?','.','!'),@"^what(?:'s| is|’s) an? (?<w>[a-z]{3,})$|^what exactly is an? (?<w>[a-z]{3,})$",Opt);
+        if(!m.Success)return null;
+        string w=m.Groups["w"].Value.ToLowerInvariant();
+        return Row(w) is {} row && !row.Contains('\t')?$"{(w[0] is 'a' or 'e' or 'i' or 'o' or 'u'?"An":"A")} {w} is {row[1..]}.":null;
+    }
 
     static string? Row(string word)
     {

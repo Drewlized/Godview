@@ -22,15 +22,19 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
         string s=QuickAnswer.Tidy(cmd);
         if(s.Length is 0 or >110)return null;
         if(QuickNumbers.MoneyExchange(s) is {} rate)return new("rate",rate);
-        return Weather(s)??Score(s);
+        if(QuickWords.Rate(s,QuickWords.Home(Money)) is {} free)return new("rate",free);
+        return Usual(Weather(s))??Score(s)??QuickWords.Weather(s)??QuickWords.Stock(s);
     }
+    static string Money{get{try{return new RegionInfo(CultureInfo.CurrentCulture.Name).ISOCurrencySymbol;}catch(ArgumentException){return "";}}}
     // "The weather in the document" is about what is on the screen.
-    static bool OnScreen(string p)=>Regex.IsMatch(p,@"\b(?:documents?|docs?|files?|folder|photos?|pictures?|images?|screenshots?|screen|pages?|websites?|site|e-?mails?|messages?|letter|chat|articles?|stor(?:y|ies)|books?|chapter|paragraph|text|titles?|songs?|poems?|charts?|graphs?|tables?|spreadsheets?|sheets?|cells?|columns?|rows?|slides?|presentations?|pdfs?|notes?|reports?|lists?|windows?|tabs?|excel|powerpoint|photoshop|notepad)$",Opt);
+    internal static bool OnScreen(string p)=>Regex.IsMatch(p,@"\b(?:documents?|docs?|files?|folder|photos?|pictures?|images?|screenshots?|screen|pages?|websites?|site|e-?mails?|messages?|letter|chat|articles?|stor(?:y|ies)|books?|chapter|paragraph|text|titles?|songs?|poems?|charts?|graphs?|tables?|spreadsheets?|sheets?|cells?|columns?|rows?|slides?|presentations?|pdfs?|notes?|reports?|lists?|windows?|tabs?|excel|powerpoint|photoshop|notepad)$",Opt);
+    // "At noon", "in the evening" and "for me area" aren't places, and yesterday's weather isn't on the page.
+    static PageAnswer? Usual(PageAnswer? w)=>w is {Place:"my area"}?w with{Place="",Search=w.Search.Replace(" my area","")}:w==null || Regex.IsMatch(w.Place,@"^(?:the(?! (?:[a-z]+ )+(?:area|coast|islands?|valley|mountains?|desert|keys)$)|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|midday|home|me|here|lunch|dinner|work|night|city|my|our|your|\d.*)\b|\b(?:at|for|on|coming|[ap]m)\b",Opt) && !QuickPlaces.Known(w.Place)?null:w;
     static PageAnswer? Weather(string s)
     {
         Match m;bool rain=false;
         const string word="(?:weather(?: forecast| report| update| conditions?)?|forecast|temperature)",soon="(?: outside| out| like| be like| going to be(?: like)?| looking(?: like)?| doing)*";
-        if((m=Regex.Match(s,"^(?:(?:what|how)(?:'s| is| will| was)? )?(?:the |a |today's |tomorrow's |this week's )?(?:current |latest |local )?"+word+soon+Tail,Opt)).Success ||
+        if((m=Regex.Match(s,"^(?:(?:what|how)(?:'s| is| will)? )?(?:the |a |today's |tomorrow's |this week's )?(?:current |latest |local )?"+word+soon+Tail,Opt)).Success ||
            (m=Regex.Match(s,"^(?:what|how) (?:the )?"+word+"(?: is| will be)?"+soon+Tail,Opt)).Success ||
            (m=Regex.Match(s,"^what(?:'s| is) it like (?:outside|out)"+Tail,Opt)).Success ||
            (m=Regex.Match(s,"^how (?:hot|cold|warm|chilly|windy) (?:is it|will it be|is it going to be|is it gonna be)(?: outside| out)?"+Tail,Opt)).Success ||
@@ -72,7 +76,7 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
     internal string? From(string page,DateTime now)
     {
         string text=Regex.Replace(page.Replace('\u00a0',' ').Replace("\r",""),@"[ \t]+"," ");
-        return Kind switch{"weather"=>FromWeather(text,now),"score"=>FromScore(text),_=>FromRate(text)};
+        return Kind switch{"weather"=>FromWeather(text,now),"score"=>FromScore(text),"stock"=>FromStock(text),_=>FromRate(text)};
     }
     string? FromWeather(string text,DateTime now)
     {
@@ -113,6 +117,19 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
         return result+(over?".":" right now.");
         bool Has(string n)=>Regex.IsMatch(n,@"(?i)\b"+Regex.Escape(key)+@"\b");
     }
+    string? FromStock(string text)
+    {
+        // "Apple Inc … 254.49 USD +4.70 (1.88%)". The price, its money and the change stand together only in that box.
+        var m=Regex.Match(text,@"(?s)(?<p>\d[\d,]*\.\d{1,8})\s*(?<c>USD|EUR|GBP|GBX|CAD|AUD|JPY|INR|CHF|HKD|United States Dollar|Euro|Pound sterling)\b\s*(?<s>[+−-])?\s*[\d,]+(?:\.\d+)?\s*\((?<g>\d{1,3}(?:\.\d+)?)\s*%\)\s*(?<way>[↑↓]|arrow_upward|arrow_downward)?\s*(?<day>today)?");
+        if(!m.Success)return null;
+        // The name has to stand just above it, so it isn't the box of another company.
+        string above=text[Math.Max(0,m.Index-400)..m.Index],first=Place.Split(' ')[0];
+        if(!Regex.IsMatch(above,@"(?i)\b"+Regex.Escape(first)+@"\b"))return null;
+        string money=m.Groups["c"].Value switch{"USD" or "United States Dollar"=>"dollars","EUR" or "Euro"=>"euros","GBP" or "Pound sterling"=>"pounds","GBX"=>"pence","CAD"=>"Canadian dollars","AUD"=>"Australian dollars","JPY"=>"yen","INR"=>"rupees","CHF"=>"francs",_=>"Hong Kong dollars"};
+        bool down=m.Groups["s"].Value is "-" or "−" || m.Groups["way"].Value is "↓" or "arrow_downward",up=m.Groups["s"].Value=="+" || m.Groups["way"].Value is "↑" or "arrow_upward";
+        string change=!m.Groups["day"].Success || up==down?"":$", {(down?"down":"up")} {m.Groups["g"].Value}% today";
+        return $"{Title(Place)}{(Search.EndsWith("stock price",StringComparison.Ordinal)?" stock":"")} is at {m.Groups["p"].Value} {money}{change}.";
+    }
     string? FromRate(string text)
     {
         var m=Regex.Match(text,@"(?s)(?<a>\d[\d,.]*)\s+(?<x>[\p{L}. ]{3,40}?)\s+equals\s+(?<b>\d[\d,.]*)\s*\n?\s*(?<y>[A-Z][\p{L}. ]{2,40})");
@@ -142,7 +159,7 @@ internal sealed record PageAnswer(string Kind,string Search,string Place="",stri
         return used.Length>0 && used.All(there.Contains)?s:null;
     }
     internal string Sorry=>Kind switch{"weather"=>"The weather is open in your browser. I couldn’t read it for certain, so please look there.",
-        "score"=>"The score is open in your browser. I couldn’t read it for certain, so please look there.",_=>"The exchange rate is open in your browser. I couldn’t read it for certain, so please look there."};
+        "score"=>"The score is open in your browser. I couldn’t read it for certain, so please look there.","stock"=>"The price is open in your browser. I couldn’t read it for certain, so please look there.",_=>"The exchange rate is open in your browser. I couldn’t read it for certain, so please look there."};
     static string Title(string s)=>QuickPlaces.Find(s,out _,out _) is [var p]?p.Name:string.Join(" ",s.Split(' ').Select(w=>w.Length==0?w:char.ToUpperInvariant(w[0])+w[1..]));
 }
 
@@ -157,7 +174,8 @@ internal static class CalendarAnswer
         const string thing="(?:meetings?|events?|appointments?|calls?)",day="(?: (?:for )?(?<d>today|tomorrow))";
         if(Regex.IsMatch(s,@"^(?:(?:what|when)(?:'s| is) (?:my |the )?next "+thing+"|what(?:'s| is) next on my (?:calendar|schedule|agenda))$",Opt))return "next";
         var m=Regex.Match(s,@"^(?:(?:can you )?(?:tell me |check |read )?(?:what(?:'s| is| do i have) )?(?:on |in )?(?:my |the )(?:calendar|schedule|agenda)"+day+"?|what (?:meetings|events|appointments|calls) do i have"+day+"?|(?:do i have|have i got) (?:any |a |an )?(?:"+thing+"|anything)(?: on my (?:calendar|schedule))?"+day+"?|what(?:'s| is) (?:on )?(?:my |the )?(?:schedule|agenda|calendar)(?: look like| looking like)?"+day+"?|how many "+thing+" do i have"+day+"?|what do i have"+day+"(?: on my calendar)?)$",Opt);
-        if(!m.Success || s is "my calendar" or "the calendar" or "check my calendar" or "my schedule" or "the schedule" or "my agenda" or "the agenda")return null;
+        if(!m.Success)return QuickWords.Calendar(s);
+        if(s is "my calendar" or "the calendar" or "check my calendar" or "my schedule" or "the schedule" or "my agenda" or "the agenda")return null;
         return m.Groups["d"].Success?m.Groups["d"].Value:"today";
     }
     internal static bool Shows(string title)=>Regex.IsMatch(title,@"\bcalendar\b",Opt);
@@ -200,11 +218,14 @@ internal static class CalendarAnswer
             string on=next.Day==now.Date?"today":next.Day==now.Date.AddDays(1)?"tomorrow":"on "+next.Day.ToString("dddd",CultureInfo.InvariantCulture);
             return $"Next is {next.Title}, {on} at {time(next.Day+next.Start!.Value)}.";
         }
-        var day=which=="tomorrow"?now.Date.AddDays(1):now.Date;
+        int ahead=Array.FindIndex(Enum.GetNames<DayOfWeek>(),d=>d.Equals(which,StringComparison.OrdinalIgnoreCase));
+        var day=which=="tomorrow"?now.Date.AddDays(1):ahead>=0?now.Date.AddDays((ahead-(int)now.DayOfWeek+7)%7):now.Date;
+        which=ahead>=0?"on "+Enum.GetNames<DayOfWeek>()[ahead]:"for "+which;
         var on1=all.Where(e=>e.Day==day).ToArray();
-        if(on1.Length==0)return $"I see nothing for {which} in the calendar on your screen.";
+        if(on1.Length==0)return $"I see nothing {which} in the calendar on your screen.";
         var told=on1.Take(5).Select(e=>e.Title+(e.Start is {} s?" at "+time(day+s):", all day")).ToArray();
         string list=told.Length==1?told[0]:string.Join(", ",told[..^1])+" and "+told[^1];
+        which=which[(which.IndexOf(' ')+1)..];
         return $"{char.ToUpperInvariant(which[0])+which[1..]}: {list}"+(on1.Length>5?$", and {on1.Length-5} more.":".");
     }
 }

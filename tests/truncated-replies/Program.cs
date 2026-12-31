@@ -26,14 +26,20 @@ void Check(bool ok,string name,string saw){
 }
 
 using var server=new Loopback();
-using var http=new HttpClient(new HttpClientHandler{UseProxy=false}){BaseAddress=server.Address};
 var brainType=T("Brain");
 var brain=Activator.CreateInstance(brainType,true)!;
 void Set(string field,object? value)=>brainType.GetField(field,Any)!.SetValue(brain,value);
 // Stand in for a started engine. The process field is only read for its
 // counters, and it is cleared before the brain could stop it.
-Set("client",http);Set("startup",Task.CompletedTask);Set("process",Process.GetCurrentProcess());
-brainType.GetProperty("ActiveModel")!.SetValue(brain,"8B");
+// After a fault the brain lets its engine go, and after three in a row it rests. Each case here is a day of its own,
+// so each begins with a healthy engine.
+void Healthy(){
+    Set("client",new HttpClient(new HttpClientHandler{UseProxy=false}){BaseAddress=server.Address});Set("startup",Task.CompletedTask);Set("process",Process.GetCurrentProcess());
+    brainType.GetProperty("ActiveModel")!.SetValue(brain,"8B");
+    var health=brainType.GetField("Health",Any)!.GetValue(brain)!;
+    foreach(var (name,value) in new(string,object)[]{("failures",0),("rests",0),("until",default(DateTimeOffset))})health.GetType().GetField(name,Any)!.SetValue(health,value);
+}
+Healthy();
 
 // Optional parameters keep their production defaults.
 async Task<object?> Call(object? target,Type type,string name,params object?[] given){
@@ -44,6 +50,7 @@ async Task<object?> Call(object? target,Type type,string name,params object?[] g
     return work.GetType().GetProperty("Result")!.GetValue(work);
 }
 async Task<string> Outcome(Func<Task<object?>> run){
+    Healthy();
     try{return "returned: "+await run();}
     catch(Exception e){return e.GetType().Name+": "+e.Message;}
 }
@@ -71,6 +78,20 @@ Forget();
 server.Reply(Text(Action),End("stop"),Done);
 saw=await Outcome(Step);
 Check(saw=="returned: "+Action,"plan: a complete step is returned",saw);
+// Dropping just the compact middle event changes a valid target 12 into another valid target 2.
+server.Reply(Text("{\"action\":\"click\",\"value\":\""),Text("1").Replace("data: ","data:"),
+    Text("2\",\"x\":0,\"y\":0}"),"data:{\"choices\":[{\"finish_reason\":\"stop\"}]}\n\n",Done);
+saw=await Outcome(Step);
+Check(saw=="returned: "+Action.Replace("\"1\"","\"12\""),"plan: compact target fragment survives a standalone finish",saw);
+// Some engines send one more empty piece after the end.
+foreach(var extra in new[]{Text(""),"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\n","data: {\"choices\":[{\"delta\":null}]}\n\n"}){
+    server.Reply(Text(Action),End("stop"),extra,Done);
+    saw=await Outcome(Step);
+    Check(saw=="returned: "+Action,"plan: an empty piece after the end is ignored",saw);
+}
+server.Reply(Text(Action),End("stop"),Text("2"),Done);
+saw=await Outcome(Step);
+Check(!saw.StartsWith("returned"),"plan: more text after the end is refused",saw);
 server.Reply(Text(Action),End("tool_calls"),Done);
 saw=await Outcome(Step);
 Check(saw=="returned: "+Action,"plan: finish_reason=tool_calls is a legitimate stop",saw);
@@ -141,8 +162,8 @@ var remoteType=T("Remote");
 var claude=Activator.CreateInstance(remoteType,"Claude","claude-sonnet-4-6",true,true,"placeholder")!;
 string Message(string text,string reason)=>JsonSerializer.Serialize(new{content=new[]{new{type="text",text}},stop_reason=reason});
 Task<object?> Claude(bool plan)=>remoteType.GetMethod("ClaudeReply",Any)!.GetParameters().Length>3
-    ?Call(claude,remoteType,"ClaudeReply",http,Array.Empty<byte>(),default(CancellationToken),!plan)
-    :Call(claude,remoteType,"ClaudeReply",http,Array.Empty<byte>(),default(CancellationToken));
+    ?Call(claude,remoteType,"ClaudeReply",new HttpClient(new HttpClientHandler{UseProxy=false}){BaseAddress=server.Address},Array.Empty<byte>(),default(CancellationToken),!plan)
+    :Call(claude,remoteType,"ClaudeReply",new HttpClient(new HttpClientHandler{UseProxy=false}){BaseAddress=server.Address},Array.Empty<byte>(),default(CancellationToken));
 server.Json(Message("Paris is in France.","end_turn"));
 saw=await Outcome(()=>Claude(false));
 Check(saw=="returned: Paris is in France.","Messages API: end_turn is complete",saw);

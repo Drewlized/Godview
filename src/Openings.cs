@@ -147,11 +147,11 @@ internal static class OpeningRequest
         var kind=start?Kind.Start:Kind.Menu;
         string the=$"(?:the |your |my |an? )?{thing}";
         if(start && Is(q,$"(?:play|show(?: me)?|run|replay|start|watch|preview|let me see|do) (?:the |your |my )?(?:opening|intro)(?: animation| film| video)?(?: again| once more)?"))return new(Kind.Play);
-        if(Is(q,$"(?:no|without(?: an?)?|skip|remove|disable|stop|turn off|switch off|get rid of|don't (?:play|show|use)|never (?:play|show)) (?:any )?{the}(?: any ?more)?|(?:turn|switch) {the} off|{the} off|{Change} {the} (?:to )?(?:none|nothing|off)"))return new(kind,Openings.None);
+        if(Is(q,$"(?:no|without(?: an?)?|skip|remove|disable|stop|turn off|switch off|get rid of|don't (?:play|show|use)|never (?:play|show)|start without) (?:any )?{the}(?: any ?more)?|(?:turn|switch) {the} off|{the} off|{Change} {the} (?:to )?(?:none|nothing|off)"))return new(kind,Openings.None);
         if(Is(q,$"surprise me (?:with|on) (?:the |your |my |different )?{thing}|(?:{Use} |play |show )?(?:a different|a random|a new|random|different|mixed) {thing}(?: (?:each|every) time.*)?|{Change} {the} (?:(?:to|be) )?(?:{Mixed})|(?:mix|shuffle|randomi[sz]e) {the}|{the} (?:{Mixed})"))return new(kind,Openings.Mix);
         // "Next opening": the one after the chosen one, and it plays at once.
         const string following=@"(?:next|following)(?: one)?";
-        if(start && Is(q,$"(?:(?:{Use}|play|show(?: me)?|go to|try|preview|skip to|move to) )?(?:the |your |my )?(?:next|following) {thing}|{Change} {the} to (?:the )?{following}|{the} (?:the )?{following}"))return new(Kind.Next);
+        if(start && Is(q,$"(?:(?:{Use}|play|show(?: me)?|go to|try|preview|skip to|move to) )?(?:the |your |my )?(?:next|following|another) {thing}|{Change} {the} to (?:the )?{following}|{the} (?:the )?{following}"))return new(Kind.Next);
         // "Change the opening to the rings", "use the rings opening", "play the rings opening".
         var m=Regex.Match(q,$"^(?:{Change} {the} (?:to|into|as) (?<n>.+)|{Use} (?:the |your )?(?<n>.+?) (?:as|for) {the}|{Use} (?:the |your )?(?<n>.+?) {thing}|{the} (?:to|should be|is) (?<n>.+)|make {the} (?<n>.+)|(?<n>.+?) {thing}|{the} (?<n>.+))$",Plainly);
         if(start){
@@ -159,7 +159,7 @@ internal static class OpeningRequest
             if(p.Success && Named(p.Groups["n"].Value,true) is {} shown)return new(Kind.Play,shown);
         }
         if(Is(q,$"{Change} {the}"))return new(start?Kind.UnknownStart:Kind.UnknownMenu);
-        if(!start && Is(q,$"(?:show(?: me)?|play|go to) (?:the )?next {thing}"))return new(kind,Openings.Following);
+        if(!start && Is(q,$"(?:{Use}|show(?: me)?|play|go to) (?:the )?(?:next|another) {thing}|another {thing}"))return new(kind,Openings.Following);
         if(!m.Success)return null;
         string name=m.Groups["n"].Value;
         if(!start && Is(name,"(?:the )?next(?: one)?"))return new(kind,Openings.Following);
