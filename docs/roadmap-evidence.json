@@ -176,6 +176,31 @@
         "result": "492 offline checks. Six revised interruptions held input and canceled before queue advancement.",
         "limitations": "Synthetic order and dispatcher timing. No physical stop-cue measurement.",
         "evidence": "docs/verification/controls-and-retries.md#revised-stop-commands"
+      },
+      {
+        "revision": "d6fcf4cfd6a7161d59c6c773281f25056dfaab63",
+        "scope": "fixture",
+        "checks": [
+          "Targeting 92 offline",
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "517 offline checks. All 12 task interruption revisions retained the hold. Seven non-interruptions stayed outside the grammar.",
+        "limitations": "Synthetic transcript order. No acoustic or hardware timing.",
+        "evidence": "docs/verification/controls-and-retries.md#task-verbs-and-blank-endpoints"
+      },
+      {
+        "revision": "a641949b3beef29e1a81282798abdfe515e9a499",
+        "scope": "fixture",
+        "checks": [
+          "Windows 283",
+          "Targeting 93",
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "node tools/paired-speech.cjs --self-test",
+          "node tools/paired-speech.cjs stream-compare.json"
+        ],
+        "result": "535 offline checks. CheckSpeaker canceled 12 of 17 paired blank endpoints, including three wait stop readings. Five missed stops. No new action on the misses.",
+        "limitations": "Supplied samples of silence and recorded text with one model and one shared final decoder. No live acoustic, profile or output validation.",
+        "evidence": "docs/verification/controls-and-retries.md#task-verbs-and-blank-endpoints"
       }
     ]
   },
@@ -1306,5 +1331,19 @@
         "evidence": "docs/verification/endpoint-and-pointer.md"
       }
     ]
+  },
+  "P0-15": {
+    "status": "in-progress",
+    "scope": "fixture",
+    "revision": "3f9c194ef26ed91d8fac44d2aea503483add40f9",
+    "checks": [
+      "Independent Windows pointer 18 with --measure-window-capture and WinForms / WPF",
+      "Windows 281",
+      "pwsh -NoProfile -File tests/Offline.ps1",
+      "Tab identity 26"
+    ],
+    "result": "Two windows each refused redirected typing and key input, preserved new user text, honored cancellation and recovered with three correct writes. Neither decoy received input.",
+    "limitations": "No Windows 11 Notepad, physical takeover or live microphone. Remaining Windows actions need separate tests.",
+    "evidence": "docs/verification/controls-and-retries.md#keyboard-focus-at-dispatch"
   }
 }

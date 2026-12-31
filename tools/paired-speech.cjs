@@ -53,6 +53,17 @@ function scoreControls(model,rows,baseline,paired){
   });
 }
 
+// Emit replay inputs only for paired synthetic interruption prompts. The final
+// reading may differ from the reference but still mean stop. Application tests
+// decide whether it actually cancels, without treating a text match as success.
+function blankInterruptions(data){
+  return Object.entries(data).flatMap(([model,rows])=>rows.flatMap((r,index)=>{
+    if(!controlRow(r) || !["stop","wait stop","cancel that"].includes(r.Expected) || r.Heard.trim())return [];
+    return [{model,index,kind:r.Kind,ref:r.Expected,samples:r.Audio===undefined?null:Math.round(r.Audio*16000),
+      final:r.Control.Heard,exact:r.Control.Exact}];
+  }));
+}
+
 function inspect(data,legacy=false){
   const baseline=data.current;
   assert(Array.isArray(baseline) && baseline.length, "Missing current model");
@@ -64,6 +75,10 @@ function inspect(data,legacy=false){
       const {Expected:ref,Heard:live,Kind:kind,Paired:pair}=row;
       const original=baseline[i];
       assert(ref===original.Expected && kind===original.Kind, "Different clip order at "+i);
+      // Neighboring clips can share both reference and kind. The two decoders
+      // must also have been fed the same duration when the artifact supplies it.
+      if(row.Audio!==undefined || original.Audio!==undefined)
+        assert(Number.isFinite(row.Audio) && row.Audio>0 && row.Audio===original.Audio,"Different clip duration at "+i);
       if(!byKind.has(kind))byKind.set(kind,{model,kind,clips:0,joined:0,exact:0,marked:0,liveLost:0});
       const score=byKind.get(kind);
       score.clips++;
@@ -90,7 +105,7 @@ function inspect(data,legacy=false){
   // counting missing decodes as empty strings or excluding the hardest clips.
   const paired=Object.values(data).some(rows=>rows.some(r=>r.Control!==undefined));
   const controlScores=Object.entries(data).flatMap(([model,rows])=>scoreControls(model,rows,baseline,paired));
-  return {counts,sharedSyntheticLosses:legacy?null:losses,controlScores};
+  return {counts,sharedSyntheticLosses:legacy?null:losses,controlScores,blankInterruptions:paired?blankInterruptions(data):null};
 }
 
 if(process.argv[2]==="--self-test"){
@@ -121,6 +136,13 @@ if(process.argv[2]==="--self-test"){
   assert.throws(()=>inspect({current:full,second:[...full.slice(0,3),
     {...full[3],Control:{ClipIndex:3,Heard:"",Exact:false}}]}),/disagree/);
   assert.throws(()=>inspect({current:[recorded,full[2]]}),/inconsistent control/);
+  assert.equal(inspect({current:[recorded,u,stop]}).blankInterruptions,null);
+  const silent={...stop,Audio:.6141875,Heard:"  ",Control:{ClipIndex:2,Heard:"Stop it.",Exact:false}};
+  const other=[recorded,full[1],silent,full[3]];
+  assert.deepEqual(inspect({current:other}).blankInterruptions,
+    [{model:"current",index:2,kind:"babble",ref:"stop",samples:9827,final:"Stop it.",exact:false}]);
+  for(const Audio of [undefined,null,-1,.52,Infinity])
+    assert.throws(()=>inspect({current:other,second:[recorded,full[1],{...silent,Audio},full[3]]}),/duration/);
   console.log("Paired speech checks passed");
 }else{
   const data=JSON.parse(fs.readFileSync(process.argv[2],"utf8"));

@@ -60,6 +60,47 @@ On 240 babble clips, Zipformer had 28.83% word error and one empty result. Nemot
 The checks cover cancellation, invalid bounds, an outside change, a channel change at the last pixel, alpha alone on ARGB and recovery. Timings exclude capture, UI Automation and dispatch. They are samples from one Windows runner. [Windows 279](https://github.com/Drewlized/Godview/actions/runs/52934021074) passed all three jobs including 492 offline checks.
 
 
+## Keyboard focus at dispatch
+
+[3f9c194ef26ed91d8fac44d2aea503483add40f9](https://github.com/Drewlized/Godview/commit/3f9c194ef26ed91d8fac44d2aea503483add40f9) changes Desktop.Execute, InsertFocused and Actions.ReplaceSelection. When the input callback runs, focus can change without moving the foreground window. A draft that was empty before the callback can contain unsaved text afterward.
+
+TypeInto checks the field's availability, visibility, password state and read-only value pattern. Direct dictation also checks the name and selection again. For reviewed drafts, the label and empty value are checked after the callback and again before dispatch. CheckKeyboardTarget compares the focused automation element and KeyboardFocus reads the foreground thread's native focus and active window after the provider calls. The final check includes cancellation and held modifiers. A missing focus handle, an active menu or an unexpected window stops the operation. The RichEditD2DPT branch calls the guard after its native editor checks.
+
+[GetGUIThreadInfo](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getguithreadinfo) can report invalid handles while activation changes. A native handle alone cannot distinguish two WPF fields sharing a window. [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) sends events to the input stream. There is still a race after validation and events already submitted cannot be withdrawn by this guard.
+
+Reproduce on a disposable Windows desktop. Publish `dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app`. From that output run `.\Godview.exe --verify-virtual-pointer --measure-window-capture`, inspect virtual-pointer-test.txt, then repeat with `--wpf-fixture`. VirtualPointerTest.MeasureKeyboard uses two real edit fields. The target process is closed at the end of each run.
+
+[Pointer 18](https://github.com/Drewlized/Godview/actions/runs/52935040957/job/163886985046) passed both WinForms and WPF. In each, a switch to the second field inside checkInput blocked both text and a space key. New user text in a previously empty draft survived, cancellation prevented a write and the second field stayed empty. A fresh type, space and focused dictation produced “ok again”. The original pointer stability, replacement and decoy checks also passed. These are separate-process fixture windows. Windows 11 Notepad, live dictation and physical focus takeover remain open.
+
+[Windows 281](https://github.com/Drewlized/Godview/actions/runs/52935040944) passed 492 offline checks and both startup jobs. [Tab identity 26](https://github.com/Drewlized/Godview/actions/runs/52935040951) passed disposable Chrome and Explorer tests.
+
+## Task verbs and blank endpoints
+
+[d6fcf4cfd6a7161d59c6c773281f25056dfaab63](https://github.com/Drewlized/Godview/commit/d6fcf4cfd6a7161d59c6c773281f25056dfaab63) exposes the explicit verb in StopRequest.Whole to Popup.OnWords. The previous preview grammar missed objects such as “scrolling” in “stop scrolling”. Normalization already covered “stop now”. StopRequest.InterruptVerb preserves the existing whole-command match and its question filter. A matching stop, cancel, halt or abort now keeps pending input on hold through a noisy revision. If a longer sentence changes the meaning, the existing final checks still apply.
+
+[Targeting 92 offline](https://github.com/Drewlized/Godview/actions/runs/52935436839/job/163888346314) passed 517 checks. Twelve stamped interruptions retained the original hold and canceled the owner before queue advancement. The six added cases cover “stop scrolling”, “cancel the current task”, “please stop everything”, “abort this task”, “halt” and the “stop now” control. Seven non-interruptions were excluded, including music, timer, dictation and negation. The synthetic final-to-drain range was 0.385–2.135 ms. Different workloads and hosted runners preclude a speed comparison.
+
+[Windows 282](https://github.com/Drewlized/Godview/actions/runs/52935436810) and [Targeting 92](https://github.com/Drewlized/Godview/actions/runs/52935436839) passed. The three Chrome jobs recorded eight correct selections, 19 abstentions and zero wrong or unverified selections.
+
+[a641949b3beef29e1a81282798abdfe515e9a499](https://github.com/Drewlized/Godview/commit/a641949b3beef29e1a81282798abdfe515e9a499) changes the short blank-stream route in Popup.CheckSpeaker. The old list included “stop” and “stop it” but omitted “wait stop”. RecoveredInterruption now requires a whole stop request and one of the short forms, including “wait, stop”. The whole-command check excludes “stop?” before punctuation is removed. The existing speaker, echo, session and sample-count checks remain in place.
+
+[Targeting 93 offline](https://github.com/Drewlized/Godview/actions/runs/52935740524/job/163889379859) passed 535 checks. Popup.Verify fed CheckSpeaker silent arrays and delayed final readings matching Comparison 4. Across its three interruption prompts, Zipformer had zero blank live endpoints and Nemotron had 17. This subset is diagnostic. It cannot rank whole-model accuracy.
+
+| Nemotron blank live subset | Clips | Exact final | Owner canceled | Missed stop |
+|---|---:|---:|---:|---:|
+| Clean stop | 6 | 5 | 5 | 1 |
+| Babble stop | 6 | 3 | 4 | 2 |
+| Clean wait stop | 2 | 2 | 2 | 0 |
+| Babble wait stop | 3 | 1 | 1 | 2 |
+
+Twelve of 17 canceled the running task and cleared its queue, including all three recovered “Wait stop.” readings (305, 306, 314). Clip 303 produced “Stop it.” and canceled despite the word mismatch. The five misses were 293 “A”, 301 “Start”, 302 “Stomp it.”, 307 “We stop.” and 315 “Made stop.” Each left the task running and the existing queue entry unchanged. Those are missed interruptions even though they triggered no new action. Do not treat those ambiguous phrases as stop aliases.
+
+On those same five indices Zipformer heard “STOP” for 301, 302 and 307, “DOVE APRIL” for 293 and “WEIGHED STOPPING” for 315. These observations concern recognition only. Next, replay all five with held-out negatives through the selected streaming model and verified decoder on the same machine. Record false cancellations and added decoding cost alongside recoveries. Keep the default model unchanged pending measurement.
+
+To audit, run `node tools/paired-speech.cjs --self-test` and `node tools/paired-speech.cjs stream-compare.json` on Comparison 4. The blankInterruptions rows matched all 17 clip indices, 16 kHz sample counts and supplied readings. The analyzer rejects mismatched durations and preserves the prior metrics. An older unpaired control artifact reports null for this diagnostic. These are decoder outputs replayed through the application with speaker filtering off. No audio was decoded in the replay.
+
+[Windows 283](https://github.com/Drewlized/Godview/actions/runs/52935740513) passed both startup jobs, the same 535 offline checks, the audio and WPF suites, 21 preference checks and 40 update checks. [Targeting 93](https://github.com/Drewlized/Godview/actions/runs/52935740524) passed with eight correct Chrome selections, 19 abstentions and zero wrong or unverified selections.
+
 ## Next checks
 
 Run `pwsh -NoProfile -File tests/Offline.ps1` and `python tests/p0-02/check.py` on the Windows Release build. In a disposable Windows session, use a selected physical microphone and VB-Cable separately. Interrupt a queued action while a button changes in place. Measure cue to last input and audio, wrong activations, abstentions and fresh-request recovery. Include a confirmed “stop the music”, separate “cancel that” revisions, a missed stop, and “unmute” after a rejected request. Repeat on mixed-DPI displays. No scorecard credit until integrated trials meet the protocol.
