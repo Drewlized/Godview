@@ -57,6 +57,15 @@ static partial class Program{
             Ends($"Enter in the empty box after {wait} ms lets it go on","List view;Map view;");if(garden.Heard!="List view;Map view;" || wait==150)Story(from);
         }
     }
+    // People also type with pauses between the letters.
+    static void SlowTyping(){
+        if(!Working("slow typing") || !OpensBox("slow typing"))return;
+        Thread.Sleep(1500);string from=DateTime.Now.ToString("HH:mm:ss.fff");
+        foreach(char c in "click the list view button"){Press(c==' '?(ushort)0x20:(ushort)char.ToUpperInvariant(c));Thread.Sleep(c==' '?900:220);}
+        bool there=InBox();Check(there,"after slow typing the box is still there: “"+Bar()+"”");
+        Press(0x0D);Ends("words typed slowly come after the job","List view;Map view;List view;");
+        if(garden.Heard!="List view;Map view;List view;")Story(from);
+    }
     static void SteerByTyping(){
         TwoStepMind();
 
@@ -67,7 +76,7 @@ static partial class Program{
             Ends("the job goes on, and what was typed comes after it","List view;Map view;List view;");
         }
         // Enter as soon as the box is there, a few times, because this once stopped the job.
-        EmptyEnter();
+        EmptyEnter();SlowTyping();
         if(Working("the shortcut again") && OpensBox("the shortcut again")){Press(0x11,0x12,0x49);Ends("the shortcut again lets it go on","List view;Map view;");}
         if(Working("correcting") && OpensBox("correcting")){Keys("actually click the list view button");Press(0x0D);Ends("a correction takes the place of the job","List view;List view;");}
         if(Working("pausing") && OpensBox("pausing")){
