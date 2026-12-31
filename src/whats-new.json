@@ -1,4 +1,7 @@
 [
+  {"update":"11","things":[
+    {"say":"Find the nearest pharmacy","does":"Goes straight to Google, also with another page in front.","scene":"answer","shows":"Here are pharmacies near you.","best":true}
+  ]},
   {"update":"10","things":[
     {"say":"Search for invoices","does":"Looks in the folder that is in front.","scene":"file","shows":"Invoices","best":true}
   ]},
