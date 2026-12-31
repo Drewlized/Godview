@@ -54,6 +54,16 @@ public static partial class Desktop{
             small=Popups();
             foreach(nint h in small)try{roots.Add(AutomationElement.FromHandle(h));}catch(ElementNotAvailableException){}
         }
+        // The hidden end of a toolbar says "not on the screen" about the buttons that it shows. What is at that place decides.
+        bool Peeks(string name,System.Windows.Rect r){
+            if(r.IsEmpty || r.Width<2 || r.Height<2)return false;
+            var middle=new Point((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));
+            if(!small.Contains(GetAncestor(WindowFromPoint(middle),2)))return false;
+            var walker=TreeWalker.ControlViewWalker;
+            var a=AutomationElement.FromPoint(new(middle.X,middle.Y));
+            for(int i=0;i<3 && a!=null;i++,a=walker.GetParent(a))if(Clean(a.Current.Name??"",300)==name)return true;
+            return false;
+        }
         // A control in such a small window, which today's way of pressing does not reach. Null when anything else is there.
         AutomationElement? Above(KnownStep step,FastSeen at){
             if(!wide || step.Do!=KnownDo.Press)return null;
@@ -64,7 +74,7 @@ public static partial class Desktop{
             for(int i=0;i<3 && a!=null;i++,a=walker.GetParent(a)){
                 var c=a.Current;
                 string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
-                if(Same(c.Name??"",at.Label) && kind!="Text")return c.IsEnabled && !c.IsOffscreen && !c.IsPassword && (step.Role=="" || KnownSteps.Kinds(step.Role).Contains(kind))?Usable(a,middle):null;
+                if(Same(c.Name??"",at.Label) && kind!="Text")return c.IsEnabled && !c.IsPassword && (step.Role=="" || KnownSteps.Kinds(step.Role).Contains(kind))?Usable(a,middle):null;
             }
             return null;
         }
@@ -87,11 +97,12 @@ public static partial class Desktop{
             try{return await reader.TryRead(ReadAll,TimeSpan.FromMilliseconds(SurveyMs),token).ConfigureAwait(false);}
             catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){return null;}
         }
+        static Rectangle Whole(System.Windows.Rect r)=>Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom));
         WayView ReadAll(CancellationToken stop){
             nint window=active;
             if(!Viewable(window))throw Error("The window is not available.");
             Check(window);
-            bool browser=Browser(window);
+            bool browser=Browser(window);var area=Bounds(window);
             var cache=new CacheRequest();
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty,
                 AutomationElement.IsPasswordProperty,AutomationElement.AcceleratorKeyProperty,ExpandCollapsePattern.ExpandCollapseStateProperty,SelectionItemPattern.IsSelectedProperty,RangeValuePattern.ValueProperty,RangeValuePattern.MaximumProperty})cache.Add(p);
@@ -126,6 +137,9 @@ public static partial class Desktop{
                     string name=Clean(c.Name??"",300),kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
                     var r=c.BoundingRectangle;
                     bool shown=!c.IsOffscreen && !r.IsEmpty && r.Width>=2 && r.Height>=2;
+                    // Older windows call a button "on the screen" that is scrolled out of the window.
+                    if(shown && small.Length==0 && !area.IntersectsWith(Whole(r)))shown=false;
+                    if(!shown && !browser && small.Length>0 && kind is not ("ProgressBar" or "Text"))shown=Peeks(name,r);
                     if(kind=="ProgressBar"){
                         var value=a.GetCachedPropertyValue(RangeValuePattern.ValueProperty,true) as double?;var most=a.GetCachedPropertyValue(RangeValuePattern.MaximumProperty,true) as double?;
                         busy|=shown && (value==null || value<most);
@@ -133,7 +147,7 @@ public static partial class Desktop{
                     }
                     if(kind=="Text"){busy|=shown && name.Length<40 && loading.IsMatch(name);continue;}
                     if(name.Length==0)continue;
-                    var box=r.IsEmpty?default:Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom));
+                    var box=r.IsEmpty?default:Whole(r);
                     bool? open=a.GetCachedPropertyValue(ExpandCollapsePattern.ExpandCollapseStateProperty,true) is ExpandCollapseState s && s!=ExpandCollapseState.LeafNode?s==ExpandCollapseState.Expanded:null;
                     if(frame.Contains(string.Join(".",a.GetRuntimeId())))continue;
                     if(kind=="Group"){if(open is {} o)closed.Add((name,box,o,a));continue;}
@@ -206,7 +220,7 @@ public static partial class Desktop{
         public async Task<bool> Open(WayControl c,CancellationToken token){
             if(Of(c) is not {} a)return false;
             // Never something that could answer, change or send, whatever it unfolds.
-            if(host.AskAll || LastingEffect(c.Name) || FastScope.Answer(c.Name))return false;
+            if(host.AskAll || LastingEffect(c.Name) && !Personal(c) || FastScope.Answer(c.Name))return false;
             Looking=Looked=true;
             try{
                 if(c.Open==false && await Unfold(a,c,token).ConfigureAwait(false))return true;
@@ -218,6 +232,10 @@ public static partial class Desktop{
                 return await May(step,at,token).ConfigureAwait(false)==FastMay.Go && await Act(step,at,token).ConfigureAwait(false);
             }finally{Looking=false;}
         }
+        // The menu behind the picture of the account. Only when it says itself that it unfolds, and it is never pressed for this.
+        // What is in it, such as "Sign out", has its own rules.
+        static bool Personal(WayControl c)=>c.Open==false && (c.Kind is "Button" or "MenuItem" or "SplitButton") && account.IsMatch(c.Name.Trim());
+        static readonly Regex account=new(@"^(?:(?:my|your|user|open) )?(?:account|profile|avatar)(?: (?:menu|options))?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         async Task<bool> Unfold(AutomationElement a,WayControl c,CancellationToken token){
             // "Format" alone would erase a disk, but not where it is a menu.
             if(FormatsDisk(c.Kind,c.Name) && Words(c.Name)!="format" || UnclearCommand(c.Kind,c.Name))return false;
