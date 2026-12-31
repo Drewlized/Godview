@@ -126,7 +126,7 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     /// <summary>What the window offers now. A new "Yes" or "OK" after a step that lasts belongs to its question.</summary>
     internal void Shown(string tree,nint window){
         shownIn=window;
-        answers=tree.Contains("\nSome controls unavailable.")?["?"]:tree.Split('\n').Where(l=>Regex.IsMatch(l,@"^\d+ (?:Button|Hyperlink|SplitButton)\W+"+yes,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)).Select(l=>Regex.Replace(l.Trim(),@"^\d+ | \[[^\]]*\]","")).ToArray();
+        answers=tree.Contains("\nSome controls unavailable.")?["?"]:tree.Split('\n').Where(l=>l.StartsWith("A dialog is visible",StringComparison.Ordinal) || Regex.IsMatch(l,@"^\d+ (?:Button|Hyperlink|SplitButton)\W+"+yes,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)).Select(l=>Regex.Replace(l.Trim(),@"^\d+ | \[[^\]]*\]","")).ToArray();
         if(Lasted && Asking)lastedIn=window;
     }
     bool Asking=>answers.Except(answersBefore).Any();

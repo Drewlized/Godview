@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        jobs: ['sum,cheapest,reply,another,impossible,once,settings,order','downloads,form,paint,list,shop,phone,zip,colors,document']
+        jobs: ['sum,cheapest,reply,another,impossible,once,settings,order,sorting,best','downloads,form,paint,list,shop,phone,zip,colors,document,replace,thanks,dayout,animation']
     steps:
       - uses: actions/checkout@v4
         with:

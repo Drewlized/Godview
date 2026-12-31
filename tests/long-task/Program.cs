@@ -120,6 +120,8 @@ Check(LongTask.Mark(Tree(rows), null)is { Length: 129 } mark && !mark.Contains("
     job = Deleted(Asks, 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "A question inside the page counts too");
     job.Shown(Quiet, 1); Check(job.Lasted, "Only a step ends it"); job.Stepped("click", false, 1, Open); Check(!job.Lasted, "The question is gone and an ordinary step was taken");
     job = Deleted(Quiet, 1); job.Stepped("click", false, 1, Open); Check(!job.Lasted, "No question came, and the step after it is ordinary");
+    job = Deleted("A dialog is visible. Do not dismiss it.\n" + Quiet, 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "A dialog whose buttons are not listed is a question too");
+    job = Deleted("Target: Photos\n1 Button Delete [row 3/5]\n2 Button Next [row 1/5]\n3 Button OK [focused] [row 2/5]", 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "Buttons as the window lists them");
     job = Deleted("Target: Photos\nSome controls unavailable.", 1); job.Stepped("click", false, 1, Open); Check(job.Lasted, "A window that can’t be read may still ask");
     job = Deleted(Asks, 2); job.Did("click", "Yes"); job.Stepped("click", true, 2, Open); job.Shown(Asks, 2); job.Stepped("type", false, 2, Open); Check(job.Lasted, "A second question with the same words is new");
     foreach (string b in new[] { "Yes", "OK", "Continue anyway", "Don’t save", "Delete" }) Check(LongTask.SaysYes(b), "Says yes: " + b);
