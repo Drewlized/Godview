@@ -88,7 +88,8 @@ public static partial class Desktop
 
     // Snapshot only the browser tab strip, excluding tab widgets inside websites.
     static (string[] Keys,string Selected) TabStrip(nint h){
-        var page=WebPage(h);
+        // A new tab or start page has tabs above it too. Nothing inside the page is used.
+        var page=TabPage(h);
         var tabs=StripTabs(Controls(AutomationElement.FromHandle(h),ControlType.TabItem).Where(t=>!t.Current.IsOffscreen),
             BoxOf,BoxOf(page));
         var selected=tabs.Where(t=>t.GetCurrentPropertyValue(SelectionItemPattern.IsSelectedProperty) is true).ToArray();
@@ -139,6 +140,7 @@ public partial class Popup{
         deadline.CancelAfter(TimeSpan.FromSeconds(8));
         var ct=deadline.Token;
         var last=recentMinimized;
+        Notice(request.Kind=="restore" && !request.Current && last?.Fresh(Environment.TickCount64)==true && Desktop.ReadWindow(last.Handle) is {Min:true}?last.Handle:target);
         var result=await Task.Run(()=>Desktop.ChangeWindow(target,request,last,ct,RequireReadyToDispatch),ct).WaitAsync(ct);
         token.ThrowIfCancellationRequested();
         recentMinimized=result.Last;

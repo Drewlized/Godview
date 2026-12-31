@@ -11,4 +11,10 @@ internal static class LivePictures{
     internal const long AfterSound=2500;
     internal static bool Due(bool newWindow,bool words,long now,long soundAt)=>
         newWindow || words || soundAt!=0 && now-soundAt<AfterSound;
+    // On battery a new window in silence gets its picture once it has stayed in front, so going
+    // through windows takes one instead of many. Sound takes one at once, as always.
+    internal const long Stayed=800;
+    // The lowest rate in Settings. It still keeps a picture within 350 ms of any moment with sound.
+    internal const int SavingRate=5;
+    internal static bool FirstDue(bool newWindow,long inFront,bool saving)=>newWindow && (!saving || inFront>=Stayed);
 }

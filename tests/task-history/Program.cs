@@ -34,7 +34,8 @@ foreach(var (description,text,repeatable) in new[]{
     ("Press PageDown in Chrome","Pressed PageDown",false),("Scroll down in Secret plan","Scrolled",true),
     ("Switch to Secret plan - Word","Switched windows",true),("Open Paint","Opened Paint",true),
     ("Open G-Helper (may apply saved hardware settings)","Opened G-Helper",true),
-    ("Drag “a” to “b” in Files","Did another step",false)}){
+    ("Drag ListItem “a” onto ListItem “b” in Files","Dragged an item",false),("Double-click ListItem “diary.docx” in Files","Double-clicked an item",false),
+    ("Right-click ListItem “Sam” in Files","Right-clicked an item",false),("Pinch “a” in Files","Did another step",false)}){
     var step=TaskHistoryRules.Step(description,Private);
     Check(step.Text==text && step.Repeatable==repeatable,"step: "+description+" → "+step);
 }

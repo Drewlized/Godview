@@ -55,7 +55,7 @@ jobs:
           if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong source revision' }
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained true -o artifacts/inference-load-program
           if ($LASTEXITCODE -ne 0) { throw 'Integrated Release publish failed' }
-          if (!(Test-Path artifacts/inference-load-program/DrewOrbit.exe)) { throw 'Windows executable missing' }
+          if (!(Test-Path artifacts/inference-load-program/Godview.exe)) { throw 'Windows executable missing' }
       - name: Production verifier and inference load regressions
         shell: pwsh
         run: ./tests/inference-load/Run.ps1

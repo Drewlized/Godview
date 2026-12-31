@@ -11,6 +11,7 @@ public static partial class Desktop {
         try{
             var p=PhysicalActionPoint(rect,null);
             if(!view.Bounds.Contains(p) || TopAt(p)!=view.Window)return;
+            OwnBar.StepAside(OwnBar.Over(p));
             var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
             for(int depth=0;hit!=null && depth<16;depth++){
                 if(Automation.Compare(hit,dialog)){view.DialogVisible=true;return;}
