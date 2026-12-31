@@ -91,7 +91,9 @@ internal static class TrialHook
     }
     static void Install(){
         // The app's own installer, so the folder layout and the checks are the real ones.
-        foreach(string id in new[]{"vad","tiny.en","parakeet","zipformer-en"})
+        // Newer versions name one more model, for "stop" over a TV.
+        using var list=new StreamReader(typeof(TrialHook).Assembly.GetManifestResourceStream("speech-models.txt")!);bool more=list.ReadToEnd().Contains(" hush ");
+        foreach(string id in more?new[]{"vad","tiny.en","parakeet","zipformer-en","hush"}:new[]{"vad","tiny.en","parakeet","zipformer-en"})
             if(!ModelInstaller.ComponentPresent(id)){Console.WriteLine("installing "+id);ModelInstaller.InstallComponentAsync(id,_=>{},default).GetAwaiter().GetResult();}
         if(Environment.GetEnvironmentVariable("GODVIEW_TRIAL_MODEL")=="2B"){
             Console.WriteLine("installing engine");ModelInstaller.InstallEngineRuntimeAsync(_=>{},default).GetAwaiter().GetResult();
