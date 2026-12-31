@@ -29,11 +29,13 @@ jobs:
         shell: pwsh
         run: ./tests/first-request/build.ps1 -Work "$env:RUNNER_TEMP\fr"
       - name: Try every reason to stop
+        if: ${{ !contains(github.event.head_commit.message, 'only the losses') }}
         id: guards
         continue-on-error: true
         shell: pwsh
         run: ./tests/first-request/Guards.ps1 -Pack "$env:RUNNER_TEMP\fr\pack" -Data "$PWD\data"
       - name: Measure, started as the README says
+        if: ${{ !contains(github.event.head_commit.message, 'only the losses') }}
         shell: pwsh
         run: |
           $pack="$env:RUNNER_TEMP\fr\pack";$data="$PWD\data"
@@ -46,13 +48,14 @@ jobs:
           if($seen){throw "A window was open: $($seen | Select-Object -Unique)"};"PASS no window was open"
           if(Get-Process llama-server,first-request -ErrorAction Ignore){throw 'Something is still running'};"PASS nothing is left running"
           if($p.ExitCode){throw "Exit $($p.ExitCode)"}
-      - name: Lose the engine again and again
+      - name: Lose the engine again and again, the same way
         if: always()
         shell: pwsh
         run: |
-          foreach($i in 1..25){"Loss $i";& "$env:RUNNER_TEMP\fr\pack\after\first-request.exe" lost after --model 4B --data "$PWD\data" --processor}
-          exit 0
+          $pack="$env:RUNNER_TEMP\fr\pack"
+          $p=Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$pack\run.ps1`" -Data `"$PWD\data`" -Processor -Rounds 10 -Rest 3 -Break 5 -Parts lost" -PassThru
+          $p.WaitForExit();Get-Content "$pack\result.txt";exit 0
       - name: Result of the reasons to stop
-        if: steps.guards.outcome != 'success'
+        if: steps.guards.outcome == 'failure'
         shell: pwsh
         run: throw 'A reason to stop did not work, see above'

@@ -52,12 +52,14 @@ try{
         }else{
             await Task.Delay(5000);
             Lose();
+            var busy=Busy();
             var lost=Stopwatch.StartNew();string last="";
             while(lost.Elapsed.TotalSeconds<30){
                 string now=State();if(now!=last)Console.WriteLine($"STATE\t{lost.Elapsed.TotalSeconds:0.0} s\t{last=now}");
                 await Task.Delay(100);
             }
-            await Ask("a request 30 s after the engine was lost");
+            Used("after the loss",busy,lost.Elapsed);busy=Busy();lost.Restart();
+            await Ask("a request 30 s after the engine was lost");Used("during the request",busy,lost.Elapsed);
         }
     }
 }catch(Exception e)when(e is not OutOfMemoryException){Console.WriteLine($"FAILED: {e.GetType().Name}: {e.Message}");wrong++;}
@@ -72,6 +74,17 @@ async Task Ask(string name){
     string answer=await brain!.Route(route,"Applications: Google Chrome, Notepad, Calculator\nNewest user utterance: "+say,default).WaitAsync(TimeSpan.FromMinutes(3));
     bool right=answer.Contains($"\"{kind}\"");
     Say(name,clock.Elapsed,Where()+(right?"":", unexpected answer"));
+}
+// Which programs used the processor. Only on GitHub's computers, because the names of open programs are nobody's business.
+Dictionary<int,(string Name,double Seconds)> Busy(){
+    var all=new Dictionary<int,(string,double)>();
+    if(processor)foreach(var p in Process.GetProcesses())using(p)try{all[p.Id]=(p.ProcessName,p.TotalProcessorTime.TotalSeconds);}catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
+    return all;
+}
+void Used(string when,Dictionary<int,(string Name,double Seconds)> was,TimeSpan time){
+    if(!processor)return;
+    var most=Busy().Select(p=>(p.Value.Name,Seconds:p.Value.Seconds-(was.TryGetValue(p.Key,out var w) && w.Name==p.Value.Name?w.Seconds:0))).OrderByDescending(p=>p.Seconds).Take(4);
+    Console.WriteLine($"USED\t{when}, {time.TotalSeconds:0.0} s\t{string.Join(", ",most.Select(p=>$"{p.Name} {p.Seconds:0.0}"))}");
 }
 // What the engine does while nobody asks.
 string State(){

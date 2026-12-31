@@ -3,7 +3,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File run.ps1
 # It uses the model that is already here, and stops by itself on heat, a game, battery or a driver error. See README.md.
 # The result is result.txt beside this file. To stop it by hand, make a file named stop.txt beside this file.
-param([string]$Data='',[string]$Model='4B',[int]$Rounds=2,[int]$Rest=15,[int]$Break=120,[switch]$Processor)
+param([string]$Data='',[string]$Model='4B',[int]$Rounds=2,[int]$Rest=15,[int]$Break=120,[switch]$Processor,[string[]]$Parts=@('asked-at-once','ready','lost'))
 $ErrorActionPreference='Stop'
 $here=Split-Path -Parent $MyInvocation.MyCommand.Path;$out=Join-Path $here 'result.txt';$stop=Join-Path $here 'stop.txt'
 function Say($text){$text | Out-File $out -Append -Encoding utf8}
@@ -14,13 +14,13 @@ Say ("Processor: "+$cpu.Name.Trim()+", "+$cpu.NumberOfLogicalProcessors+" thread
 Say ("Graphics: "+((Get-CimInstance Win32_VideoController | ForEach-Object {$_.Name+' '+$_.DriverVersion}) -join '; '))
 Say "Model: $Model"
 $all=@();$end=0
-$parts=foreach($r in 1..$Rounds){
+$plan=foreach($r in 1..$Rounds){
   # The other order in every second round, so that a warm disk helps both the same.
   $order=if($r%2){'before','after'}else{'after','before'}
-  foreach($part in 'asked-at-once','ready','lost'){foreach($v in $order){,@($r,$part,$v)}}
+  foreach($part in $Parts){foreach($v in $order){,@($r,$part,$v)}}
 }
 $piece=Get-Date;$longest=0
-foreach($one in $parts){
+foreach($one in $plan){
   $r,$part,$v=$one
   # One part ends after two minutes at the latest, so a piece stays below three.
   if(((Get-Date)-$piece).TotalSeconds -gt 50){Say "Break of $Break seconds";foreach($i in 1..$Break){if(Test-Path $stop){break};Start-Sleep 1};$piece=Get-Date}
