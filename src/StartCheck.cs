@@ -50,7 +50,9 @@ internal static class StartCheck
                 int n=Interlocked.Increment(ref packets);
                 // A microphone in a quiet room always sends a little. One that is switched off sends nothing, but Windows adds
                 // the smallest step or two by itself, and the first packets can still hold sound from before. Those don't count.
-                if(n>Old && block.Any(x=>Math.Abs(x)>Nothing) && Interlocked.Increment(ref heard)==3)Interlocked.Exchange(ref sound,1);
+                // What comes here is already made louder or softer by the person's own setting, so the limit follows it.
+                float nothing=Nothing*Math.Clamp(voice.Gain,.25f,4f);
+                if(n>Old && block.Any(x=>Math.Abs(x)>nothing) && Interlocked.Increment(ref heard)==3)Interlocked.Exchange(ref sound,1);
                 if(n>=30 && Volatile.Read(ref sound)!=0)stop.CancelAfter(1);
             };
             stop.CancelAfter(TimeSpan.FromSeconds(12));
@@ -60,7 +62,9 @@ internal static class StartCheck
         }
         if(limit.IsCancellationRequested)return Say("time");
         if(packets<30)return Say("microphone");
-        if(sound==0)return Say("silent");
+        // After the update nobody may be talking, and a microphone with noise removal sends real silence then. This same version
+        // already heard sound before anything was replaced, so it is only noted. Reading the sentence still counts.
+        if(sound==0 && !window)return Say("silent");
         string read;
         try{read=await voice.Decode(Sample(),limit.Token).ConfigureAwait(false);}
         catch(OperationCanceledException){return Say("time");}
