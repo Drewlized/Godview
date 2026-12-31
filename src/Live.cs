@@ -121,8 +121,13 @@ public partial class Popup
     {
         bool auto=Navigate.IsChecked==true;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
-        var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
-            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
+        Intent? known=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
+            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved;
+        // An everyday request fills in a form first. The general sorting knows no lists, alarms, calendar or places.
+        if(known==null && !check && request==0 && point==null && await MeantTurn(q,target,spoken,token,traceId) is string meant){
+            Flow(traceId,"everyday form / "+brain.ActiveModel);return meant;
+        }
+        var intent=known??await RouteSpoken(q,target,token);
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);understood=intent;
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;

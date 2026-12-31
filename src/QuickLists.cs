@@ -56,7 +56,7 @@ internal sealed record ListAsk(ListAsk.Do Kind,string Name,string Text="",bool M
     static string? Item(string x)
     {
         x=Regex.Replace(x.Trim(' ',',','"','“','”'),"^(?:some |a few )(?=.)","",Opt);
-        return x.Length is <1 or >200 || Regex.IsMatch(x,@"^(?:(?:this|that|these|those|the|an?|another|new|my|last|first|next|all|every|selected|some|something|anything|everything|it|them|item|items|things?|one|entry|entries|stuff|product|page|event|please|here|there|same)\b ?)+$|\blists?\b|^(?:this|that|these|those|any|all) |\\b(?:app|playlist)\\b",Opt)?null:x;
+        return x.Length is <1 or >200 || Regex.IsMatch(x,@"^(?:(?:this|that|these|those|the|an?|another|new|my|last|first|next|all|every|selected|some|something|anything|everything|it|them|item|items|things?|one|entry|entries|stuff|product|page|event|please|here|there|same)\b ?)+$|^(?:i|we)(?: am| are|\x27m|\x27re| have| need| want) .+ (?:and|so) .+$|\blists?\b|^(?:this|that|these|those|any|all) |\\b(?:app|playlist)\\b",Opt)?null:x;
     }
     static ListAsk? Note(string s)
     {

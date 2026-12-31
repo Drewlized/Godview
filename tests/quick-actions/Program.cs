@@ -74,7 +74,7 @@ foreach(string q in new[]{
     "tweet this","post this on twitter","reply to the tweet","delete my last tweet","tweet about the game","tweet to samsung that my phone broke","like the tweet","post it",
     "send an email","email john that i'm running late","read my last email","delete this email","open an email","write an email to Sam",
     "add milk to my shopping list and open youtube","open youtube and add milk to my shopping list","add milk to my shopping list and eggs to my to do list","add lunch to my calendar tomorrow at one and open youtube","directions to Boston and play some music","search amazon for shoes and open the first one","what's the news and what's the weather","flip a coin and roll a dice","turn on dark mode and open task manager","find a cafe near me, then call it",
-    "click dark mode","press add","scroll down the list","read this list","close the news","open the first result","type buy milk","undo","stop","save this","what does this list say","hello","","list","note","coin","news news news",
+    "click dark mode","press add","scroll down the list","read this list","close the news","open the first result","type buy milk","undo","stop","save this","what does this list say","hello","","list","note","coin","news news news","we are out of bin liners and want them put on my shopping list"
 })Check(Got(q)==null,$"“{q}” was taken: {Got(q)}");
 Check(QuickPage.Read(new string('a',500),now)==null && ListAsk.Read("add milk\nto my shopping list")==null,"Long and broken text is refused");
 

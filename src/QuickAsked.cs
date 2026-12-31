@@ -64,6 +64,16 @@ internal sealed partial record QuickPage
         x=Regex.Replace(Regex.Replace(x,"'s\\b","",Opt)," (?:appointment|reservation)$","",Opt).Trim();
         return x.Length<2 || Regex.IsMatch(x,@"^(?:anything|something|there|it|this|that|any|events?|meetings?|next|today|what)\b",Opt)?null:new("https://calendar.google.com/calendar/u/0/r/search?q="+Esc(x),"your calendar",$"Here’s what Google Calendar finds for {x}.");
     }
+    // For a form that the AI model filled in. MeantForm has checked every word against what the person said.
+    internal static QuickPage OnCalendar(string name)=>new("https://calendar.google.com/calendar/u/0/r/search?q="+Esc(name),"your calendar",$"Here’s what Google Calendar finds for {name}.");
+    internal static QuickPage Find(string words)=>Google(words)!;
+    internal static QuickPage RouteTo(string to)
+    {
+        var by=Regex.Match(to,@" (?:by|on|using|taking) (?:the |a )?(?<by>bus|car|train|bike|foot|subway)$",Opt);
+        string b=by.Success?to[..by.Index]:to,mode=by.Groups["by"].Value.ToLowerInvariant() switch{"bus" or "train" or "subway"=>"transit","car"=>"driving","bike"=>"bicycling","foot"=>"walking",_=>""};
+        return new("https://www.google.com/maps/dir/?api=1&destination="+Esc(b)+(mode==""?"":"&travelmode="+mode),"Google Maps",$"Here’s the way to {b}, with the travel time.");
+    }
+    internal static QuickPage Nearby(string x)=>new("https://www.google.com/maps/search/?api=1&query="+Esc(Regex.IsMatch(x,@"\b(?:in|near|around|nearest|closest)\b",Opt)?x:x+" near me"),"Google Maps",$"Here’s the map for {x}.");
     // Outside the US the clock alone doesn't know it. The answer for the US comes from QuickDates.
     static QuickPage? Holidays(string c)=>c=="what is the next holiday"?Google("next public holiday"):null;
 
