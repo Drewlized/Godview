@@ -45,7 +45,8 @@ public partial class Popup{
             if((OpeningStage.OnBattery?"on battery":OpeningStage.Hindered(ReducedMotion)) is {} why){System.Diagnostics.Trace.WriteLine("Opening: "+why);return;}
             openingChoice=openingChoice with{Last=next.Id};
             ShowWithOpening(PlayOpening(next,openingChoice.Sound && !quiet));
-            if(openingChoice.Start==Openings.Mix)Save(); // So the next start brings another one, also after a crash.
+            // So the next start brings another one, also after a crash. The opening plays by now, so a problem here must not reach the catch below.
+            if(openingChoice.Start==Openings.Mix)try{Save();}catch(Exception e){System.Diagnostics.Trace.WriteLine("Opening not saved: "+e.GetType().Name);}
         }catch(Exception e){System.Diagnostics.Trace.WriteLine("Opening: "+e.GetType().Name);opening=null;} // Never in the way of the start.
     }
     static OpeningStage PlayOpening(Opening next,bool sound){
