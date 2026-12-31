@@ -44,7 +44,7 @@ static partial class Program{
     // The hook in answers/ writes down what the program answers and, where a test needs the AI, sends its questions to the test.
     static readonly string said=Path.Combine(Path.GetTempPath(),"godview-said.txt");static string answers="";
     static void Start(){
-        var how=new ProcessStartInfo(exe){UseShellExecute=false};string hook=Path.Combine(AppContext.BaseDirectory,"answers","Answers.dll");File.Delete(said);
+        var how=new ProcessStartInfo(exe){UseShellExecute=false};string hook=Path.Combine(AppContext.BaseDirectory,"answers","Answers.dll");File.Delete(said);File.Delete(said+".bar");File.Delete(said+".listen");
         if(File.Exists(hook)){how.Environment["DOTNET_STARTUP_HOOKS"]=hook;how.Environment["GODVIEW_TEST_SAID"]=said;how.Environment["GODVIEW_TEST_ANSWERS"]=answers;}
         app=Process.Start(how)!;if(!Until(()=>Shown().Count>0,25000))throw new Exception("The app showed nothing in 25 seconds");Thread.Sleep(2500);}
     static void Tell(string word){using var p=Process.Start(new ProcessStartInfo(exe,word){UseShellExecute=false})!;p.WaitForExit(8000);}
@@ -262,7 +262,7 @@ static partial class Program{
         foreach(string? root in new[]{Environment.GetEnvironmentVariable("USERPROFILE"),Path.GetDirectoryName(exe)}){var x=new FileSystemWatcher(root!){IncludeSubdirectories=true,InternalBufferSize=65536};void Add(object _,FileSystemEventArgs e){lock(changed)changed.Add(e.FullPath);}x.Created+=Add;x.Renamed+=(o,e)=>Add(o,e);x.Error+=(_,_)=>Say("  the watcher missed something");x.EnableRaisingEvents=true;watchers.Add(x);}
         try{
             Start();
-            foreach(var (name,job) in new(string,Action)[]{("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("attach",Attaching),("memory",Remembering),("draw",Drawing),("continue",Continuing),("behind",Behind),("steer",SteerByTyping),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
+            foreach(var (name,job) in new(string,Action)[]{("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("attach",Attaching),("memory",Remembering),("draw",Drawing),("continue",Continuing),("behind",Behind),("steer",SteerByTyping),("mute",Muting),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
                 Say("== "+name);try{job();}catch(Exception e){Check(false,name+" stopped: "+e.GetType().Name+" "+e.Message);if(app.HasExited)Start();}
             }
         }catch(Exception e){Check(false,"stopped: "+e.Message);}
