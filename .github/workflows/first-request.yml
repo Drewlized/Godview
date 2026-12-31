@@ -46,6 +46,12 @@ jobs:
           if($seen){throw "A window was open: $($seen | Select-Object -Unique)"};"PASS no window was open"
           if(Get-Process llama-server,first-request -ErrorAction Ignore){throw 'Something is still running'};"PASS nothing is left running"
           if($p.ExitCode){throw "Exit $($p.ExitCode)"}
+      - name: Lose the engine again and again
+        if: always()
+        shell: pwsh
+        run: |
+          foreach($i in 1..12){"Loss $i";& "$env:RUNNER_TEMP\fr\pack\after\first-request.exe" lost after --model 4B --data "$PWD\data" --processor}
+          exit 0
       - name: Result of the reasons to stop
         if: steps.guards.outcome != 'success'
         shell: pwsh

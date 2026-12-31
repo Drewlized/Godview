@@ -51,7 +51,13 @@ try{
             Lose();await Task.Delay(5000);await Ask("a request 5 s after the engine was lost");
         }else{
             await Task.Delay(5000);
-            Lose();await Task.Delay(30000);await Ask("a request 30 s after the engine was lost");
+            Lose();
+            var lost=Stopwatch.StartNew();string last="";
+            while(lost.Elapsed.TotalSeconds<30){
+                string now=State();if(now!=last)Console.WriteLine($"STATE\t{lost.Elapsed.TotalSeconds:0.0} s\t{last=now}");
+                await Task.Delay(100);
+            }
+            await Ask("a request 30 s after the engine was lost");
         }
     }
 }catch(Exception e)when(e is not OutOfMemoryException){Console.WriteLine($"FAILED: {e.GetType().Name}: {e.Message}");wrong++;}
@@ -66,6 +72,12 @@ async Task Ask(string name){
     string answer=await brain!.Route(route,"Applications: Google Chrome, Notepad, Calculator\nNewest user utterance: "+say,default).WaitAsync(TimeSpan.FromMinutes(3));
     bool right=answer.Contains($"\"{kind}\"");
     Say(name,clock.Elapsed,Where()+(right?"":", unexpected answer"));
+}
+// What the engine does while nobody asks.
+string State(){
+    object? F(string name)=>typeof(Brain).GetField(name,All)?.GetValue(brain);
+    var start=(Task?)F("startup");
+    return $"start {start?.Status.ToString()??"none"}{(start?.Exception is {} e?" "+e.GetBaseException().Message:"")}, ready {brain!.Ready}, reading {F("reading")!=null}, rules read {Equals(F("rulesRead"),F("generation"))}";
 }
 // Only the engine that this program started itself.
 void Lose(){((Process)Engine.GetValue(brain)!).Kill();}
