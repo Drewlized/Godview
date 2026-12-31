@@ -266,8 +266,10 @@ public static partial class Desktop
             default:Open("ms-settings:bluetooth");return "I can’t connect or disconnect a Bluetooth device by myself yet, so I opened the list. The button is next to its name, and Add device is for a new one.";
         }
         // The clipboard list leaves the keyboard where it was.
-        bool Shown()=>GetForegroundWindow() is var now && now!=0 && now!=before || name=="clipboard" && PanelWindow();
-        bool seen=Until(Shown,2500,ct);
+        bool snip=name is "area" or "record";
+        bool Shown()=>snip?PanelWindow("snippingtool","screenclippinghost"):GetForegroundWindow() is var now && now!=0 && now!=before || name=="clipboard" && PanelWindow("textinputhost");
+        // Its tool may have to start first.
+        bool seen=Until(Shown,snip?6000:2500,ct);
         if(name=="clear notifications" && seen)return ClearNotes(GetForegroundWindow(),ct,guard);
         return (name,seen) switch{
             ("notifications",true)=>"Here are your notifications.",("quick",true)=>"Here are the quick settings.",("clipboard",true)=>"Here’s your clipboard history. Click one to paste it.",
@@ -296,13 +298,13 @@ public static partial class Desktop
         if(GetForegroundWindow()==panel)WindowsKeys(ct,guard,27);
         return said;
     }
-    static bool PanelWindow()
+    static bool PanelWindow(params string[] owners)
     {
         bool found=false;
         EnumWindows((h,_)=>{
             if(!IsWindowVisible(h) || DwmGetWindowAttribute(h,14,out int cloaked,4)!=0 || cloaked!=0)return true;
             GetWindowThreadProcessId(h,out uint pid);
-            try{found=ProcessName(pid)=="textinputhost" && Bounds(h) is {Width:>200,Height:>200};}catch(Exception e)when(Unreadable(e)){}
+            try{found=owners.Contains(ProcessName(pid).ToLowerInvariant()) && Bounds(h) is {Width:>200,Height:>200};}catch(Exception e)when(Unreadable(e)){}
             return !found;
         },0);
         return found;
