@@ -17,7 +17,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
     const int Apart=2*Step;
     // A word that ended a while ago is surer, so half of that is enough. Waiting for more made the first word later on a
     // fast PC. But a PC that reads quickly reads so often that a wrong guess can stand that long too. There the words
-    // that are most often misread, the short ones, stand one step longer before they show.
+    // that are most often misread, the short ones, stand one step longer before they show. Only the first word never waits longer.
     const int Over=5120;
     bool quick;
     // The shorter the pause between readings, the sooner a word shows. A PC that is busy with something
@@ -114,7 +114,7 @@ internal sealed class ExactWords(Func<float[],(string Text,string[] Tokens,float
         }
         return agreed;
         bool Stood(int i){
-            int stood=length-now[i].Since,over=length-now[i].End,more=quick && now[i].Word.Length<=3?Step:0;
+            int stood=length-now[i].Since,over=length-now[i].End,more=quick && before+i>0 && now[i].Word.Length<=3?Step:0;
             return over>=2560 && stood>=Apart+more || over>=Over && stood>=Step+more;
         }
         // Only a longer word that is over. The quick reader may count the words a little differently.
