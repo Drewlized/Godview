@@ -443,6 +443,8 @@ internal static class SeveralThings
         // Windows has one volume, so the music's is the PC's. The name of an app is something else.
         (new(@"^(?:turn|bring|crank|pump|put) (?:the |my )?(?:music|song)(?: volume| sound)? (?<how>up|down)(?<bit> a (?:bit|little)| a little bit)?$|^(?:turn|bring|crank|pump) (?<how>up|down) (?:the |my )?(?:music|song)(?: volume| sound)?(?<bit> a (?:bit|little)| a little bit)?$",Loose),"turn the volume ${how}${bit}"),
         (new(@"^(?<how>mute|unmute|silence) (?:the |my )?(?:speakers?|head ?phones?|headset)$",Loose),"${how} the sound"),
+        // "Mute mic". The question that follows says what it means.
+        (new(@"^(?<how>mute|unmute) (?:mic|microphone)$",Loose),"${how} my microphone"),
         (new(@"^(?:carry on with|continue|resume) (?:the |my )?(?:music|song|podcast|video)$",Loose),"hit play"),
         (new(@"^(?:press|hit) play again$",Loose),"hit play"),
         (new(@"^undo the last (?:two|2) (?:things|changes|edits)(?: i did)?$",Loose),"undo that twice"),

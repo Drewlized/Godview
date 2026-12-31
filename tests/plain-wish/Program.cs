@@ -24,7 +24,7 @@ foreach(var (said,want) in new (string,string?)[]{
  ("Please go back, I'm reading the last page",null),("Please go back I'm reading the last page",null),("Can you mute? That was a joke.",null),
  ("Snap a photo of the current scene, save it as 'x.png', and put it on the Desktop, please.",null),("My brother said could you turn the volume down",null),
  ("I asked him. Could you turn the volume down, he said, because it's loud.",null),("Can you write that I am late because of the traffic?",null),("Can you tell me why the sound is so low?",null)})Is(Wish(said),want,said);
-foreach(var (said,want) in new (string,string?)[]{("turn the music volume up","turn the volume up"),("turn up the music","turn the volume up"),("turn the music down a bit","turn the volume down a bit"),("unmute the headphones","unmute the sound"),
+foreach(var (said,want) in new (string,string?)[]{("turn the music volume up","turn the volume up"),("turn up the music","turn the volume up"),("turn the music down a bit","turn the volume down a bit"),("unmute the headphones","unmute the sound"),("mute mic","mute my microphone"),("unmute microphone","unmute my microphone"),
  ("the music is up",null),("turn the music on",null),("mute my mic",null),("the speakers are muted",null),("I like the music up",null)})Is(Every(said),want,said);
 // Buttons
 var read=M("NamedPress","Read");var find=M("NamedPress","Find");
