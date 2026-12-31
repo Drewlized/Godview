@@ -6,6 +6,13 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 namespace DrewOrbit;
 
+// Empty in every ordinary build. See SaidLog.cs, which only a test copy contains.
+public partial class Popup
+{
+    partial void Said(int id,string what,string words,float[]? samples=null);
+    partial void SaidAnswer(int id,string answer,bool fromAi);
+}
+
 // What GODVIEW did with each thing it heard, kept on this PC so a bad session can be
 // explained afterwards. Times, states, reasons and a blocking program's name: never sound, words or titles.
 internal sealed class StepLog

@@ -792,6 +792,7 @@ public partial class Popup
         }
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; moment.Hear(phrase+1,!final && heard.Length==0); if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         if(DictationWords(words,final,samples,token))return;
+        if(final && samples.Length>0)Said(phrase+1,"live reader",words,samples);
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
         if(LiveModeOn && voice.Language=="en" && GlideHears(words,final))return;
         // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
@@ -928,6 +929,7 @@ public partial class Popup
             if(owner!=null && mode==2 && !standby && string.IsNullOrWhiteSpace(words)){
                 if(samples.Length is <4800 or >64000 || possibleStop!=null)return;
                 var recovered=await (prepared?.Text??Refine(samples,token)).WaitAsync(TimeSpan.FromSeconds(8),token); // A busy PC reads slowly, and a late stop still helps.
+                Said(phrase+1,"full reader",recovered,samples);
                 if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null &&
                    !IsEcho(recovered) && StopRequest.Is(recovered))Cancel(this,new());
                 else if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null && !IsMine(recovered,samples) &&
@@ -1067,6 +1069,7 @@ public partial class Popup
     {
         int epoch=speechEpoch;var questionAtDecode=heardOpen;
         string text=await decode;
+        if(samples!=null)Said(id,"full reader",text,samples);
         if(!StillOwned(null,epoch,token) || id!=phrase || heard!="" || session!=null || IsMine(text,samples))return;
         if(StopWords(text) || StillOpen.Stopped(text)){if(!JustStopped)StopSaid(text);return;}
         if(Intent.MicCheck(text)){Run(text,conversationOnly:true,fromMic:true);return;}
@@ -1250,6 +1253,7 @@ public partial class Popup
                 try{refined=await ConfirmTranscript(precomputed?.Text,readFull??(()=>Refine(samples,token)),token,
                     precomputed==null || precomputed.Matches(LivePlanner.Key(streaming))?null:early=>!NeedsCompleteSpeech(early) && SpeechDraft.Covers(early,streaming));}
                 finally{precomputed?.Release();}
+                Said(id,"full reader",refined,samples);
                 if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,refined,id))return;
                 if(voice.Language=="en"){
                     refined=HeardRequest.Chrome(refined);

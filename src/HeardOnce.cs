@@ -26,7 +26,7 @@ public partial class Popup
     async Task<string> FirstReading(float[] samples,CancellationToken token){
         try{
             await decodeLock.WaitAsync(token);
-            try{return await voice.FirstReading(samples,token);}finally{decodeLock.Release();}
+            try{string first=await voice.FirstReading(samples,token);Said(phrase,"first reader",first,samples);return first;}finally{decodeLock.Release();}
         }catch(Exception)when(token.IsCancellationRequested){return "";}
         catch(Exception e){Flow(phrase,"first reading "+e.GetType().Name);return "";}
     }
@@ -50,7 +50,8 @@ public partial class Popup
         if(samples.Length>96000 || FarVoice(samples))return false;
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);limit.CancelAfter(1500);
         try{
-            bool same=HeardRequest.Same(words,await voice.Whisper(samples,limit.Token).WaitAsync(limit.Token));
+            string third=await voice.Whisper(samples,limit.Token).WaitAsync(limit.Token);Said(phrase,"third reader",third,samples);
+            bool same=HeardRequest.Same(words,third);
             Flow(phrase,same?"third reader agrees":"third reader differs");return same;
         }catch(OperationCanceledException){return false;}
         catch(Exception e){Flow(phrase,"third reader "+e.GetType().Name);return false;}

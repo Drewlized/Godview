@@ -684,6 +684,7 @@ public partial class Popup : Window
             }
             string q=Conversation.Urged(AssistantAddress.Body(text!.Trim()));
             if(q.Length==0)return;
+            if(spoken || fromMic)Said(traceId,"request",q); // Only what is said, never what is typed.
             moment.Require(); // Before anything at all. Most requests need no model.
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
             if(!check && !fieldMode && !conversationOnly && request!=1 && fromMic && !mine && await DictationTurn(q,token) is string writingReply){
@@ -1523,7 +1524,7 @@ public partial class Popup : Window
             // From here the part is over. Talking while the answer is read aloud must not end the sentence.
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");if(answer.StartsWith("Stopped · ",StringComparison.Ordinal))TraceStep("answer · stopped");else if(answer.EndsWith('?'))TraceStep("answer · question");bool proven=false;BarProof(answer,ref proven);answer=AnswerLeak.Without(answer,q,true);if(brain.PlainAnswer!=answer)answer=PlainAnswer.Of(answer,q);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
+            TraceStep("response");if(answer.StartsWith("Stopped · ",StringComparison.Ordinal))TraceStep("answer · stopped");else if(answer.EndsWith('?'))TraceStep("answer · question");bool proven=false;BarProof(answer,ref proven);answer=AnswerLeak.Without(answer,q,true);if(brain.PlainAnswer!=answer)answer=PlainAnswer.Of(answer,q);SaidAnswer(traceId,answer,waitsForAi);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
             OfferClick(answer);
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate){recent=PictureClaims.Kept(q,answer);recentPlain=brain.PlainAnswer==answer;}
@@ -1573,6 +1574,7 @@ public partial class Popup : Window
             TraceStep("error "+ex.GetType().Name);TraceStep(StepLog.Reason(ex));HistoryEnded(traceId,TaskOutcome.Failed);
             if(ex is InvalidOperationException)RecordStop(ex);
             string problem=ex is TimeoutException or OperationCanceledException?"That took too long, so I stopped.":PlainAnswer.Of(ex is JsonException?NoSafeStep(text,target):PlainAnswer.Fault(ex));
+            SaidAnswer(traceId,"Stopped · "+problem,false);
             Thread(text??"Voice input",mine?PartFailed(problem):problem);
             needsAi=AiMissing && ex.GetBaseException() is FileNotFoundException;
             if(!needsAi)BarAnswers(ex is TimeoutException or OperationCanceledException?"That took too long":"Stopped · "+problem);
@@ -1853,6 +1855,7 @@ public partial class Popup : Window
             }
             if(act=="save")return "Stopped · I can’t save this window for you. Please save it yourself.";
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
+            Said(traceId,"chosen",act=="type"?"type into the field":desc);
             if(job.Refuse(act,desc) is {} limit){
                 if(whole && evidence==null && !WholeJob.Lasts(act,desc) && job.TryAnother($"Not done: {desc}. The last steps didn’t get further.")){Flow(traceId,"stuck, looking again");await Task.Delay(400,token);idle.RequireUnchanged();continue;}
                 return limit;
