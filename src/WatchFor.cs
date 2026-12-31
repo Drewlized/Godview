@@ -321,7 +321,8 @@ internal sealed class ProgressWatch(string thing){
             // While the window says that more parts follow, the bar proves nothing.
             bool more=now.Readable && now.More || WatchTitle.MoreToCome(now.Title);
             full=value>=99.95 && !more?full+1:0;
-            return full>=3 || word && !wordBefore?Finished():null;
+            // A word can be about one part, or about something else in the window. The bar itself has to agree.
+            return full>=3 || word && !wordBefore && !more && !(value<99.95)?Finished():null;
         }
         if(!began)return word && !wordBefore && !first && now.Readable?Finished():null;
         // The bar is gone. Only words that weren't there before prove how it ended.

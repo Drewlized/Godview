@@ -166,7 +166,7 @@ public partial class Popup
             // "Bluetooth on?" asks about the state. "Can you turn it on?" is a request.
             if(control.Action!="read" && WindowsControl.OnlyAsks(q))return null;
             // The YouTube route knows its own player. Use Windows media controls elsewhere.
-            if(control.Kind=="media" && control.Scope=="" && VideoContext(target))return null;
+            if(control.Kind=="media" && control.Scope=="" && control.Action!="replay" && VideoContext(target))return null;
             return await OfferWindowsPlan(q,WindowsPlan.Of([control],null),target,token);
         }
         if(WindowsPlan.Parse(cmd,browser,Actions.SpokenNumber) is not {} plan)return await NamedWindowTurn(q,target,token);

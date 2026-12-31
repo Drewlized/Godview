@@ -30,11 +30,14 @@ internal sealed class RenderGate(Action<Action> post,Action join,Action leave){
     volatile bool running;
     bool shown,failed,paused;
     internal bool Running=>running;
+    internal bool Failed=>failed;
     internal void Show(bool on){
         shown=on;
         if(on)Start();else Stop();
     }
     internal void Fail(){failed=true;Stop();}
+    // Another orb was chosen. It gets a chance of its own.
+    internal void Retry(){if(!failed)return;failed=false;Interlocked.Exchange(ref changed,1);Start();}
     // The last picture stays. Afterwards the next one is always drawn.
     internal void Pause(bool on){
         if(paused==on)return;

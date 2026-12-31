@@ -235,12 +235,6 @@ public partial class Popup{
             MenuSound(style,moment);return true;
         }catch(Exception e) when(e is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception){return false;}
     }
-    QuietChange? quiet;
-    void ChangeQuietly(){
-        if(check || fieldMode || !loaded || ReducedMotion || Opacity<1 || openingChoice.Menu==Openings.None)return;
-        if(quiet==null){quiet=new(new System.Windows.Interop.WindowInteropHelper(this).Handle);Closed+=(_,_)=>quiet.Dispose();}
-        quiet.Begin();
-    }
     MenuOverlay NewMenuLight(){var light=new MenuOverlay();Closed+=(_,_)=>light.Dispose();return light;}
     static readonly Dictionary<(string,Moment),short[]?> menuSounds=new();
     void MenuSound(MenuStyle style,Moment moment){

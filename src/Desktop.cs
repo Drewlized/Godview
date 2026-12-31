@@ -16,7 +16,9 @@ public static partial class Desktop
 {
     sealed record Item(AutomationElement Element, string Kind, string Label, System.Windows.Rect Rect)
     {
-        public string Full {get;init;}=""; // The whole name when Label is cut short.
+        public string Full {get;init;}=""; // Longer display excerpt when Label is cut short.
+        // Keep the UIA value local. A display excerpt cannot identify a control at dispatch.
+        public string? ObservedName {get;init;}
         public bool Cell {get;init;}
         public bool Selectable {get;init;}
         public string Caption {get;set;}=""; // Visible text used when the element's own name is not it.
@@ -491,8 +493,9 @@ public static partial class Desktop
     internal static volatile PointerPace Pace=PointerPace.Normal;
     internal static Action<Point,bool,CancellationToken>? PointerFeedback;
     // A caller with its own rule about the person's input passes it as ownCheck. It then replaces the general one.
-    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null){
+    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null,System.Windows.Rect? area=null){
         token.ThrowIfCancellationRequested();
+        ShowAction?.Invoke(new(ActionKind.Glide,target,ActionNote.Box(area)));
         if(PointerFeedback!=null)MovePointer(0,target,token,ownCheck);
         token.ThrowIfCancellationRequested();
     }
@@ -650,9 +653,9 @@ public static partial class Desktop
                                 continue;
                             }
                             if(kind=="ListItem" && rect.Height>area.Height*.45)continue;
-                            string label=Clean(c.Name??"",72);
+                            string observedName=c.Name??"", label=Clean(observedName,72);
                             if(label.Length==0 && kind is not ("Edit" or "ComboBox" or "Image"))continue;
-                            items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):""});
+                            items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):""});
                         }
                         var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
                         view.Items.AddRange(rows);
@@ -694,13 +697,13 @@ public static partial class Desktop
                         NoteDialog(view,a,rect);
                         continue;
                     }
-                    string label=Clean(c.Name??"",72);
+                    string observedName=c.Name??"", label=Clean(observedName,72);
                     bool cell=a.GetCachedPropertyValue(AutomationElement.IsGridItemPatternAvailableProperty,true) is true;
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
                     if(inMenu && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows can list the same item.
-                    view.Items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):"",Cell=cell,
+                    view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
                     if(a.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState state)stateText+=" ["+state+"]";
@@ -773,7 +776,11 @@ public static partial class Desktop
     internal static Point ActionPoint(AutomationElement node){
         var r=node.Current.BoundingRectangle;
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
-        return PhysicalActionPoint(r,node.TryGetClickablePoint(out var cp)?cp:null);
+        System.Windows.Point? hint=null;
+        try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
+        // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
+        catch(System.ComponentModel.Win32Exception){}
+        return PhysicalActionPoint(r,hint);
     }
     internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
     {
@@ -800,7 +807,7 @@ public static partial class Desktop
     }
     internal static bool ReceivesNow(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
-        TopAt(p);
+        TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
@@ -831,12 +838,17 @@ public static partial class Desktop
         (x!=0 || y!=0 || width!=0 || height!=0) && Math.Abs(x)<=300 && Math.Abs(y)<=300 && Math.Abs(width)<=1 && Math.Abs(height)<=1;
     static bool SmallMove(System.Windows.Rect from,System.Windows.Rect to)=>!from.IsEmpty && !to.IsEmpty &&
         Nudged(to.Left-from.Left,to.Top-from.Top,to.Width-from.Width,to.Height-from.Height);
+    // A press that lasts, by the control's own name: Send, Delete, Buy or a password, a command
+    // that adds, books, prints or changes something, and a control without a name.
+    internal static bool PressLasts(string kind,string label)=>label.Length==0 || LastingEffect(label) || FormatsDisk(kind,label) || UnclearCommand(kind,label) ||
+        Regex.IsMatch(ControlName(label),@"\b(?:add|create|schedule|finish|complete|decline|leave|like|update|sync|import|export|print|sign|enroll|book|reserve|place|renew|change|retry|lock|pin|rename|move|archive|merge)\b",Meaning);
     // Only before anything is sent, and only the very same control. Everything else about
     // it must match, and the caller still checks the new place before the click. A choice
-    // made by position, nearby words or the pointer is never followed.
+    // made by position, nearby words or the pointer is never followed. Neither is a control
+    // whose press lasts: its press stops, so the next look finds it in its new place.
     static Item? Follow(View view,Item item){
         if(view.PointedAt!=null || view.Reference!=null || view.RankedPeers.Length>0 || view.TwinItems.Length>0 ||
-           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0)return null;
+           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0 || PressLasts(item.Kind,Named(item)))return null;
         try{
             var rect=item.Element.Current.BoundingRectangle;
             if(!SmallMove(item.Rect,rect) || !view.Bounds.Contains((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2)))return null;
@@ -857,7 +869,8 @@ public static partial class Desktop
         try{
             var c=item.Element.Current;
             return !c.IsPassword && c.IsEnabled && !c.IsOffscreen && c.BoundingRectangle==item.Rect &&
-                Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full) &&
+                (item.ObservedName is {} original ? (c.Name??"")==original :
+                    Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full)) &&
                 c.ControlType.ProgrammaticName=="ControlType."+item.Kind;
         }catch(ElementNotAvailableException){return false;} // Removed, or scrolled out of a virtual list.
     }
@@ -884,7 +897,8 @@ public static partial class Desktop
                 if(type is "Edit" or "Hyperlink" or "Button" or "TabItem" or "MenuItem" or "ComboBox" or "ListItem" or "TreeItem"){
                     if(c.IsPassword || !c.IsEnabled || c.IsOffscreen || !c.BoundingRectangle.Contains(hit) ||
                        !InWindow(view.Window,element) || view.Items.Count>8192)return "";
-                    view.Items.Add(new(element,type,Clean(c.Name??"",72),c.BoundingRectangle));
+                    string observedName=c.Name??"";
+                    view.Items.Add(new(element,type,Clean(observedName,72),c.BoundingRectangle){ObservedName=observedName});
                     return view.Items.Count.ToString();
                 }
             element=TreeWalker.RawViewWalker.GetParent(element);
@@ -1255,9 +1269,9 @@ public static partial class Desktop
                         token.ThrowIfCancellationRequested();
                     }
                     Validate();
-                    AnnounceIndependent(p,token);
+                    AnnounceIndependent(p,token,area:item.Rect);
                     // It may have moved while the pointer was on its way. One new look, then no more.
-                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token);}
+                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token,area:item.Rect);}
                     void CommitCheck(){
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
@@ -1306,11 +1320,11 @@ public static partial class Desktop
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
                     if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point));
-                    AnnounceIndependent(point,token);
+                    AnnounceIndependent(point,token,area:item.Rect);
                     if(Follow(view,item) is {} moved){
                         item=moved;point=ActionPoint(a);
                         if(!OwnsPoint(hwnd,item,point) || !Receives(a,point))throw Error("The control is covered. Bring the app forward and try again.");
-                        AnnounceIndependent(point,token);
+                        AnnounceIndependent(point,token,area:item.Rect);
                     }
                     announced=point;
                     token.ThrowIfCancellationRequested();
@@ -1411,14 +1425,15 @@ public static partial class Desktop
                 if(!ReferenceEquals(view,RequireView(hwnd)) || focus.Current.Name!=label || !focus.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern) ||
                    ((ValuePattern)pattern).Current.Value!="")throw Error("Draft field changed before writing.");
                 token.ThrowIfCancellationRequested();
-                BeforeInput();Send(keys);
+                BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);
                 DraftEvidence.ReadBack(()=>{
                     RequireFocus(hwnd);
                     var current=AutomationElement.FocusedElement;
                     if(current==null||!Automation.Compare(current,focus)||current.Current.IsPassword||current.Current.Name!=label)return null;
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
-            }else {BeforeInput();Send(keys);}
+            }else {BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);}
+            ShowTyping(hwnd);
             return;
         }
         var (vk,modifier)=value.ToLowerInvariant() switch

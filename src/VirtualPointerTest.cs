@@ -16,6 +16,8 @@ internal static class VirtualPointerTest
 {
     static bool WpfFixture=>Array.IndexOf(Environment.GetCommandLineArgs(),"--wpf-fixture")>=0;
 
+    static string LongName(int step)=>"Activate test "+new string('x',320)+(step==4?" original":" changed");
+
     static void WpfTarget()
     {
         var panel=new Controls.Canvas { Width=400, Height=150 };
@@ -37,14 +39,20 @@ internal static class VirtualPointerTest
         var pump=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(15) };
         pump.Tick+=(_,_)=>{
             if(!File.Exists($"pointer-request-{step}"))return;
-            if(step==5){
-                button.Content="Replacement";window.UpdateLayout();
-                File.WriteAllText("pointer-ready-5","replaced");pump.Stop();return;
+            if(step is >=4 and <=6){
+                if(step==6)button.ClearValue(Uia.AutomationProperties.NameProperty);
+                else Uia.AutomationProperties.SetName(button,LongName(step));
+                window.UpdateLayout();
+                File.WriteAllText($"pointer-ready-{step}","renamed");step++;return;
             }
-            if(step==4){
+            if(step==8){
+                button.Content="Replacement";window.UpdateLayout();
+                File.WriteAllText("pointer-ready-8","replaced");pump.Stop();return;
+            }
+            if(step==7){
                 window.Left+=24;
                 window.UpdateLayout();
-                File.WriteAllText("pointer-ready-4","moved");step++;return;
+                File.WriteAllText("pointer-ready-7","moved");step++;return;
             }
             Controls.Canvas.SetLeft(button,step==0?66:30);
             decoy.Visibility=step==2?Wpf.Visibility.Visible:Wpf.Visibility.Hidden;
@@ -80,14 +88,19 @@ internal static class VirtualPointerTest
         int step=0;
         pump.Tick+=(_,_)=>{
             if(!File.Exists($"pointer-request-{step}"))return;
-            if(step==5){
-                button.Text="Replacement";form.Update();
-                File.WriteAllText("pointer-ready-5","replaced");pump.Stop();return;
+            if(step is >=4 and <=6){
+                button.AccessibleName=step==6?null:LongName(step);
+                form.Update();
+                File.WriteAllText($"pointer-ready-{step}","renamed");step++;return;
             }
-            if(step==4){
+            if(step==8){
+                button.Text="Replacement";form.Update();
+                File.WriteAllText("pointer-ready-8","replaced");pump.Stop();return;
+            }
+            if(step==7){
                 form.Left+=24;
                 form.Update();
-                File.WriteAllText("pointer-ready-4","moved");step++;return;
+                File.WriteAllText("pointer-ready-7","moved");step++;return;
             }
             button.Left=step==0?original.Left+36:original.Left;
             decoy.Visible=step==2;
@@ -115,7 +128,7 @@ internal static class VirtualPointerTest
             return frame;
         }
         var before=await Read();
-        change(4);
+        change(7);
         if(Desktop.CurrentLiveFrame(before,handle) || Environment.TickCount64-before.At>=2000)
             throw new Exception("Old frame accepted or move was too slow to isolate geometry");
         var after=await Read();
@@ -148,7 +161,7 @@ internal static class VirtualPointerTest
         var original=await Read();
         if(!Symbols.Describe(point,handle,original).Contains("Activate test"))
             throw new Exception("Stable reference lost its accessibility label");
-        change(5);
+        change(8);
         Desktop.Snapshot updated=original;
         for(int i=0;i<20;i++){
             await Task.Delay(50);
@@ -201,13 +214,24 @@ internal static class VirtualPointerTest
                 if(!SpinWait.SpinUntil(()=>File.Exists(Path.Combine(fixture,$"pointer-ready-{step}")),3000))
                     throw new TimeoutException("Fixture did not acknowledge step "+step);
             }
-            foreach(int step in new[]{0,2}){
+            foreach(int step in new[]{0,2,5}){
+                if(step==5)Change(4);
                 report=Desktop.Inspect(handle);
                 var liveButton=Regex.Match(report,@"(?m)^(\d+)\s+Button\s+Activate test\b");
                 if(!liveButton.Success)throw new Exception("Button missing before change");
                 bool changed=false,refused=false;
                 Desktop.PointerFeedback=(_,arrived,_)=>{
-                    if(arrived && !changed){Change(step);changed=true;}
+                    if(!arrived || changed)return;
+                    if(step==5){
+                        var element=Uia.AutomationElement.FromHandle(handle).FindFirst(Uia.TreeScope.Descendants,
+                            new Uia.PropertyCondition(Uia.AutomationElement.NameProperty,LongName(4)));
+                        if(element==null)throw new Exception("Long accessible name not exposed");
+                        var bounds=element.Current.BoundingRectangle;
+                        Change(step);
+                        if(element.Current.Name!=LongName(5) || element.Current.BoundingRectangle!=bounds)
+                            throw new Exception("Inconclusive suffix-only name change");
+                    }else Change(step);
+                    changed=true;
                 };
                 try{
                     Desktop.Execute(handle,"click",liveButton.Groups[1].Value,0,0,default,true);
@@ -238,7 +262,7 @@ internal static class VirtualPointerTest
             if (before != after) throw new Exception("OS cursor changed during toggle test");
             if(File.ReadAllText(marker)!="clicked")throw new Exception("Duplicate button activation");
             if(File.Exists(decoy))throw new Exception("A late action hit the decoy");
-            File.WriteAllText(log, "PASS canceled=1 moved=1 covered=1 decoy=0 stable-button=1 stable-toggle=1 OS cursor unchanged");
+            File.WriteAllText(log, "PASS canceled=1 moved=1 covered=1 decoy=0 stable-button=1 stable-toggle=1 OS cursor unchanged suffix-refused=1");
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"--measure-window-capture")>=0)
                 Task.Run(()=>MeasureWindow(handle,Change,log)).GetAwaiter().GetResult();
         }

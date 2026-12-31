@@ -19,7 +19,9 @@ foreach(var (q,want) in new[]{
     ("set a timer called tea for four minutes","Timer [tea] 30 14:34:00"),("Set a timer for an hour and a half","Timer [] 30 16:00:00"),("set a timer for one and a half hours","Timer [] 30 16:00:00"),
     ("set a timer for 1 hour and 20 minutes","Timer [] 30 15:50:00"),("set a timer for half an hour","Timer [] 30 15:00:00"),("set a half hour timer","Timer [] 30 15:00:00"),("start a timer for a quarter of an hour","Timer [] 30 14:45:00"),
     ("set a timer for forty five minutes","Timer [] 30 15:15:00"),("set a timer for forty-five seconds","Timer [] 30 14:30:45"),("give me a couple of minutes timer","Timer [] 30 14:32:00"),("set a timer for a couple of minutes","Timer [] 30 14:32:00"),
-    ("set an alarm for 7 am","Timer [Alarm] 31 07:00:00"),("wake me up at half past six tomorrow morning","Timer [Alarm] 31 06:30:00"),("wake me in 20 minutes","Timer [Alarm] 30 14:50:00"),
+    ("set an alarm for 7 am","Timer [Alarm] 31 07:00:00"),("wake me up at half past six tomorrow morning","Timer [Alarm] 31 06:30:00"),("new alarm for six am","Timer [Alarm] 31 06:00:00"),("set a wake up call for ten am","Timer [Alarm] 31 10:00:00"),("set my alarm for Friday at 6 pm","Timer [Alarm] 01 18:00:00"),("turn on an alarm for 3:30 pm today","Timer [Alarm] 30 15:30:00"),("wake me in 20 minutes","Timer [Alarm] 30 14:50:00"),
+    ("remind me on friday to call Anna at 5","Reminder [call Anna] 01 17:00:00"),("remind me tomorrow to call Anna at 5 pm","Reminder [call Anna] 31 17:00:00"),("remind me tonight to call Anna at 9","Reminder [call Anna] 30 21:00:00"),("remind me on friday to call Anna","when"),
+    ("set an alarm for Wednesday at 9 pm","Timer [Alarm] 30 21:00:00"),("set an alarm for Wednesday at nine","Timer [Alarm] 30 21:00:00"),("set an alarm for Wednesday at 1 pm","Timer [Alarm] 06 13:00:00"),("set an alarm for Thursday at 9 pm","Timer [Alarm] 31 21:00:00"),("set an alarm for next Wednesday at 9 pm","limit"),
     ("set a timer","when"),("set a reminder","when"),("remind me later","when"),
     ("Remind me in ten minutes to call Sam","Reminder [call Sam] 30 14:40:00"),("remind me to call Sam in ten minutes.","Reminder [call Sam] 30 14:40:00"),("In ten minutes, remind me to call Sam","Reminder [call Sam] 30 14:40:00"),
     ("remind me at five to pick up Mia","Reminder [pick up Mia] 30 17:00:00"),("remind me to pick up Mia at 5:15 p.m.","Reminder [pick up Mia] 30 17:15:00"),("Could you remind me about the oven in 25 minutes","Reminder [the oven] 30 14:55:00"),
@@ -42,11 +44,60 @@ var paris=TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");var eve=new DateTi
 Check(DelayRequest.Read("remind me tomorrow at 8 am to vote",eve,paris).Request!.Due==new DateTimeOffset(2026,3,29,8,0,0,TimeSpan.FromHours(2)),"a clock change keeps the spoken hour");
 Check(DelayRequest.Read("remind me tomorrow at 2:30 am to vote",eve,paris).Request!.Due==new DateTimeOffset(2026,3,29,3,30,0,TimeSpan.FromHours(2)),"an hour that does not exist moves to the next one");
 
-foreach(var (q,want) in new[]{("what are you waiting for?","list"),("Show me my timers","list"),("how much time is left on the timer","list"),("how long is left","list"),("do I have any reminders","list"),("what timers do I have","list"),
+// Other people's words.
+foreach(var (q,want) in new[]{("wake me up on Friday at 5 in the morning, I need to catch the train","Timer [Alarm] 01 05:00:00"),("start the timer now","when"),("start the timer on the page","none"),("fix an alarm","when"),("set an alarm for next tuesdays meeting","when"),
+    ("remind me at five to read the daily news","Reminder [read the daily news] 30 17:00:00"),("wake me at 5, I mean 6","none"),("wake me up at six, I have to go but not before Friday","none")})Check(Show(q)==want,$"“{q}” → {want}, got {Show(q)}");
+foreach(string q in new[]{"I want a reminder that repeats every week","set a daily alarm at 7","remind me to call mom every day at five","wake me up at 7 every morning"})Check(DelayRequest.Read(q,now,zone).Problem==DelayRequest.Once,$"“{q}” says that it rings once");
+foreach(var (q,want) in new[]{("cancel all alarms for tomorrow","cancel-all||tomorrow"),("delete my alarm for Friday morning","cancel||friday"),("remove the alarm set for four hundred am","cancel|four hundred am|"),("pls turn off the alarm","cancel||"),("what alarms will wake me up tomorrow","list||"),
+    ("Can you tell me about the alarm called 'Bed'?","list||"),("What's the alarm situation for tomorrow?","list||"),("alarm settings","list||"),("what reminders are good for studying","none"),("tell me about alarms","none")}){
+    var c=DelayCommand.Read(q);string got=c==null?"none":$"{c.Action}|{c.Name}|{c.Day}";Check(got==want,$"“{q}” → {want}, got {got}");}
+{
+    var l=With(("set an alarm for 6 am",5),("set an alarm for 6 pm",5),("set an alarm for friday at 4 am",5),("set a timer for 6 minutes",0));
+    string Picked(string q)=>string.Join(" ",l.Named(DelayCommand.Read(q)!,now,zone).Select(i=>TimeZoneInfo.ConvertTime(i.Due,zone).ToString("ddHH")).Order());
+    foreach(var (q,want) in new[]{("cancel all alarms for tomorrow","3106"),("cancel the alarm for six am","3106"),("remove the alarm set for four hundred am","0104"),("delete my alarm for Friday","0104"),("cancel the alarm for 9 am",""),("cancel the 6 minute timer","3014")})
+        Check(Picked(q)==want,$"“{q}” picks {want}, got {Picked(q)}");
+}
+// More of other people's words.
+foreach(var (q,want) in new[]{("set an alarm at 10:00AM tomorrow and label it as meeting","Timer [meeting] 31 10:00:00"),("set an alarm for 7 am called gym","Timer [gym] 31 07:00:00"),("wake me up at six and call it train","Timer [train] 30 18:00:00"),
+    ("don't forget to tell me to call my mother","when"),("Don't forget to remind me at five to call my mother","Reminder [call my mother] 30 17:00:00"),("don't let me forget to water the plants in ten minutes","Reminder [water the plants] 30 14:40:00"),
+    ("make sure to remind me tomorrow at nine about the rent","Reminder [the rent] 31 09:00:00"),("don't forget to lock the door","none"),("don't remind me","none"),("don't tell me to call my mother at five","none"),("make sure you tell me the truth","none")})Check(Show(q)==want,$"“{q}” → {want}, got {Show(q)}");
+foreach(string q in new[]{"PLEASE SET ALARM FOR ALL DAYS","set an alarm for 7 am everyday"})Check(DelayRequest.Read(q,now,zone).Problem==DelayRequest.Once,$"“{q}” says that it rings once");
+{
+    var l=With(("set an alarm for 6 am",5),("set an alarm for 6 pm",2),("set an alarm for friday at 4 am",9),("set a timer for 6 minutes",0));
+    string Picked(string q)=>DelayCommand.Read(q) is {Action:"cancel" or "cancel-all"} c?string.Join(" ",l.Named(c,now,zone).Select(i=>TimeZoneInfo.ConvertTime(i.Due,zone).ToString("ddHH")).Order()):"none";
+    foreach(var (q,want) in new[]{("Get rid of my wake up alarm set for Friday.","0104"),("get rid of the alarm for 6 pm","3018"),("disable all alarms for tomorrow","3106"),("cancel my wake up alarm for tomorrow","3106"),
+        ("get rid of this","none"),("disable the alarm sound","none"),("kill the timer app","none"),("delete the alarm app","none"),("turn off the alarm clock","none")})
+        Check(Picked(q)==want,$"“{q}” picks {want}, got {Picked(q)}");
+    foreach(var (q,made) in new[]{("delete the alarm i just set",0),("cancel the timer I just started",0)})
+        Check(DelayCommand.Read(q) is {Newest:true} c && l.Named(c,now,zone) is [var one] && one.Made==now.AddMinutes(-made),$"“{q}” is the newest one");
+}
+// Mute that ends by itself.
+{
+    var sound=new WaitingItem(Guid.NewGuid(),DelayKind.SoundBack,"unmute",now.AddHours(-2),now.AddHours(-1));
+    Check(WaitingList.Next(sound,now,true)==WaitingStep.Run && WaitingList.Next(sound,now,false)==WaitingStep.None,"the sound comes back late rather than never");
+    Check(WaitingList.Next(new(Guid.NewGuid(),DelayKind.Action,"open Chrome",now.AddHours(-2),now.AddHours(-1)),now,true)==WaitingStep.Missed,"other actions are not done an hour late");
+    Check(WaitingList.Next(new(Guid.NewGuid(),DelayKind.Action,"unmute",now.AddHours(-2),now.AddHours(-1)),now,true)==WaitingStep.Missed,"nor is “unmute at five”, asked for by itself");
+    WaitingList Muted(int ago,bool more=true){var l=new WaitingList();var made=now.AddMinutes(-ago);
+        if(more)foreach(string q in new[]{"pause the music in an hour","unmute in an hour"})l.Add(DelayRequest.Read(q,now.AddMinutes(-20),zone).Request!,now.AddMinutes(-20));
+        l.Add(new(DelayKind.SoundBack,"unmute",made.AddHours(1)),made);return l;}
+    string Kinds(WaitingList l)=>string.Join(" ",l.Items.Select(i=>i.Kind).Order());
+    var later=Muted(10);Check(later.DropSoundBack() && Kinds(later)=="Action Action" && !later.DropSoundBack(),"a later “mute” drops the sound that was to come back, and nothing else");
+    var stopped=Muted(10);Check(stopped.Stop(true,now).Length==2 && Kinds(stopped)=="SoundBack","a later “stop” leaves the sound to come back");
+    foreach(bool stop in new[]{true,false}){
+        var alone=Muted(10,false);Check(alone.Stop(stop,now).Length==0 && Kinds(alone)=="SoundBack","also when nothing else waits, and for “cancel that”");
+        var fresh=Muted(1,false);Check(fresh.Stop(stop,now).Length==1 && !fresh.Any,"within two minutes it goes");
+    }
+    foreach(string q in new[]{"cancel the unmute","cancel unmute","don't unmute","do not unmute it"}){
+        var byName=DelayCommand.Read(q);Check(byName is {Action:"cancel"} && Muted(10,false).Named(byName,now,zone).Length==1,$"“{q}” finds it by name");}
+}
+foreach(var (q,want) in new[]{("mute for 1 hour","30 15:30"),("Go silent for a day.","31 14:30"),("please mute the sound for ten minutes","30 14:40"),("mute until 5","30 17:00"),("mute the computer until tomorrow","-"),("mute","-"),("mute the video for a minute","-"),("mute for real","-"),("don't mute for an hour","-"),("mute for 30 days","-")}){
+    string got=DelayRequest.MuteUntil(q,now,zone) is {} due?TimeZoneInfo.ConvertTime(due,zone).ToString("dd HH:mm"):"-";Check(got==want,$"“{q}” → {want}, got {got}");}
+
+foreach(var (q,want) in new[]{("what are you waiting for?","list"),("Show me my timers","list"),("when does my alarm go off","list"),("have I set any alarms for the morning","list"),("my alarms","list"),("what alarms are coming up","list"),("how much time is left on the timer","list"),("how long is left","list"),("do I have any reminders","list"),("what timers do I have","list"),
     ("cancel all my timers","cancel-all Timer"),("cancel everything that's waiting","cancel-all"),("delete all reminders","cancel-all Reminder"),("cancel all waiting requests","cancel-all"),
     ("cancel the timer","cancel [] Timer"),("stop the timer please","cancel [] Timer"),("cancel the pasta timer","cancel [pasta] Timer"),("cancel the reminder to call Sam","cancel [call sam] Reminder"),("cancel my last reminder","cancel [] Reminder"),
     ("keep my timers after a restart","keep"),("don't keep reminders after a restart","forget"),("forget my reminders after a restart","forget"),
-    ("cancel","none"),("stop","none"),("cancel the meeting","none"),("what is on my screen","none"),("stop watching the screen","none"),("cancel the download","none"),("delete the file","none")}){
+    ("cancel","none"),("stop","none"),("unmute","none"),("don't mute","none"),("don't unmute until five","none"),("cancel the meeting","none"),("what is on my screen","none"),("stop watching the screen","none"),("cancel the download","none"),("delete the file","none")}){
     var c=DelayCommand.Read(q);string got=c==null?"none":(c.Action+(c.Action=="cancel"?$" [{c.Name}]":"")+(c.Kind!=null?" "+c.Kind:""));Check(got==want,$"“{q}” → {want}, got {got}");}
 
 // Stopping.
@@ -90,5 +141,6 @@ try{
     File.WriteAllBytes(file,[1,2,3]);bool bad=false;try{store.Load();}catch(Exception){bad=true;}Check(bad,"a damaged file is reported");
     store.TurnOff();Check(!File.Exists(file) && Directory.GetFiles(Path.GetDirectoryName(file)!).Length==0,"turning it off deletes it");
 }finally{Directory.Delete(folder,true);}
+Check(DelayCommand.Read("Is the alarm going off in the video")==null && DelayCommand.Read("is my alarm set")?.Action=="list","an alarm in a video is not one of ours");
 Console.WriteLine($"Waiting checks: {passed} passed, {failed} failed.");
 return failed==0?0:1;

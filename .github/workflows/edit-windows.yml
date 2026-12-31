@@ -1,0 +1,26 @@
+name: Editing text by talking on real windows
+on:
+  push:
+    branches: [windows-tests/edit-text]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-edit-text
+  cancel-in-progress: true
+jobs:
+  mouse:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/edit-windows/EditTrial.ps1 -DisposableSession
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: edit-windows
+          path: artifacts/edit-windows
