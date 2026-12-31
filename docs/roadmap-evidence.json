@@ -36,6 +36,10 @@
         "result": "Selected-text and numbered-control reads have one deadline, run one at a time and discard late results.",
         "limitations": "Private desktop with a stalled test window. While one app is hung, numbers are refused for others.",
         "evidence": "docs/verification/recovered-voice-fixes.md"
+      },
+      {
+        "revision": "67f0b0c12d4db5533aa6d794868910d157580abd",
+        "evidence": "docs/verification/request-outcomes.md"
       }
     ]
   },
