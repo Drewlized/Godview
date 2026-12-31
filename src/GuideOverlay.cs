@@ -75,13 +75,18 @@ internal sealed class GuideOverlay:LabelSurface{
         var plate=GuideLayout.Plate(tip,frame,scale);
         int x=plate.X,y=plate.Y,w=plate.Width;
         using var font=new Font("Segoe UI",S(14),FontStyle.Bold,GraphicsUnit.Pixel);
-        using var line=new Pen(Color.FromArgb(85,239,254),S(4));
-        using var cap=new AdjustableArrowCap(4,5);
-        line.CustomEndCap=cap;
-        using var shadow=new Pen(Color.FromArgb(10,17,37),S(8));
         var start=new Point(x+w/2,y+S(20));
         var end=new Point(tip.X,tip.Y+(tip.Y>=frame.Height/2?-S(8):S(8)));
-        g.DrawLine(shadow,start,end);g.DrawLine(line,start,end);
+        // One shape with a dark rim that follows the head too.
+        using(var arrow=new GraphicsPath()){
+            double far=Math.Max(1,Math.Sqrt(Math.Pow(end.X-start.X,2)+Math.Pow(end.Y-start.Y,2))),dx=(end.X-start.X)/far,dy=(end.Y-start.Y)/far;
+            PointF At(double back,double side)=>new((float)(end.X-dx*back*scale-dy*side*scale),(float)(end.Y-dy*back*scale+dx*side*scale));
+            double tail=far/scale;
+            arrow.AddPolygon([At(0,0),At(17,9),At(14,2.2),At(tail,2.2),At(tail,-2.2),At(14,-2.2),At(17,-9)]);
+            using var rim=new Pen(Color.FromArgb(10,17,37),(float)(5*scale)){LineJoin=LineJoin.Round};
+            using var fill=new SolidBrush(Color.FromArgb(85,239,254));
+            g.DrawPath(rim,arrow);g.FillPath(fill,arrow);
+        }
         using var path=new GraphicsPath();
         int round=S(40);path.AddArc(x,y,round,round,90,180);path.AddArc(x+w-round,y,round,round,270,180);path.CloseFigure();
         using var bg=new LinearGradientBrush(new Point(x,y),new Point(x+w,y),Color.FromArgb(8,44,62),Color.FromArgb(40,21,75));
