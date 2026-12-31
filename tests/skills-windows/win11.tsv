@@ -19,14 +19,14 @@ calculator	calculator.data	-	open the data converter	+Data Converter mode
 calculator	calculator.pressure	-	open the pressure converter	+Pressure Converter mode
 calculator	calculator.angle	-	open the angle converter	+Angle Converter mode
 calculator	calculator.standard	-	switch to the standard calculator	+Standard Calculator mode
-calculator	calculator.on-top	-	keep the calculator on top	+Back to full view
+calculator	calculator.on-top	-	keep the calculator on top	title:^Calculator$ ; windows:-1
 calculator	calculator.on-top-off	- Alt+Up ~800	go back to the full view	+Open Navigation
-calculator	calculator.history	-	open the history	+Clear all history
+calculator	calculator.history	- <480 ~900	open the history	+Clear all history
 calculator	calculator.settings	-	open the calculator settings	+App theme
 calculator	calculator.memory-store	- "7"	store this number in memory	new:Memory
 calculator	calculator.memory-recall	- "7" Ctrl+M ~300 Esc	recall the memory	+Display is 7
-calculator	calculator.memory-add	- "7" Ctrl+M ~300	add this number to the memory	
-calculator	calculator.memory-subtract	- "7" Ctrl+M ~300	subtract this number from the memory	
+calculator	calculator.memory-add	- "7" Ctrl+M ~300	add this number to the memory	memory:14
+calculator	calculator.memory-subtract	- "7" Ctrl+M ~300	subtract this number from the memory	memory:0
 mediaplayer	mediaplayer.open-file	-	open a video from my computer	title:^Open
 mediaplayer	mediaplayer.open-folder	-	play a whole folder	title:Folder
 mediaplayer	mediaplayer.open-url	-	play a video from a link	new:Open a URL
@@ -35,14 +35,15 @@ mediaplayer	mediaplayer.videos	-	open my videos	new:Video
 mediaplayer	mediaplayer.queue	-	open the play queue	new:Add file(s)
 mediaplayer	mediaplayer.playlists	-	open my playlists	new:Create a new playlist
 mediaplayer	mediaplayer.settings	-	open the media player settings	new:Libraries
-mediaplayer	mediaplayer.equalizer	tone.wav	open the equalizer	new:Preset
-mediaplayer	mediaplayer.speed	tone.wav	change the playback speed	
-mediaplayer	mediaplayer.properties	tone.wav	show the file details	
-mediaplayer	mediaplayer.cast	tone.wav	play this on the tv	
-mediaplayer	mediaplayer.mini	tone.wav	use the mini player	
-mediaplayer	mediaplayer.shuffle-on	tone.wav	turn on shuffle	+Shuffle: On
-mediaplayer	mediaplayer.shuffle-off	tone.wav	turn off shuffle	+Shuffle: Off
-mediaplayer	mediaplayer.repeat	tone.wav	repeat this song	+Repeat: All
+# Not run: GitHub's computer has no loudspeaker, so nothing plays there.
+# mediaplayer	mediaplayer.equalizer	tone.wav	open the equalizer	new:Preset
+# mediaplayer	mediaplayer.speed	tone.wav	change the playback speed	
+# mediaplayer	mediaplayer.properties	tone.wav	show the file details	
+# mediaplayer	mediaplayer.cast	tone.wav	play this on the tv	
+# mediaplayer	mediaplayer.mini	tone.wav	use the mini player	
+# mediaplayer	mediaplayer.shuffle-on	tone.wav	turn on shuffle	+Shuffle: On
+# mediaplayer	mediaplayer.shuffle-off	tone.wav	turn off shuffle	+Shuffle: Off
+# mediaplayer	mediaplayer.repeat	tone.wav	repeat this song	+Repeat: All
 snipping	snipping.area-window	-	set the snipping mode to window	
 snipping	snipping.area-full	-	set the snipping mode to full screen	
 snipping	snipping.area-freeform	-	set the snipping mode to freeform	

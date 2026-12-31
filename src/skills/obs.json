@@ -469,7 +469,8 @@
       ],
       "how": "Choose the plus under Sources and pick the kind.",
       "source": "main",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "obs.add-scene",

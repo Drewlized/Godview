@@ -28,6 +28,7 @@ internal static class SkillTrial{
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int which);
     [DllImport("user32.dll")] static extern int GetClassName(nint h,StringBuilder name,int most);
     [DllImport("user32.dll")] static extern nint GetWindow(nint h,uint which);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(nint h,int how);
     [DllImport("user32.dll")] static extern int GetWindowLong(nint h,int which);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint what,int x,int y,uint data,nuint extra);
@@ -65,7 +66,10 @@ internal static class SkillTrial{
             var row=new Row(c[0],c[1],c[2],c[3],c.Length>4?c[4].Split(" ; ",StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries):[]);
             if(Environment.GetEnvironmentVariable("SKILL_NEW")=="1" && SkillBook.All.Any(k=>k.Id==row.Id && k.Tested!="none"))continue;
             string result;
-            try{result=await One(row);}catch(Exception e){result="WRONG";Log($"  harness {e.GetType().Name}: {Cut(e.Message,300)}");}
+            try{result=await Task.Run(()=>One(row)).WaitAsync(TimeSpan.FromSeconds(150));}
+            // A program that stopped answering holds everything that asks it. Ending it frees the next row.
+            catch(TimeoutException){result="WRONG";Log("  harness: no answer for 150 seconds, "+string.Join(" | ",Open_()));foreach(var p in Process.GetProcessesByName(process[row.App]))using(p)try{Log($"  ended {p.ProcessName}, answers {p.Responding}");p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}await Task.Delay(3000);}
+            catch(Exception e){result="WRONG";Log($"  harness {e.GetType().Name}: {Cut(e.Message,300)}");}
             Log($"RESULT\t{row.App}\t{row.Id}\t{result}");
             if(result=="PROVEN")proven++;else if(result=="OPEN")open++;else wrong++;
         }
@@ -139,6 +143,8 @@ internal static class SkillTrial{
 
     static string Saved(){Press("Ctrl+S");Thread.Sleep(500);string s=Regex.Replace(File.ReadAllText(Path.Combine(Files,opened)),@"\s+"," ");Log("  saved: "+Cut(s,120));return s;}
     static string Clip(){string s="";var t=new Thread(()=>{try{s=System.Windows.Clipboard.GetText();}catch(COMException){}});t.SetApartmentState(ApartmentState.STA);t.Start();t.Join();Log("  clipboard: "+Cut(s,120));return s;}
+    // Calculator: what comes back out of its memory.
+    static bool Recalled(string n){Press("Ctrl+R");Thread.Sleep(500);string s=string.Join(",",Items(GetForegroundWindow()).Select(i=>i.Name).Where(x=>x.StartsWith("Display is")));Log("  memory: "+s);return s=="Display is "+n;}
     static string opened="";
     static string Undo(){
         nint h=GetForegroundWindow();Press("Alt+E");Thread.Sleep(500);
@@ -167,6 +173,7 @@ internal static class SkillTrial{
             "full"=>full,"notfull"=>!full,"windows"=>now.Count-was.Count==int.Parse(v),
             // What the program itself offers to undo, first entry of its Edit menu.
             "saved"=>Regex.IsMatch(Saved(),v),"clip"=>Regex.IsMatch(Clip(),v),
+            "memory"=>Recalled(v),
             "undo"=>Undo().Contains(v,StringComparison.OrdinalIgnoreCase),
             _=>throw new Exception("unknown expectation "+e)};
     }
@@ -191,7 +198,7 @@ internal static class SkillTrial{
         for(int i=0;i<10 && GetForegroundWindow()!=h;i++){
             // On a computer that nobody used yet, the search of the Start menu opens by itself and keeps the keyboard.
             if(Process_(GetForegroundWindow())=="searchhost")foreach(var p in Process.GetProcessesByName("SearchHost"))using(p)try{p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
-            keybd_event(0x87,0,0,0);keybd_event(0x87,0,2,0);ShowWindow(h,5);SetForegroundWindow(h);Thread.Sleep(200);}
+            keybd_event(0x87,0,0,0);keybd_event(0x87,0,2,0);ShowWindowAsync(h,5);SetForegroundWindow(h);Thread.Sleep(200);}
         Thread.Sleep(250);
     }
     static nint Wait(string process,string title,nint[] before,int ms=25000){
@@ -287,9 +294,11 @@ internal static class SkillTrial{
                 Log("  windows: "+string.Join(" | ",Windows(name).Select(Desktop.Name)));
             }
         }
-        Consoles();Front(h);
+        // The first program of Windows 11 disappears for a moment while the first-start window goes.
+        if(Consoles() && store.TryGetValue(row.App,out var own)){Thread.Sleep(2500);if(!IsWindowVisible(h))h=Wait(name,own.Title,[],20000);}
+        Front(h);
         if(row.App=="explorer" && !drawn){drawn=true;int left=130;var top=AutomationElement.FromHandle(h);Tree(top,0,ref left);Hits(top);}
-        foreach(string key in row.Setup.Split(' ').Skip(1)){if(key[0]=='"')Type(key.Trim('"').Replace('_',' '));else if(key[0]=='~')Thread.Sleep(int.Parse(key[1..]));else Press(key);}
+        foreach(string key in row.Setup.Split(' ').Skip(1)){if(key[0]=='<')SetWindowPos(h,0,0,0,int.Parse(key[1..]),700,4);else if(key[0]=='"')Type(key.Trim('"').Replace('_',' '));else if(key[0]=='~')Thread.Sleep(int.Parse(key[1..]));else Press(key);}
         Thread.Sleep(500);
         if(Consoles()){Front(h);Thread.Sleep(300);}
         nint last=GetForegroundWindow();
@@ -301,7 +310,9 @@ internal static class SkillTrial{
         bool any=false;
         // Its first-start window about a Microsoft account covers the whole screen. This computer is thrown away afterwards.
         foreach(var p in Process.GetProcessesByName("WWAHost"))using(p)try{p.Kill();any=true;Log("  closed first: the first-start window about an account");}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
-        EnumWindows((w,_)=>{if(IsWindowVisible(w) && (GetWindowLong(w,-16)&0x20000000)==0 && Desktop.Name(w).EndsWith(@"\wsl.exe",StringComparison.OrdinalIgnoreCase)){any=true;ShowWindow(w,6);}return true;},0);
+        // "How do you want to open this?" stays in front of everything that comes later.
+        foreach(var p in Process.GetProcessesByName("OpenWith"))using(p)try{p.Kill();any=true;Log("  closed first: the question which program opens a file");}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
+        EnumWindows((w,_)=>{if(IsWindowVisible(w) && (GetWindowLong(w,-16)&0x20000000)==0 && Desktop.Name(w).EndsWith(@"\wsl.exe",StringComparison.OrdinalIgnoreCase)){any=true;ShowWindowAsync(w,6);}return true;},0);
         return any;
     }
 

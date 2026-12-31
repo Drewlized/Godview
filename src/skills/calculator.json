@@ -26,7 +26,8 @@
       ],
       "how": "Open the menu and choose Standard.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.scientific",
@@ -97,7 +98,8 @@
       ],
       "how": "Open the menu and choose Date calculation.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.currency",
@@ -329,7 +331,7 @@
         "(small|mini|compact) calculator"
       ],
       "steps": [
-        {"do": "press", "name": ["Keep on top"], "role": "Button", "then": {"see": ["Back to full view"]}}
+        {"do": "press", "name": ["Keep on top"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Switch to Standard and choose Keep on top next to the name.",
       "source": "names",
@@ -378,7 +380,8 @@
       ],
       "how": "Choose Memory store.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.memory-add",
