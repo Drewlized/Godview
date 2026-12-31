@@ -27,7 +27,8 @@
       "how": "Choose Edit, Line Operations, Sort Lines Lexicographically Ascending.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.sort-down",
@@ -43,7 +44,8 @@
       "how": "Choose Edit, Line Operations, Sort Lines Lexicographically Descending.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.sort-numbers",
@@ -60,7 +62,8 @@
       "how": "Choose Edit, Line Operations, Sort Lines As Integers Ascending.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.duplicates",
@@ -70,8 +73,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
-        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
-        {"do": "press", "name": ["Remove Duplicate Lines"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem", "then": {"see": ["Remove Duplicate Lines"]}},
+        {"do": "yours", "text": "Choose Remove Duplicate Lines."}
       ],
       "how": "Choose Edit, Line Operations, Remove Duplicate Lines.",
       "source": "names",
@@ -87,8 +90,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
-        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
-        {"do": "press", "name": ["Remove Empty Lines"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem", "then": {"see": ["Remove Empty Lines"]}},
+        {"do": "yours", "text": "Choose Remove Empty Lines."}
       ],
       "how": "Choose Edit, Line Operations, Remove Empty Lines.",
       "source": "names",
@@ -105,8 +108,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
-        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
-        {"do": "press", "name": ["Reverse Line Order"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem", "then": {"see": ["Reverse Line Order"]}},
+        {"do": "yours", "text": "Choose Reverse Line Order."}
       ],
       "how": "Choose Edit, Line Operations, Reverse Line Order.",
       "source": "names",
@@ -122,8 +125,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
-        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
-        {"do": "press", "name": ["Join Lines"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem", "then": {"see": ["Join Lines"]}},
+        {"do": "yours", "text": "Choose Join Lines."}
       ],
       "how": "Choose Edit, Line Operations, Join Lines.",
       "source": "names",
@@ -144,7 +147,8 @@
       "how": "Choose Edit, Line Operations, Duplicate Current Line.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.up",
@@ -160,7 +164,8 @@
       "how": "Choose Edit, Line Operations, Move Up Current Line.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.down",
@@ -176,7 +181,8 @@
       "how": "Choose Edit, Line Operations, Move Down Current Line.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.case-upper",
@@ -193,7 +199,8 @@
       "source": "names",
       "checked": "page",
       "needs": "the text selected",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.case-lower",
@@ -210,7 +217,8 @@
       "source": "names",
       "checked": "page",
       "needs": "the text selected",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.case-proper",
@@ -227,7 +235,8 @@
       "source": "names",
       "checked": "page",
       "needs": "the text selected",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.case-sentence",
@@ -244,7 +253,8 @@
       "source": "names",
       "checked": "page",
       "needs": "the text selected",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.trim",
@@ -293,7 +303,8 @@
       "how": "Choose Edit, Comment/Uncomment, Toggle Single Line Comment.",
       "source": "names",
       "checked": "page",
-      "undo": "The same menu entry again."
+      "undo": "The same menu entry again.",
+      "tested": "github"
     },
     {
       "id": "npp.column",
@@ -309,7 +320,8 @@
       ],
       "how": "Choose Edit, Column Editor.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.path",
@@ -320,7 +332,7 @@
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
         {"do": "press", "name": ["Copy to Clipboard"], "role": "MenuItem"},
-        {"do": "press", "name": ["Copy Current File Path"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Copy Current Full File path", "Copy Current File Path"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "Choose Edit, Copy to Clipboard, Copy Current File Path.",
       "source": "names",
@@ -339,7 +351,8 @@
       ],
       "how": "Choose Edit, Copy to Clipboard, Copy Current Filename.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.find",
@@ -354,7 +367,8 @@
       ],
       "how": "Choose Search, Find.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.replace",
@@ -371,7 +385,8 @@
       "how": "Choose Search, Replace.",
       "source": "names",
       "checked": "page",
-      "asks": "Replace sounds like an answer in a window, so one question comes."
+      "asks": "Replace sounds like an answer in a window, so one question comes.",
+      "tested": "github"
     },
     {
       "id": "npp.find-files",
@@ -386,7 +401,8 @@
       ],
       "how": "Choose Search, Find in Files.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.goto",
@@ -401,7 +417,8 @@
       ],
       "how": "Choose Search, Go to.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.mark",
@@ -416,7 +433,8 @@
       ],
       "how": "Choose Search, Mark.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.bookmark",
@@ -525,7 +543,8 @@
       "how": "Choose View, Distraction Free Mode.",
       "source": "names",
       "checked": "page",
-      "undo": "View, Distraction Free Mode again."
+      "undo": "View, Distraction Free Mode again.",
+      "tested": "github"
     },
     {
       "id": "npp.map",
@@ -601,7 +620,8 @@
       ],
       "how": "Choose View, Summary.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.move-view",
@@ -612,8 +632,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["View"], "role": "MenuItem"},
-        {"do": "press", "name": ["Move/Clone Current Document"], "role": "MenuItem"},
-        {"do": "press", "name": ["Move to Other View"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Move/Clone Current Document"], "role": "MenuItem", "then": {"see": ["Move to Other View"]}},
+        {"do": "yours", "text": "Choose Move to Other View."}
       ],
       "how": "Choose View, Move/Clone Current Document, Move to Other View.",
       "source": "names",
@@ -646,7 +666,8 @@
       ],
       "how": "Choose Settings, Preferences.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.theme",
@@ -661,7 +682,8 @@
       ],
       "how": "Choose Settings, Style Configurator.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.shortcuts",
@@ -676,7 +698,8 @@
       ],
       "how": "Choose Settings, Shortcut Mapper.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.plugins",
@@ -691,7 +714,8 @@
       ],
       "how": "Choose Plugins, Plugins Admin.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.record-macro",
@@ -701,8 +725,8 @@
         "record (a|my) macro"
       ],
       "steps": [
-        {"do": "press", "name": ["Macro"], "role": "MenuItem"},
-        {"do": "press", "name": ["Start Recording"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Macro"], "role": "MenuItem", "then": {"see": ["Start Recording"]}},
+        {"do": "yours", "text": "Choose Start Recording."}
       ],
       "how": "Choose Macro, Start Recording, do the steps, then Macro, Stop Recording.",
       "source": "names",
@@ -721,7 +745,8 @@
       ],
       "how": "Choose Window, Windows.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     }
   ]
 }

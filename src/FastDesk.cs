@@ -23,7 +23,10 @@ public static partial class Desktop{
     // One window for the fast loop. It reads names and places of controls through
     // Windows, takes no picture, and presses through the same checks as today.
     internal sealed partial class FastDesk:IFastWorld{
-        const int ReadMs=1500,CheckMs=7000;
+        const int CheckMs=7000;
+        // Programs made with Qt need longer until a large window is read, such as the settings of VLC.
+        int ReadMs=>slow??=Regex.IsMatch(ClassOf(window),@"^Qt\d+QWindow")?4000:1500;
+        int? slow;
         // The kinds that the screen index reads, and text for what should appear.
         static readonly ControlType[] kinds=[ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,
             ControlType.ListItem,ControlType.TreeItem,ControlType.Hyperlink,ControlType.RadioButton,ControlType.CheckBox,ControlType.Text];
@@ -69,15 +72,21 @@ public static partial class Desktop{
             active=front;
             return true;
         }
-        // File Explorer shows the properties of a file in a window that belongs to nobody. It only counts as the proof
+        static string ClassOf(nint h){var kind=new System.Text.StringBuilder(120);GetClassName(h,kind,kind.Capacity);return kind.ToString();}
+        // File Explorer and VLC open windows that belong to none of their others. Such a window only counts as the proof
         // that the step worked. Nothing is pressed in it.
         public bool Opened(string[] title){
             nint front=GetForegroundWindow();
             if(front==0 || front==window || !IsWindowVisible(front))return false;
             GetWindowThreadProcessId(window,out uint a);GetWindowThreadProcessId(front,out uint b);
-            var kind=new System.Text.StringBuilder(120);GetClassName(front,kind,kind.Capacity);
             string now=" "+FastScope.Words(Name(front))+" ";
-            return a==b && kind.ToString()=="#32770" && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
+            return a==b && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
+        }
+        // VLC carries out what is chosen in a menu, and leaves the menu open in front of the window.
+        public void CloseMenu(){
+            if(Program!="vlc")return;
+            Thread.Sleep(150);
+            foreach(nint menu in OpenMenus(window))RequestClose(menu,0x10,0,0);
         }
         // The window at the end of the line of owners. GetAncestor skips owners of windows that are no pop-ups.
         internal static nint OwnerOf(nint h){
@@ -211,6 +220,14 @@ public static partial class Desktop{
             if(target==null || target.Role is "" or "TabItem"){
                 var strip=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Tab);
                 foreach(var root in roots)strips.AddRange(root.FindAll(TreeScope.Descendants,strip).Cast<AutomationElement>().Take(10));
+            }
+            // Programs made with Qt answer slowly for a whole window. Their menu entries are in the menu bar and in the open menus.
+            if(target is {Role:"MenuItem",In.Length:0} && roots.Count>0 && Regex.IsMatch(ClassOf(window),@"^Qt\d+QWindow")){
+                var bars=roots[0].FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuBar)).Cast<AutomationElement>().Concat(roots.Skip(1))
+                    .Concat(OpenMenus(window).Select(AutomationElement.FromHandle)).ToList();
+                using(cache.Activate())foreach(AutomationElement a in bars.SelectMany(bar=>bar.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
+                if(controls.Any(c=>target.Names.Any(n=>target.Starts?Begins(c.Item1,n):Same(c.Item1,n))))roots.Clear();
+                else controls.Clear();
             }
             using(cache.Activate())
                 foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
@@ -348,7 +365,8 @@ public static partial class Desktop{
             bar.SetFocus();
             for(int i=0;i<15;i++){
                 token.ThrowIfCancellationRequested();
-                if(AddressField(h,page,bar) && InBrowserBar(h))return true;
+                // It was looked at a moment ago. Only the keyboard has moved since.
+                if(ExactFocus(bar) && InBrowserBar(h))return true;
                 Thread.Sleep(20);
             }
             return false;
@@ -412,6 +430,8 @@ public static partial class Desktop{
             var fits=current?.Items.Select((item,i)=>(item,i)).Where(x=>KnownSteps.Kinds(step.Role).Contains(x.item.Kind) && x.item.Rect.Contains(middle) && Same(x.item.Full.Length>0?x.item.Full:x.item.Label,at.Label)).ToArray();
             if(step.Do==KnownDo.Set && fits is {Length:>1} && fits.Where(x=>Switchable(x.item.Element)).ToArray() is {Length:>0} real)fits=real;
             fits=KnownSteps.Meant(step.Role,fits??[],x=>x.item.Kind);
+            // VLC lists its menus twice while a video plays. The same name, kind and place is the same control.
+            fits=fits.DistinctBy(x=>(x.item.Kind,x.item.Label,x.item.Full,x.item.Rect)).ToArray();
             return fits is {Length:1}?(fits[0].i+1).ToString():"";
         }
 

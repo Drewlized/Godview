@@ -288,7 +288,8 @@
       ],
       "how": "Press Ctrl+Shift+D.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.bookmarks-bar",
@@ -302,7 +303,8 @@
       ],
       "how": "Press Ctrl+Shift+B.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.bookmarks",
@@ -347,7 +349,8 @@
       ],
       "how": "Press Ctrl+J.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.find",
@@ -406,7 +409,8 @@
       ],
       "how": "Press Ctrl++.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.zoom-out",
@@ -609,7 +613,8 @@
       ],
       "how": "Press F7.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.page-back",
@@ -716,7 +721,8 @@
       "how": "Press Ctrl+M.",
       "source": "keys",
       "checked": "page",
-      "wrong": "The same key switches the sound back on."
+      "wrong": "The same key switches the sound back on.",
+      "tested": "github"
     },
     {
       "id": "firefox.page-info",
@@ -760,7 +766,8 @@
       ],
       "how": "Press Ctrl+Shift+A.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.settings",
@@ -786,7 +793,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
-        {"do": "press", "name": ["Extensions", "Extensions and Themes", "Extensions and themes"], "role": "Button", "then": {"title": ["Add-ons Manager"]}}
+        {"do": "press", "name": ["Extensions and Themes", "Extensions and themes", "Add-ons and themes"], "role": "Button", "then": {"title": ["Add-ons Manager"]}}
       ],
       "how": "Open the menu at the top right and choose Extensions.",
       "source": "menu",

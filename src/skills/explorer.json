@@ -204,7 +204,8 @@
       "how": "View > Details pane.",
       "source": "keys",
       "checked": "page",
-      "undo": "Alt+Shift+P"
+      "undo": "Alt+Shift+P",
+      "tested": "github"
     },
     {
       "id": "explorer.view-extra-large",

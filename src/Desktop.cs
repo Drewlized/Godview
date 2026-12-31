@@ -703,7 +703,7 @@ public static partial class Desktop
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
-                    if(inMenu && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows can list the same item.
+                    if(menus.Length>0 && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows, or a menu and its window, can list the same item.
                     view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
@@ -821,18 +821,40 @@ public static partial class Desktop
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
-        return first!=null && ToolbarOfExplorer(node,first,p);
+        return first!=null && (ToolbarOfExplorer(node,first,p) || InTitleRow(node,first,p) || MenuOfFirefox(node,first,p));
+    }
+    // Firefox's menus are small windows of their own. Asked what is at a point in one, Windows names only the whole menu.
+    // A page can't make such a window, so what it draws never counts.
+    static bool MenuOfFirefox(AutomationElement node,AutomationElement menu,Point p){
+        var c=menu.Current;
+        if(c.ControlType!=ControlType.Group || c.ClassName is not {} kind || !kind.Split(' ').Contains("cui-widget-panel") || ProcessName((uint)c.ProcessId)!="firefox" || node.Current.ControlType!=ControlType.Button)return false;
+        var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
+        return name.ToString()=="MozillaDropShadowWindowClass" && Inside(node,menu,24);
+    }
+    // Newer Windows programs put buttons where the title bar is. Asked what is at a point there, Windows names only the
+    // window itself, never the button. Anything in front of the button would be named instead. The press goes to the button by name.
+    static bool InTitleRow(AutomationElement node,AutomationElement hit,Point p){
+        var window=hit.Current;
+        if(window.ControlType!=ControlType.Window || window.ClassName is not ("XamlWindow" or "WinUIDesktopWin32WindowClass"))return false;
+        if(!node.Current.IsEnabled || node.Current.ControlType!=ControlType.Button && node.Current.ControlType!=ControlType.ComboBox && node.Current.ControlType!=ControlType.SplitButton)return false;
+        nint top=GetAncestor(WindowFromPoint(p),2);
+        return top!=0 && window.NativeWindowHandle==(int)top && p.Y-window.BoundingRectangle.Top<96*Math.Max(1,GetDpiForWindow(top)/96.0) && Inside(node,hit);
     }
     // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
     // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
+    // In Paint, Photos and Notepad that area is the whole window, so a box with a question can lie over the button in it.
+    static bool UnderBox(AutomationElement node,AutomationElement area,Point p)=>
+        area.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Window),new PropertyCondition(AutomationElement.IsOffscreenProperty,false)))
+            .Cast<AutomationElement>().Any(box=>!Inside(node,box));
     // The toolbar itself, and the menus that it opens.
     static bool ExplorerArea(string name)=>name is "InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge" or "Microsoft.UI.Content.PopupWindowSiteBridge";
     static bool ToolbarOfExplorer(AutomationElement node,AutomationElement area,Point p){
-        if(ProcessName((uint)node.Current.ProcessId)!="explorer" || !ExplorerArea(area.Current.ClassName))return false;
+        string program=ProcessName((uint)node.Current.ProcessId);
+        if(program is not ("explorer" or "mspaint" or "photos" or "notepad") || !ExplorerArea(area.Current.ClassName))return false;
         var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
         if(!ExplorerArea(name.ToString()))return false;
         // The explanation of a button is a window that can reach over the button itself. Nothing in it can be pressed.
-        if(Inside(node,area))return true;
+        if(Inside(node,area))return program=="explorer" || area.Current.ClassName=="Microsoft.UI.Content.PopupWindowSiteBridge" || !UnderBox(node,area,p);
         nint top=GetAncestor(WindowFromPoint(p),2);
         if(!PopupOf(GetAncestor(top,3),top))return false;
         if(FastDesk.TipOnly(top))return true;
@@ -841,9 +863,9 @@ public static partial class Desktop
         return AutomationElement.FromHandle(top).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,c.Name),new PropertyCondition(AutomationElement.ControlTypeProperty,c.ControlType)))
             .Cast<AutomationElement>().Any(a=>a.Current.BoundingRectangle==c.BoundingRectangle);
     }
-    static bool Inside(AutomationElement node,AutomationElement owner){
+    static bool Inside(AutomationElement node,AutomationElement owner,int levels=8){
         var up=TreeWalker.RawViewWalker.GetParent(node);
-        for(int i=0;up!=null && i<8;i++,up=TreeWalker.RawViewWalker.GetParent(up))
+        for(int i=0;up!=null && i<levels;i++,up=TreeWalker.RawViewWalker.GetParent(up))
             if(Automation.Compare(up,owner))return true;
         return false;
     }

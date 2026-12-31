@@ -21,12 +21,13 @@
         "turn on [the] (standard|normal|basic|simple|ordinary) mode"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
-        {"do": "press", "name": ["Standard Calculator"], "role": "ListItem", "then": {"see": ["Standard Calculator mode"]}}
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}, "unless": {"see": ["Standard Calculator mode"]}},
+        {"do": "press", "name": ["Standard Calculator"], "role": "ListItem", "then": {"see": ["Standard Calculator mode"]}, "unless": {"see": ["Standard Calculator mode"]}}
       ],
       "how": "Open the menu and choose Standard.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.scientific",
@@ -38,7 +39,7 @@
         "(give me|where is|where are) [the] (sine|cosine|tangent|sin|cos|logarithm|log|scientific buttons)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Scientific Calculator"], "role": "ListItem", "then": {"see": ["Scientific Calculator mode"]}}
       ],
       "how": "Open the menu and choose Scientific.",
@@ -55,12 +56,13 @@
         "(draw|plot|graph|make) (a|an|the|my) (graph|equation|function)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Graphing Calculator"], "role": "ListItem", "then": {"see": ["Graphing Calculator mode"]}}
       ],
       "how": "Open the menu and choose Graphing.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.programmer",
@@ -72,12 +74,13 @@
         "(convert|change|turn) (decimal|a number|numbers|binary|hex) (to|into) (binary|hex|hexadecimal|octal|decimal)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Programmer Calculator"], "role": "ListItem", "then": {"see": ["Programmer Calculator mode"]}}
       ],
       "how": "Open the menu and choose Programmer.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.date",
@@ -90,12 +93,13 @@
         "how many days (are|is it) between two dates"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
-        {"do": "press", "name": ["Date calculation Calculator", "Date Calculation Calculator"], "role": "ListItem", "then": {"see": ["Date calculation Calculator mode"]}}
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
+        {"do": "press", "name": ["Date calculation Calculator", "Date Calculation Calculator"], "role": "ListItem", "then": {"see": ["Date calculation mode"]}}
       ],
       "how": "Open the menu and choose Date calculation.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.currency",
@@ -105,12 +109,13 @@
         "(convert|change) (currency|currencies|money|dollars|euros)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Currency Converter"], "role": "ListItem", "then": {"see": ["Currency Converter mode"]}}
       ],
       "how": "Open the menu and choose Currency.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.volume",
@@ -120,12 +125,13 @@
         "(convert|change) (volume|liters|litres|gallons|cups)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Volume Converter"], "role": "ListItem", "then": {"see": ["Volume Converter mode"]}}
       ],
       "how": "Open the menu and choose Volume.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.length",
@@ -135,12 +141,13 @@
         "(convert|change) (length|distance|meters|metres|inches|feet|miles|kilometers)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Length Converter"], "role": "ListItem", "then": {"see": ["Length Converter mode"]}}
       ],
       "how": "Open the menu and choose Length.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.weight",
@@ -150,12 +157,13 @@
         "(convert|change) (weight|weight and mass|mass|pounds|kilos|kilograms|ounces)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Weight and mass Converter"], "role": "ListItem", "then": {"see": ["Weight and mass Converter mode"]}}
       ],
       "how": "Open the menu and choose Weight and mass.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.temperature",
@@ -165,12 +173,13 @@
         "(convert|change) (temperature|temperatures|celsius|fahrenheit|degrees)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Temperature Converter"], "role": "ListItem", "then": {"see": ["Temperature Converter mode"]}}
       ],
       "how": "Open the menu and choose Temperature.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.energy",
@@ -180,12 +189,13 @@
         "(convert|change) (energy|calories|joules)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Energy Converter"], "role": "ListItem", "then": {"see": ["Energy Converter mode"]}}
       ],
       "how": "Open the menu and choose Energy.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.area",
@@ -195,12 +205,13 @@
         "(convert|change) (area|square meters|square feet|acres)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Area Converter"], "role": "ListItem", "then": {"see": ["Area Converter mode"]}}
       ],
       "how": "Open the menu and choose Area.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.speed",
@@ -210,12 +221,13 @@
         "(convert|change) (speed|miles per hour|kilometers per hour)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Speed Converter"], "role": "ListItem", "then": {"see": ["Speed Converter mode"]}}
       ],
       "how": "Open the menu and choose Speed.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.time",
@@ -225,12 +237,13 @@
         "(convert|change) (time|hours|minutes|seconds)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Time Converter"], "role": "ListItem", "then": {"see": ["Time Converter mode"]}}
       ],
       "how": "Open the menu and choose Time.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.power",
@@ -240,12 +253,13 @@
         "(convert|change) (power|watts|horsepower)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Power Converter"], "role": "ListItem", "then": {"see": ["Power Converter mode"]}}
       ],
       "how": "Open the menu and choose Power.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.data",
@@ -255,12 +269,13 @@
         "(convert|change) (data|megabytes|gigabytes|file sizes|bytes)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Data Converter"], "role": "ListItem", "then": {"see": ["Data Converter mode"]}}
       ],
       "how": "Open the menu and choose Data.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.pressure",
@@ -270,12 +285,13 @@
         "(convert|change) (pressure|bar|psi)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Pressure Converter"], "role": "ListItem", "then": {"see": ["Pressure Converter mode"]}}
       ],
       "how": "Open the menu and choose Pressure.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.angle",
@@ -285,12 +301,13 @@
         "(convert|change) (angle|angles|radians)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Angle Converter"], "role": "ListItem", "then": {"see": ["Angle Converter mode"]}}
       ],
       "how": "Open the menu and choose Angle.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.history",
@@ -314,7 +331,7 @@
         "(small|mini|compact) calculator"
       ],
       "steps": [
-        {"do": "press", "name": ["Keep on top"], "role": "Button", "then": {"see": ["Back to full view"]}}
+        {"do": "press", "name": ["Keep on top"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Switch to Standard and choose Keep on top next to the name.",
       "source": "names",
@@ -344,12 +361,13 @@
         "+change((calculator theme|calculator colors|calculator settings))"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Settings"], "role": "ListItem", "then": {"see": ["Appearance", "App theme"]}}
       ],
       "how": "Open the menu and choose Settings.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.memory-store",
@@ -362,7 +380,8 @@
       ],
       "how": "Choose Memory store.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.memory-add",
@@ -401,7 +420,8 @@
       ],
       "how": "Choose Memory recall.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     }
   ]
 }

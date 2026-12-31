@@ -24,7 +24,8 @@ if($Plan -eq 'vlc'){
     winget install --id VideoLAN.VLC --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
 }
 if($Plan -eq 'audacity'){
-    winget install --id Audacity.Audacity --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
+    # The skills know version 3.7. Version 4 has other menus, another folder and another name.
+    winget install --id Audacity.Audacity --exact --version 3.7.7 --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
     $null=New-Item -ItemType Directory -Force "$env:APPDATA/audacity"
     Set-Content "$env:APPDATA/audacity/audacity.cfg" "[GUI]`nShowSplashScreen=0`n[Update]`nUpdateNoticeShown=1`nDefaultUpdatesChecking=0"
 }
@@ -61,6 +62,13 @@ if($Plan -in 'vlc','audacity','win11','win11b'){
 }
 Add-Type -AssemblyName System.Drawing;$b=[Drawing.Bitmap]::new(400,300);$b.SetPixel(50,50,[Drawing.Color]::Red);$b.Save("$files/made-up.png");$b.Dispose()
 $env:SKILL_PLAN="$PSScriptRoot/$Plan.tsv";$env:SKILL_FILES=$files;$env:ORBIT_SKILLS='1';$env:SKILL_SHOW=if($Show){'1'}else{'0'};$env:SKILL_NEW=if($New){'1'}else{'0'} # New: only skills without a mark
+if($Plan -like 'win11*'){
+    # Something on GitHub's Windows 11 starts the Linux part again and again, and its black window comes to the front. Here it only ends at once.
+    $stop='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
+    $null=New-Item -Force $stop;Set-ItemProperty $stop Debugger "$env:windir\System32\systray.exe"
+    Get-CimInstance Win32_Process -Filter "Name='wsl.exe'"|ForEach-Object{"wsl.exe was started by $((Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue).ProcessName): $($_.CommandLine)"}
+    Get-Process wsl -ErrorAction SilentlyContinue|Stop-Process -Force
+}
 Push-Location $out
 try{
     $p=Start-Process "$work/app/DrewOrbit.exe" -PassThru -WindowStyle Hidden

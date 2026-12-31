@@ -234,7 +234,8 @@ internal sealed record SkillWords(string Original,string Plain)
         for(int i=0;i<text.Length;i++){
             char c=char.ToLowerInvariant(text[i]);
             plain.Append(c is '’' or '‘' or '`'?'\'':c is '-' or '–' or '—' or '_' or ',' or ';' or '!' or '?' or '"' or '“' or '”' or '(' or ')' or '[' or ']' or '/' || char.IsWhiteSpace(c) ||
-                // A dot or colon ends a sentence, but stays inside "2.5" and "10:30".
+                // "16:9" is said as "16 9". A dot or colon ends a sentence, but stays inside "2.5" and "10:30".
+                c==':' && i>0 && char.IsDigit(text[i-1]) && i+1<text.Length && char.IsDigit(text[i+1]) && (i+2>=text.Length || !char.IsDigit(text[i+2]))?' ':
                 c is '.' or ':' && (i+1>=text.Length || char.IsWhiteSpace(text[i+1]))?' ':c);
         }
         return new SkillWords(text,plain.ToString()).Trimmed();

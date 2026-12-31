@@ -25,7 +25,8 @@
       ],
       "how": "Choose File, New tab, or press Ctrl+N.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.new-window",
@@ -40,7 +41,8 @@
       ],
       "how": "Choose File, New window.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.markdown-tab",
@@ -54,7 +56,8 @@
       ],
       "how": "Choose File, New Markdown tab.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.open",
@@ -97,7 +100,8 @@
       ],
       "how": "Choose File, Page setup.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.find",
@@ -107,8 +111,7 @@
         "(find|search for|look for) (a word|text|something) [in this file|in this note|here]"
       ],
       "steps": [
-        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
-        {"do": "press", "name": ["Find"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
       ],
       "how": "Choose Edit, Find, or press Ctrl+F.",
       "source": "names",
@@ -123,8 +126,7 @@
         "+open((replace|replace box|find and replace))"
       ],
       "steps": [
-        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
-        {"do": "press", "name": ["Replace"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+H", "then": {"unsure": true}}
       ],
       "how": "Choose Edit, Replace, or press Ctrl+H.",
       "source": "names",
@@ -144,7 +146,8 @@
       ],
       "how": "Choose Edit, Go to, or press Ctrl+G.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.time-date",
@@ -173,7 +176,8 @@
       ],
       "how": "Choose Edit, Font.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "notepad.clear-format",
@@ -235,7 +239,8 @@
       "how": "Choose View, Status bar.",
       "source": "names",
       "checked": "other",
-      "undo": "The same menu entry again."
+      "undo": "The same menu entry again.",
+      "tested": "github"
     },
     {
       "id": "notepad.markdown",
@@ -258,9 +263,7 @@
         "(zoom in|make it bigger|enlarge [the] (text|view)|make [the] (view|page) bigger)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "MenuItem"},
-        {"do": "press", "name": ["Zoom"], "role": "MenuItem"},
-        {"do": "press", "name": ["Zoom in"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
       ],
       "how": "Choose View, Zoom, Zoom in.",
       "source": "names",
@@ -273,9 +276,7 @@
         "(zoom out|make it smaller|make [the] (view|page) smaller)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "MenuItem"},
-        {"do": "press", "name": ["Zoom"], "role": "MenuItem"},
-        {"do": "press", "name": ["Zoom out"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
       ],
       "how": "Choose View, Zoom, Zoom out.",
       "source": "names",
@@ -288,9 +289,7 @@
         "(reset [the] zoom|(normal|default|original) (zoom|size)|zoom [back] to 100 percent)"
       ],
       "steps": [
-        {"do": "press", "name": ["View"], "role": "MenuItem"},
-        {"do": "press", "name": ["Zoom"], "role": "MenuItem"},
-        {"do": "press", "name": ["Restore default zoom"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
       ],
       "how": "Choose View, Zoom, Restore default zoom.",
       "source": "names",
@@ -435,7 +434,8 @@
       ],
       "how": "Choose the gear at the top right.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     }
   ]
 }

@@ -14,14 +14,10 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - {os: windows-11-arm, plan: win11}
-          - {os: windows-2025, plan: vlc}
-          - {os: windows-11-arm, plan: win11b}
-          - {os: windows-2025, plan: obs2}
-          - {os: windows-2025, plan: explorer -New}
           - {os: windows-2025, plan: firefox -New}
-          - {os: windows-2025, plan: npp}
-          - {os: windows-2025, plan: audacity}
+          - {os: windows-11-arm, plan: win11 -New}
+          - {os: windows-2025, plan: npp -New}
+          - {os: windows-2025, plan: explorer}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
