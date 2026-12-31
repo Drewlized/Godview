@@ -29,7 +29,7 @@ internal sealed class EchoGuard
     // sound of another output it is not. The filter can take away only what was really
     // played. Until it has clearly done so, the microphone stays as it is.
     const int Kept=625;      // Ten seconds of what plays.
-    const int Knows=15; // Steps of 16 ms.
+    const int Knows=60; // Steps of 16 ms. A second: sooner, a soft voice that begins together with music is damaged.
     double had,left;int proven,clear;float part;
     internal bool Aside=>proven==0;
     // With headphones or a muted loudspeaker there is nothing to take away. Trying costs next to nothing and goes on, but
