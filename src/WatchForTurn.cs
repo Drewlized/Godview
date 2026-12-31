@@ -18,6 +18,7 @@ public partial class Popup{
         internal Func<CancellationToken,WatchNews?> Look=_=>null;
         internal volatile WatchNews? Seen; // Kept here, so a look that took too long is not lost.
         internal WatchNews? News;  // It happened. Showing or opening waits until the person's hands are still.
+        internal bool MissedRead;
         internal long Next,End;    // On the computer’s own count, which nobody can set back.
     }
     internal static Func<DateTimeOffset> WatchClock=()=>DateTimeOffset.UtcNow; // The tests have their own.
@@ -136,7 +137,7 @@ public partial class Popup{
     // The end doesn't wait for a look that takes long.
     void EndOverdueWatches(){
         foreach(var run in watchFor.Where(WatchOver).ToArray())
-            WatchForEnd(run,run.News==null?$"I stopped watching for {run.Ask.Thing} after {WatchAsk.Long(run.Ask.For)}. I didn’t see it happen.":
+            WatchForEnd(run,run.News==null && run.MissedRead?"I couldn’t confirm what happened before the watch ended.":run.News==null?$"I stopped watching for {run.Ask.Thing} after {WatchAsk.Long(run.Ask.For)}. I didn’t see it happen.":
                 run.Ask.Then==WatchThen.Show?"You were busy, so I didn’t show it.":"You were busy, so I opened nothing.");
     }
     async Task WatchForTick(){
@@ -156,8 +157,10 @@ public partial class Popup{
                 // Not a look without the sign in sight. A running task hides it for a moment.
                 if(Now<run.Next || !WatchSignInSight)continue;
                 long from=Now;
-                if(run.Seen==null)try{await watchForReader.TryRead(stop=>{if(run.Look(stop) is {} seen)run.Seen=seen;return run;},TimeSpan.FromSeconds(5),CancellationToken.None);}
-                catch(Exception){} // Another app can fail in any way. That was no look, and says nothing.
+                if(run.Seen==null)try{
+                    if(await watchForReader.TryRead(stop=>{if(run.Look(stop) is {} seen)run.Seen=seen;return run;},TimeSpan.FromSeconds(5),CancellationToken.None)==null)
+                        run.MissedRead=true;
+                }catch(Exception){run.MissedRead=true;} // Retry until expiry, without announcing each failure.
                 // A heavy window is looked at less often.
                 run.Next=Now+Math.Clamp((Now-from)*6,WatchStillMs,15000);
                 if(run.Seen is not {} news || !watchFor.Contains(run))continue;
@@ -202,7 +205,7 @@ public partial class Popup{
         // With automatic actions off, the person decides. The question is kept where the click rule sees it.
         string question=news.Text+(run.Ask.Then==WatchThen.Show?" Should I show it?":" Should I open it now?");
         Ask(new(null,0,null,false,Each:new(question,async token=>{
-            if(act.Do==null){_=RunAfterThisTurn(words);return "Okay.";}
+            if(act.Do==null)return AfterThisTurn(words);
             await AllowWindowsStep(words,question,"Continue",token);
             return await act.Do(words,Desktop.Target(previous),token);
         })),120);

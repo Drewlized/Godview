@@ -40,7 +40,25 @@ public partial class Popup{
         if(!ok)throw new Exception(name);
         Console.WriteLine("PASS "+name);
     }
+    readonly DeferredRequest deferred=new();
+    string released="";
+    partial void ResumeDelayed(CancellationTokenSource owner,ref Action? resume){
+        if(deferred.Take(owner) is {} words)
+            resume=()=>released=session==null && pendingTurns.Count==0?words:"busy";
+    }
     static async Task Main(){
+        foreach(string outcome in new[]{"done","stop","replaced","fault","busy"}){
+            var probe=new Popup();
+            var origin=probe.session!;
+            Check(probe.deferred.Offer(origin,"launch") && !probe.deferred.Offer(origin,"duplicate"),"only one handoff");
+            if(outcome=="stop")probe.EndTurn();
+            if(outcome=="replaced")probe.session=new();
+            if(outcome=="fault")probe.speakerTail=Task.FromException(new TimeoutException());
+            if(outcome=="busy")probe.pendingTurns.Enqueue(("next",null,0,5));
+            await probe.FinishWithSpeech(probe.session??origin);
+            Check(probe.released==(outcome=="done"?"launch":outcome=="busy"?"busy":""),"delayed action "+outcome);
+            Check(!origin.IsCancellationRequested || probe.deferred.Take(origin)==null,"no cancelled replay");
+        }
         foreach(var correction in new[]{"scratch that","Scratch that.","actually…","No, I meant:","instead!","correction —","scratch that!\t"}){
             var p=new Popup();
             using var owner=p.session!;
@@ -213,6 +231,7 @@ public partial class Popup{
             bool success=action is "resume" or "pause again";
             Check(p.dispatches==(success?1:0) && p.ends==(action=="replace"?0:1) &&
                 p.pendingTurns.Count==(action=="replace"?1:0),"completion "+action);
+            if(action=="cancel tail")Check(p.caption==BarStory.Text(HearReason.CheckFailed),"decoder cancellation feedback");
             if(action=="timeout")Check(p.caption==BarStory.Text(HearReason.ComputerBusy),"timeout feedback");
             if(action=="replace")p.session!.Dispose();
         }

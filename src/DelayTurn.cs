@@ -84,7 +84,9 @@ public partial class Popup
     // The button on the list. It is the same yes as a spoken one.
     void ApproveWaiting(WaitingItem item)
     {
-        if(item.State!=WaitingState.Asking || !waiting.Has(item))return;
+        if(item.State!=WaitingState.Asking || !waiting.Has(item)){
+            TellWaiting("That request is no longer waiting for approval.");return;
+        }
         if(session!=null || modal || Options.IsVisible){Caption("Finish what is open first, then press it again.");return;}
         DropWindowsQuestion();
         RunWaiting(item.Text,new(null,(q,_,token)=>RunAsked(item,q,token)));
@@ -104,7 +106,10 @@ public partial class Popup
     void WaitTick()
     {
         var now=DateTimeOffset.UtcNow;
-        bool changed=soundSwitches!=Actions.Volume.Switches && waiting.DropSoundBack();soundSwitches=Actions.Volume.Switches;
+        int switches=Actions.Volume.Switches;
+        bool changed=soundSwitches!=switches && waiting.DropSoundBack();
+        soundSwitches=switches;
+        if(changed)TellWaiting("I cancelled the scheduled unmute because the mute setting changed.");
         foreach(var item in waiting.Items){
             var step=WaitingList.Next(item,now,FreeForWaiting);
             if(step==WaitingStep.Ring){
@@ -171,15 +176,26 @@ public partial class Popup
         WaitingChanged();
         var act=await ReadDelayed(item.Text,token);
         if(act==null)return "That isn’t available now. Nothing was changed.";
-        if(act.Do==null){_=RunAfterThisTurn(item.Text);return "Okay.";}
+        if(act.Do==null)return AfterThisTurn(item.Text);
         // With automatic actions off, the button is still needed.
         await AllowWindowsStep(q,act.Question??item.Title+"?","Continue",token);
         return await act.Do(q,Desktop.Target(previous),token);
     }
-    async Task RunAfterThisTurn(string text)
+    readonly DeferredRequest deferred=new();
+    string AfterThisTurn(string words)=>deferred.Offer(session,words)
+        ?"I’ll try that when this turn ends.":"I couldn’t queue that request.";
+
+    partial void ResumeDelayed(CancellationTokenSource owner,ref Action? resume)
     {
-        for(int i=0;i<50 && session!=null;i++)await Task.Delay(100);
-        if(session==null)RunWaiting(text,new(null,null));
+        if(deferred.Take(owner) is not {} words)return;
+        resume=()=>{
+            if(session!=null || standby || modal || Options.IsVisible || QuestionOpen ||
+               pendingTurns.Count!=0 || parts!=null || possibleStop!=null || !loaded){
+                TellWaiting("I skipped the delayed request because Godview wasn’t free.");
+                return;
+            }
+            RunWaiting(words,new(null,null));
+        };
     }
 
     // The only actions that may wait: each is easy to undo, and a fixed rule knows it. Read twice: when it is

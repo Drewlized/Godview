@@ -126,7 +126,7 @@ public partial class Popup
         // From here on "stop" and other words must meet a task that is under way.
         State(2,"Thinking");
         try{found=await Task.Run(()=>SeveralThings.Read(q,PartApp),token).WaitAsync(TimeSpan.FromSeconds(3),token);}
-        catch(TimeoutException){return null;}
+        catch(TimeoutException){throw new InvalidOperationException("I couldn’t separate those steps in time, so I stopped.");}
         token.ThrowIfCancellationRequested();
         if(found==null)return null;
         parts=new(found,fromMic,turn,click);
@@ -205,7 +205,10 @@ public partial class Popup
     {
         if(parts is not {Ready:true} list || session!=null)return;
         // The next part may have been taken back after this one was done. Typed requests also work in standby.
-        if(!list.Rest.Any() || list.FromMic && (standby || !Live && !micMuted)){parts=null;return;}
+        if(!list.Rest.Any()){parts=null;return;}
+        if(list.FromMic && (standby || !Live && !micMuted)){
+            parts=null;Caption("I stopped before the remaining steps because listening ended.");return;
+        }
         list.Advance();StartPart(list);started=true;
         Run(list.Now.Text,fromMic:list.FromMic,turn:list.Turn);
     }
