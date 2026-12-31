@@ -161,11 +161,11 @@ public partial class Popup
             Is(Effects=="media:pause:Spotify" && Answer.Text.Contains("didn’t do “minimize everything”"),"a part that isn’t confirmed stops the rest");
             await Parts("Turn off Wi-Fi and turn off Bluetooth, then minimize everything.");Is(Effects=="","each risky part waits for its own yes");
             // A second request that comes while the bar draws the first one waits for it.
-            foreach(var (one,two,both) in new[]{("Pause the music.","Minimize everything.","media:pause:Spotify desktop:show"),("Minimize everything.","Pause the music.","desktop:show media:pause:Spotify")}){
-                Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));issuedAt=0;Say(one);
+            foreach(var (firstSaid,nextSaid,all) in new[]{("Pause the music.","Minimize everything.","media:pause:Spotify desktop:show"),("Minimize everything.","Pause the music.","desktop:show media:pause:Spotify")}){
+                Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));issuedAt=0;Say(firstSaid);
                 for(int i=0;i<2000 && session==null;i++)await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
-                bool early=session!=null && Effects=="";issuedAt=0;Say(two);await Until(()=>Effects==both);await Idle(mic);
-                Is(early && Effects==both,"a second request right behind “"+one+"” waits for it"+(early?"":" (it came too late to tell)"));
+                bool soon=session!=null && Effects=="";issuedAt=0;Say(nextSaid);await Until(()=>Effects==all);await Idle(mic);
+                Is(soon && Effects==all,"a second request right behind “"+firstSaid+"” waits for it"+(soon?"":" (it came too late to tell)"));
             }
             Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));issuedAt=0;Say("Pause the music.");
             for(int i=0;i<2000 && session==null;i++)await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
