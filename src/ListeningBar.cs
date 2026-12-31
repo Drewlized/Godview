@@ -157,8 +157,27 @@ public partial class Popup
         if(setupLine!=null && mini && idle && !CardOpen && !setupHidden && view?.Tail!=true){
             PillText.Text=setupShown=setupLine;PillText.ToolTip="Click to hide";caption=true;
         }else if(setupShown!=null && PillText.Text==setupShown)caption=false;
+        ShowSlow(view?.Tail==true,ref caption);
+        // The mouse stays where it was after a click, and its hint would cover the words.
         CaptionPill.Visibility=VisibleIf(caption);
+        bool hints=!caption && !CardOpen;
+        if(System.Windows.Controls.ToolTipService.GetIsEnabled(PillMic)!=hints){System.Windows.Controls.ToolTipService.SetIsEnabled(PillMic,hints);System.Windows.Controls.ToolTipService.SetIsEnabled(PillGear,hints);}
         ShowMeter(mini && IsVisible && view?.Level==true);
+    }
+    string? slowShown;
+    // Only where nothing else stands: words that are being said, an answer and a card go first.
+    void ShowSlow(bool words,ref bool caption){
+        bool ours=slowShown!=null && PillText.Text==slowShown;
+        string? line=null;
+        if(mode==2 && mini && !words && !CardOpen && heard=="" && floating?.Visible!=true && (ours || Now>=quietUntil)){
+            string? next=pendingTurns.TryPeek(out var first)?asSaid.Waiting(first.id,first.words):null;
+            if(next!=null && BarHides(next))next="one more thing";
+            line=story.Slow(Now,next,pendingTurns.Count-1,Live);
+        }
+        else if(aside is {Done:false} && mini && !words && !CardOpen && heard=="" && session==null && floating?.Visible!=true && (ours || Now>=quietUntil))
+            line=(aside.Screen?"Still looking at your screen":"Still thinking about your question")+(Live?". Say “stop” to end it":"");
+        if(line!=null){if(PillText.Text!=line)PillText.Text=line;PillText.ToolTip=line;slowShown=line;caption=true;}
+        else if(ours){caption=false;if(mode!=2)slowShown=null;}
     }
     string MicState()=>recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result.Health?.State(Now)??"Starting mic":"Starting mic";
     double WordsWidth(string text)=>new FormattedText(text,CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,

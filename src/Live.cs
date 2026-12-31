@@ -130,7 +130,7 @@ public partial class Popup
         if(known==null && !check && request==0 && point==null && await MeantTurn(q,target,spoken,token,traceId) is string meant){
             Flow(traceId,"everyday form / "+brain.ActiveModel);return meant;
         }
-        var intent=known??await RouteSpoken(q,target,token);
+        var intent=known??await Sorting(q,()=>RouteSpoken(q,target,token));
         // The model that sorts requests answers for one thing. More than one goes to the planner as a whole.
         if(LongerJobs.On && !check && request==0 && resolved==null && intent.Kind!="control" && WholeJob.Is(q,intent.Kind))intent=new("control");
         token.ThrowIfCancellationRequested();
@@ -223,7 +223,8 @@ public partial class Popup
                 catch(Exception)when(intent.Kind=="chat" && !token.IsCancellationRequested){}
             }
         }
-        return await brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
+        Task<string> Asked(CancellationToken stop)=>brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){LookBegan();Answer.Text=s;Caption(s);spoken.Push(s);}},stop);
+        return await Looking(q,true,Asked,s=>s,token,screen:picture!=null);
     }
     // Begin speaking a stable first sentence while the rest of the reply
     // is still streaming. Keep one playback device and one audio buffer.
@@ -314,7 +315,7 @@ public partial class Popup
                 dot="#FFBD7A";
             }
             Status.ToolTip=detail+"\n"+CaptureLabel.Text;
-            PillMic.ToolTip="End live voice · Esc\n"+detail;
+            PillMic.ToolTip="Stop listening · Esc";
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
         if(!Live)Status.ToolTip="Tap the microphone to talk. Reading and acting do not turn it on.";

@@ -167,7 +167,7 @@ public partial class Popup : Window
             if(ModelsPane.IsVisible)UpdateModelStatus();
             BeginNews();PollNews();
             SyncEdges();
-            if(Live && !check){RefreshPill();CheckNumbers();}
+            if(Live && !check){RefreshPill();CheckNumbers();}else if(mode==2 && !check)RefreshPill();
         };
         clock.Tick+=(_,_)=>PaceClock();
     }
@@ -439,7 +439,7 @@ public partial class Popup : Window
         SettleEarly(null);
         ForgetWindowsTurn();ForgetJobs();
         lastSpoken=null;ForgetReplies();
-        EndLive();
+        EndLive();DropAside();
         EndTurn();
     }
     void EndTurn()
@@ -654,7 +654,7 @@ public partial class Popup : Window
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
-        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;moment.Begin(turn,fromMic,partStart?parts?.Since:null);if(fromMic || text==null)story.Understood(Now);
+        askedId=fromMic || text==null?turn:-1;TraceStep(fromMic?"speech dispatched":"request");ownTurns++;moment.Begin(turn,fromMic,partStart?parts?.Since:null);if(fromMic || text==null)story.Understood(Now);
         bool spoken=text==null,recalling=false,noWords=false,needsAi=false,installedOpen=false;string? unclear=null;
         var speechTurn=new SpeechTurn(this,token);
         PartList? partList=null;
@@ -1410,7 +1410,7 @@ public partial class Popup : Window
                 Thread(q,displayProvider==null?"Reading the requested display context locally…":"Sharing the requested display context with "+displayProvider.Model+"…");
                 var view=await Task.Run(()=>Desktop.FullView(q,target,token),token);
                 if(!ReferenceEquals(displayProvider,brain.Online))throw new OperationCanceledException("Provider changed.");
-                answer=await brain.InspectDisplays(view.info+"\nUser question: "+q,view.image,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token,q);
+                answer=await Looking(q,true,stop=>brain.InspectDisplays(view.info+"\nUser question: "+q,view.image,s=>{if(!token.IsCancellationRequested){LookBegan();Answer.Text=s;Caption(s);speechTurn.Push(s);}},stop,q),s=>s,token);
             }
             else if(TextRequest(cmd)){
                 answer=await ReadVisible(cmd,target,token);read=!cmd.StartsWith("copy");

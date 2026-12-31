@@ -25,8 +25,13 @@ internal static partial class EchoCheck
         window.KeyDown+=(_,e)=>{if(e.Key==Key.Space)space=true;if(e.Key==Key.Enter)enter=true;if(e.Key==Key.Escape)window.Close();};
         window.Closed+=(_,_)=>closed.Cancel();
         window.Loaded+=async (_,_)=>{
-            try{await Try(folder,text=>words.Text=text,()=>{bool was=space;space=false;return was;},()=>{bool was=enter;enter=false;return was;},closed.Token);}
+            Task Once()=>Try(folder,text=>words.Text=text,()=>{bool was=space;space=false;return was;},()=>{bool was=enter;enter=false;return was;},closed.Token);
+            try{
+                // The first load on a PC can take so long that Windows' microphone gives up. The second one is quick.
+                try{await Once();}catch(TimeoutException) when(words.Text.StartsWith("Loading",StringComparison.Ordinal) || words.Text.StartsWith("Play any",StringComparison.Ordinal)){await Once();}
+            }
             catch(OperationCanceledException){}
+            catch(TimeoutException){words.FontSize=20;words.Text="The check could not finish, because the PC was too busy. Please start it again.";}
             catch(Exception e){words.FontSize=20;words.Text="The check could not finish.\n"+e.Message;}
         };
         new Application().Run(window);

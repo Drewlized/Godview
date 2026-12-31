@@ -225,7 +225,9 @@ public partial class Popup{
         asSaid.Keep(id,words,transcript,part:next.Length>0);foreach(var later in next)asSaid.Keep(id,later,transcript,part:true);
         priorSpeech=next.Length>0?next[^1]:words;priorAt=Now;
         SettleEarly(words);
-        if(active && session!=null){
+        // A slow look at the screen steps aside for a simple request. It is answered afterwards.
+        bool first=false;if(active && session!=null && pendingTurns.Count==0 && next.Length==0)GoesFirst(words,ref first);
+        if(active && session!=null && !first){
             QueueSpeech(words,point,id);
             foreach(var later in next)QueueSpeech(later,null,id);
             return;
@@ -234,6 +236,7 @@ public partial class Popup{
         Run(words,fromMic:id>=0,point:point,turn:id);
         foreach(var later in next)if(session!=null)QueueSpeech(later,null,id);else Run(later,fromMic:id>=0,point:null,turn:id);
     }
+    partial void GoesFirst(string words,ref bool first);
     // On a YouTube page, "play X" can name a video that is in view.
     partial void KnownVideoPage(ref bool yes);
     bool OnVideoPage(string[] plain){bool yes=false;if(plain.Length==1 && plain[0].StartsWith("play ",StringComparison.Ordinal))KnownVideoPage(ref yes);return yes;}

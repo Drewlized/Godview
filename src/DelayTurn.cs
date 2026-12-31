@@ -289,7 +289,9 @@ public partial class Popup
                 (waiting.Any?"Still waiting: "+string.Join(", ",waiting.Items.Select(i=>$"“{i.Title}”"))+". Name one to cancel it, or press its cross.":"");
         }
         if(!other && StopWatchForWords(words) is string ended)note=(note is null or ""?"":note.Trim()+" ")+ended;
+        bool listened=Live;
         Cancel(this,new());
         if(note!=null)Thread(words,note.Trim());
+        else if(listened && !Live)Caption("Stopped. Press the microphone to talk again.");
     }
 }

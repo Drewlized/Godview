@@ -132,23 +132,32 @@ public partial class Popup
         Rectangle? pointed=null;
         void Show(string text,Rectangle area,string label){
             if(token.IsCancellationRequested)return;
+            LookBegan();
             if(pointed==null)PointAnswer((pointed=area).Value,window,label);
             Answer.Text=text;Caption(text);spoken.Push(text);
+        }
+        // After another request it goes without the ring: the window may have moved.
+        string? Late(ScreenResult? got){
+            if(got==null || got.Other)return null;
+            string kept=PictureClaims.Own(got.Text);
+            screenTopic=new(q,kept,window,Now,default,"");brain.RememberScreen(q,kept);
+            return got.Text;
         }
         ScreenResult? result=null;
         if(earlyAnswer is {} early && early.Key==LivePlanner.Key(q) && early.Window==window){
             earlyAnswer=null;
-            using(token.Register(early.Cancel.Cancel)){
-                early.Release(Show);
-                result=await early.Work.WaitAsync(token);
-            }
-            early.Cancel.Dispose();
+            result=await Looking(q,true,async stop=>{
+                using(stop.Register(early.Cancel.Cancel)){
+                    early.Release(Show);
+                    try{return await early.Work.WaitAsync(stop);}finally{early.Cancel.Dispose();}
+                }
+            },Late,token);
             Flow(traceId,result==null?"early screen answer failed":"early screen answer used");
         }else DropEarlyAnswer();
         token.ThrowIfCancellationRequested();
         if(result==null){
             if(pointed==null)Thread(q,"Reading the window…");
-            result=await AnswerFrom(q,window,point,Show,token);
+            result=await Looking(q,false,stop=>AnswerFrom(q,window,point,Show,stop,LookSeen),Late,token);
         }
         token.ThrowIfCancellationRequested();
         if(result==null || result.Other)return null;
@@ -158,11 +167,12 @@ public partial class Popup
         brain.RememberScreen(q,own);
         return result.Text;
     }
-    async Task<ScreenResult?> AnswerFrom(string q,IntPtr window,Desktop.Pointing? point,Action<string,Rectangle,string> show,CancellationToken token){
+    async Task<ScreenResult?> AnswerFrom(string q,IntPtr window,Desktop.Pointing? point,Action<string,Rectangle,string> show,CancellationToken token,Action? seen=null){
         var before=ScreenFollowUp(q)?new ScreenQuestion.Before(screenTopic!.Question,screenTopic.Answer):null;
         var reading=await Reading(window,token);
         if(reading==null)return new("",default,"",false,true,window);
         var notes=reading.Notes;
+        seen?.Invoke();
         var mouse=point is {} p && p.Window==window?p.Cursor:Desktop.PointNow() is {} now && now.Window==window?now.Cursor:(Point?)null;
         var earlier=EarlierLook(window,q);RememberLook(reading);
         return await WindowAnswer.From(brain,q,notes,reading.Picture,window,mouse,before,show,token,earlier);

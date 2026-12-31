@@ -82,8 +82,8 @@ Check(Pick(Items("Emma · British Female", "Adam · American Male"), "Emma · Br
 
 // The first start: one thing at a time.
 var need = T("StartNeed");
-object Pc(long speech = 0, long ai = 0, bool small = false, long? disk = 500_000_000_000, bool blocked = false, int mics = 1, bool unplugged = false, bool loud = false, int? memory = 16000, bool ready = true, bool large = false) =>
-    New("PcHas", speech, ai, small, disk, blocked, mics, unplugged, loud, memory, ready, large);
+object Pc(long speech = 0, long ai = 0, bool small = false, long? disk = 500_000_000_000, bool blocked = false, int mics = 1, bool unplugged = false, bool loud = false, int? memory = 16000, bool ready = true, bool large = false, bool hello = false) =>
+    New("PcHas", speech, ai, small, disk, blocked, mics, unplugged, loud, memory, ready, large, hello);
 Delegate Skip(params string[] names)
 {
     var p = System.Linq.Expressions.Expression.Parameter(need);
@@ -101,7 +101,7 @@ Check(Need(Pc(speech: 700_000_000, disk: 1_000_000_000)) == "Space", "a full dri
 Check(Need(Pc(speech: 700_000_000, disk: null)) == "Files", "an unknown drive does not stop the setup");
 Check(Need(Pc(blocked: true, mics: 0)) == "Blocked" && Need(Pc(mics: 0)) == "NoMicrophone" && Need(Pc(unplugged: true)) == "Unplugged", "the microphone");
 Check(Need(Pc(loud: true, memory: 900)) == "TooLoud" && Need(Pc(memory: 900)) == "Memory" && Need(Pc(memory: 900, ready: false)) == "-" && Need(Pc(memory: null)) == "-", "level, then memory");
-foreach (var pc in new[] { Pc(speech: 700_000_000), Pc(ai: 2_980_000_000), Pc(speech: 700_000_000, ai: 2_000_000_000, small: true), Pc(speech: 1, disk: 5), Pc(blocked: true), Pc(mics: 0), Pc(unplugged: true), Pc(loud: true), Pc(memory: 900), Pc(large: true) })
+foreach (var pc in new[] { Pc(speech: 700_000_000), Pc(ai: 2_980_000_000), Pc(speech: 700_000_000, ai: 2_000_000_000, small: true), Pc(speech: 700_000_000, ai: 2_000_000_000, small: true, hello: true), Pc(speech: 1, disk: 5), Pc(blocked: true), Pc(mics: 0), Pc(unplugged: true), Pc(loud: true), Pc(memory: 900), Pc(large: true) })
 {
     var line = Next(pc)!;
     string text = (string)Part(line, "Line")!, button = (string)Part(line, "Button")!, bar = (string)Part(line, "Bar")!;
@@ -110,6 +110,16 @@ foreach (var pc in new[] { Pc(speech: 700_000_000), Pc(ai: 2_980_000_000), Pc(sp
 }
 Check(Need(Pc(large: true, blocked: true)) == "Blocked" && Need(Pc(large: true, memory: 900)) == "Large" && Need(Pc(large: true), "Large") == "-", "the very large AI is asked about once");
 Check(((string)Part(Next(Pc(speech: 3_000_000_000, disk: 3_800_000_000)), "Line")!).Contains("200 MB more"), "a full drive says how much more is needed");
+
+// A slow look at the screen steps aside for these, and not for what waits for its answer.
+foreach (var go in new[] { "Open Notepad.", "open paint", "turn the volume down", "mute the computer", "set a timer for five minutes", "pause it", "close it", "Type hello, this is my first note.", "what time is it" })
+    Check((bool)Call("StepAside", "Simple", go)!, "goes first: " + go);
+foreach (var plain in new[] { "What is the capital of France?", "who wrote Hamlet", "how do plants grow" })
+    Check((bool)Call("StepAside", "Question", plain)!, "can be asked again: " + plain);
+foreach (var not in new[] { "what's on my screen?", "what does this mean", "can you open Notepad", "click the blue button", "when is my next meeting" })
+    Check(!(bool)Call("StepAside", "Question", not)!, "is not asked again: " + not);
+foreach (var waits in new[] { "read it to me", "click that one", "open that link", "and what about the left side?", "what's on my screen?", "what does this window say", "copy the answer", "don't open Notepad", "open the one you saw", "thank you", "stop" })
+    Check(!(bool)Call("StepAside", "Simple", waits)!, "waits: " + waits);
 Check((bool)Call("FirstStart", "Small", 8_400_000_000L)! && !(bool)Call("FirstStart", "Small", 16_800_000_000L)! && !(bool)Call("FirstStart", "Small", 0L)!, "8 GB takes the small AI");
 
 // The setup never takes the very large model by itself.
