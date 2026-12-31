@@ -184,14 +184,14 @@ internal sealed class Streaming : IDisposable
             int gap=unread?8000:Gap(last);
             // The careful reader has often read this pause by now. The live reader mishears short beginnings, above all over a video.
             string sure=pending && asked!=null && Careful is {} read && ReferenceEquals(read.Sound,asked)?read.Text:last;
-            if(StillOpen.Is(sure))gap=Math.Max(gap,9600);
+            gap=Math.Max(gap,StillOpen.Wait(sure));
             if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
                last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
                 gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);
             // Soft ends of words drown in the other voice, so a pause seems to begin sooner than it does.
             if(near.Behind)gap+=2400;
             bool silent=quiet>=gap;
-            bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
+            bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:Math.Max(16000,gap));
             if(!silent && !noiseTimeout && !rested && recorded.Count<24*16000)return;
             var said=near.Mine(recorded.ToArray());near.Note(said);
             if(LoudStop())pendingText="STOP";

@@ -470,15 +470,18 @@ public partial class Popup
     }
     SpeechDraft? draft;
     void DropDraft()=>SpeechDraft.Take(ref draft)?.Dispose();
+    // The careful reading of this pause goes on when late live words drop the draft, because it also tells whether a request is whole.
+    CancellationTokenSource? pauseRead;
     void EarlyDecode(float[]? samples,CancellationToken token)
     {
+        pauseRead?.Cancel();
         if(token.IsCancellationRequested)return;
         DropDraft();
         if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
         // A pause after "yes" cannot stand in for the complete answer.
         if(heardOpen!=null || NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
-        draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,source.Token),source);
+        draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,(pauseRead=CancellationTokenSource.CreateLinkedTokenSource(token)).Token),source);
         _=draft.Text.ContinueWith(t=>{if(t.IsCompletedSuccessfully && t.Result.Length>0)Streaming.Careful=new(samples,t.Result);},TaskScheduler.Default);
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }

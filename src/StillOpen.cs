@@ -3,9 +3,21 @@ using System.Text.RegularExpressions;
 namespace DrewOrbit;
 
 // "Set a timer … for ten minutes", "add this song … to my playlist": where, when or what it goes to is missing and may still
-// follow after a short pause. Such a beginning waits as long as a long sentence does. It decides nothing else.
+// follow after a pause. How long to wait for it, in samples. It decides nothing else, and a whole request never waits.
 internal static class StillOpen{
-    static readonly Regex Begun=new(@"^(?:(?:you|and|so|okay|ok|hey|now|then|please|just) )*(?:(?:can|could|would) you (?:please )?)?(?:(?:add|move|put|send|share|copy|drag|attach|forward|email|set|change|rename|remind|schedule|switch|turn|take me)\b(?!.*\b(?:to|in|into|on|onto|off|at|for|with|by|as|here|there|away|back|up|down|left|right|full|louder|quieter|softer|bigger|smaller|half|max|zero|slower|faster|around|user|windows|page|not|\w+ty|ten|percent)\b)(?!.* (?:it|this|that)$)|search (?:youtube|google|amazon|wikipedia|spotify|netflix|the web|the internet)$|(?:what'?s|what is|how'?s|how is) the weather$)",
-        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant|RegexOptions.Compiled);
-    internal static bool Is(string words)=>Begun.IsMatch(words.Trim().TrimEnd('.','?','!',','));
+    const RegexOptions Fast=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant|RegexOptions.Compiled;
+    const string Before=@"^(?:(?:you|and|so|okay|ok|hey|now|then|please|just|godview),? )*(?:(?:can|could|would|will) you (?:please )?)?";
+    // Its place, time or value is there already, or it means what was said before.
+    const string Whole=@"(?!.*\b(?:to|in|into|on|onto|off|at|for|with|by|as|here|there|away|back|up|down|left|right|full|louder|quieter|softer|bigger|smaller|half|max|zero|slower|faster|around|user|windows|page|not|\w+ty|two|three|ten|percent)\b)(?!.*\d)(?!.* (?:it|this|that|them|these|those)$)";
+    // Nobody means these without the rest, so there is time to think.
+    static readonly Regex Never=new(Before+@"(?:(?:move|put|drag|attach|set|change|rename|remind|schedule|switch|turn|take me|forward)\b"+Whole+@"|search (?:youtube|google|amazon|wikipedia|spotify|netflix|the web|the internet)$|add an? (?:reminder|event|appointment|meeting|alarm|timer)$)",Fast);
+    // These can be whole. A short wait is all they get.
+    static readonly Regex Maybe=new(Before+@"(?:(?:add|send|share|copy|email)\b"+Whole+@"|(?:what'?s|what is|how'?s|how is) the weather$)",Fast);
+    // The sentence itself stops in the middle.
+    static readonly Regex Middle=new(@"^(?!.*\b(?:what|who|whom|where|which|how|that'?s)\b).*\b(?:and|or|the|a|an|to|with|for|from|my|your|of|um|uh)$",Fast);
+    internal static int Wait(string words){
+        bool asked=words.TrimEnd().EndsWith('?');
+        words=words.Trim().TrimEnd('.','?','!',',','\u2026');
+        return words.Length==0?0:Never.IsMatch(words) || !asked && words.Contains(' ') && Middle.IsMatch(words)?24000:Maybe.IsMatch(words)?12000:0;
+    }
 }
