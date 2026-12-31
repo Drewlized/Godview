@@ -17,7 +17,7 @@
     <Compile Include="$(App)/src/SoonDone.cs" Condition="Exists('$(App)/src/SoonDone.cs')"/>
     <Compile Include="$(App)/src/MicLevel.cs" Condition="Exists('$(App)/src/MicLevel.cs')"/>
     <Compile Include="$(App)/src/Hush.cs" Condition="Exists('$(App)/src/Hush.cs')"/>
-    <Compile Include="$(App)/src/LiveGlide.cs;$(App)/src/LiveGlideEar.cs;$(App)/src/NearestVoice.cs;$(App)/src/LiveMode.cs;$(App)/src/LiveModeLoop.cs;$(App)/src/LiveModePlan.cs;$(App)/src/LiveModeHearing.cs;$(App)/src/LiveModeSight.cs;$(App)/src/LiveModePairs.cs;$(App)/src/LiveModeBeat.cs;$(App)/src/MouseGesture.cs;$(App)/src/MouseGuard.cs;$(App)/src/HeldMouse.cs;$(App)/src/InspectionGuard.cs" Condition="Exists('$(App)/src/NearestVoice.cs')"/>
+    <Compile Include="$(App)/src/LiveGlide.cs;$(App)/src/LiveGlideEar.cs;$(App)/src/NearestVoice.cs;$(App)/src/LiveMode.cs;$(App)/src/LiveModeLoop.cs;$(App)/src/LiveModePlan.cs;$(App)/src/React.cs;$(App)/src/LiveReact.cs;$(App)/src/RunnerWatch.cs;$(App)/src/LiveModeHearing.cs;$(App)/src/LiveModeSight.cs;$(App)/src/LiveModePairs.cs;$(App)/src/LiveModeBeat.cs;$(App)/src/MouseGesture.cs;$(App)/src/MouseGuard.cs;$(App)/src/HeldMouse.cs;$(App)/src/InspectionGuard.cs" Condition="Exists('$(App)/src/NearestVoice.cs')"/>
     <Compile Include="$(App)/src/ReaderKind.cs" Condition="Exists('$(App)/src/ReaderKind.cs')"/>
     <None Include="half/*.s16" CopyToOutputDirectory="PreserveNewest"/>
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0"/>

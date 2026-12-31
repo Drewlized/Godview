@@ -8,7 +8,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Fakes.cs;../../src/Whenever.cs;../../src/WheneverTurn.cs;../../src/AppNames.cs;../../src/WatchForTurn.cs;../../src/HalfFile.cs;../../src/WatchFor.cs;../../src/WatchValue.cs;../../src/StopRequest.cs;../../src/SpokenSpanish.cs;../../src/BoundedReader.cs;../../src/ScreenWatch.cs;../../src/DelayRequest.cs;../../src/WaitingList.cs;../../src/SecretRule.cs;../../src/WindowsSettings.cs"/>
+    <Compile Include="Program.cs;Fakes.cs;../../src/Whenever.cs;../../src/WheneverTurn.cs;../../src/AppNames.cs;../../src/WatchForTurn.cs;../../src/QuietTime.cs;../../src/HalfFile.cs;../../src/WatchFor.cs;../../src/WatchValue.cs;../../src/StopRequest.cs;../../src/SpokenSpanish.cs;../../src/BoundedReader.cs;../../src/ScreenWatch.cs;../../src/DelayRequest.cs;../../src/WaitingList.cs;../../src/SecretRule.cs;../../src/WindowsSettings.cs"/>
     <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
   </ItemGroup>
 </Project>

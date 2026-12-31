@@ -13,7 +13,7 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0"/>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="../../../src/LiveGlide.cs;../../../src/LiveGlideEar.cs;../../../src/LiveMode.cs;../../../src/LiveModeLoop.cs;../../../src/LiveModePlan.cs;../../../src/LiveModeHearing.cs;../../../src/LiveModeSight.cs;../../../src/LiveModePairs.cs;../../../src/LiveModeBeat.cs;../../../src/MouseGesture.cs;../../../src/MouseGuard.cs;../../../src/InspectionGuard.cs"/>
+    <Compile Include="../../../src/LiveGlide.cs;../../../src/LiveGlideEar.cs;../../../src/LiveMode.cs;../../../src/LiveModeLoop.cs;../../../src/LiveModePlan.cs;../../../src/React.cs;../../../src/LiveReact.cs;../../../src/RunnerWatch.cs;../../../src/LiveModeHearing.cs;../../../src/LiveModeSight.cs;../../../src/LiveModePairs.cs;../../../src/LiveModeBeat.cs;../../../src/MouseGesture.cs;../../../src/MouseGuard.cs;../../../src/InspectionGuard.cs"/>
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
   </ItemGroup>
 </Project>

@@ -80,6 +80,7 @@ namespace DrewOrbit{
         internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow w)=>Apps.Has(w.App)?Open.Contains(w.App)?(new(1),null):(null,"not open"):null;
     }
     public partial class Popup{
+        static void DropThinking(){} // Nothing is asked ahead here.
         internal Label Answer=new();internal int mode;CancellationTokenSource? session;bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
         internal static int Speed;readonly System.Diagnostics.Stopwatch run=System.Diagnostics.Stopwatch.StartNew();
         // What the rest of the app does with a step.

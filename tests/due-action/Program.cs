@@ -54,7 +54,7 @@ namespace DrewOrbit{
         internal bool Blocked;internal int Did;internal readonly List<string> Told=[],Said=[],Routes=[];
         internal int Waiting=>waiting.Items.Count();
         bool FreeForWaiting=>session==null && !startingWait;
-        const bool IsVisible=true,Live=false;
+        const bool IsVisible=true,Live=false;readonly System.Collections.Generic.HashSet<Guid> heldBack=[];QuietTime.State Occasion=>new(); // No game fills the screen.
         void WaitingChanged(){} void ShowWaiting(){} void TellWaiting(string s)=>Told.Add(s);
         bool Asks(WaitingItem item)=>false;void DropWindowsQuestion(){} void Ask(WindowsOpen open,int seconds){}
         Task<string> RunAsked(WaitingItem item,string q,CancellationToken token)=>Task.FromResult("");

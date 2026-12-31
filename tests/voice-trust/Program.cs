@@ -78,6 +78,7 @@ partial class Popup{
     Shelf files=>new(this);
     void Did(string what){lock(Done)Done.Add(what);}
     // Word is open and closes without a question of its own.
+    Task<string?> ScrollPlaceTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     Task<string?> WindowsWordsTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
     async Task<string?> NamedWindowTurn(string q,IntPtr target,CancellationToken token,bool click=false){
         if(q!="close word")return null;
@@ -865,7 +866,7 @@ public static partial class Desktop{
     internal static bool UpdateCheck(string q)=>false;
     
     internal static bool InSettings(IntPtr h)=>false;
-    internal static bool Browser(IntPtr h)=>false;
+    internal static bool Browser(IntPtr h)=>false;internal static bool MakesTitles(IntPtr h)=>false;
     internal static bool AtPointer(string q)=>false;
     internal static IntPtr Target(IntPtr window)=>window;
     internal static string Name(IntPtr window)=>"";

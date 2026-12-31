@@ -39,7 +39,7 @@ namespace DrewOrbit{
     static class NewParts{internal static bool Watch=true;}
     public partial class Popup{
         void Chime(System.Media.SystemSound sound)=>sound.Play();
-        internal sealed record DelayedAct(string? Question,Func<string,IntPtr,CancellationToken,Task<string>>? Do);
+        internal sealed record DelayedAct(string? Question,Func<string,IntPtr,CancellationToken,Task<string>>? Do,bool Front=false);QuietTime.State Occasion=>new();
         internal sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run);
         internal sealed record WindowsOpen(object? Ask,IntPtr Window,object? Pages,bool Fix,EverydayAsk? Each=null,bool Click=false);internal static readonly WindowsOpen nothingOpen=new(null,0,null,false);internal readonly List<string> Reviews=[];internal bool Allow=true;
         Task Review(string q,string text,string b,CancellationToken t,bool click){Reviews.Add(text);return Allow?Task.CompletedTask:throw new OperationCanceledException();}

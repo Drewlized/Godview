@@ -82,6 +82,7 @@ namespace DrewOrbit{
         internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow w)=>Apps.Has(w.App)?Open.Contains(w.App)?(new(1),null):(null,"not open"):null;
     }
     public partial class Popup{
+        static bool EndsLiveMode(string words)=>false; // Live mode has its own test.
         object? interruptedTask; // A task of the AI model that was interrupted. These tests have none.
         // --- What the rest of the app does with a request. "?" asks, "#" shows a card with a button.
         internal readonly List<string> Did=new();internal Func<string,string> World=Usual;internal Action<string>? During;internal int StepMs=5;string asking="";

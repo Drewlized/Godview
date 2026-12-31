@@ -9,7 +9,7 @@
     <Src>../../src</Src>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;$(Src)/WaitingList.cs;$(Src)/SecretRule.cs;$(Src)/DelayRequest.cs;$(Src)/WindowsSettings.cs"/>
+    <Compile Include="Program.cs;$(Src)/WaitingList.cs;$(Src)/QuietTime.cs;$(Src)/SecretRule.cs;$(Src)/DelayRequest.cs;$(Src)/WindowsSettings.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <EmbeddedResource Include="$(Src)/settings.tsv" LogicalName="settings.tsv"/>
   </ItemGroup>

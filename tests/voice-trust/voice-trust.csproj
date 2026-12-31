@@ -51,7 +51,7 @@
     <Compile Include="$(Godview)/src/MeantWeights.cs"/>
     <Compile Include="$(Godview)/src/BarStory.cs"/>
     <Compile Include="$(Godview)/src/CloseName.cs"/>
-    <Compile Include="$(Godview)/src/ClickMeaning.cs"/>
+    <Compile Include="$(Godview)/src/ClickMeaning.cs;$(Godview)/src/StepWords.cs"/>
     <Compile Include="$(Godview)/src/WindowsSettings.cs"/>
     <EmbeddedResource Include="$(Godview)/src/settings.tsv" LogicalName="settings.tsv"/>
     <EmbeddedResource Include="$(Godview)/src/windows-problems.json" LogicalName="windows-problems.json"/>
