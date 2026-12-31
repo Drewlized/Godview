@@ -738,7 +738,9 @@ public static partial class Desktop
                     if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
                     // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
                     // The same goes for the area of File Explorer's toolbar, and of each menu that it opens.
-                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu")) && c.ClassName!="InputSiteWindowClass") continue;
+                    // The list of folders in File Explorer hangs on one entry without a place, called "Desktop".
+                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu")) && c.ClassName!="InputSiteWindowClass" &&
+                        !(kind=="TreeItem" && c.BoundingRectangle.IsEmpty && roots<0 && parent.Cached.ControlType==ControlType.Tree)) continue;
                     if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue(a);menuParts.Enqueue(inMenu);}
                     if(c.IsOffscreen) continue;
                     var rect=c.BoundingRectangle;
