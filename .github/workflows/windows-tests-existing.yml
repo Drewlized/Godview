@@ -1,7 +1,7 @@
 name: Existing Windows tests
 on:
   push:
-    branches: [windows-tests/second-half-it]
+    branches: [windows-tests/second-half-4c]
 permissions:
   contents: read
 concurrency:
@@ -33,6 +33,7 @@ jobs:
         shell: pwsh
         run: foreach ($n in 'ORBIT_EDIT_TEXT', 'ORBIT_BEFORE_AFTER', 'ORBIT_LONGER_JOBS') { "$n=1" >> $env:GITHUB_ENV }
       - run: dotnet run -c Release --project tests/in-front-again
+      - run: dotnet run -c Release --project tests/in-front-again
       - name: Run
         shell: pwsh
         run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
@@ -63,5 +64,7 @@ jobs:
       - name: Talk to it by typing, with real windows
         shell: pwsh
         run: python tests/windows-trial/conversation_real.py program
+      - if: always()
+        run: python tests/windows-trial/conversation_real.py program 24
       - if: always()
         run: python tests/windows-trial/conversation_real.py program 24
