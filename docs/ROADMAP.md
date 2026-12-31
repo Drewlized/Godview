@@ -14,7 +14,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#foreground-switches-during-capture)
 - [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#queued-control-identity)
 - [ ] **P0-08 · Video and content cards** — In progress · [Evidence](../docs/verification/card-retry.md) · [Latest record](../docs/verification/recovered-voice-fixes.md)
-- [ ] **P0-09 · Browser scope** — In progress · [Evidence](../docs/verification/display-search-routing.md)
+- [ ] **P0-09 · Browser scope** — In progress · [Evidence](../docs/verification/display-search-routing.md) · [Latest record](../tests/practice/README.md)
 - [ ] **P0-10 · Browser history and tabs** — In progress · [Evidence](../docs/verification/tab-identity.md) · [Latest record](../docs/verification/vertical-tabs.md)
 - [ ] **P0-11 · Smooth scrolling** — In progress · [Evidence](../docs/verification/scroll-settlement.md)
 - [ ] **P0-12 · Launching and window placement** — In progress · [Evidence](../docs/verification/window-placement.md) · [Latest record](../docs/verification/type-freely-and-start-early.md)

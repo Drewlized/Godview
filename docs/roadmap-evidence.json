@@ -961,6 +961,18 @@
         "result": "Actions.CommandText keeps “on my desktop” when it scopes a local lookup. A before/after probe showed that “find invoice on my desktop” and “please look for print queue on my desktop, thanks!” previously produced page queries. Both now preserve local scope. Launch and dictation controls retained their expected text.",
         "limitations": "The Linux probe extracted CommandText and PageQuery with a passthrough RequestForm. The full Windows checks are in [the push workflow](https://github.com/Drewlized/Godview/actions/runs/52746912605). Verify end-to-end recognition and dispatch independently.",
         "evidence": "docs/verification/display-search-routing.md"
+      },
+      {
+        "status": "in-progress",
+        "scope": "fixture",
+        "revision": "970e48e8c7bde399c7202b95e1e83fb4cc8a0f33",
+        "checks": [
+          "dotnet build src -p:EnableWindowsTargeting=true",
+          "Chrome interaction smoke test in GitHub Actions run 52923066933"
+        ],
+        "result": "Linux build and 40 offline page checks passed, including typed input, duplicate buttons, menus, dialogs and local event recording. All three videos played and paused.",
+        "limitations": "No Windows UI Automation or spoken command assertions. Verify the 200 guide outcomes separately.",
+        "evidence": "tests/practice/README.md"
       }
     ]
   },
