@@ -257,6 +257,8 @@ internal sealed class JobHands:IJobWorld{
             }
             if(!await Until(()=>Front(step.App),12000,token))return JobWindow.NotOpen;
         }
+        // While a box opens after an own press, the window behind it is already switched off.
+        if(Environment.TickCount64-pressed<30000 && !await Until(()=>Front(step.App) && Desktop.JobAllowed(window),ShownRun.BoxMs,token))return JobWindow.Refused;
         // A small window that lets the one behind it be used, such as Find, only has to make room, or come forward again.
         if((InWay(step) || NoBox(step)) && await Off(()=>Desktop.JobOther(window,step),token) is var other && other!=0){
             await Hold(token);ready();
