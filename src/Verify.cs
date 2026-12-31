@@ -883,6 +883,31 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                         "Two readings beside a running task: "+live+" / "+full);
                     ResetTurns();priorSpeech="open paint";
                 }
+                // Keep fully decoded corrections above. Simulate a verifier returning
+                // empty before a raw primary retry. No native recognizer is used here.
+                Assert(CloseName.Alike("mute","unmute")>=.5 &&
+                    !FallbackAgrees("mute","Unmute.") && !FallbackAgrees("unmute","Mute.") &&
+                    !FallbackAgrees("and mute","Unmute.") && !FallbackAgrees("mute?","Mute.") &&
+                    !FallbackAgrees("volume up","volume down") && !FallbackAgrees("volume 15","volume 50") &&
+                    !FallbackAgrees("don't click save","click save") &&
+                    FallbackAgrees("MUTE","Mute.") && FallbackAgrees("unmute!","UNMUTE") &&
+                    FallbackAgrees("open note pad","Open Notepad."),
+                    "Fallback keeps agreement but rejects opposite, uncertain and negated controls");
+                foreach(var (partialWords,rawWords,expectedQueue) in new[]{
+                    ("MUTE","Unmute.",""),("UNMUTE","Mute.",""),("AND MUTE","Unmute.",""),
+                    ("MUTE","Mute.","mute the computer"),("UNMUTE","Unmute.","Unmute.")
+                }){
+                    int rawCalls=0,turnNumber=++phrase;
+                    await FinalizeWords(partialWords,new float[4800],turnNumber,default,null,speechEpoch,busy,
+                        ()=>Task.FromResult(""),()=>{rawCalls++;return Task.FromResult(rawWords);});
+                    bool heldFallback;
+                    lock(turnLog)heldFallback=turnLog.Any(x=>x.EndsWith("ms "+turnNumber+" unconfirmed fallback held",StringComparison.Ordinal));
+                    Assert(rawCalls==1 && heldFallback==(expectedQueue=="") &&
+                        string.Join("|",pendingTurns.Select(t=>t.Item1))==expectedQueue &&
+                        heardOpen==null && session==busy && !busy.IsCancellationRequested,
+                        "Empty verified transcript with live and raw readings: "+partialWords+" / "+rawWords);
+                    ResetTurns();priorSpeech="open paint";
+                }
                 Assert(HeardRequest.WithLostNo("prison as a corn","And ever delete that file.")=="Never delete that file." &&
                     HeardRequest.WithLostNo("KNOW THE BLUE BUTT","Know the blue button.")=="No, the blue button." &&
                     HeardRequest.WithLostNo("know the link","Do you know the link?")=="Do you know the link?","A lost N is put back");

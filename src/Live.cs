@@ -1098,7 +1098,18 @@ public partial class Popup
         var scroll=Desktop.ScrollRequest(current);
         return scroll==null || Desktop.ScrollRequest(streaming)!=scroll || Desktop.ScrollRequest(decoded)!=scroll;
     }
-    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null,Func<Task<string>>? readFull=null)
+    // Only used after the verified final came back empty. FirstReading is the
+    // raw primary decoder, so it cannot settle a conflict as a verified final can.
+    static bool FallbackAgrees(string live,string first){
+        if(AudioControlAgreement.IsCandidate(first))
+            return AudioControlAgreement.Resolve(first,live).Length!=0;
+        if(HeardRequest.Same(live,first))return true;
+        return ShortRequest(VideoGoal.Clean(first)) && !NeedsCompleteSpeech(first) &&
+            CloseName.Alike(live,first)>=.5 && !HeardRequest.Negative(live) &&
+            SelectionConflict(live,first)==null;
+    }
+
+    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null,Func<Task<string>>? readFull=null,Func<Task<string>>? readFirst=null)
     {
         try
         {
@@ -1131,10 +1142,10 @@ public partial class Popup
                     if(decodeFailed){if(id==phrase && heard=="")Caption(NoSpeech);return;}
                     // "Mute" and "close this" are read a third time, and any doubt there empties the result.
                     // The live reading is a second witness. Two that agree are enough.
-                    string first=await FirstReading(samples,token);
+                    string first=await (readFirst?.Invoke()??FirstReading(samples,token));
                     if(!StillOwned(owner,epoch,token))return;
-                    bool alike=ShortRequest(VideoGoal.Clean(first)) && !NeedsCompleteSpeech(first) && CloseName.Alike(streaming,first)>=.5;
-                    if(!alike && !HeardRequest.Same(streaming,first)){
+                    if(!FallbackAgrees(streaming,first)){
+                        Flow(id,"unconfirmed fallback held");
                         if(id==phrase && heard=="" && !SmallTalk(streaming))NotHeard(HearReason.ReadingsDiffer,first.Length>0?first:streaming);
                         return;
                     }
