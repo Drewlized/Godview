@@ -1,4 +1,7 @@
 [
+  {"update":"12","things":[
+    {"say":"Press Export","does":"Presses a button with a clear name at once, without asking first.","scene":"click","shows":"Export","best":true}
+  ]},
   {"update":"11","things":[
     {"say":"Find the nearest pharmacy","does":"Goes straight to Google, also with another page in front.","scene":"answer","shows":"Here are pharmacies near you.","best":true}
   ]},
