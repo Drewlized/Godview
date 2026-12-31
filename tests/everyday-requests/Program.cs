@@ -487,7 +487,7 @@ foreach(var q in new[]{"why don't you scroll down a little", "why don't you show
     "may I have the sound back on", "what was that, go back a little", "is this the right file, open it and see",
     "how do I do this, just open the settings for me", "did you see that, pause it", "have we got mail, open the inbox",
     "was that the end, play it again"})
-    Check(Call("SpokenRepair","AsksAnyway",q) is true,$"“{q}” asks for something");
+    Check(Call("Asked","Of",q)?.ToString()=="Order",$"“{q}” asks for something");
 foreach(var q in new[]{"the instructions are simple, press the button, wait", "remember when you could just say, open the door", "do you think you could open a shop",
     "do you think you can close a wound like that", "is it possible to close a bank account", "is it possible to open a jar without help",
     "is there any way to stop aging", "is there a chance you play tennis", "why don't you play tennis",
@@ -510,9 +510,9 @@ foreach(var q in new[]{"the instructions are simple, press the button, wait", "r
     "who is there, open up", "have you eaten, make some soup", "is he coming, call him",
     "were you sad, cheer up", "does it hurt, take a pill", "when did it start, call a doctor",
     "I closed the deal, celebrate with me", "I opened a shop, visit me"})
-    Check(Call("SpokenRepair","AsksAnyway",q) is false,$"“{q}” is only talk");
+    Check(Call("Asked","Of",q)?.ToString() is not "Order",$"“{q}” is only talk");
 foreach(string q in new[]{"is it okay to delete this file","is there a way to delete the history","do you think we should delete the folder","did you finish the report? send it to dave","did you get my message, answer it","who left the window open, close it","were you cold, close the window","who are you talking to, hang up"})
-    Check(Call("SpokenRepair","AsksAnyway",q) is false,$"“{q}” asks for advice or speaks to someone else");
+    Check(Call("Asked","Of",q)?.ToString() is not "Order",$"“{q}” asks for advice or speaks to someone else");
 object title=Enum.Parse(app.GetType("DrewOrbit.TakenBack+Words",true)!,"Request");
 Func<string,bool> isCommand=t=>Regex.IsMatch(t,@"^(?:open|play|close|start)\b");
 foreach(var q in new[]{"I hate this ad, skip it","this song is awful, just skip it"})Check(Call("TakenBack","In",q,title,isCommand) is null,$"“{q}” takes nothing back");

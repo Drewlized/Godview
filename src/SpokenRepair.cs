@@ -50,45 +50,6 @@ internal static partial class SpokenRepair{
     // Questions about what happened, and reports of it, are conversation. They may contain
     // a complete command. Polite requests ("can you", "is there a way") are not included.
     static readonly Regex Conversation=new(@"^(?:(?:"+EditWord+@"|so|okay|ok|hey|and|but|orbit)[,.!]*\s+)*(?:why|who|whose|when|did|was|were|have|has|had|does|what (?:does|did|was|were|happens?|happened|would)|how (?:come|did|does)|(?:is|are) (?:the|my|that|this|those|these|it)|i (?:already |just |have |had |have already |was )*(?:opened|closed|clicked|scrolled|switched|typed|searched|muted|unmuted|launched|started|played|paused|saved|deleted|went|pressed|selected|said i)|(?!i\b|you\b)(?:(?:my|the|our|his|her|their) )?\w+(?: \w+)? (?:told|asked|said|says|reminded|wanted|wants) (?:me |us |you |that |to |i ))\b",Opt);
-    // Ways to ask that begin like a question, a no or a story.
-    static readonly Regex Kindly=new("^(?:(?:"+EditWord+@"|hey|so|ok|okay|alright|please|and|then|orbit|god ?view)[\s,.!]+)*(?:"+
-        @"why (?:don'?t|not|do not)(?: (?:you|we))?(?: just)? (?<do>.+)|(?:please )?(?:don'?t|do not|never) forget to (?<do>.+)|(?:be sure|make sure) (?:to|you) (?<do>.+)|"+
-        @"(?:do|did) you (?:think|suppose|reckon) (?:you|we) (?:could|can|might|should) (?:maybe |please |just )?(?<do>.+)|"+
-        @"(?:is it|would it be|is it at all) (?:possible|okay|ok|all right|alright)(?: for you)? (?:to|if you|that you) (?:please |just )?(?<do>.+)|(?:is|would) there (?:be )?(?:a|any) (?:way|chance|possibility)(?: (?:for you to|to|that you (?:can|could)|you (?:can|could)|of you|we (?:can|could)))? (?:please |just )?(?<do>.+)|"+
-        @"(?:should|shall) we (?<do>.+?) (?:then|now)|shall we (?<do>.+)|(?:when|once|as soon as|whenever|if) (?:you(?:'re| are)? (?:can|could|ready|have (?:a |the )?(?:second|sec|minute|moment|time|chance)|get (?:a |the )?chance|don'?t mind|done|finished)|possible|it'?s (?:possible|okay|ok|not too much trouble)),? (?:please )?(?<do>.+)|"+
-        @"it(?:'d| would) (?:be|really be) (?:great|nice|good|lovely|helpful|cool|awesome|amazing|perfect) if (?:you|we) (?:could |would |can )?(?<do>.+))$",Opt);
-    // "Can I have the calculator", "may I have the settings open". "Can I have a cat" is no such thing, and the model knows that.
-    static readonly Regex Get=new(@"^(?:(?:so|hey|ok|okay|please|and)[\s,]+)*(?:can|could|may|might) (?:i|we) (?:please )?(?:have|get|see|hear|use) (?:the|my|a new|another|that|this|some|it|all)\b",Opt);
-    // Somebody else's words, or an example. A request at the end of those isn't the person's.
-    static readonly Regex Quotes=new(@"\b(?:says?|said|saying|told|tells?|asked|asks|goes|went like|yell(?:s|ed)?|shout(?:s|ed)?|wr[oi]tes?|reads|if i|if he|if she|suppose|imagine|for example|example|like when|in the (?:game|movie|film|video|song|book|show|story)|called|titled|named)\b",Opt);
-    static readonly Regex NoWayBack=new(@"\b(?:delet(?:e|es|ed|ing)|eras(?:e|ed|ing)|wip(?:e|ed|ing)|get rid of|empty|discard|uninstall|format|reset|send|sent|submit|post|publish|tweet|forward|reply|answer|decline|reject|buy|order|pay|book (?:it|this|that|a|the)|subscribe|unsubscribe|block|share|leave (?:the|this|that|my)|hang up|end (?:the|this|that) (?:call|meeting)|shut ?down|restart|reboot|sign out|log (?:out|off))\b",Opt);
-    /// <summary>
-    /// The sentence looks like talk, but asks for something all the same: "why don't you open the calculator", "how do I
-    /// close this, just close it for me". Then the model's choice stands. Every step still meets its own checks.
-    /// </summary>
-    internal static bool AsksAnyway(string said)
-    {
-        string text=Trim(said.Replace('\u2019','\''));
-        if(text.Length is 0 or >300 || text.IndexOfAny(['"','\u201c','\u201d'])>=0)return false;
-        // "Is it okay to delete this file" and "did you finish the report? Send it to Dave" ask for advice or speak to someone else. What can't be taken back needs a plain request.
-        if(NoWayBack.IsMatch(text))return false;
-        if(Get.IsMatch(text) && !Is(text,@"[,.;!?]") && Onscreen(text))return true;
-        if(Kindly.Match(text) is {Success:true} kind && !Negative(kind.Groups["do"].Value) && Onscreen(kind.Groups["do"].Value) &&
-           (Command(kind.Groups["do"].Value) || Command(Swap(kind.Groups["do"].Value,@"^(\w+?)(?:e?d|ing)\b","$1")) || Is(kind.Groups["do"].Value,@"^(?:\w+e)d\b")))return true;
-        // The last part is a request of its own. What stands before it only says why, when or what about.
-        var last=Regex.Match(text,@"^(?<why>.+)(?:[,.;:!?\u2026\u2014\u2013]+\s+|\s+[\u2014\u2013-]+\s+)(?:(?:and|so|but|then|just|please|now|no|yes|okay|ok|well|oh|instead|maybe|hey|orbit)[\s,]+)*(?<do>[^,.;:!?\u2026\u2014\u2013]+)$",Opt);
-        if(!last.Success || Quotes.IsMatch(last.Groups["why"].Value) || Is(last.Groups["why"].Value,@"^(?:(?:so|hey|and|but)[, ]+)*(?:who (?:left|are|opened|closed|took)|(?:are|were) (?:you|they|the (?:kids|children)))\b|\b(?:doors?|lights|lamps?|oven|stove|kitchen|fridge|cold|chilly|freezing|raining|crying)\b") || Is(last.Groups["why"].Value,@"^(?:(?:when|once|if|whenever) (?:you|we|i|he|she|they)|(?:what|why|how come) (?:would|does|did|do|it)|(?:write|type|note|text|message|tell|email|say|ask|remind)\b)"))return false;
-        string act=Swap(last.Groups["do"].Value,@"^you (?:can|could|may|should) (?:just |please )?","");
-        return !Negative(act) && Onscreen(act) && (Command(act) || Is(act,@"^(?:keep (?:it |that |the \w+ )?(?:going|playing|on|open|scrolling|reading)|do (?:it|that|this)(?: for me| now| please)*|(?:try|translate|rotate|leave|answer|decline|reject|tick|untick|check|uncheck|call|end|get rid of|get me|wake|empty|join|share|mark|sort|filter|like|follow|archive|unmute|exit|dim) (?!to\b)\S.*|next(?: (?:one|page|tab|song|video|slide|please))?|hang up|bring it back|lock (?:it|the|my|this)\b.*)$"));
-    }
-    // A thing or a move on a computer. "Why don't we open a bakery" and "can I have the last slice" name neither, and "delete or keep" is a question.
-    static readonly Regex Screen=new(@"\b(?:windows?|tabs?|pages?|(?:web ?)?sites?|browser|apps?|programs?|games?|files?|folders?|documents?|docs?|downloads?|desktop|screens?|settings?|options?|menu|sidebar|taskbar|toolbar|icons?|buttons?|links?|box|bar|volume|sound|audio|music|songs?|tracks?|playlists?|albums?|podcasts?|videos?|movies?|films?|clips?|shows?|episodes?|captions|subtitles|"+
-        @"full ?screen|pictures?|photos?|images?|screenshots?|slides?|slideshow|presentation|chart|table|sheet|spreadsheet|pop ?ups?|text|words?|letters|font|list|results?|articles?|comments?|cart|order|form|e?mails?|inbox|messages?|chats?|(?:the|this|that|my|video) calls?|meeting|calendar|contacts?|notes?|notepad|calculator|paint|word|excel|powerpoint|outlook|chrome|edge|firefox|explorer|spotify|youtube|netflix|discord|steam|teams|zoom|clock|timer|alarm|camera|mic(?:rophone)?|wi ?fi|bluetooth|printer|"+
-        @"(?:night|dark|light|airplane|focus) (?:light|mode)|brightness|computer|pc|laptop|recording|attachment|picture|map|search|player|bookmarks?|history|recycle bin|trash|recipe|book)\b|"+
-        @"^(?:please |just )*(?:(?:\w+(?: \w+){0,2}) (?:it|this|that|these|those|them|everything|another one)(?: one)?(?: (?:up|down|off|on|out|back|again|over|away|now|please|then|for (?:me|us)|a (?:bit|little|notch)|louder|quieter|bigger|smaller|and .+|to .+|in .+|with .+))*$|(?:scroll|go|page|zoom|move)(?:ed|ing)? (?:up|down|in|out|back|forward|left|right|further|to the (?:top|bottom|end|start|next|previous|last))\b|(?:(?:press|hit|click|tap) \w+|pause|play|resume|stop|mute|unmute|undo|redo|refresh|reload|copy|paste|save|next|back|enter|hang up|keep (?:going|scrolling|reading|playing))(?:d|ed)?(?: (?:please|now|again|one|then|here|for me))*$)",Opt);
-    // "Open Blender": a name after a verb that starts or shows something.
-    static readonly Regex Program=new(@"\b(?i:open|opened|launch|launched|start|started|close|closed|switch to|switched to|go to|pull up|bring up|show me|have|see|get|use) (?i:up |the |my )?\p{Lu}\w+",RegexOptions.CultureInvariant);
-    static bool Onscreen(string act)=>!Is(act,@"\bor\b|\b(?:every day|every night|sometimes?|someday|one day|always|at (?:home|school|night|the \w+)|without (?:money|help)|in (?:winter|summer|spring|autumn|the rain|real life))\b|^(?:leave|let|help) (?:me|us|him|her|them) (?:alone|be)\b|^call (?:him|her|them|it)\b") && (Screen.IsMatch(act) || Program.IsMatch(act));
     internal static bool IsConversation(string text)=>PlainSpeech.Remark(text) || Conversation.IsMatch(Mask(text.Trim().Replace('\u2019','\'')).Text);
 
     static readonly Regex Quoted=new("\"[^\"]*\"|\u201c[^\u201d]*\u201d",RegexOptions.CultureInvariant);
