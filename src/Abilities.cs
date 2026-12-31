@@ -58,6 +58,7 @@ internal static class Abilities
         new("open Downloads",Place.Files,Command,"folders?|downloads|explorer","open|show|go|bring|browse"),
         new("find the PDF I downloaded yesterday",Place.Anywhere,q=>FileRequest.Read(q,false,DateTime.Now)!=null,"files?|documents?|docs?|pdfs?|spreadsheets?|folders?|presentations?","find|locate|look|search|get|fetch|hunt|dig|pull"),
         new("attach the PDF I downloaded yesterday",Place.Anywhere,q=>AttachRequest.Read(q,DateTime.Now)!=null,"files?|documents?|pdfs?|photos?|pictures?|attachments?","attach|upload|include",Sure:false),
+        new("put a picture of this chart in my reply",Place.Anywhere,q=>ShotRequest.Read(q)!=null,"screenshots?|pictures?|charts?|clips?|videos?|recordings?","put|attach|insert|add|record|paste",Sure:false),
         new("turn the volume down a little",Place.Anywhere,q=>SoundRequest.Resolve(q)!=null,"volume|sounds?|audio|loud|louder|loudness|quiet|quieter|speakers?","turn|set|lower|raise|crank|change|drop|boost|reduce|increase|adjust|bump|knock|dial",Auto:true),
         new("set a timer for five minutes",Place.Anywhere,Waits,"timers?|alarms?|countdown|stopwatch","set|start|make|wake|put|give|run|create|add"),
         new("take a screenshot",Place.Anywhere,q=>Desktop.WantsShot(Plain(q)),"screenshots?|snapshots?|screen|display","take|grab|capture|snap|record|snip|photograph"),
