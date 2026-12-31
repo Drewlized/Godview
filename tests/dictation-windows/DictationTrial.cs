@@ -144,6 +144,18 @@ public partial class Popup
             // Google Docs doesn't tell what stands in front of the cursor, so there is no telling whether a space is missing.
             if(!app.Contains("Google Docs") && app!="Writer")await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
             await One("long text","",string.Join(" ",Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.")),Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray());
+            // One sentence far in front changes, and the next one still goes to the end.
+            string[] story=Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray();
+            await One("a change of the second sentence","",string.Join(" ",story[..1].Append("We will see Bob there.").Concat(story[2..]).Append("Goodbye for now.")),[..story,"Change the second sentence to we will see Bob there.","Goodbye for now."]);
+            await One("the second sentence goes","",string.Join(" ",story[..1].Concat(story[2..]).Append("Goodbye for now.")),[..story,"Delete the second sentence.","Goodbye for now."]);
+            // The person presses a key in the moment before GODVIEW changes it. Then the sentence stays, and the next one still goes to the end.
+            if(!app.Contains("Google Docs") && app!="Writer" && many>5){
+                int asked=0;Desktop.DictationField.Typing=()=>{if(!Ready())return;asked++;Desktop.DictationField.Typing=null;Tap(0x87);Pause.Sleep(120);};
+                bool Ready(){lock(this)return writing?.Text.Text.Contains("We will see Bob",StringComparison.Ordinal)==true;}
+                await One("a key in the moment of the change","",string.Join(" ",story.Append("Goodbye for now.")),[..story,"Change the second sentence to we will see Bob there.","Goodbye for now."]);
+                Desktop.DictationField.Typing=null;Check(asked==1,app+": the key came in that moment",asked+" times");
+                await One("put it back","",string.Join(" ",story.Append("Goodbye for now.")),[..story,"Delete the second sentence.","Put it back.","Goodbye for now."]);
+            }
             // What the person typed or selected stays, whatever is corrected after it.
             async Task Theirs(string name,string want,Action act,bool behind=false){
                 for(bool once=true;once;)try{

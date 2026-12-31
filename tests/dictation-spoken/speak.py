@@ -121,10 +121,14 @@ for where,make in [x for x in (("Notepad",note),("Web text box",web)) if os.envi
             print(f"DICTATED {where}, {c['id']}: {e} of {len(a)} words wrong, {x} with marks and capitals, first letters after {first/1000:.1f} s, longest wait {max(gaps or [0]):.1f} s, run as requests: {[q for q in r[1:]]}")
             print("   "+got.replace("\n","⏎"))
             for z in hook(f"/state?since={mark}")["events"]:
+                if os.environ.get("LONG") and z[2] in ("read","live-final"):print("   "+z[2]+":",z[3])
                 if z[2]=="lock":print("   kept what stands there:",z[3].replace("\n","⏎"))
             check(e<=len(a)*.1 and len(r)==1,f"{where}, {c['id']}");check(seen("ended")>e0,f"{where}, {c['id']}: stops")
         except Exception as ex:check(False,f"{where}, {c['id']}",repr(ex)[:300])
 check(page["sent"]==0,"nothing was sent on the page",str(page["sent"]))
+if os.environ.get("LONG"):
+    for w,(e,n,x,m) in totals.items():print(f"TOTAL {w}: {e} of {n} words wrong ({100*e/n:.1f} %), {x} of {m} with marks and capitals ({100*x/m:.1f} %)")
+    print(f"{good} passed, {bad} failed");kill("dreworbit.exe","chrome.exe","notepad.exe");sys.exit(1 if bad else 0)
 h,read=note();b0=seen("began");mark=count();say("answer-3",0);wait("began",b0,20);time.sleep(2);one=read();say("seven-3",8);two=read();print("requests:",[z[3] for z in hook(f"/state?since={mark}")["events"] if z[2] in("run","careful","live-final")]);check(one in("I'm coming at six.","I am coming at six.") and two==one.replace("six","seven"),"answer him that I'm coming at six; no, I meant at seven",f"[{one}] [{two}] "+log())
 h,read=note();b0,e0=seen("began"),seen("ended");say("down-3",0);wait("began",b0,20);say("text7",0);time.sleep(1.5);front(chrome);wait("ended",e0,20);time.sleep(1);had=read();check("The old house" in had and seen("ended")>e0,"stops when another window comes in front",log())
 hook("/reset",b" ");hook("/listen",b" ");time.sleep(2)

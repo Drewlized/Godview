@@ -31,6 +31,23 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
     internal string Finished{get{lock(gate)return doc;}}
     /// <summary>How often the person changed something said before.</summary>
     internal int Fixes{get;private set;}
+    /// <summary>What the person wants to hear. Asking takes it away.</summary>
+    internal string? ReadBack(){lock(gate){string? t=back;back=null;return t;}}
+    string? back;
+    /// <summary>The next sentence takes the place of this one.</summary>
+    internal bool Asks{get{lock(gate)return place!=null;}}
+    (int From,int To)? place;
+    // The last sentence that was changed on request, for "put it back": what stood there, and what is around it now.
+    (string Front,string Old,string New,string Next)? was;int since;
+    void Swap(int from,int to,string fresh){
+        string old=done[from..to];Put(from,to,fresh);int end=from+fresh.Length;
+        was=(done[..from],old,fresh,done[end..Math.Min(done.Length,end+40)]);since=0;
+    }
+    void Put(int from,int to,string fresh){
+        done=done[..from]+fresh+done[to..];int moved=fresh.Length-(to-from);
+        for(int i=marks.Count-1;i>=0;i--)if(marks[i]>=to && marks[i]>from)marks[i]+=moved;else if(marks[i]>from)marks.RemoveAt(i);
+        marks.RemoveAll(x=>x>done.Length);
+    }
     /// <summary>What is being said now was no text.</summary>
     internal void Drop(){lock(gate){live="";earlier=agreed=[];}}
 
@@ -60,7 +77,7 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
     // How many of the last words wait, because they may become a command, a longer number or a filler.
     static int Held(string[] w){
         string all=string.Join(' ',w.Select(Bare));
-        if(opening.IsMatch(all))return w.Length;
+        if(opening.IsMatch(all) || DictationSentences.Opens(all))return w.Length;
         int held=0;
         for(int i=w.Length-1;i>=0;i--){
             string b=Bare(w[i]);
@@ -126,7 +143,36 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         if(stop.IsMatch(plain))return DictationEnd.Stop;
         if(send.IsMatch(plain) || addressed?.Invoke(plain)==true)return DictationEnd.Request;
         if(halts?.Invoke(plain)==true)return DictationEnd.Stop;
-        if(scratch.IsMatch(plain)){Fixes++;Commit(double.MaxValue);lock(gate){Scratch(ref done,marks);Show();}return DictationEnd.None;}
+        if(scratch.IsMatch(plain)){Fixes++;Commit(double.MaxValue);lock(gate){string all=done;Scratch(ref done,marks);if(all.StartsWith(done,StringComparison.Ordinal)){was=(done,all[done.Length..],"","");since=0;}Show();}return DictationEnd.None;}
+        if(place is {} open){
+            lock(gate)place=null;
+            if(DictationSentences.Leaves(plain))return DictationEnd.None;
+            if(DictationSentences.Other(done,plain) is {} meant){lock(gate)place=meant;return DictationEnd.None;}
+            if(DictationSentences.Deletes(plain) && open.To<=done.Length){
+                int from=open.From,to=open.To;if(to<done.Length && done[to]==' ')to++;else while(from>0 && done[from-1]==' ')from--;
+                Fixes++;lock(gate){Swap(from,to,"");Show();}return DictationEnd.None;
+            }
+            if(!DictationEdit.Is(plain) && DictationSentences.Read(done,plain)==null && open.To<=done.Length){
+                Fixes++;lock(gate){Swap(open.From,open.To,DictationSentences.Written(string.Join(' ',said.Select(x=>x.Text)),done[open.From..open.To]));Show();}
+                return DictationEnd.None;
+            }
+        }
+        if(was is {} last && DictationSentences.Returns(plain)){
+            Commit(double.MaxValue);
+            if(done.StartsWith(last.Front+last.New+last.Next,StringComparison.Ordinal)){
+                Fixes++;was=null;lock(gate){Put(last.Front.Length,last.Front.Length+last.New.Length,last.Old);Show();}return DictationEnd.None;
+            }
+        }
+        // It is asked for right after the change. Later on "put it back" is ordinary text again.
+        if(++since>2)was=null;
+        if(DictationSentences.Read(doc,plain) is {} aloud){lock(gate)back=aloud;return DictationEnd.None;}
+        if(DictationSentences.Change(doc,string.Join(' ',said.Select(x=>x.Text)),plain)!=null){
+            Commit(double.MaxValue);
+            // The text is settled now and may read a little differently, so look for the place again.
+            if(DictationSentences.Change(done,string.Join(' ',said.Select(x=>x.Text)),plain) is {} there)
+                lock(gate){if(there.New==null)place=(there.From,there.To);else{Fixes++;Swap(there.From,there.To,there.New);Show();}}
+            return DictationEnd.None;
+        }
         if(DictationEdit.Is(plain)){
             Fixes++;Commit(double.MaxValue);
             lock(gate){done=DictationEdit.Apply(done,plain);marks.RemoveAll(x=>x>=done.Length);Show();}
@@ -139,7 +185,7 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
             var both=read(joined);var all=DictationText.Words(both.Text,both.Tokens,both.Times);
             // The long reading sometimes swallows a part. Then the two short ones stand.
             int heard=lastSaid+said.Count;
-            if(all.Count>=heard*.85 && all.Count<=heard*1.15+2){start=run.Count/(double)Rate;said=Ends(all,current.Concat(said).ToArray());}
+            if(all.Count>=heard*.85 && all.Count<=heard*1.15+2 && !Swallows(current.Concat(said),all)){start=run.Count/(double)Rate;said=Ends(all,current.Concat(said).ToArray());}
             else Commit(double.MaxValue);
         }else Commit(double.MaxValue);
         if(start==0){run.Clear();parts.Clear();}
@@ -150,6 +196,20 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
         if(changed || alone)Commit(double.MaxValue);
         else if(run.Count>Roll)Commit(RollAt());
         return ended?DictationEnd.Stop:DictationEnd.None;
+    }
+    // Two words or more in a row that only the short readings have, with nothing in their place.
+    internal static bool Swallows(IEnumerable<SpokenWord> apart,IEnumerable<SpokenWord> joined){
+        string[] a=DictationText.Clean(apart).Select(x=>x.Bare).ToArray(),b=DictationText.Clean(joined).Select(x=>x.Bare).ToArray();
+        var most=new int[a.Length+1,b.Length+1];
+        for(int i=a.Length-1;i>=0;i--)for(int j=b.Length-1;j>=0;j--)most[i,j]=string.Equals(a[i],b[j],StringComparison.OrdinalIgnoreCase)?most[i+1,j+1]+1:Math.Max(most[i+1,j],most[i,j+1]);
+        for(int i=0,j=0;i<a.Length || j<b.Length;){
+            int gone=0,came=0;
+            while((i<a.Length || j<b.Length) && !(i<a.Length && j<b.Length && string.Equals(a[i],b[j],StringComparison.OrdinalIgnoreCase)))
+                if(j>=b.Length || i<a.Length && most[i+1,j]>=most[i,j+1]){i++;gone++;}else{j++;came++;}
+            if(gone-came>=2)return true;
+            i++;j++;
+        }
+        return false;
     }
     // Where two sentences are joined, the quiet behind a word can sound like an "s": "everyones" for "everyone". The
     // sentence read alone doesn't have that, so there it is right.

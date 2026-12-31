@@ -181,10 +181,13 @@ public static partial class Desktop
         System.Windows.Rect place;string name="";
         internal static Action? Typing{get;set;} // Only a test listens.
 
+        // A key that is held down would turn letters into shortcuts.
+        static bool Held()=>new[]{16,17,18,91,92}.Any(k=>GetAsyncKeyState(k)<0);
+        static void Released(){for(int i=0;i<80 && Held();i++)Thread.Sleep(25);}
+        // The person did something since the last look, or nobody can tell.
+        bool Busy()=>Keys() is {} person && (person.Count!=looked || !person.Hears);
         public bool Write(string gone,string words){
-            Keys();
-            // A key that is held down would turn letters into shortcuts.
-            for(int i=0;i<80 && new[]{16,17,18,91,92}.Any(k=>GetAsyncKeyState(k)<0);i++)Thread.Sleep(25);
+            Keys();Released();
             Require();RequireFocus(window);
             try{place=box.Current.BoundingRectangle;name=box.Current.Name??"";}catch(Exception e)when(Gone(e)){}
             if(native!=0)return WriteText(gone,words);
@@ -204,7 +207,7 @@ public static partial class Desktop
             if(typed.Count==0)return true;
             Typing?.Invoke();
             if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
-            if(back>0 && Keys() is {} person && (person.Count!=looked || !person.Hears))return false;
+            if(back>0 && Busy())return false;
             var all=typed.ToArray();for(int i=0;i<all.Length;i++)all[i].Extra=(nint)DictationKeys.Mark;
             Send(all); // One call, so nothing of the person's can land in between.
             input=Measure().At;return true;
@@ -216,7 +219,7 @@ public static partial class Desktop
             if(!lines)words=words.Replace('\n',' ');
             var (from,to)=Chosen();
             // Text that the person selected stays. New words go behind it.
-            if(gone!="" && (from!=to || Keys() is {} person && (person.Count!=looked || !person.Hears)))return false;
+            if(gone!="" && (from!=to || Busy()))return false;
             int start=from==to?Math.Max(0,to-End(gone).Length):to;
             Typing?.Invoke();
             if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
@@ -224,12 +227,103 @@ public static partial class Desktop
             if(SendMessageTimeout(native,0xC2,1,lines?words.Replace("\n","\r\n"):words,2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");
             input=Measure().At;return true;
         }
+        // The letters right in front of this place, but only when they are exactly these. Apps count line ends in their own way.
+        TextPatternRange? Grab(TextPatternRange end,string text){
+            var r=end.Clone();r.MoveEndpointByRange(TextPatternRangeEndpoint.End,r,TextPatternRangeEndpoint.Start);
+            int step=-text.Length;
+            for(int i=0;i<6;i++){
+                if(step!=0)r.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,step);
+                string there=Lines(r.GetText(-1));
+                if(there==text)return r;
+                step=there.Length-text.Length;if(step==0)return null;
+            }
+            return null;
+        }
+        /// <summary>Changes something further in front, by selecting it first. The cursor comes back behind the text.</summary>
+        public bool Change(string behind,string gone,string words){
+            Keys();Released();
+            if(Held() || Draws || Selected!=false || !lines && words.Contains('\n'))return false;
+            Require();RequireFocus(window);
+            if(native!=0){
+                string Raw(string t)=>!lines || rich?t.Replace('\n',' '):t.Replace("\n","\r\n");
+                int to=Chosen().To,end=to-Raw(behind).Length,start=end-Raw(gone).Length;if(start<0)return false;
+                // Read without selecting: a key that comes in then would replace all that is selected.
+                string all=Whole();
+                if(all.Length<to || Lines(all[end..to])!=behind || Lines(all[start..end])!=gone || Busy())return false;
+                Ask(0xB1,start,end);
+                Typing?.Invoke();
+                if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
+                if(Busy() || Held() || Chosen()!=(start,end)){if(Chosen()==(start,end))Ask(0xB1,to,to);return false;}
+                if(SendMessageTimeout(native,0xC2,1,lines?words.Replace("\n","\r\n"):words,2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");
+                int back=to-Raw(gone).Length+Raw(words).Length;Ask(0xB1,back,back);input=Measure().At;return true;
+            }
+            try{
+                if(texts?.GetSelection() is not {Length:1} at)return false;
+                if(Grab(at[0],behind) is not {} rest || Grab(rest,gone) is not {} old)return false;
+                if(Busy())return false;
+                bool Chose(int most=25){for(int i=0;i<most;i++){if(texts.GetSelection() is {Length:1} s && Lines(s[0].GetText(-1))==gone && (gone!="" || s[0].CompareEndpoints(TextPatternRangeEndpoint.Start,old,TextPatternRangeEndpoint.Start)==0))return true;Thread.Sleep(20);}return false;}
+                old.Select();
+                if(!Chose())return Return(behind)?false:throw new DictationLeft("I lost the place in the text, so I stopped writing.");
+                var keys=new List<Input>();
+                foreach(char ch in words){
+                    if(ch!='\n'){keys.Add(Key(0,4,ch));keys.Add(Key(0,6,ch));continue;}
+                    if(!plainEnter)keys.Add(Key(16));keys.Add(Key(13));keys.Add(Key(13,2));if(!plainEnter)keys.Add(Key(16,2));
+                }
+                if(words=="" && gone!=""){keys.Add(Key(8));keys.Add(Key(8,2));}
+                Typing?.Invoke();
+                if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
+                // The person did something while the sentence was being selected. It stays, and the cursor goes back.
+                if(Busy() || Held()){if(Chose(1))Return(behind);return false;}
+                var all=keys.ToArray();for(int i=0;i<all.Length;i++)all[i].Extra=(nint)DictationKeys.Mark;
+                Send(all);input=Measure().At;
+                // When the words are there, back to the end.
+                for(int i=0;i<250;i++){
+                    Thread.Sleep(20);
+                    if(Selected==false && After(behind) && (words=="" || Before(words.Length)==words))break;
+                }
+                if(!Return(behind))throw new DictationLeft("I changed it but lost the place in the text, so I stopped writing.");
+                return true;
+            }catch(Exception e)when(Gone(e)){
+                Texts();return Return(behind)?false:throw new DictationLeft("I lost the place in the text, so I stopped writing.");
+            }
+        }
+        // The text from the cursor on, as far as this goes.
+        TextPatternRange? Ahead(string text){
+            if(texts?.GetSelection() is not {Length:1} at)return null;
+            var r=at[0].Clone();r.MoveEndpointByRange(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End);
+            int step=text.Length;
+            for(int i=0;i<6;i++){
+                if(step!=0)r.MoveEndpointByUnit(TextPatternRangeEndpoint.End,TextUnit.Character,step);
+                string there=Lines(r.GetText(-1));if(there==text)return r;
+                step=text.Length-there.Length;if(step==0)return null;
+            }
+            return null;
+        }
+        bool After(string behind){try{return Ahead(behind)!=null;}catch(Exception e)when(Gone(e)){return false;}}
+        // Puts the cursor behind this text again. True also when it is there already.
+        bool Return(string behind){
+            for(int n=0;n<4;n++){
+                try{
+                    if(Ahead(behind) is {} r){r.MoveEndpointByRange(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End);r.Select();}
+                    for(int i=0;i<25;i++){if(Selected==false && Before(behind.Length)==behind)return true;Thread.Sleep(20);}
+                }catch(Exception e)when(Gone(e)){Texts();}
+            }
+            return false;
+        }
+        // All of the text, counted as the box counts its places.
+        string Whole(){
+            if(SendMessageTimeout(native,0xE,0,0,2,1500,out nint size)==0 || size is <=0 or >2_000_000)return "";
+            var text=new System.Text.StringBuilder((int)size+1);
+            if(SendMessageTimeout(native,0xD,size+1,text,2,1500,out _)==0)return "";
+            return rich?text.ToString().Replace("\r\n","\n"):text.ToString();
+        }
         (int From,int To) Chosen(){
             int from=0,to=0;
             return SendMessageTimeout(native,0xB0,ref from,ref to,2,1500,out _)==0?throw new DictationLeft("I couldn’t go on writing there."):(from,to);
         }
         void Ask(uint message,nint a,nint b){if(SendMessageTimeout(native,message,a,b,2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");}
         [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,nint undo,string text,uint how,uint wait,out nint result);
+        [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,nint size,System.Text.StringBuilder text,uint how,uint wait,out nint result);
         [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,ref int from,ref int to,uint how,uint wait,out nint result);
         [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,nint a,nint b,uint how,uint wait,out nint result);
 
