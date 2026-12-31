@@ -717,6 +717,18 @@
         "result": "Windows pointer trial 8 passed on both WinForms and WPF. Original label retained, in-place replacement withheld from old image, fresh label accepted. Windows offline passed 439 checks.",
         "limitations": "Two small disposable windows, same geometry and changed visible text. No measured accuracy on animations, offscreen accessibility labels or visually identical replacements.",
         "evidence": "docs/verification/endpoint-and-pointer.md#control-labels-and-spoken-confirmations"
+      },
+      {
+        "scope": "fixture",
+        "revision": "05de77b2e42a82b17ee4c31b1279938043917250",
+        "checks": [
+          "dotnet run --project tests/IconNames",
+          "dotnet build src -p:EnableWindowsTargeting=true",
+          "dotnet build src -p:EnableWindowsTargeting=true -t:Compile --no-restore"
+        ],
+        "result": "Linux .NET 10 lookup checks passed for 289 entries, 149 flagged. Application Compile target passed.",
+        "limitations": "The full build stopped copying two unavailable ONNX assets. No Windows execution, UI grounding or activation. The vocabulary remains disconnected.",
+        "evidence": "tests/IconNames/Program.cs"
       }
     ]
   },
