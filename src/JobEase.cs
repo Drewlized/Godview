@@ -20,7 +20,7 @@ internal static class JobCall{
     static readonly Regex tail=new(@"(?<=.) (?:please|now|for me|again|once more|one more time|today|thanks|thank you|godview|(?:like|as|the way) i showed(?: you)?|i (?:showed|taught) you)$",Options);
     static readonly Regex[] asks=[
         new(@"^(?<do>do|redo|repeat|perform|handle|take care of|go through) (?:(?<mine>my|the|that|our) )?(?<what>.+)$",Options),
-        new(@"^(?:run|start|launch|kick off|begin|play back) (?:(?<mine>my|the|that|our) )?(?<what>.+)$",Options),
+        new(@"^(?:run|start|launch|kick off|begin|play back) (?:(?<mine>my|the|that|our) )?(?!an? )(?<what>.+)$",Options),
         new(@"^(?:its |it is )?time for (?:(?<mine>my|the|our) )?(?<what>.+)$",Options),
         new(@"^(?<do>get) (?<mine>my|the|our) (?<what>.+) done$",Options),
         new(@"^i (?:need|want) (?<mine>my|the|our) (?<what>.+)(?<do> done)$",Options),
@@ -59,6 +59,8 @@ internal static class JobCall{
             if(Regex.Match(what,@"^(?<w>.+?) (?:job|routine|steps)$") is {Success:true} named){what=named.Groups["w"].Value;job=true;}
             if(Regex.IsMatch(what,@"\b(?:dont|not|never|without|except|instead|if|when|step \w+|jobs?)\b"))return null; // "My invoice job for these" says more than which job.
             bool strong=job || m.Groups["do"].Success;
+            // "Repeat the email" and "go through this invoice" ask to hear or read it. Without the word "job" that is a question.
+            bool plain=job || !Regex.IsMatch(q,@"^(?:repeat|perform|handle|take care of|go through)\b|\b(?:this|that|these|those)\b",Options);
             var said=Content(what);
             var scored=all.Select(j=>(Job:j,Fit:Math.Max(Fits(said,j.Name,job),(j.Also??[]).Select(n=>Words(n)==Words(what)?3:0).DefaultIfEmpty(0).Max()))).Where(x=>x.Fit>0).ToList();
             if(scored.Count==0)return null;
@@ -69,7 +71,7 @@ internal static class JobCall{
             if(best<2 && ask==asks[^1] && !m.Groups["mine"].Success)return null;
             var top=scored.Where(x=>x.Fit==best).Select(x=>x.Job).ToList();
             string called=JobPhrases.Name(what)??"";
-            return top.Count>1?new(null,false,called,top.Take(4).ToList()):new(top[0],best>=2 && strong,called,[]);
+            return top.Count>1?new(null,false,called,top.Take(4).ToList()):new(top[0],strong && (best>2 || best==2 && plain),called,[]);
         }
         return null;
     }
@@ -150,9 +152,14 @@ internal static class JobValue{
         var steps=job.Steps;
         JobFit Done(IEnumerable<JobStep> next){
             var list=next.ToList();
-            for(int i=0;i<list.Count;i++)if(list[i]!=steps[i] && (JobRules.PrivateText(Text(list[i])) && list[i].Do==JobDo.Fill && list[i].Words!.Any(char.IsLetter) || Named(list[i]) && (JobRules.PrivateName(list[i].Name) || JobRules.Pays(list[i].Name))))return new(null,"I don’t put that in a job.");
+            for(int i=0;i<list.Count;i++)if(list[i]!=steps[i] && (list[i].Do==JobDo.Fill && JobRules.PrivateNumber(list[i].Words??"") || JobRules.PrivateText(Text(list[i])) && list[i].Do==JobDo.Fill && list[i].Words!.Any(char.IsLetter) || Named(list[i]) && (JobRules.PrivateName(list[i].Name) || JobRules.Pays(list[i].Name))))return new(null,"I don’t put that in a job.");
             var made=job with{Steps=list};
             return JobRules.Valid(made)?new(made):new(null,"I can’t use “"+what+"” there.");
+        }
+        // "5" goes into one field. The same number in another field can be about something else.
+        JobFit? Twice(IEnumerable<int> at){
+            var names=at.Where(i=>steps[i].Do==JobDo.Fill).Select(i=>JobRules.Field(steps[i])).ToList();
+            return names.Count<2?null:new(null,"That number is in "+string.Join(" and ",names.Distinct().Take(4))+". Which one should change? Say “the same with "+Regex.Replace(what,@",? (?:instead of|rather than|and not|not) .+$","",Options)+" in "+names[0].Trim('“','”')+"”.");
         }
         // The person says which one.
         if(Regex.Match(what,@"^(?<new>.+?),? (?:instead of|rather than|and not|not) (?<old>.+)$",Options) is {Success:true} swap){
@@ -162,6 +169,7 @@ internal static class JobValue{
             var next=steps.Select(s=>Put(s,Change(Text(s),Regex.Escape(old),m=>(both?As(m,now,kind,today):null)??now))).ToList();
             // "Thu" on the button is the Thursday that was meant.
             if(next.SequenceEqual(steps) && both)next=steps.Select(s=>Put(s,Change(Text(s),shapes.First(x=>x.Kind==kind).Shape,m=>As(m,old,kind,today) is {} same && same.Equals(m,StringComparison.OrdinalIgnoreCase)?As(m,now,kind,today)??m:m))).ToList();
+            if(kind==JobKind.Number && Twice(Enumerable.Range(0,steps.Count).Where(i=>next[i]!=steps[i])) is {} which)return which;
             return next.SequenceEqual(steps)?new(null,"“"+old+"” isn’t in “"+job.Name+"”. Its steps are:\n\n"+JobRules.List(job)):Done(next);
         }
         // "Customer Smith", "40 in Amount".
@@ -191,7 +199,12 @@ internal static class JobValue{
                 string text=Regex.Replace(Text(s),said==JobKind.Number?shape:Alone(shape),m=>{if(!there.Contains(m.Value))return m.Value;if(As(m.Value,what,said,today) is {} v)return v;bad=m.Value;return m.Value;},Options);
                 return Put(s,text);
             }).ToList();
-            return bad!=null?new(null,"I can’t use “"+what+"” there."):Done(next);
+            if(said==JobKind.Number && Twice(Enumerable.Range(0,steps.Count).Where(i=>next[i]!=steps[i])) is {} which)return which;
+            var made=bad!=null?new(null,"I can’t use “"+what+"” there."):Done(next);
+            // "Call May on Thursday": there it can be a person.
+            if(said==JobKind.Month && made.Job!=null && Enumerable.Range(0,steps.Count).Where(i=>next[i]!=steps[i] && steps[i].Do==JobDo.Fill && !Regex.IsMatch(Text(steps[i]).Trim(),"^(?:"+shape+")$",Options)).Take(1).ToArray() is [var text1])
+                return made with{Ask="Should I change “"+Text(steps[text1])+"” in "+JobRules.Field(steps[text1])+" to “"+Text(next[text1])+"”?"};
+            return made;
         }
         if(kinds.Count>1){
             string a=there[0],b=kinds[1].First();

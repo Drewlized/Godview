@@ -493,8 +493,9 @@ public static partial class Desktop
     internal static volatile PointerPace Pace=PointerPace.Normal;
     internal static Action<Point,bool,CancellationToken>? PointerFeedback;
     // A caller with its own rule about the person's input passes it as ownCheck. It then replaces the general one.
-    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null){
+    internal static void AnnounceIndependent(Point target,CancellationToken token,Action? ownCheck=null,System.Windows.Rect? area=null){
         token.ThrowIfCancellationRequested();
+        ShowAction?.Invoke(new(ActionKind.Glide,target,ActionNote.Box(area)));
         if(PointerFeedback!=null)MovePointer(0,target,token,ownCheck);
         token.ThrowIfCancellationRequested();
     }
@@ -615,7 +616,7 @@ public static partial class Desktop
                 AutomationElement.ControlTypeProperty, AutomationElement.HasKeyboardFocusProperty, TogglePattern.ToggleStateProperty,
                 SelectionItemPattern.IsSelectedProperty,AutomationElement.IsDialogProperty,
                 AutomationElement.IsGridItemPatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,
-                AutomationElement.NativeWindowHandleProperty})
+                AutomationElement.NativeWindowHandleProperty,AutomationElement.ClassNameProperty})
                 cache.Add(property);
             var walker=TreeWalker.ControlViewWalker;
             var root=AutomationElement.FromHandle(hwnd);
@@ -684,10 +685,12 @@ public static partial class Desktop
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
                     if(c.IsPassword) continue;
-                    string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
+                    // Windows has kinds that .NET does not know, such as the bar with buttons in File Explorer.
+                    string kind=c.ControlType?.ProgrammaticName.Replace("ControlType.","")??"Group";
                     if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
                     // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
-                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu"))) continue;
+                    // The same goes for the area of File Explorer's toolbar, and of each menu that it opens.
+                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu")) && c.ClassName!="InputSiteWindowClass") continue;
                     if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue(a);menuParts.Enqueue(inMenu);}
                     if(c.IsOffscreen) continue;
                     var rect=c.BoundingRectangle;
@@ -775,7 +778,11 @@ public static partial class Desktop
     internal static Point ActionPoint(AutomationElement node){
         var r=node.Current.BoundingRectangle;
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
-        return PhysicalActionPoint(r,node.TryGetClickablePoint(out var cp)?cp:null);
+        System.Windows.Point? hint=null;
+        try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
+        // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
+        catch(System.ComponentModel.Win32Exception){}
+        return PhysicalActionPoint(r,hint);
     }
     internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
     {
@@ -802,8 +809,9 @@ public static partial class Desktop
     }
     internal static bool ReceivesNow(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
-        TopAt(p);
+        TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+        var first=hit;
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
@@ -811,7 +819,17 @@ public static partial class Desktop
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
-        return false;
+        return first!=null && ToolbarOfExplorer(node,first,p);
+    }
+    // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
+    // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
+    // The toolbar itself, and the menus that it opens.
+    static bool ExplorerArea(string name)=>name is "InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge" or "Microsoft.UI.Content.PopupWindowSiteBridge";
+    static bool ToolbarOfExplorer(AutomationElement node,AutomationElement area,Point p){
+        if(ProcessName((uint)node.Current.ProcessId)!="explorer" || !ExplorerArea(area.Current.ClassName))return false;
+        var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
+        if(!ExplorerArea(name.ToString()))return false;
+        return Inside(node,area);
     }
     static bool Inside(AutomationElement node,AutomationElement owner){
         var up=TreeWalker.RawViewWalker.GetParent(node);
@@ -833,12 +851,17 @@ public static partial class Desktop
         (x!=0 || y!=0 || width!=0 || height!=0) && Math.Abs(x)<=300 && Math.Abs(y)<=300 && Math.Abs(width)<=1 && Math.Abs(height)<=1;
     static bool SmallMove(System.Windows.Rect from,System.Windows.Rect to)=>!from.IsEmpty && !to.IsEmpty &&
         Nudged(to.Left-from.Left,to.Top-from.Top,to.Width-from.Width,to.Height-from.Height);
+    // A press that lasts, by the control's own name: Send, Delete, Buy or a password, a command
+    // that adds, books, prints or changes something, and a control without a name.
+    internal static bool PressLasts(string kind,string label)=>label.Length==0 || LastingEffect(label) || FormatsDisk(kind,label) || UnclearCommand(kind,label) ||
+        Regex.IsMatch(ControlName(label),@"\b(?:add|create|schedule|finish|complete|decline|leave|like|update|sync|import|export|print|sign|enroll|book|reserve|place|renew|change|retry|lock|pin|rename|move|archive|merge)\b",Meaning);
     // Only before anything is sent, and only the very same control. Everything else about
     // it must match, and the caller still checks the new place before the click. A choice
-    // made by position, nearby words or the pointer is never followed.
+    // made by position, nearby words or the pointer is never followed. Neither is a control
+    // whose press lasts: its press stops, so the next look finds it in its new place.
     static Item? Follow(View view,Item item){
         if(view.PointedAt!=null || view.Reference!=null || view.RankedPeers.Length>0 || view.TwinItems.Length>0 ||
-           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0)return null;
+           item.Kind is "Image" or "Document" || item.Cell || item.Caption.Length>0 || PressLasts(item.Kind,Named(item)))return null;
         try{
             var rect=item.Element.Current.BoundingRectangle;
             if(!SmallMove(item.Rect,rect) || !view.Bounds.Contains((int)(rect.Left+rect.Width/2),(int)(rect.Top+rect.Height/2)))return null;
@@ -917,7 +940,7 @@ public static partial class Desktop
     }
     static string ControlName(string text)
     {
-        var name=Regex.Replace(Words(text),@" (?:keyboard shortcut )?(?:(?:ctrl|control|alt|shift|windows) )+(?:[a-z0-9]|f\d\d?|plus|minus|left|right|up|down|enter|tab|space|comma)$","");
+        var name=Regex.Replace(Words(text),@" (?:keyboard shortcut )?(?:(?:ctrl|control|alt|shift|windows) )+(?:[a-z0-9]|f\d\d?|plus|minus|left|right|up|down|enter|tab|space|comma|esc)$","");
         name=Regex.Replace(name,@" (?:tab|button|link|menu item|check box|checkbox|radio button|combo box|option|text field|edit field|text box)$","");
         return name switch {
             "more settings" or "additional options"=>"more options",
@@ -1259,9 +1282,9 @@ public static partial class Desktop
                         token.ThrowIfCancellationRequested();
                     }
                     Validate();
-                    AnnounceIndependent(p,token);
+                    AnnounceIndependent(p,token,area:item.Rect);
                     // It may have moved while the pointer was on its way. One new look, then no more.
-                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token);}
+                    if(Follow(view,item) is {} moved){item=moved;p=BesideBubble(hwnd,a,ActionPoint(a));Validate();AnnounceIndependent(p,token,area:item.Rect);}
                     void CommitCheck(){
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
@@ -1310,11 +1333,11 @@ public static partial class Desktop
                     Focus(hwnd);
                     var point=view.PointedAt??ActionPoint(a);
                     if(!OwnsPoint(hwnd,item,point))throw Error(Covering(hwnd,point));
-                    AnnounceIndependent(point,token);
+                    AnnounceIndependent(point,token,area:item.Rect);
                     if(Follow(view,item) is {} moved){
                         item=moved;point=ActionPoint(a);
                         if(!OwnsPoint(hwnd,item,point) || !Receives(a,point))throw Error("The control is covered. Bring the app forward and try again.");
-                        AnnounceIndependent(point,token);
+                        AnnounceIndependent(point,token,area:item.Rect);
                     }
                     announced=point;
                     token.ThrowIfCancellationRequested();
@@ -1352,7 +1375,11 @@ public static partial class Desktop
                 }
                 if(item.Kind=="TabItem")
                 {
-                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)) throw Error("This tab cannot be selected.");
+                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)){
+                        // Ribbons of Windows' own older programs offer only the plain accessible action.
+                        if(AccessibleActivation(hwnd,item,37,ValidateClick,token,checkInput))return;
+                        throw Error("This tab cannot be selected.");
+                    }
                     token.ThrowIfCancellationRequested();
                     SelectOnce((SelectionItemPattern)tab,ValidateClick);
                     return;
@@ -1368,12 +1395,11 @@ public static partial class Desktop
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
                 if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
-                // A button that only opens and closes a part of a page.
-                if(item.Kind is "Button" or "Hyperlink" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens) &&
-                    ((ExpandCollapsePattern)opens).Current.ExpandCollapseState is var state && state is ExpandCollapseState.Expanded or ExpandCollapseState.Collapsed){
-                    ValidateClick();
-                    if(state==ExpandCollapseState.Collapsed)((ExpandCollapsePattern)opens).Expand();else ((ExpandCollapsePattern)opens).Collapse();
-                    checkInput?.Invoke(true);return;
+                // A button that only opens its menu, such as the three dots in Chrome.
+                if(item.Kind is "Button" or "SplitButton" or "Hyperlink" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){
+                    var menu=(ExpandCollapsePattern)opens;
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
                 }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
@@ -1422,14 +1448,15 @@ public static partial class Desktop
                 if(!ReferenceEquals(view,RequireView(hwnd)) || focus.Current.Name!=label || !focus.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern) ||
                    ((ValuePattern)pattern).Current.Value!="")throw Error("Draft field changed before writing.");
                 token.ThrowIfCancellationRequested();
-                BeforeInput();Send(keys);
+                BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);
                 DraftEvidence.ReadBack(()=>{
                     RequireFocus(hwnd);
                     var current=AutomationElement.FocusedElement;
                     if(current==null||!Automation.Compare(current,focus)||current.Current.IsPassword||current.Current.Name!=label)return null;
                     return ((ValuePattern)pattern).Current.Value;
                 },value,token);
-            }else {BeforeInput();Send(keys);}
+            }else {BeforeInput();if(!PutInto(hwnd,focus,value))Send(keys);}
+            ShowTyping(hwnd);
             return;
         }
         var (vk,modifier)=value.ToLowerInvariant() switch

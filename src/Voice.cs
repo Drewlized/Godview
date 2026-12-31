@@ -184,6 +184,9 @@ public sealed class Voice : IDisposable
     }
     public float Gain { get; set; } = 1f;
     public double Speed { get; set; } = 1.0;
+    int loudness=100;
+    /// <summary>In percent, for its own voice only. It also changes a sentence that is being spoken.</summary>
+    internal int Loudness{get=>Volatile.Read(ref loudness);set=>Volatile.Write(ref loudness,Math.Clamp(value,10,100));}
     public bool SystemVoice { get => Selected == Voices[^1]; set => Selected = value ? Voices[^1] : DefaultVoice; }
     public event Action? Transcribing;
     public void Finish() => manual?.TrySetResult();
@@ -448,6 +451,8 @@ public sealed class Voice : IDisposable
     {
         lock(accurate)return accurate.Value;
     }
+    /// <summary>Loads the careful reader, if it isn't loaded yet. A broken one is reported when it is first used.</summary>
+    internal static void LoadReader(){try{_=Recognizer();}catch{}}
     internal static string FinalSpeech(float[] data,CancellationToken token)
     {
         var decoder=Recognizer();
@@ -459,6 +464,19 @@ public sealed class Voice : IDisposable
             token.ThrowIfCancellationRequested();
             return stream.Result.Text.Trim();
         }
+    }
+    /// <summary>The careful reader's words and their times for a sentence that isn't finished. Empty while a finished one is being read.</summary>
+    internal static (string Text,string[] Tokens,float[] Times) ReadSoFar(float[] data)
+    {
+        var decoder=Recognizer();
+        if(!Monitor.TryEnter(decoder))return ("",[],[]);
+        try{
+            using var stream=decoder.CreateStream();
+            stream.AcceptWaveform(16000,data);
+            decoder.Decode(stream);
+            var r=stream.Result;
+            return (r.Text,r.Tokens,r.Timestamps);
+        }finally{Monitor.Exit(decoder);}
     }
     internal async Task<string> Decode(float[] data, CancellationToken ct)
     {
@@ -491,6 +509,8 @@ public sealed class Voice : IDisposable
             throw new IOException("Speech recognition failed. Check the selected model.",error);
         }
     }
+    /// <summary>What the main reader alone makes of a sound. The caller must have a second reading that agrees.</summary>
+    internal Task<string> FirstReading(float[] data,CancellationToken ct)=>Task.Run(()=>FinalSpeech(data,ct),ct);
     internal Task<string> Whisper(float[] data, CancellationToken ct)=>VerifyWhisper(data,ct,false);
     // Memory only. Do not retain audio, hypothesis, device names or speaker data.
     string? lastWhisper;
@@ -667,7 +687,7 @@ public sealed class Voice : IDisposable
         return Math.Clamp(MathF.Sqrt(Math.Max(0, rms - .001f) * 4.5f), 0, 1);
     }
 
-    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference, Func<bool> current,Action? consumed=null,SpokenReply? progress=null) : IWaveProvider
+    sealed class Metered(BufferedWaveProvider buffer, Action<float> level, PlaybackReference reference, Func<bool> current,Action? consumed=null,SpokenReply? progress=null,Func<int>? loudness=null) : IWaveProvider
     {
         public WaveFormat WaveFormat => buffer.WaveFormat;
         // Keep a fractional source index across WaveOut callbacks. Align all
@@ -681,6 +701,8 @@ public sealed class Voice : IDisposable
             if(!current())return 0;
             if(progress!=null){long total=progress.Total();progress.Played(total-buffer.BufferedBytes);}
             var pcm=MemoryMarshal.Cast<byte, short>(bytes.AsSpan(offset,n));
+            // Before the reference, so that echo removal compares with what the speakers play.
+            if(loudness?.Invoke() is int percent and <100)for(int i=0;i<pcm.Length;i++)pcm[i]=(short)(pcm[i]*percent/100);
             output.Add(pcm);
             level(Meter(pcm));
             return n;
@@ -863,7 +885,7 @@ public sealed class Voice : IDisposable
                     if(Volatile.Read(ref waiting)!=0)
                         lock(space)Monitor.PulseAll(space);
                 }
-                var provider=new Metered(buffer,level,OutputReference,Current,SignalSpace,told);
+                var provider=new Metered(buffer,level,OutputReference,Current,SignalSpace,told,()=>Loudness);
                 WaveOutEvent OpenPlayer(int number)
                 {
                     var output = new WaveOutEvent { DeviceNumber = number, DesiredLatency = 90, NumberOfBuffers = 3 };
@@ -1103,10 +1125,12 @@ public sealed class Voice : IDisposable
 // Generated text and not-yet-played samples are intentionally excluded.
 internal sealed class PlaybackReference
 {
-    readonly float[] ring=new float[32768];
+    // Longer than SpeechBacklog, so sound that waits can still be compared with what was played.
+    readonly float[] ring=new float[1<<20];
     readonly object gate=new();
     long written, lastSound=long.MinValue/2;
     internal bool Recent=>Environment.TickCount64-Interlocked.Read(ref lastSound)<550;
+    internal long LastSound=>Interlocked.Read(ref lastSound);
     internal long Position=>Recent?Interlocked.Read(ref written):0;
     internal void Clear(){
         lock(gate){Array.Clear(ring);Interlocked.Exchange(ref lastSound,long.MinValue/2);}

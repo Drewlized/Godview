@@ -11,7 +11,7 @@ ShownJob Job(string name,params JobStep[] s)=>new(Guid.NewGuid(),name,default,s.
 { // --- Other words for the same job
     ShownJob[] all=[Job("weekly number report",P("A")),Job("invoices",P("A")),Job("music export",P("A")),Job("week 11",P("A")),Job("Miller backup",P("A")) with{Also=["the nightly thing","safety copy"]},Job("clean up downloads",P("A"))];
     foreach(var (said,want,sure) in new[]{
-        ("do my number report weekly job","weekly number report",true),("Can you do the weekly numbers reports?","weekly number report",true),("do my invoice job","invoices",true),("handle my invoices","invoices",true),("please take care of the invoices","invoices",true),
+        ("do my number report weekly job","weekly number report",true),("Can you do the weekly numbers reports?","weekly number report",true),("do my invoice job","invoices",true),("handle my invoices","invoices",false),("please take care of the invoices","invoices",false),
         ("run my invoicing job","invoices",false),("do my weekly report job","weekly number report",false),("can you handle the weekly numbers","weekly number report",false),("do the job for the weekly numbers","weekly number report",false),("time for my weekly report job","weekly number report",false),
         ("get my invoices done","invoices",true),("I need my invoices done","invoices",true),("I want to do my invoices now","invoices",true),("my invoice job please","invoices",true),("the weekly report job","weekly number report",false),
         ("do my week 11 job","week 11",true),("do my backup job","Miller backup",false),("do my safety copy job","Miller backup",true),("do the safety copy","Miller backup",true),("do my downloads clean up job","clean up downloads",true),("cleaning up downloads job","clean up downloads",true),
@@ -25,6 +25,26 @@ ShownJob Job(string name,params JobStep[] s)=>new(Guid.NewGuid(),name,default,s.
     var inv=all[1];var learned=JobCall.Learn(inv,"the bills","invoices music".Split(' '))!;Is(learned.Also![0],"bills","a yes is kept");Check(JobRules.Valid(learned),"and can be saved");
     Check(JobCall.Read("do my bills job",[learned]) is {Sure:true,Job:{}},"the next time it is sure");Check(JobCall.Learn(learned,"bills",[])==null,"not twice");Check(JobCall.Learn(inv,"music",["music"])==null,"never the name of another job");
     var many=inv;for(int i=0;i<12;i++)many=JobCall.Learn(many,"name "+(char)('a'+i),[])!;Check(many.Also!.Count==JobCall.MaxAlso && JobRules.Valid(many),"eight at most");
+}
+{ // --- Words that ask to hear or read something. Without the word "job" they are a question.
+    var mine=new[]{Job("email",P("A")),Job("report",P("A")),Job("invoice",P("A"))};var names=mine.Select(j=>j.Name).ToArray();
+    foreach(string v in new[]{"repeat the","repeat that","repeat this","could you repeat the","handle my","go through my","go through this","take care of the","perform the","do this","do that"})foreach(var j in mine){
+        string q=v+" "+j.Name;Check(JobPhrases.Read(q,names).Ask==JobAsk.None,"not at once: “"+q+"”");Check(JobCall.Read(q,mine) is null or {Sure:false},"at most a question: “"+q+"”");
+        if(!v.StartsWith("do "))Check(JobCall.Read(q,mine) is {Sure:false,Job:{} asked} && asked==j,"it asks: “"+q+"”");
+    }
+    foreach(string q in new[]{"repeat my email job","go through my email job","handle the invoice job"})Check(JobPhrases.Read(q,names).Ask==JobAsk.Run || JobCall.Read(q,mine) is {Sure:true},"with the word: “"+q+"”");
+    Check(JobPhrases.Read("do my report",names).Ask==JobAsk.Run,"do my report");
+}
+{ // --- One number, one field
+    var now=new DateTime(2026,12,31);var two=Job("order",F("Quantity","2"),F("Copies","2"),F("Customer","Ann"));
+    foreach(string v in new[]{"5","5 instead of 2"}){var f=JobValue.Fit(two,v,now);Check(f.Job==null && f.Why.Contains("“Quantity” and “Copies”") && f.Why.Contains("“the same with 5 in Quantity”"),"“"+v+"” asks which: "+f.Why);}
+    var one=JobValue.Fit(two,"5 in Quantity",now);Check(one.Job is {} made && made.Steps[0].Words=="5" && made.Steps[1].Words=="2","only there");
+    foreach(string number in new[]{"4111 1111 1111 1111","4111111111111111","123-45-6789","123 45 6789","DE89 3704 0044 0532 0130 00","de89370400440532013000","5500-0000-0000-0004","1234 5678 9012 3456"})foreach(string v in new[]{number+" in customer","customer "+number,number+" instead of Ann"})
+        Check(JobValue.Fit(two,v,now) is {Job:null,Why:"I don’t put that in a job."},"never: “"+v+"”: "+JobValue.Fit(two,v,now));
+    foreach(string fine in new[]{"12/31/2026","2026-12-31","1,250.00","555-0142","Smith 42","31.12.2026 10:30"})Check(JobValue.Fit(two,fine+" in customer",now).Job!=null,"fine: "+fine);
+    // A month can be a person.
+    var call=JobValue.Fit(Job("calls",F("Note","call May on Thursday")),"June",now);Check(call.Ask.Contains("“call May on Thursday”") && call.Ask.Contains("“call June on Thursday”"),"it asks first: "+call.Ask+call.Why);
+    Check(JobValue.Fit(Job("calls",F("Month","May")),"June",now) is {Ask:"",Job:{}},"a month alone doesn’t ask");
 }
 { // --- "But" and "this time"
     foreach(var (said,want) in new[]{("The same, but for Friday","Friday"),("do the same but for Friday","Friday"),("same thing, but with Friday this time","Friday"),("do that again, but for Friday.","Friday"),("again, but with Friday","Friday"),("do the same for Friday","Friday"),

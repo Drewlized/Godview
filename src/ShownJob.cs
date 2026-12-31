@@ -42,6 +42,8 @@ internal static class JobRules{
     internal static bool PrivateName(string name)=>Private(Regex.Replace(name,@"\bpin\b(?! ?(?:codes?|numbers?)\b)(?=.*\w)","",Options)) || Card(name) || Regex.IsMatch(name,@"[•*]{2,} ?\d{2,4}\b") ||
         Regex.IsMatch(name,@"\b\d{3}[ -]?\d{3}\b") && Regex.IsMatch(name,@"\b(?:code|c[óo]digo|kode|codice)\b",Options);
 
+    // The number of a card, of an account or of a person. No date or amount looks like one.
+    internal static bool PrivateNumber(string text)=>Card(text) || Regex.IsMatch(text,@"(?<!\d)\d{3}[- ]\d{2}[- ]\d{4}(?!\d)|(?i)(?<![\p{L}\d])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?(?![\p{L}\d])|(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)");
     static bool Card(string text){
         foreach(Match m in Regex.Matches(text,@"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")){
             string digits=Regex.Replace(m.Value,@"\D","");
@@ -70,7 +72,11 @@ internal static class JobRules{
     internal static bool Lasts(string role,string label){
         string text=Plain(label);bool more=Regex.IsMatch(label,@"(?:…|\.{2,})\s*$");
         return Regex.IsMatch(text,@"^(?:re)?format(?: (?:disk|drive|now))?$",Options)?role!="MenuItem" || more || text.Contains(' '):
-            !more && Regex.IsMatch(text,@"^(?:(?:finish|create|archive|generate|merge|book|reserve|schedule|approve|reject|submit|register)(?: .*)?|print(?: (?:now|all|.*copies))?|done and .*)$",Options);
+            !more && Regex.IsMatch(text,@"^(?:(?:finish|create|archive|generate|merge|book|reserve|schedule|approve|reject|submit|register)(?: .*)?|print(?: (?:now|all|.*copies))?|done and .*)$",Options) ||
+            // Others see it, or it can't be taken back. Outside a job the person says these words themselves, so there they need no question.
+            Regex.IsMatch(text,@"^(?:(?:tweet|repost|like|leave|commit|push|sync|deactivate|decline|e file|enroll|unenroll|escalate|finalize|claim|terminate|revoke|void|unpublish|unshare|unblock|renew|resolve|reschedule|assign|sell|trade)(?: (?!notifications?$|settings?$).*)?|release(?: (?!notes?\b).*)?|" +
+                @"go live|(?:hand|turn|clock) in|clock out|(?:end|leave) (?:the )?(?:meeting|call|stream|session).*|(?:make|change to|set to) (?:it )?(?:public|private)|(?:request|issue|give) (?:a )?refund|return items?|file (?:my )?(?:return|taxes)|" +
+                @"drop (?:class|course)|cast (?:my )?(?:vote|ballot)|top up|add (?:funds|money|friend)|update now|.* and (?:merge|send|publish|submit|post))$",Options);
     }
 
     // Eight characters made from a text, only to compare. "" for no text.
@@ -342,7 +348,8 @@ internal static class JobPhrases{
         string said=m.Groups["name"].Value;
         bool asJob=m.Groups["job"].Success;
         // A job called "music" must not take "start the music" away from the player.
-        if(Known(said,names) is {} known && (asJob || m.Groups["verb"].Value is "do" or "redo" or "repeat" or "perform"))return (JobAsk.Run,known,"");
+        // "Repeat the email" asks to hear it once more.
+        if(Known(said,names) is {} known && (asJob || m.Groups["verb"].Value is "do" or "redo"))return (JobAsk.Run,known,"");
         return asJob && m.Groups["verb"].Value is "do" or "redo" or "repeat" or "perform" && Regex.IsMatch(q,@"^\w+ (?:my|the) ")?(JobAsk.Unknown,said,""):(JobAsk.None,"","");
     }
 

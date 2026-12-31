@@ -53,7 +53,7 @@ function Wait-Trial([int]$minutes,[int]$first,[scriptblock]$alive){
     throw 'The trial timed out'
 }
 if($ThisAccount){
-    $p=Start-Process "$Out/app/DrewOrbit.exe" -ArgumentList '--show-once-trial' -WorkingDirectory $result -PassThru
+    $p=Start-Process "$Out/app/Godview.exe" -ArgumentList '--show-once-trial' -WorkingDirectory $result -PassThru
     try{Wait-Trial 50 3 {!$p.HasExited -or (Get-Content -LiteralPath $text -Tail 1) -match 'show once · passed='}}
     finally{if(!$p.HasExited){$p.Kill($true)};if(Test-Path $text){Get-Content -LiteralPath $text}}
 }else{
@@ -75,7 +75,7 @@ if($ThisAccount){
         Set-Value 'HKCU:\SOFTWARE\Microsoft\Terminal Server Client' 'AuthenticationLevelOverride' 0
         Start-Service TermService
         $task=Register-ScheduledTask -TaskName $id -Trigger (New-ScheduledTaskTrigger -AtLogOn -User "$env:COMPUTERNAME\$id") -Principal (New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$id" -LogonType Interactive -RunLevel Limited) `
-            -Action (New-ScheduledTaskAction -Execute "$Out\app\DrewOrbit.exe" -Argument '--show-once-trial' -WorkingDirectory $result) -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 55))
+            -Action (New-ScheduledTaskAction -Execute "$Out\app\Godview.exe" -Argument '--show-once-trial' -WorkingDirectory $result) -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 55))
         cmdkey.exe /generic:TERMSRV/127.0.0.2 "/user:$env:COMPUTERNAME\$id" "/pass:$password" | Out-Null
         $client=Start-Process mstsc.exe -ArgumentList '/v:127.0.0.2','/w:1600','/h:900' -PassThru
         Wait-Trial 50 5 {!$client.HasExited}

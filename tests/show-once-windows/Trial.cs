@@ -52,6 +52,7 @@ public partial class Popup{
                 "/days"=>string.Concat(new[]{"Monday","Thursday","Friday"}.Select(d=>$"<button onclick=\"day='{d}'\">{d}</button> "))+"<script>var day=''</script><p><label>Title <input id=t></label><p>"+Button(Moved?"Present it":"Show plan","'plan '+day+' '+t.value"),
                 "/first"=>"<a href=/later>Open the list</a><p>"+Button("Make list","'wrong page'"),
                 "/later"=>Button("Make list","'right page'"),
+                "/letter"=>"<label>Subject <input id=j autocomplete=off></label><p>"+Button("Send letter","'letter '+j.value"),
                 "/update"=>Button("Send update","'sent'"),
                 "/notes"=>"<label>Notes <input id=n size=60></label><p>"+Button("Preview","'note '+n.value"),
                 "/member"=>"<label>Nickname <input></label><p><label>Password <input type=password></label><p>"+Button("Show list","'list'"),
@@ -544,6 +545,33 @@ public partial class Popup{
                 await Say("rename my weekly plan job to day plan");Check(jobs.Find("day plan")!=null,"renamed by voice");
                 string reply=await Say("delete my day plan job");Check(reply.Contains("can’t be brought back"),"deleting asks",reply);
                 await Say("yes");Check(jobs.Find("day plan")==null,"deleted");jobsWindow?.Close();
+            });
+            // --- Interruptions
+            await Part("37 It goes on by itself after a box",async()=>{
+                await Person("desk");await Person("window","Practice desk","5000");
+                await Teach("desk work",async()=>{await Person("click","Practice desk","Button","Make list");await Person("click","Practice desk","Button","Sort list");},"Press Make list > Press Sort list");
+                await Person("ask","Practice notice");
+                string reply=await Do("desk work");Check(reply.Contains("the box “Practice notice” is in the way") && reply.Contains("I’ll go on"),"it waits",reply);
+                await Task.Delay(4000);Check(await Person("counts")=="1 1" && await Person("asked")=="open","it does nothing while the box is there",await Person("counts"));
+                await Person("answer");long gone=Now;
+                Check(await Until(()=>Answer.Text.StartsWith("I did "),15000),"it goes on without a word",Answer.Text);
+                Log($"  went on {Now-gone} ms after the box was gone");
+                Check(await Person("counts")=="2 2","each step once",await Person("counts"));
+                // Over and over with "stop": then it stays quiet.
+                await Person("ask","Practice notice");await Do("desk work");await Say("stop");await Person("answer");
+                await Task.Delay(6000);Check(await Person("counts")=="2 2","“stop” ends the waiting",await Person("counts"));
+                await Person("shut");
+            });
+            await Part("38 The page is loaded again before the yes",async()=>{
+                await Page("letter");
+                await Teach("letter",async()=>{await Person("click",browser,"Edit","Subject");await Person("type","Hello Ann");await Person("click",browser,"Button","Send letter");},"Go http://127.0.0.1/letter > Fill Subject > Press Send letter","keep them");
+                pages.Hits.Clear();await Page("blank");
+                string reply=await Do("letter");Check(reply.Contains("Press “Send letter”?"),"it asks to send",reply);
+                await Person("click",browser,"Document|Pane","Practice letter");await Person("key","F5");await Task.Delay(1500);
+                Check(await Person("text",browser,"Edit","Subject")=="","the page lost the words",await Person("text",browser,"Edit","Subject"));
+                reply=await Say("yes");Check(reply.Contains("“Subject” is empty now") && !pages.Hits.Any(h=>h.StartsWith("letter")),"it sees that and sends nothing",reply);
+                reply=await Say("yes");Check(reply.Contains("Press “Send letter”?"),"typed again, and it asks",reply);
+                Finished(await Say("yes"));Check(await Hit("letter Hello Ann") && pages.Hits.Count(h=>h.StartsWith("letter"))==1,"sent once, with the words",string.Join(", ",pages.Hits));
             });
             await Part("23 A reminder rings on time",async()=>{
                 long asked=Now;string reply=await Say("remind me in one minute to stretch");

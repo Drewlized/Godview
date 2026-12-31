@@ -234,6 +234,16 @@ internal sealed class JobHands:IJobWorld{
         if(Desktop.JobApp(h)?.App!=app)return false;
         window=h;return true;
     }
+    // Whether nothing stands between Godview and this step any more. It only looks, and brings nothing forward.
+    internal static async Task<bool> Clear(JobStep step){
+        try{
+            return await Task.Run(()=>{
+                var h=Desktop.JobFront();
+                return Desktop.JobApp(h)?.App==step.App && Desktop.JobAllowed(h) && (step.Box!=JobRules.Main || !Desktop.JobDialog(h)) && (step.Box.Length!=8 || Desktop.JobDialog(h)) &&
+                    JobRules.OnSite(step,Desktop.JobAddress(h));
+            });
+        }catch(Exception ex) when(ex is InvalidOperationException || Desktop.JobGone(ex)){return false;}
+    }
     async Task<bool> Until(Func<bool> done,int ms,CancellationToken token){
         for(int spent=0;;spent+=150){
             if(await Off(done,token))return true;

@@ -481,13 +481,13 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     var e=New();e.Press(X("Button","Filters") with{Opens=true,Box="main"},PressKind.Left,1);var kept=e.Finish().Steps[0];Check(kept is {Do:JobDo.Press,On:true,Box:"main"} && JobRules.Valid(Job(kept)) && JobRules.Say(kept)=="Press “Filters”","how it is kept: "+kept);
 }
 { // Windows keeps another app in front
-    var w=new World("Apply"){Window=JobWindow.Behind};var run=new ShownRun(Job(P("Apply")));var r=await Play(run,w);Check(r.Why==JobStop.Ready && w.Did=="" && r.Text.Contains(" once, then say “continue”"),"it says what to click: "+r.Text);
+    var w=new World("Apply"){Window=JobWindow.Behind};var run=new ShownRun(Job(P("Apply")));var r=await Play(run,w);Check(r.Why==JobStop.Ready && w.Did=="" && r.Text.Contains(" once, and I’ll go on"),"it says what to click: "+r.Text);
     w.Window=JobWindow.Ready;run.GoOn(false);r=await Play(run,w);Is(w.Did,"Apply","and does the same step then: "+r.Text);
 }
 { // An unexpected box in between
     JobStep In(JobStep s,string box="main")=>s with{Box=box};string options=JobRules.Box("Options"),error=JobRules.Box("Error");Check(options.Length==8 && options!=error && options==JobRules.Box("Options "),"a box is only a number");
     var w=new World("OK","Two"){InFront="Update available"};var run=new ShownRun(Job(In(P("OK")),In(P("Two"))));var r=await Play(run,w);
-    Check(r.Why==JobStop.Ready && w.Did=="" && r.Text.EndsWith("the box “Update available” is in the way. Answer it yourself, then say “continue”."),"it leaves the box alone: "+r.Text);
+    Check(r.Why==JobStop.Ready && w.Did=="" && r.Text.EndsWith("the box “Update available” is in the way. Answer it yourself, and I’ll go on. Or say “continue”."),"it leaves the box alone: "+r.Text);
     w.InFront=null;run.Again();r=await Play(run,w);Check(w.Did=="OK Two" && r.Text.Contains("all 2 steps"),"and goes on with the same step: "+r.Text);
     w=new("OK"){InFront="Saving",BoxLooks=5};r=await Play(new(Job(In(P("OK")))),w);Is(w.Did,"OK","one that goes away by itself: "+r.Text);
     w=new("OK"){BoxNow="Error"};run=new(Job(In(P("OK"),options)));r=await Play(run,w);Check(r.Why==JobStop.Approve && w.Did=="" && r.Text.Contains("in the box “Error”, not in the one you showed me?"),"the same button in another box asks: "+r.Text);
@@ -523,11 +523,102 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     var there=JobSlots.WithPath(Job(byRow),0,"/x/May.xlsx");Check(there.Steps[0] is {Do:JobDo.Fill,Name:"File name:",Words:"/x/May.xlsx"} && there.Steps[0].Box==open && JobRules.Valid(there),"the row makes way for the field");
     var w=new World("File name:","Open","Refresh");w.Text["File name:"]="*.xlsx";var r=await Play(new(there){Opens="/x/May.xlsx"},w);Check(r.Why==JobStop.Finished && w.Did=="File name: Open Refresh" && w.Text["File name:"]=="/x/May.xlsx","it is opened, without a question about “*.xlsx”: "+r.Text);
 }
+// --- After an interruption
+async Task<JobReply> Runs(ShownRun run,Page p){return await run.Go(p,(_,_)=>{},CancellationToken.None);}
+{ // The window moves right before a press. Nothing went out, so it is simply done a moment later.
+    var p=new Page();int n=0;p.Before=s=>s=="Two" && n++<2?"moved":null;var r=await Runs(new(Job(P("One"),P("Two"),P("Three"))),p);
+    Check(r.Why==JobStop.Finished && string.Join(" ",p.Did)=="One Two Three","moved twice: "+r.Text);
+    p=new Page{Before=s=>s=="Two"?"moved":null};r=await Runs(new(Job(P("One"),P("Two"))),p);Check(r.Why==JobStop.Stuck && r.Text.Contains("changed or moved") && p.Did.Count==1,"it moves all the time: "+r.Text);
+    // A yes stays good for exactly that press, and isn't asked twice.
+    p=new Page();n=0;p.Before=s=>s=="Send" && n++<1?"moved":null;var run=new ShownRun(Job(P("Send")));r=await Runs(run,p);Is(r.Why,JobStop.Approve,"send asks");run.Approve();r=await Runs(run,p);Check(r.Why==JobStop.Finished && p.Did.Count==1,"one yes, one send: "+r.Text);
+    p=new Page();run=new ShownRun(Job(P("Send"),P("Send")));await Runs(run,p);run.Approve();r=await Runs(run,p);Check(r.Why==JobStop.Approve && p.Did.Count==1,"the next one asks again: "+r.Text);
+}
+{ // The page is loaded again while it waits for a yes. Sending empty fields would be wrong.
+    var p=new Page();var run=new ShownRun(Job(P("Open"),Fill("Name","Ann"),Fill("Note","Hi"),P("Send")));var r=await Runs(run,p);Is(r.Why,JobStop.Approve,"asks to send");
+    p.Text.Clear();run.Approve();r=await Runs(run,p);Check(r.Why==JobStop.Back && r.Text.Contains("“Name” is empty now") && r.Text.Contains("back to step 2?") && !p.Did.Contains("Send"),"it sees that: "+r.Text);
+    run.Back();r=await Runs(run,p);Check(r.Why==JobStop.Approve && string.Join(" ",p.Did)=="Open Name Note Name Note","both again, then it asks: "+r.Text+string.Join(" ",p.Did));run.Approve();r=await Runs(run,p);Check(r.Why==JobStop.Finished && p.Did.Count(d=>d=="Send")==1,"sent once: "+r.Text);
+    // "No" goes on here.
+    p=new Page();run=new ShownRun(Job(Fill("Name","Ann"),P("Send")));await Runs(run,p);p.Text.Clear();await Runs(run,p);run.Stay();r=await Runs(run,p);Is(r.Why,JobStop.Approve,"stays here");
+    // Words that the person changed stay theirs.
+    p=new Page();run=new ShownRun(Job(Fill("Name","Ann"),P("Send")));await Runs(run,p);p.Text["Name"]="Anna";run.Approve();r=await Runs(run,p);Check(r.Why==JobStop.Finished && p.Text["Name"]=="Anna","their own words: "+r.Text);
+    // Words that were asked for aren't asked twice.
+    p=new Page();run=new ShownRun(Job(Fill("Name"),P("Send")));r=await Runs(run,p);Is(r.Why,JobStop.Fill,"asks");run.Fill("Bo");await Runs(run,p);p.Text.Clear();await Runs(run,p);run.Back();r=await Runs(run,p);Check(r.Why==JobStop.Approve && p.Text["Name"]=="Bo","typed again without a question: "+r.Text);
+}
+{ // The page gets its title a moment after the question was thought of. One yes is enough.
+    var w=new Loading("Send");var run=new ShownRun(Job(P("Send")));var r=await Play(run,w);Is(r.Why,JobStop.Approve,"asks");run.Approve();r=await Play(run,w);Check(r.Why==JobStop.Finished && w.Did=="Send","one yes: "+r.Text);
+    var other=new World("Send"){Spot="Ann"};run=new(Job(P("Send")));await Play(run,other);other.Spot="Bob";run.Approve();r=await Play(run,other);Check(r.Why==JobStop.Approve && other.Did=="" && r.Text.Contains("something changed there, so I ask again"),"another chat: "+r.Text);
+}
+{ // It never goes back over a step that sends.
+    var p=new Page();var run=new ShownRun(Job(Fill("Name","Ann"),P("Send"),new(JobDo.Yours,xl,"Excel"),P("Close")));await Runs(run,p);run.Approve();var r=await Runs(run,p);Is(r.Why,JobStop.Yours,"waits");
+    p.Text.Clear();p.Gone.Add("Close");run.Skip();r=await Runs(run,p);Check(r.Why==JobStop.Stuck && p.Did.Count(d=>d=="Send")==1,"no way back over it: "+r.Text);
+    // After "try again" it says that it may be the second time.
+    p=new Page();p.Before=s=>s=="Send" && !p.Did.Contains("Send")?"after":null;run=new ShownRun(Job(P("Send"),P("Close")));await Runs(run,p);run.Approve();r=await Runs(run,p);Is(r.Why,JobStop.Takeover,"taken over");
+    run.Again();r=await Runs(run,p);Check(r.Why==JobStop.Approve && r.Text.Contains("I may have done this already") && p.Did.Count==1,"asks once more: "+r.Text);
+    p=new Page();p.Before=s=>s=="Send"?"after":null;run=new ShownRun(Job(P("Send"),P("Close")));await Runs(run,p);run.Approve();await Runs(run,p);run.Resume();r=await Runs(run,p);Check(r.Why==JobStop.Finished && string.Join(" ",p.Did)=="Send Close" && r.Text.Contains("couldn’t confirm 1"),"continue goes on after it: "+r.Text);
+}
+{ // Stopped in the middle of a word
+    var p=new Page();bool once=true;p.Before=s=>s=="Note" && once?(once=false)?null:"half":null;var run=new ShownRun(Job(Fill("Note","Hello there"),P("Save")));var r=await Runs(run,p);Check(r.Why==JobStop.Takeover && p.Text["Note"]=="Hello","half: "+r.Text);
+    run.Resume();r=await Runs(run,p);Check(r.Why==JobStop.Finished && p.Text["Note"]=="Hello there","the whole of it: "+r.Text);
+}
+{ // The person did the next steps, or the page started again.
+    var p=new Page();p.Before=s=>s=="Two"?"hand":null;var run=new ShownRun(Job(P("One"),P("Two"),P("Three"),P("Four"),P("Five")));var r=await Runs(run,p);Is(r.Why,JobStop.Takeover,"taken over");
+    p.Before=null;p.Gone.UnionWith(["Two","Three"]);run.Resume();r=await Runs(run,p);Check(r.Why==JobStop.Stuck && r.Text.Contains("step 4, “Four”, is already there") && r.Text.Contains("if steps 2 to 3 are done"),"further on: "+r.Text);
+    run.Skip();r=await Runs(run,p);Check(r.Why==JobStop.Finished && string.Join(" ",p.Did)=="One Four Five" && r.Text.Contains("2 were yours"),"from there: "+r.Text);
+    p=new Page();p.Before=s=>s=="Three"?"hand":null;run=new ShownRun(Job(P("One"),P("Two"),P("Three")));await Runs(run,p);p.Before=null;p.Gone.UnionWith(["Three"]);p.Gone.Remove("One");run.Resume();r=await Runs(run,p);
+    Check(r.Why==JobStop.Back && r.Text.Contains("back to step 1, “One”?"),"started again: "+r.Text);p.Gone.Clear();run.Back();r=await Runs(run,p);Check(r.Why==JobStop.Finished && r.Text.Contains("all 3 steps"),"and to the end: "+r.Text);
+    run=new ShownRun(Job(P("One"),P("Two")));p=new Page();p.Gone.Add("Two");r=await Runs(run,p);Check(r.Why==JobStop.Stuck,"the first time it only says what is missing: "+r.Text);
+    // A page that is broken for good ends in a plain answer.
+    int asks=0;for(int i=0;i<10;i++){if(r.Why==JobStop.Back){asks++;run.Back();}else run.Again();r=await Runs(run,p);}Check(asks<=3 && r.Why==JobStop.Stuck,"not round and round: "+asks+r.Text);
+}
+{ // Thousands of repeats with random interruptions, by a person who always says "yes" and "continue".
+    var dice=new Random(7);int went=0,ends=0;
+    for(int round=0;round<4000;round++){
+        var steps=Enumerable.Range(0,dice.Next(2,9)).Select(i=>dice.Next(4) switch{0=>P("Send "+i),1=>Fill("Field "+i,"words "+i),_=>P("Go "+i)}).ToArray();
+        var p=new Page();var run=new ShownRun(Job(steps));
+        p.Before=s=>dice.Next(12) switch{0=>"moved",1=>"hand",2=>"after",3=>"half",_=>null};
+        var r=await Runs(run,p);
+        for(int talk=0;talk<80 && r.Why!=JobStop.Finished;talk++){
+            // Meanwhile the page is loaded again, a box comes up, or a control is gone for a while.
+            p.Box=null;p.Gone.Clear();
+            if(dice.Next(5)==0)p.Text.Clear();if(dice.Next(8)==0)p.Box="Update";if(dice.Next(6)==0)p.Gone.Add(steps[dice.Next(steps.Length)].Name);
+            switch(r.Why){
+                case JobStop.Approve:run.Approve();break;case JobStop.Replace:run.Replace();break;case JobStop.Back:run.Back();break;case JobStop.Ready:run.Again();break;
+                case JobStop.Takeover:run.Resume();break;case JobStop.Stuck:if(run.Sent)run.GoOn(true);else run.Skip();break;default:throw new Exception("FAIL "+r.Text);
+            }
+            r=await Runs(run,p);
+        }
+        if(r.Why==JobStop.Finished)ends++;
+        foreach(var one in p.Did.Where(d=>d.StartsWith("Send")).GroupBy(d=>d)){went++;Check(one.Count()==1,"sent twice: "+one.Key+" in "+string.Join(" ",p.Did));}
+        var sends=p.Did.Where(d=>d.StartsWith("Send")).ToList();Check(sends.SequenceEqual(sends.OrderBy(d=>d,StringComparer.Ordinal)),"in order: "+string.Join(" ",sends));
+    }
+    Check(went>3000 && ends>3900,"enough of them: "+went+" sent, "+ends+" finished");
+}
 Console.WriteLine($"PASS {passed} show once checks");
 // The box comes up after the last press.
 sealed class Late2(params string[] names):World(names){protected override void After()=>InFront="Replace?";}
 
 // A stand-in for Windows with named controls.
+class Loading(params string[] names):World(names),IJobWorld{int read;Task<string> IJobWorld.Here(JobFound? f,CancellationToken t)=>Task.FromResult(++read<3?"127.0.0.1/update":"Practice update");}
+// A page that keeps what was typed, loses it when it is loaded again, and counts what was really sent.
+class Page:IJobWorld{
+    public readonly Dictionary<string,string> Text=new();public readonly List<string> Did=new();public readonly HashSet<string> Gone=new();
+    public Func<string,string?>? Before;public Action<string>? After;public string? Box;public bool Sent{get;private set;}public int Waits;
+    public Task Hold(CancellationToken t)=>Task.CompletedTask;public Task Wait(int ms,CancellationToken t){Waits++;return Task.CompletedTask;}
+    public Task<JobWindow> Bring(JobStep s,CancellationToken t)=>Task.FromResult(JobWindow.Ready);
+    public Task<string?> InTheWay(JobStep s,CancellationToken t)=>Task.FromResult(Box);
+    public Task<JobFound> Find(JobStep s,CancellationToken t)=>Task.FromResult(Box!=null || Gone.Contains(s.Name)?new JobFound(JobSight.None):new(JobSight.One,s.Name,Text:s.Do==JobDo.Fill?Text.GetValueOrDefault(s.Name,""):null));
+    public bool Asks(JobStep s,string label)=>label.StartsWith("Send") || label.StartsWith("Delete") || label.StartsWith("Buy");
+    public uint Clip=>0;public Task<(string? Why,string Path)> File(FileStep f,string p,string? n,CancellationToken t)=>throw new NotSupportedException();public string? FileId(string p)=>null;public string? FileNow(string i)=>null;
+    public Task Act(JobStep s,JobFound f,string? words,CancellationToken t){
+        Sent=false;string? why=Before?.Invoke(s.Name);
+        if(why=="moved")throw new InvalidOperationException("That item changed or moved.");
+        if(why=="hand")throw new InputTakeoverException("mouse");
+        Did.Add(s.Name);Sent=true;if(words!=null)Text[s.Name]=why=="half"?words[..(words.Length/2)]:words;
+        After?.Invoke(s.Name);
+        if(why is "half" or "after")throw new InputTakeoverException("mouse");
+        return Task.CompletedTask;
+    }
+}
 class World(params string[] names):IJobWorld{
     protected virtual void After(){}
     readonly HashSet<string> there=[..names];

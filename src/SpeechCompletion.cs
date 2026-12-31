@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,7 +20,8 @@ public partial class Popup{
     // Ending the turn cancels its pause gate and would otherwise run the queue.
     async Task FinishWithSpeech(CancellationTokenSource owner){
         if(session!=owner)return;
-        long budget=voice.Language=="en"?3000:8000;
+        // The words were spoken before the task ended. On a busy PC they can take a while to read.
+        long budget=12000;
         long deadline=Now+budget;
         try{
             while(session==owner){
@@ -63,9 +65,10 @@ public partial class Popup{
             ClearQueuedSpeech();
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
-            string said=ex is OperationCanceledException?"":ex is TimeoutException?"Voice check timed out. Please repeat.":"Voice check failed. Please repeat.";
-            PartsCutOff(ref said);
-            if(said.Length>0)Caption(said.TrimStart());
+            string done="";PartsCutOff(ref done);
+            if(ex is not OperationCanceledException)
+                NotHeard(ex is TimeoutException?HearReason.ComputerBusy:HearReason.CheckFailed);
+            if(done.Length>0)Caption(done.TrimStart());
             return;
         }
         if(session!=owner)return;
@@ -82,15 +85,20 @@ public partial class Popup{
         issuedAt=0;
     }
     bool ExpireQueuedSpeech(long now){
-        bool expired=false;
-        // Speech goes stale quickly. A typed request waits for a longer task.
-        foreach(var item in pendingTurns)expired|=now-item.at>(item.id<0?TypedLifetimeMs:15000);
-        if(!expired)return false;
+        // A task often takes longer than 15 seconds, and the request still counts then. Only words about
+        // what was on the screen, or a lasting change, are too old by that time. A typed request waits longer.
+        var first=pendingTurns.FirstOrDefault(x=>now-x.at>(x.id<0?TypedLifetimeMs:
+            x.point!=null && Desktop.RequiresQueuePoint(x.words) || AboutNow(x.words)?15000:QueueLife));
+        if(first.words==null)return false;
         // Later steps may depend on the expired one. Keep the sequence together.
         ClearQueuedSpeech();
-        Caption("Queued requests expired. Please repeat the sequence.");
+        NotHeard(HearReason.QueueExpired,first.words);
         return true;
     }
+    const int QueueLife=120000,MostQueued=8;
+    static bool AboutNow(string words)=>Regex.IsMatch(words,
+        @"\b(?:this|that|these|those|it|them|here|there|close|delete|remove|erase|discard|uninstall|empty|exit|quit|send|submit|post|enter|type|paste|replace|click|press|undo|redo|save|buy|pay|order|reply|rename|move|restart|shut|(?:log|sign) out)\b",
+        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // The last spoken request. A correction may name only the part that changes.
     string priorSpeech="";
     long priorAt;
@@ -127,9 +135,11 @@ public partial class Popup{
         string prior=Now-priorAt<=(SpokenRepair.Dangling(priorSpeech)?8000:12000) || active && !SpokenRepair.Dangling(priorSpeech)?priorSpeech:"";
         // "No" to an open Windows question is its answer, not a correction of the request.
         if(!active)AnswerWindowsTurn(words,ref prior);
+        // The answer to an open question is compared with the question, so it stays as it was said.
+        bool answering=false;Answering(ref answering);
         // An open question about a routine hears the words as they were said. Only hesitations are taken out.
         bool asks=false;if(!active)AsksAboutRoutine(ref asks);
-        var turn=asks?SpokenRepair.Resolve(words):SpokenRepair.Resolve(words,prior,active,replacementExpected);
+        var turn=asks?SpokenRepair.Resolve(words):SpokenRepair.Resolve(answering?words:PlainSpeech.Restart(words,PlainName),prior,active,replacementExpected);
         if(asks && turn.Kind!=SpokenRepair.Kind.Rewritten)turn=new(SpokenRepair.Kind.Same,words);
         replacementExpected=false;
         // "No, the second monitor" is clear when it is known what was just opened.
@@ -146,7 +156,7 @@ public partial class Popup{
                 Flow(id,turn.Kind==SpokenRepair.Kind.Withdrawn?"correction without replacement":"correction unclear");
                 if(Live)State(1,"Listening");
                 Caption(turn.Kind==SpokenRepair.Kind.Withdrawn?"Request cleared. What should I do next?":
-                    "I’m not sure what to change, so I stopped. Please say the whole request.");
+                    "I wasn’t sure what to change, so I stopped.");
                 return;
             case SpokenRepair.Kind.Unfinished:
                 DropWindowsQuestion();
@@ -163,24 +173,39 @@ public partial class Popup{
             words=turn.Text;
             Flow(id,turn.Kind==SpokenRepair.Kind.Replace?"earlier request replaced":"self-repair applied");
         }
-        priorSpeech=words;priorAt=Now;
+        // What was said around the request goes. A second and third request wait for the first.
+        string[] next=[];
+        if(!answering && PlainSpeech.Read(words,PlainName) is {Length:>0} plain && !OnVideoPage(plain) && !HasParts(plain,words)){words=plain[0];next=plain[1..];Flow(id,"request found in the sentence");}
+        priorSpeech=next.Length>0?next[^1]:words;priorAt=Now;
         SettleEarly(words);
         if(active && session!=null){
             QueueSpeech(words,point,id);
+            foreach(var later in next)QueueSpeech(later,null,id);
             return;
         }
         issuedAt=Now;lastLive=transcript;
         Run(words,fromMic:id>=0,point:point,turn:id);
+        foreach(var later in next)if(session!=null)QueueSpeech(later,null,id);else Run(later,fromMic:id>=0,point:null,turn:id);
     }
+    // On a YouTube page, "play X" can name a video that is in view.
+    partial void KnownVideoPage(ref bool yes);
+    bool OnVideoPage(string[] plain){bool yes=false;if(plain.Length==1 && plain[0].StartsWith("play ",StringComparison.Ordinal))KnownVideoPage(ref yes);return yes;}
+    // The rule for several things in one sentence also waits for each window and reports what was done.
+    partial void KnownParts(string words,ref bool yes);
+    bool HasParts(string[] plain,string words){bool yes=false;if(plain.Length>1)KnownParts(words,ref yes);return yes;}
+    partial void Answering(ref bool answering);
+    static partial void KnownName(string said,ref string? name);
+    static string? PlainName(string said){string? name=null;KnownName(said,ref name);return name;}
     void QueueSpeech(string words,Desktop.Pointing? point,int id){
         long now=Now;
-        if(ExpireQueuedSpeech(now)){
+        // What was just said is new. Only a step that builds on the skipped ones goes with them.
+        if(ExpireQueuedSpeech(now) && AboutNow(words)){
             Flow(id,"follow-up declined after queue expiry");
             return;
         }
-        if(pendingTurns.Count>=3){
+        if(pendingTurns.Count>=MostQueued){
             Flow(id,"follow-up declined at capacity");
-            Caption("Three tasks queued. I didn’t add that request. Please repeat it later.");
+            NotHeard(HearReason.QueueFull,words);
             return;
         }
         if(point!=null && Desktop.NeedsControlIdentity(words))
@@ -202,7 +227,7 @@ public partial class Popup{
             ClearQueuedSpeech();
             lastLive="";issuedAt=0;
             Flow(next.id,"queued control could not be identified");
-            Caption("I couldn’t identify that control. Please point again.");
+            Caption("I couldn’t tell which button you pointed at, so I skipped “"+next.words+"”.");
             return;
         }
         // Do not let Run acquire a new pointer for an old spoken reference.
@@ -211,7 +236,7 @@ public partial class Popup{
             lastLive="";
             issuedAt=0;
             Flow(next.id,"queued pointer unavailable or changed");
-            Caption("The pointer or window changed. Please point again and repeat the request.");
+            NotHeard(HearReason.PointerMoved,next.words);
             return;
         }
         DropLateWindowsAnswer(next.at);

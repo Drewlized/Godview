@@ -50,13 +50,14 @@ internal interface IJobWorld{
 }
 
 // Ready: the person only has to bring up the right window. The step itself is still to be done.
-internal enum JobStop{Finished,Fill,Approve,Replace,Yours,Stuck,Takeover,Ready}
+// Back: the page seems to have started again, and the person is asked whether to go on from an earlier step.
+internal enum JobStop{Finished,Fill,Approve,Replace,Yours,Stuck,Takeover,Ready,Back}
 internal sealed record JobReply(JobStop Why,string Text);
 
 // One repeat of one job. It lives only in memory, stops at each question, and goes on from the
 // same step afterwards. It never sends a step again unless the person says "try again".
 // Files and Item: what this repeat is for. Item is shown to the person, such as the name of the file.
-internal sealed class ShownRun(ShownJob job,string[]? files=null,string item=""){
+internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string item=""){
     internal const int FindMs=8000,LookMs=250,CheckMs=2000,PageMs=2500,AgainMs=1000,SlowMs=20000,NearMs=4000,BoxMs=5000;
     readonly HashSet<int> skipped=new(),unsure=new();
     bool sent;
@@ -97,6 +98,7 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
     internal bool Put(int at,JobStep step){
         if(at<0 || at>=job.Steps.Count)return false;
         job=job with{Steps=job.Steps.Select((s,i)=>i==at?step:s).ToList()};
+        given.Remove(at);
         if(at==At){Again();Reset();}
         return true;
     }
@@ -106,12 +108,12 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
     internal void Approve(){approved=asked;}
     internal void Replace(){replace=true;}
     internal void Fill(string text){words=text;}
-    internal void Skip(){skipped.Add(At);Next();}
+    internal void Skip(){int to=Math.Max(ahead,At+1);while(At<to){skipped.Add(At);Next();}}
     // Input went out in this step, so it may have happened. Going on must not repeat it.
     internal bool Sent=>sent;
     internal void GoOn(bool looked){if(!sent)return;if(!looked)unsure.Add(At);Next();}
     internal void Again(){sent=false;approved=null;pressed=null;}
-    void Next(){At++;approved=asked=null;words=null;replace=sent=false;}
+    void Next(){At++;approved=asked=used=null;words=null;replace=sent=false;ahead=tries=0;stay=false;}
     // After other work, nothing that was approved before still counts.
     internal void Reset(){approved=asked=null;words=null;replace=false;}
 
@@ -121,9 +123,11 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
 
     internal async Task<JobReply> Go(IJobWorld world,Action<int,string> show,CancellationToken token){
         int mine=++turn;
+        // Everything can have changed while it waited.
+        look=mine>1;ahead=tries=0;used=null;Blocked=false;
         try{return await Go(world,show,mine,token);}
         // Whatever ended it, a yes that wasn't used is over.
-        finally{if(turn==mine){approved=null;replace=false;}}
+        finally{if(turn==mine){approved=used=null;replace=false;}}
     }
     async Task<JobReply> Go(IJobWorld world,Action<int,string> show,int mine,CancellationToken token){
         while(At<job.Steps.Count){
@@ -136,6 +140,13 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
                 return sent?new(JobStop.Takeover,Where+"you took over, so I stopped. I may already have done “"+JobRules.Say(step)+"”. Say “continue” to go on after it.")
                     :new(JobStop.Takeover,Where+"you took over, so I stopped. Say “continue” when you’re ready.");
             }
+            // The window moved, changed or was covered at the last moment. Nothing went out, so the same step is looked for again.
+            catch(InvalidOperationException) when(!sent && step.Do!=JobDo.File && tries<MostTries && turn==mine && At==at){
+                tries++;approved=used;used=null;
+                try{await world.Wait(tries*2*LookMs,token);}
+                catch(InputTakeoverException){return new(JobStop.Takeover,Where+"you took over, so I stopped. Say “continue” when you’re ready.");}
+                continue;
+            }
             catch(InvalidOperationException ex){
                 // Something went out and the result is unknown. It is not sent again by itself.
                 stop=sent?new(JobStop.Stuck,Where+"I’m not sure that “"+JobRules.Say(step)+"” worked. Check it. Say “continue” if it did, or “try again”."):Stuck(ex.Message);
@@ -143,7 +154,7 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
             // The person went on in a new request while the last press was still under way.
             if(turn!=mine || At!=at)throw new OperationCanceledException();
             if(stop!=null)return stop;
-            Next();
+            Next();tries=0;
         }
         return new(JobStop.Finished,Ending()+await Left(world,token));
     }
@@ -168,15 +179,17 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
         if(step.Do==JobDo.Yours)return new(JobStop.Yours,Where+(step.Name.Length>0?"please "+step.Name+". Then say “continue”.":"this part is private, so I didn’t learn it. Do it yourself, then say “continue”."));
         switch(await world.Bring(step,token)){
             case JobWindow.NotOpen:return Stuck("I couldn’t open "+step.AppName+".");
-            case JobWindow.Several:return new(JobStop.Ready,Where+step.AppName+" has more than one window. Click the one to use, then say “continue”.");
-            case JobWindow.Behind:return new(JobStop.Ready,Where+"Windows keeps another app in front. Click "+step.AppName+" once, then say “continue”.");
+            case JobWindow.Several:return Wait(Where+step.AppName+" has more than one window. Click the one to use, and I’ll go on. Or say “continue”.");
+            case JobWindow.Behind:return Wait(Where+"Windows keeps another app in front. Click "+step.AppName+" once, and I’ll go on. Or say “continue”.");
             case JobWindow.Private:return new(JobStop.Yours,Where+"this window is private, so I don’t work in it. Do that step yourself, then say “continue”.");
             case JobWindow.Refused:return Stuck("I can’t work in "+step.AppName+".");
             // Opening it once more would only add another tab.
             case JobWindow.Elsewhere when step.Do==JobDo.Go:return new(JobStop.Stuck,Where+"I couldn’t get to "+JobRules.Host(step.Site)+". The page may still be loading. When it is there, say “continue”, or say “try again”.");
-            case JobWindow.Elsewhere:return new(JobStop.Ready,Where+"I couldn’t get to "+JobRules.Host(step.Site)+". The page may still be loading. When it is there, say “continue”.");
+            case JobWindow.Elsewhere:return Wait(Where+"I couldn’t get to "+JobRules.Host(step.Site)+". The page may still be loading. When it is there, I’ll go on. Or say “continue”.");
         }
         if(step.Do is JobDo.Show or JobDo.Go)return null;
+        if(look && !stay && await Emptied(world,step,token) is {} back)return back;
+        look=false;
         if(step.Do==JobDo.Key)return await Key(world,step,token);
         if(step.Do==JobDo.Fill)return await FillIn(world,step,token);
 
@@ -215,9 +228,16 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
     async Task<JobReply?> Ask(IJobWorld world,JobFound? found,string what,CancellationToken token,string? said=null,bool file=false){
         // A question about one file names that file. The window doesn't matter to it.
         string here=file?"":await world.Here(found,token);
-        if(approved==(what,here)){approved=null;return null;}
+        if(approved==(what,here)){used=approved;approved=null;agreed.Add(At);return null;}
+        // A page that is still loading gets its title a moment later. A question about it as it was before could never be answered.
+        for(int spent=0,same=0;!file && same<2 && spent<3000;spent+=LookMs){
+            await world.Hold(token);await world.Wait(LookMs,token);
+            string now=await world.Here(found,token);
+            same=now==here?same+1:0;here=now;
+        }
+        bool other=approved is {} before && before.What==what;
         asked=(what,here);approved=null;
-        return new(JobStop.Approve,Where+(said??what)+"?");
+        return new(JobStop.Approve,Where+(other?"something changed there, so I ask again. ":"")+(tried.Contains(At)?"I may have done this already. "+(said??what)+" once more?":(said??what)+"?"));
     }
     JobStep Rename(JobStep step,JobFound found){
         var shown=job.Steps[At];
@@ -230,15 +250,9 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
     async Task<JobReply> Gone(IJobWorld world,JobStep step,JobFound found,CancellationToken token){
         if(found.Sight!=JobSight.None)return Missing(step,found);
         if(await world.InTheWay(step,token) is {} box)return InTheWay(box);
-        if(step.Do is JobDo.Press or JobDo.Open && At+1<job.Steps.Count){
-            var next=Now(job.Steps[At+1]);
-            if(next.Do is JobDo.Press or JobDo.Open or JobDo.Set or JobDo.Fill && next.App==step.App && next.Site==step.Site && next.Name.Length>0 && !JobSlots.Uses(next.Name) && (next.Role,next.Name)!=(step.Role,step.Name) &&
-                (await world.Find(next,token)).Sight==JobSight.One)
-                return new(JobStop.Stuck,Where+"I can’t find "+Field(step)+", but the next one, "+Field(next)+", is already there. Say “continue” to go on with that, or “try again”.");
-        }
-        return Missing(step,found);
+        return await Around(world,step,token)??Missing(step,found);
     }
-    JobReply InTheWay(string box)=>new(JobStop.Ready,Where+(box.Trim().Length==0?"a box":"the box “"+box+"”")+" is in the way. Answer it yourself, then say “continue”.");
+    JobReply InTheWay(string box)=>Wait(Where+(box.Trim().Length==0?"a box":"the box “"+box+"”")+" is in the way. Answer it yourself, and I’ll go on. Or say “continue”.");
     JobReply Missing(JobStep step,JobFound found)=>found.Sight switch{
         JobSight.Many=>Stuck("I see more than one "+Field(step)+" in "+step.AppName+"."),
         JobSight.Off=>Stuck(Field(step)+" is turned off in "+step.AppName+"."),
@@ -289,7 +303,7 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
         int mine=turn,at=At;bool was=sent;
         sent=true;
         try{await world.Act(step,found,text,token);}
-        finally{if(turn==mine && At==at)sent=was | world.Sent;}
+        finally{if(turn==mine && At==at){sent=was | world.Sent;if(sent)tried.Add(At);}}
     }
 
     static JobStep Into(JobStep key)=>key with{Do=JobDo.Fill,Name=key.Place,Place=""};
@@ -351,7 +365,7 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
         return Stuck(why);
     }
     async Task<JobReply?> FillIn(IJobWorld world,JobStep step,CancellationToken token){
-        string? text=words??step.Words;
+        string? text=words??step.Words??given.GetValueOrDefault(At);
         if(text!=null && step.Slot.Length>0)values[step.Slot]=text;
         if(text==null)return new(JobStop.Fill,Where+"what should I put in "+Field(step)+"?");
         var found=await Look(world,step,token);
@@ -366,7 +380,10 @@ internal sealed class ShownRun(ShownJob job,string[]? files=null,string item="")
         if(other.Length>0)Agreed.Add(world.Mark(step,found));
         // What the box for opening files suggests isn't the person's either.
         // What the one before in this same request left there was typed by Godview itself.
-        if(found.Text is {Length:>0} && !replace && (Opens==null || text!=Opens) && !Typed.Contains((Field(step),found.Text)))return new(JobStop.Replace,Where+Field(step)+" already has words in it. Should I replace them?");
+        if(found.Text is {Length:>0} && !replace && (Opens==null || text!=Opens) && !Typed.Contains((Field(step),found.Text)) &&
+            // It was stopped in the middle of typing these very words.
+            !(tried.Contains(At) && text.StartsWith(found.Text,StringComparison.Ordinal)))return new(JobStop.Replace,Where+Field(step)+" already has words in it. Should I replace them?");
+        given[At]=text;
         await Do(world,step,found,text,token);
         Typed.Add((Field(step),text));
         if(await Until(world,step,f=>f.Text==text,token))return null;

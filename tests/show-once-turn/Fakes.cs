@@ -63,6 +63,7 @@ namespace DrewOrbit{
         public bool Asks(JobStep s,string l)=>Risky(s);
         public Task Act(JobStep s,JobFound f,string? w,CancellationToken t){Did.Add(s.Do+" "+s.Name+(w==null?"":"="+w));if(w!=null)Fields[s.Name]=w;Sent=true;return Task.CompletedTask;}
         public Task Wait(int ms,CancellationToken t)=>Task.CompletedTask;
+        internal static bool Way;internal static int Peeks;internal static async Task<bool> Clear(JobStep s){Peeks++;await Task.Yield();return Way;}
         internal static IExplorer? Files;
         public Task<(string? Why,string Path)> File(FileStep f,string path,string? name,CancellationToken t)=>JobFileWork.Do(Files!,f,path,name,()=>t.ThrowIfCancellationRequested());
         public string? FileId(string path)=>null;public string? FileNow(string id)=>null;
@@ -71,7 +72,7 @@ namespace DrewOrbit{
     static class Apps{internal static HashSet<string> All=new(["obs","discord","spotify"]);internal static bool Has(string n)=>All.Contains(n.ToLowerInvariant());}
     static class Desktop{
         // The person's own mouse and keyboard. Moves changes with every movement.
-        internal static int Moves;internal sealed record Activity(int At){internal bool SameInput(Activity a)=>At==a.At;}internal static Activity Measure()=>new(Moves);internal static bool InputHeld()=>false;
+        internal static int Moves;internal static uint Still=60000;internal sealed record Activity(int Moved){internal uint At=>unchecked((uint)Environment.TickCount-Still);internal bool SameInput(Activity a)=>Moved==a.Moved;}internal static Activity Measure()=>new(Moves);internal static bool InputHeld()=>false;
         internal sealed record NamedWindow(string Kind,string App,string? Display=null);
         internal sealed record FoundWindow(nint Handle);
         internal static readonly HashSet<string> Open=new();
@@ -108,6 +109,8 @@ namespace DrewOrbit{
         internal async Task<string> End(){for(int i=0,quiet=0;i<800 && quiet<5;i++){quiet=routine!=null || session!=null?0:quiet+1;await Task.Delay(10);}return Threads.Count>0?Threads[^1]:"";}
         internal static string Folder="";
         internal Box Navigate=new(),Speak=new();internal Shelf explorer=new();internal Label Question=new();internal Ball Orb=new(),SmallOrb=new();internal Speaker voice=new();internal Queue Dispatcher=new();
+        internal bool modal;internal Shelf0 Options=new();internal sealed class Shelf0{internal bool IsVisible;}
+        internal bool Awake=>jobWake?.On==true;internal async Task Wake(){for(int i=0;i<3;i++){jobWake?.Fire();await Task.Delay(5);}}
         internal bool Live,cancelKey;internal IntPtr handle,previous;internal List<int> pendingTurns=new();internal int speakerPending;internal string heard="",echo="";internal long echoEnd;
         internal bool IsVisible=true;DateTime hidden;void Hide()=>IsVisible=false;void ShowBar()=>IsVisible=true;
         internal long Clock;long Now=>Clock+run.ElapsedMilliseconds*Speed;

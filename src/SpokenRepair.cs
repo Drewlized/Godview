@@ -49,7 +49,7 @@ internal static partial class SpokenRepair{
     // Questions about what happened, and reports of it, are conversation. They may contain
     // a complete command. Polite requests ("can you", "is there a way") are not included.
     static readonly Regex Conversation=new(@"^(?:(?:"+EditWord+@"|so|okay|ok|hey|and|but|orbit)[,.!]*\s+)*(?:why|who|whose|when|did|was|were|have|has|had|does|what (?:does|did|was|were|happens?|happened|would)|how (?:come|did|does)|(?:is|are) (?:the|my|that|this|those|these|it)|i (?:already |just |have |had |have already |was )*(?:opened|closed|clicked|scrolled|switched|typed|searched|muted|unmuted|launched|started|played|paused|saved|deleted|went|pressed|selected|said i)|(?!i\b|you\b)(?:(?:my|the|our|his|her|their) )?\w+(?: \w+)? (?:told|asked|said|says|reminded|wanted|wants) (?:me |us |you |that |to |i ))\b",Opt);
-    internal static bool IsConversation(string text)=>Conversation.IsMatch(Mask(text.Trim().Replace('\u2019','\'')).Text);
+    internal static bool IsConversation(string text)=>PlainSpeech.Remark(text) || Conversation.IsMatch(Mask(text.Trim().Replace('\u2019','\'')).Text);
 
     static readonly Regex Quoted=new("\"[^\"]*\"|\u201c[^\u201d]*\u201d",RegexOptions.CultureInvariant);
     static (string Text,List<string> Spans) Mask(string text){
@@ -438,6 +438,12 @@ internal static class TakenBack{
     static readonly Regex EndSure=new("^(?<said>.+?)(?:"+Pause+"|"+Joined+"| )(?:"+Sure+")"+Tail,Opt);
     static readonly Regex EndJoined=new("^(?<said>.+?)(?:"+Joined+"| )(?<back>"+Drop+"|"+Dont+")"+Tail,Opt);
     static readonly Regex EndPaused=new("^(?<said>.+?)"+Pause+"(?<back>"+Sure+"|"+Paused+")"+Tail,Opt);
+    // "Close this tab, I don't want it" and "undo that, it was a mistake" say why, and take nothing back.
+    // "Close the window, I don't want that" can mean either, so nothing is closed.
+    static readonly Regex Rid=new(Ask+@"(?:close|quit|exit|delete|remove|trash|discard|clear|empty|uninstall|cancel|stop|skip|mute|hide|minimi[sz]e|dismiss|turn (?:it |that |this |the [\w' ]+ )?off|turn off|switch off|disable|get rid of|take (?:it|that|this) (?:off|out|away))\b",Opt);
+    static readonly Regex Reason=new(@"^(?:"+Turn+@"*(?:i (?:don'?t|do not) want (?:it|(?:it|that) anymore)))$",Opt);
+    static readonly Regex Back=new(Ask+@"(?:undo|revert|go back)\b",Opt);
+    static readonly Regex Slip=new(@"^(?:"+Turn+@"*(?:i (?:don'?t|do not) want (?:that|it)(?: anymore)?|i didn'?t mean (?:that|it|to)|(?:that|it) was a mistake))$",Opt);
     static readonly Regex MidPaused=new("^(?<said>.+?)"+Pause+Middle+@"(?:[,.;:!\u2026\u2014\u2013]+\s*| )(?:(?:and|but|just|instead|please|then|let'?s)[, ]+)*(?<rest>.+)$",Opt);
     static readonly Regex MidSure=new("^(?<said>.+?)(?:"+Joined+"| )"+Middle+@"(?:[,.;:!\u2026\u2014\u2013]+\s*| )(?:(?:and|but|just|instead|please|then|let'?s)[, ]+)*(?<rest>.+)$",Opt);
     // "Click library, scrap that, photos": a pause on both sides, and then no request of its own.
@@ -470,6 +476,7 @@ internal static class TakenBack{
         if(kind==Words.Dictated)return EndPaused.Match(text) is {Success:true} typed && Regex.IsMatch(typed.Groups["back"].Value,"^(?:"+Sure+")$",Opt)?"":null;
         bool Asked(Match m)=>m.Success && Regex.Replace(m.Groups["said"].Value,@"[\s\p{P}]+$","") is {Length:>0} said && !Named.IsMatch(said);
         if(EndPaused.Match(text) is {Success:true} paused && paused.Groups["said"].Value.Contains(' ') &&
+           !(Rid.IsMatch(paused.Groups["said"].Value) && Reason.IsMatch(paused.Groups["back"].Value) || Back.IsMatch(paused.Groups["said"].Value) && Slip.IsMatch(paused.Groups["back"].Value)) &&
            !(Moving.IsMatch(text) && Regex.IsMatch(paused.Groups["back"].Value,"^(?:drop|leave)",Opt)))return "";
         if(Single.IsMatch(text))return "";
         if(kind!=Words.Message && Asked(Marked.Match(text)))return "";

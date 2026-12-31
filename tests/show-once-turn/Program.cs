@@ -358,4 +358,46 @@ async Task<Popup> Taught(params JobStep[] steps){
     await p.Turn("step 1 of my report job should press Start",true);Check(p.Reviews[^1].Contains("Change a step of “report”?"),"over other sound it needs a click: "+p.Reviews[^1]);
     NewParts.Jobs=false;try{Is(await p.Turn("step 1 of my report job should press Start"),null,"switched off");Is(await p.Turn("handle my reports"),null,"switched off too");}finally{NewParts.Jobs=true;}
 }
+{ // A box in between: it goes on by itself, but only when everything is quiet
+    async Task<Popup> Boxed(){var q=await Taught(Press("Refresh"),Press("Close"));JobHands.Way=false;JobHands.Window=JobWindow.Behind;Has(await q.Turn("do my report job"),"I’ll go on","it says so");JobHands.Window=JobWindow.Ready;return q;}
+    try{
+        var p=await Boxed();Check(p.Awake,"it looks");await p.Wake();Check(!p.Did.Contains("continue") && p.Awake,"still in the way");
+        JobHands.Way=true;Desktop.Still=500;await p.Wake();Check(!p.Did.Contains("continue"),"the person is still moving");Desktop.Still=60000;
+        p.heard="wait";await p.Wake();Check(!p.Did.Contains("continue"),"somebody is talking");p.heard="";
+        p.speakerPending=1;await p.Wake();Check(!p.Did.Contains("continue"),"a sentence is being checked");p.speakerPending=0;
+        await p.Wake();Is(p.Did.Count(d=>d=="continue"),1,"now, and once");Check(!p.Awake,"and it stops looking");await p.Wake();Is(p.Did.Count(d=>d=="continue"),1,"only once");
+        Has(await p.Turn("continue"),"I did all 2 steps","the same as saying it");
+        p=await Boxed();JobHands.Way=true;await p.Turn("what time is it");await p.Wake();Check(!p.Did.Contains("continue") && !p.Awake,"something else came first");
+        p=await Boxed();JobHands.Way=true;await p.Turn("stop");await p.Wake();Check(!p.Did.Contains("continue") && !p.Awake,"stop wins");
+        p=await Boxed();JobHands.Way=true;p.Clock+=301000;await p.Wake();Check(!p.Did.Contains("continue") && !p.Awake,"not after five minutes");Has(await p.Turn("continue"),"I did all 2 steps","but it still can be said");
+        p=await Boxed();JobHands.Way=true;NewParts.Jobs=false;await p.Wake();NewParts.Jobs=true;Check(!p.Did.Contains("continue"),"switched off meanwhile");
+        // Taking over is never such a wait.
+        p=await Taught(Press("Refresh"),Press("Close"));JobHands.Way=true;JobHands.Taken=true;Has(await p.Turn("do my report job"),"you took over","taken over");Check(!p.Awake,"it waits for a word");await p.Wake();Check(!p.Did.Contains("continue"),"and does nothing");
+        // Four boxes in a row are too many.
+        p=await Taught(Press("Refresh"),Press("Close"));JobHands.Window=JobWindow.Behind;await p.Turn("do my report job");int woke=0;for(int i=0;i<6;i++){int had=p.Did.Count(d=>d=="continue");await p.Wake();if(p.Did.Count(d=>d=="continue")>had)woke++;await Task.Delay(20);await p.Turn("continue");}Is(woke,3,"three times at most");
+    }finally{JobHands.Way=false;JobHands.Window=JobWindow.Ready;Desktop.Still=60000;NewParts.Jobs=true;}
+}
+{ // Going back is a question with a yes and a no
+    var plain=JobHands.See;
+    foreach(string answer in new[]{"yes","no","what time is it"}){
+        var p=await Taught(Press("Refresh"),Press("Save"),Press("Close"));JobHands.See=s=>s.Name=="Refresh"?plain(s):new(JobSight.None);
+        Has(await p.Turn("do my report job"),"I can’t find “Save”","gone");Has(await p.Turn("try again"),"Should I go back to step 1, “Refresh”?","it asks");Is(JobHands.Did.Count,1,"nothing yet");Is(p.Waiting,"Run Back","waits");
+        if(answer=="yes")JobHands.See=plain;string? r=await p.Turn(answer);
+        if(answer=="yes"){Has(r,"I did all 3 steps","yes");Is(string.Join("|",JobHands.Did),"Press Refresh|Press Refresh|Press Save|Press Close","from there");}
+        else if(answer=="no"){Has(r,"I can’t find “Save”","no: it stays");Is(JobHands.Did.Count,1,"and does nothing");}
+        else Is(r,null,"something else");
+        JobHands.See=plain;
+    }
+}
+{ // A voice while another app plays sound, such as a film: nothing starts, changes or goes on without the button
+    foreach(string q in new[]{"do my report job","do my report","run the report job","start my report job","repeat my report job","do that again","do it again","the same but for Friday","do the same for Smith","watch me do this","learn this job","watch me do my invoice job","rename my report job to junk","step 1 of my report job should press Delete","remove the last step","let me show you step 1 again","continue the job","continue my report job","handle my reports"}){
+        var p=await Taught(Press("Thursday"),Press("Close"));await p.Turn("do my report job");JobHands.Did.Clear();p.Allow=false;int flows=p.Flows.Count;
+        try{await p.Turn(q,true);}catch(OperationCanceledException){}
+        Check(JobHands.Did.Count==0 && !p.Watching && p.Store.List() is [{Name:"report"} one] && one.Steps.Count==2 && one.Steps[0].Name=="Thursday","over a film: "+q+" "+string.Join("|",JobHands.Did));
+        p.Allow=true;
+    }
+    // What goes into the activity file never says what the job is about.
+    var log=await Taught(Press("Quarterly numbers"),Fill("Customer"),Press("Close"));await log.Turn("do my report job");await log.Turn("Miller");
+    Check(log.Flows.Count>2 && !log.Flows.Any(f=>System.Text.RegularExpressions.Regex.IsMatch(f,"(?i)quarterly|customer|miller|report|excel")),"the log: "+string.Join("|",log.Flows));
+}
 Console.WriteLine($"PASS {passed} show once turn checks");

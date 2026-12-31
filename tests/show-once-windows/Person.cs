@@ -154,7 +154,7 @@ static class TrialPerson{
             case "wiggle":{GetCursorPos(out var p);for(int i=0;i<int.Parse(a[1]);i++){Send(new Input{Data=new(){Mouse=new(){X=i%2==0?9:-9,Y=4,Flags=1}}});Thread.Sleep(20);}return "";}
             case "type":foreach(char c in a[1]){Send(Stroke(0,c,4),Stroke(0,c,6));Thread.Sleep(38);}Thread.Sleep(500);return "";
             case "key":{
-                ushort key=a[1] switch{"Enter"=>13,"Esc"=>27,"Tab"=>9,"F2"=>113,"Delete"=>46,_=>(ushort)a[1][^1]};bool ctrl=a[1].StartsWith("Ctrl+");
+                ushort key=a[1] switch{"Enter"=>13,"Esc"=>27,"Tab"=>9,"F2"=>113,"F5"=>116,"Delete"=>46,_=>(ushort)a[1][^1]};bool ctrl=a[1].StartsWith("Ctrl+");
                 if(ctrl)Send(Stroke(17,0,0));Thread.Sleep(30);Send(Stroke(key,0,0));Thread.Sleep(60);Send(Stroke(key,0,2));Thread.Sleep(30);if(ctrl)Send(Stroke(17,0,2));
                 Thread.Sleep(600);return "";}
             case "has":return Find(a[1],a[2],a[3],int.Parse(a[4]))!=null?"yes":"no";

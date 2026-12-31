@@ -133,8 +133,7 @@ public partial class Popup{
             case JobAsk.GoOn:
                 if(jobWaiting is not {} waiting || Now>jobWaitingUntil || name.Length>0 && JobRules.Plain(name)!=JobRules.Plain(waiting.Job.Name))return "No job is waiting to go on.";
                 if(jobs.Find(waiting.Job.Id)==null){jobWaiting=null;return JobGone;}
-                waiting.Reset();
-                if(waiting.Sent)waiting.GoOn(false);
+                waiting.Reset();waiting.Resume();
                 return await JobPlay(q,waiting,token);
             case JobAsk.Run when jobs.Find(name) is {} job && RoutineText.Is(job):return RoutineStart(job);
             case JobAsk.Run when jobs.Find(name) is {} job:return await JobRun(q,job,token);
@@ -298,7 +297,7 @@ public partial class Popup{
     static string JobUse(ShownJob job)=>JobSlots.Files(job).Length>0?"Select another file and say “do my "+job.Name+" job”, or “do the same for these” for several.":"Say “do my "+job.Name+" job” when you want it.";
     // Stop, Esc, quitting and the settings windows end all of it.
     void ForgetJobs(){
-        jobWaiting=null;jobLast=default;routine=routineWaiting=null;
+        jobWaiting=null;jobLast=default;routine=routineWaiting=null;jobWake?.Stop();
         if(jobWatch!=null)EndWatching();
         jobPatch=null;DropDraftJob();
     }
@@ -384,6 +383,11 @@ public partial class Popup{
                 // Automatic actions may be off by now. Then only the button allows the step.
                 if(open.Why==JobStop.Replace)run.Replace();else if(Navigate.IsChecked==true)run.Approve();
                 break;
+            case JobStop.Back:
+                if(yes==null && !JobPhrases.SaysGoOn(q) && !JobPhrases.SaysAgain(q))return null;
+                // "No" and "continue" both mean here, not back.
+                if(yes==true)run.Back();else run.Stay();
+                break;
             default:
                 if(yes==false && !JobPhrases.SaysGoOn(q)){jobWaiting=null;return Ended();}
                 // The step waits only for the right window, so going on means doing it.
@@ -392,8 +396,9 @@ public partial class Popup{
                     if(yes!=true)return null;
                     Ask(new(null,0,null,false,Job:open),600);return "Say “continue” to go on, or “try again”.";
                 }
-                if(run.Sent)run.GoOn(open.Why!=JobStop.Takeover);
-                else if(open.Why!=JobStop.Takeover)run.Skip();
+                if(open.Why==JobStop.Takeover)run.Resume();
+                else if(run.Sent)run.GoOn(true);
+                else run.Skip();
                 break;
         }
         return await JobPlay(q,run,token);
@@ -427,6 +432,7 @@ public partial class Popup{
                 continue;
             }
             Ask(new(null,0,null,false,Job:new(JobQuestion.Run,Run:run,Why:reply.Why)),reply.Why switch{JobStop.Approve or JobStop.Replace=>45,JobStop.Fill=>120,_=>600});
+            WakeJob(run);
             return reply.Text;
         }
     }

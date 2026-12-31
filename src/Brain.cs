@@ -183,6 +183,8 @@ internal sealed class Brain : IDisposable
     internal ReplyMemory? Preferences {get;set;}
     public bool Ready { get { lock(lifecycle)return startup?.IsCompletedSuccessfully == true && process is { HasExited:false }; } }
     public bool Failed => startup?.IsFaulted == true;
+    // The model or its engine was never installed. Nothing else counts as missing.
+    internal bool Missing => startup?.Exception?.GetBaseException() is FileNotFoundException;
     readonly SemaphoreSlim switching=new(1,1);
     public string Profile {get; private set;}="Manual";
     public string ActiveModel {get;private set;}="";
@@ -202,12 +204,12 @@ internal sealed class Brain : IDisposable
         int i=prompt.IndexOf("\nThe pink circle marks the cursor. Focus on the control at its center, not the marker.",StringComparison.Ordinal);
         return i>0?prompt[..i]:prompt;
     }
-    // Balanced prefers the large model for details. Without it on disk, the everyday model answers instead of an error.
+    // The large model is a choice of its own, never something Balanced loads by itself.
     internal string Available(string wanted,Func<string,bool> present)=>
         Profile=="Balanced" && wanted=="27B" && !present("27B") && present("4B")?"4B":wanted;
     internal string SelectSize(string request,bool route,bool image,bool multi){
         if(Profile!="Balanced")return Model;
-        if(route)return "4B";
+        if(route || !LocalModelSetup.LargeInBalanced)return "4B";
         if(multi && image)return "27B";
         request=UserWords(request,image);
         bool detailed=request.Length>420 || System.Text.RegularExpressions.Regex.IsMatch(request,
@@ -483,10 +485,13 @@ internal sealed class Brain : IDisposable
     // A question about the window. The rules come first and stay the same, so the engine keeps them.
     internal Task<string> Screen(string rules,string prompt,string? picture,string grammar,Action<string> stream,CancellationToken token)
         => Generate(prompt,picture,stream,token,rules,offlineOnly:true,screen:grammar);
+    // One pick from a list that the app made. Only the engine on this PC, because other providers don't read these grammars.
+    internal Task<string> FastPick(string instructions,string prompt,string grammar,CancellationToken token)
+        => Generate(prompt,null,_=>{},token,instructions,goal:prompt,offlineOnly:true,screen:grammar,pick:true);
     // Screen answers belong to the conversation, like any other reply. In memory only.
     internal void RememberScreen(string question,string answer)=>Remember(history,question,answer);
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,string? screen=null)
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,string? screen=null,bool pick=false)
     {
         bool adaptive=Online==null && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
@@ -496,6 +501,8 @@ internal sealed class Brain : IDisposable
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
             if(Online==null)wanted=Suited(wanted);
+            // Tried on 2026-12-30: 4B says yes to any name that shares a word.
+            if(pick && wanted is ("2B" or "4B"))throw new IOException("This choice needs the 8B model or a larger one.");
             return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,windows,screen);
         }finally{if(adaptive)switching.Release();}
     }

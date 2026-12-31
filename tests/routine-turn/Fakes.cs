@@ -52,6 +52,7 @@ namespace DrewOrbit{
     }
     sealed class JobsWindow(JobStore store){internal event EventHandler? Closed;internal static Guid Chosen;internal JobStore Store=store;internal void Show(){}internal void Select(Guid g)=>Chosen=g;internal void Activate(){}internal void Shut()=>Closed?.Invoke(this,EventArgs.Empty);}
     sealed class JobHands:IJobWorld{
+        internal static Task<bool> Clear(JobStep s)=>Task.FromResult(false);
         internal static readonly List<string> Did=new();
         internal static Func<JobStep,bool> Risky=_=>false;internal static Func<JobStep,JobFound> See=s=>new(JobSight.One,s.Name,s.On,Fields!.GetValueOrDefault(s.Name,""));
         internal static readonly Dictionary<string,string> Fields=new();
@@ -73,7 +74,7 @@ namespace DrewOrbit{
     public static partial class Desktop{
         internal static bool NeedsControlIdentity(string w)=>false;static ControlIdentity? ReadControl(Pointing p)=>null;internal static Pointing? PointNow()=>null;internal static bool RequiresQueuePoint(string w)=>false;
         // The person's own mouse and keyboard. Moves changes with every movement.
-        internal static int Moves;internal static bool Held;internal sealed record Activity(int At){internal bool SameInput(Activity a)=>At==a.At;}internal static Activity Measure()=>new(Moves);internal static bool InputHeld()=>Held;
+        internal static int Moves;internal static bool Held;internal sealed record Activity(int Moved){internal uint At=>unchecked((uint)Environment.TickCount-60000);internal bool SameInput(Activity a)=>Moved==a.Moved;}internal static Activity Measure()=>new(Moves);internal static bool InputHeld()=>Held;
         internal sealed record NamedWindow(string Kind,string App,string? Display=null);
         internal sealed record FoundWindow(nint Handle);
         internal static readonly HashSet<string> Open=new();
@@ -141,6 +142,7 @@ namespace DrewOrbit{
         void AbortUnresolved(TaskCompletionSource h,string r){}
         internal static string Folder="";
         internal Box Navigate=new(),Speak=new();internal Shelf explorer=new();internal Ball Orb=new(),SmallOrb=new();internal Speaker voice=new();internal Queue Dispatcher=new();
+        internal bool modal;internal Shelf0 Options=new();internal sealed class Shelf0{internal bool IsVisible;}
         internal bool Live=true,cancelKey;internal IntPtr handle,previous;internal int speakerPending;internal string heard="",echo="";internal long echoEnd;
         internal bool IsVisible=true;DateTime hidden;void Hide()=>IsVisible=false;void ShowBar()=>IsVisible=true;
         internal List<string> Captions=new(),Threads=new(),Flows=new(),Reviews=new();
@@ -158,7 +160,7 @@ namespace DrewOrbit{
         static bool StorageProblem(Exception ex)=>ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException;
         static bool StopWords(string t)=>StopRequest.Is(t) || t.ToLowerInvariant() is "never mind" or "nevermind" or "quiet";
         static bool KnownAction(string t)=>t.ToLowerInvariant() is "open chrome" or "open it";
-        void Thread(string q,string a){Answer.Text=a;Threads.Add(a);}void Attach(int k){}void Caption(string t)=>Captions.Add(t);void State(int n,string? l=null)=>mode=n;void FollowWords(string t){}void Flow(int i,string t)=>Flows.Add(t);
+        void Thread(string q,string a){Answer.Text=a;Threads.Add(a);}void Attach(int k){}void Caption(string t)=>Captions.Add(t);void NotHeard(HearReason why,string? words=null)=>Caption(BarStory.Text(why));partial void Answering(ref bool answering)=>answering=WindowsQuestionOpen;void State(int n,string? l=null)=>mode=n;void FollowWords(string t){}void Flow(int i,string t)=>Flows.Add(t);
         static bool RegisterHotKey(IntPtr h,int i,uint m,uint k)=>true;
         Task TaskCheckpoint(CancellationToken t)=>Task.CompletedTask;void RequireReadyToDispatch(){}
     }

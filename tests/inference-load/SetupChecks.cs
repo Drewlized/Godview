@@ -8,7 +8,7 @@ internal static class SetupChecks
         const long runtime=31227265,small=1552463168,medium=2951255968,vision=5780074528,deep=14074000992;
         foreach(var (profile,model,suffixes,bytes) in new[]{
             ("Gaming","2B","runtime|-2B",small),
-            ("Balanced","4B","runtime|-4B|-27B",medium+deep),
+            ("Balanced","4B","runtime|-4B",medium),
             ("Maximum","27B","runtime|-27B",deep),
             ("Manual","4B","runtime|-4B",medium),
             ("Manual","8B","runtime|",vision),
@@ -36,7 +36,7 @@ internal static class SetupChecks
             check(rejected,"reject unknown or inconsistent selection before setup "+profile+" "+model);
         }
         var balanced=new LocalModelSetup("Balanced","4B",Scope.Profile);
-        foreach(int at in new[]{0,1,2,3}){
+        foreach(int at in new[]{0,1,2}){
             using var cancel=new CancellationTokenSource();
             if(at==0)cancel.Cancel();
             int count=0;
