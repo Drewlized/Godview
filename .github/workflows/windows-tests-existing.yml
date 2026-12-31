@@ -63,3 +63,5 @@ jobs:
       - name: Talk to it by typing, with real windows
         shell: pwsh
         run: python tests/windows-trial/conversation_real.py program
+      - if: always()
+        run: python tests/windows-trial/conversation_real.py program 12

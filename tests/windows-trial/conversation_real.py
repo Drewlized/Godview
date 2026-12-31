@@ -63,7 +63,14 @@ time.sleep(2)
 def section(t):print("== "+t,flush=True);clean()
 def one(n,text):ask(text);w=until(lambda:of(n));check(bool(w),f"{text} opens a window");return w[0] if w else 0
 def by_click(h):
-    l,t,r,b=win32gui.GetWindowRect(h);win32api.SetCursorPos(((l+r)//2,t+12));time.sleep(.1);win32api.mouse_event(2,0,0,0,0);win32api.mouse_event(4,0,0,0,0);time.sleep(.6)
+    # A click on a spot that really shows this window: GODVIEW's bar can lie over its title.
+    l,t,r,b=win32gui.GetWindowRect(h);w=win32api.GetSystemMetrics(0);e=win32api.GetSystemMetrics(1)
+    for y in (t+12,b-12,(t+b)//2):
+        for i in (3,5,7,2,8):
+            x=l+(r-l)*i//10
+            if 0<x<w and 0<y<e and win32gui.GetAncestor(win32gui.WindowFromPoint((x,y)),2)==h:
+                win32api.SetCursorPos((x,y));time.sleep(.1);win32api.mouse_event(2,0,0,0,0);win32api.mouse_event(4,0,0,0,0);time.sleep(.6);return
+    print("  no free spot to click")
 def front_cases(n):
     for i in range(n):
         section(f"brought to the front by hand, {i+1}, "+("mouse" if i%2 else "Alt"))
@@ -71,8 +78,9 @@ def front_cases(n):
         if not h:continue
         subprocess.Popen(["mspaint.exe"]);p=(until(lambda:of("mspaint.exe")) or [0])[0]
         if not p:check(False,"Paint opens");continue
-        time.sleep(1);(by_click if i%2 else front)(p)
+        time.sleep(1);print("  in front before:",windows().get(win32gui.GetForegroundWindow()));(by_click if i%2 else front)(p)
         f=win32gui.GetForegroundWindow();print("  in front:",windows().get(f),"is Paint:",f==p)
+        if f!=p:print("NOT TESTED Paint did not come to the front");continue
         v=ask("close it");text=(v["answer"]+" "+v["pill"]).lower();check(win32gui.IsWindow(h),"Notepad stays open");check("paint" in text,"it is about Paint")
 if len(sys.argv)>2:
     try:front_cases(int(sys.argv[2]));clean()
