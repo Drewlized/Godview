@@ -1,0 +1,35 @@
+name: Test benchmark
+on:
+  push:
+    branches: [astra/faster-tests]
+    paths: ['tests/CardDrift.cs','.github/workflows/astra-test-benchmark.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build src -p:EnableWindowsTargeting=true
+  card:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [standard, scaled, layout]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: pwsh -NoProfile -File tests/CardDrift.ps1 -DisposableSession -AllowSingleDisplay
+        env:
+          CARD_DISPLAY_GROUP: ${{ matrix.group }}
