@@ -12,6 +12,7 @@
     <Compile Include="Program.cs"/>
     <Compile Include="$(Godview)/src/EchoFilter.cs"/>
     <Compile Include="$(Godview)/src/EchoGuard.cs"/>
+    <Compile Include="$(Godview)/src/EchoDelay.cs"/>
     <Compile Include="$(Godview)/src/RoomSound.cs"/>
     <Compile Include="$(Godview)/src/StopEar.cs"/>
     <Compile Include="$(Godview)/src/StopRequest.cs"/>

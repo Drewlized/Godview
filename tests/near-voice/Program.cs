@@ -72,5 +72,13 @@ Check(Left(true) is {Kept:<40,Before:>85},"what echo removal leaves of a video i
 var clean=Room(100).Concat(Talk(120,.1f,4,7)).Concat(Room(30)).ToArray();var open=new NearVoice{Usual=()=>.1f,Playing=()=>true,Removing=true};
 for(int i=0;i+512<=clean.Length;i+=512){var b=clean[i..(i+512)];open.Hear(b,Level(b));}
 Check(open.Mine(clean).Length==clean.Length,"and when nothing is left of it, a long sentence stays whole");
+// The end of the person's own request gets softer while this PC's sound is being taken out, with and without bits of a video.
+foreach(bool bits in new[]{false,true}){
+    var x=Room(100).Concat(Talk(60,.1f,4,7)).Concat(Room(12)).Concat(Talk(50,.035f,5,7)).Concat(Room(30)).ToArray();
+    if(bits){var bit=Talk(26,.012f,8,6);foreach(int at in new[]{8,62})for(int i=0;i<bit.Length;i++)x[at*512+i]+=bit[i];}
+    var n=new NearVoice{Usual=()=>.1f,Playing=()=>true,Removing=true};for(int i=0;i+512<=x.Length;i+=512){var b=x[i..(i+512)];n.Hear(b,Level(b));}
+    var kept=n.Mine(x);int end=kept.Length==x.Length?x.Length/512:n.CutAfter/512;
+    Check(end>=218 && Level(kept[^((end-180)*512)..^((end-210)*512)])>.015,"a softer end stays whole behind echo removal"+(bits?", and bits of a video before it don't":"")+" ("+end+")");
+}
 var block=tv[..512];Check(Level(alone.N.Quieted(block,false))<Level(block)*.05,"the live reader gets it turned down");
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;

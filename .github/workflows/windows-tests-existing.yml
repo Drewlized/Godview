@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [flow, features, projects-0-of-3, projects-1-of-3, projects-2-of-3]
+        group: [flow, features, windows, grounding, projects-0-of-3, projects-1-of-3, projects-2-of-3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,3 +82,47 @@ jobs:
           name: own-checks-${{ matrix.version }}
           path: out/
           retention-days: 14
+
+  echo-check:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          pip install -q pywin32 pillow numpy "sherpa-onnx==1.13.8"
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          curl.exe -sSL --fail -o voice.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-libritts_r-medium.tar.bz2
+          tar xf voice.tar.bz2
+      # A pretend sound card, VB-CABLE (donationware). This computer is thrown away afterwards.
+      - shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+      - name: Fetch the models as the app does
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem program/Godview.exe, program/DrewOrbit.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          $p = Start-Process $exe '--prepare-local' -PassThru; $null = $p.Handle
+          if (!$p.WaitForExit(960000)) { $p.Kill($true); 'TIMEOUT' }
+          "exit $($p.ExitCode)"
+          Get-ChildItem $env:LOCALAPPDATA, program -Recurse -Filter setup.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ | Select-Object -First 60 }
+          Get-ChildItem $env:LOCALAPPDATA -Recurse -Include *hush* -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length)" }
+      - shell: pwsh
+        run: python tests/windows-trial/echo_window.py program vits-piper-en_US-libritts_r-medium
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: echo-check
+          path: out/*.png

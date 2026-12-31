@@ -12,7 +12,7 @@ namespace DrewOrbit;
 internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
 {
     // Only at the end of what was heard: "stop the music" is a request, not a stop.
-    const string Lead="(?:(?:please|okay|ok|hey|no|god ?view) )*",
+    const string Lead="(?:(?:please|okay|o k|ok|hey|no|god ?view) )*",
         Words="(?:stop(?: (?:it|that|this|please|talking|speaking|reading|listening|everything))?(?: (?:now|please|stop))*|be quiet)";
     static readonly Regex End=new("(?:^| )(?<stop>"+Lead+Words+")$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex Whole=new("^(?:"+Lead+")?(?:"+Words+"|stob|stopper)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
@@ -26,10 +26,12 @@ internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
     readonly List<float> open=new(),played=new();
     readonly Queue<(double Open,double Played)> recent=new();
     double leak=.02;string last="";int since,pause,stretch,spoken,calm;
+    /// <summary>Is there anything that a stop could end? Without it this listener rests. Asked on the reading thread.</summary>
+    internal static Func<bool>? Wanted;
     /// <summary>One packet. Returns the words and their sound when a person said stop, otherwise null.</summary>
     internal (string Words,float[] Sound)? Push(float[] left,float[] sound,bool playing)
     {
-        if(!playing || left.Length==0){if(stream!=null)Forget();return null;}
+        if(!playing || left.Length==0 || Wanted?.Invoke()==false){if(stream!=null)Forget();return null;}
         stream??=decoder.CreateStream();
         Keep(open,left);Keep(played,sound);
         double now=Power(left),loud=Power(sound);

@@ -96,7 +96,7 @@ static float[] At(float[] x,int offset,int length,float gain=1){var y=new float[
     }
     {
         var room=new RoomSound();room.Add(1000,[1,1,1,1]);room.Add(1002,[1,1]);room.Add(1004,new float[8]);var two=new float[2];room.Read(1002,1,two);Assert(two[0]>1.9f,"two outputs add up");
-        room.Add(200000,new float[16]);room.Read(1000,1,two);Assert(two[0]==0 && !room.Heard(200000,600) && room.Heard(1010,600),"old sound is gone after two seconds");
+        room.Add(200000,new float[16]);room.Read(1000,1,two);Assert(two[0]==0 && !room.Heard(200000,600) && room.Heard(1010,600),"old sound is gone after some seconds");
     }
     var silent=new float[Rate*6];var voice=At(tone,Rate,Rate*6);
     var plain=Run(silent,silent,false,voice,0,480,1);
@@ -108,6 +108,8 @@ static float[] At(float[] x,int offset,int length,float gain=1){var y=new float[
     foreach(int size in new[]{512,512,480,511,1,1000}){var x=new float[size];guard.Process(x,new(0,5000));Assert(x.Length==size && x.All(float.IsFinite) && guard.Open.Length is 0 || guard.Open.Length==size,"any packet size "+size);}
     var once=new StopEar.Once();
     Assert(once.Main("stop",false,1000) && once.Ear(1100) && !once.Main("stop",true,1400) && once.Main("stop the music",true,1500) && once.Main("stop",true,3200) && !once.Ear(3300) && once.Ear(5300),"one stop counts once, and a later one counts again");
+    StopEar.Wanted=()=>false;using(var resting=new StopEar(null!))Assert(resting.Push(new float[512],new float[512],true)==null,"with nothing to stop, the stop listener rests"); // It would need its reader otherwise.
+    StopEar.Wanted=null;
     Console.WriteLine($"{(failed==0?"PASS":"FAILED")} {passed} echo guard checks, {plain.Cost:0.00} ms for each packet of 32 ms");
 }
 string? models=args.FirstOrDefault();
@@ -158,16 +160,20 @@ var music=Music(3,Rate*14);var other=Music(3,Rate*14,3);
 // The reviewer's test: words kept of a person who speaks some seconds after something starts.
 if(kindWanted=="voice"){
     float[] Tile(float[] v,int n){var y=new float[n];for(int i=0;i<n;i++)y[i]=v[i%v.Length];return y;}
+    // "again": something played for some seconds before, then nothing for four seconds. The room is known by then.
+    // The microphone is open for three seconds before anything plays, as it is in the app.
+    bool again=args.Contains("again");int past=Rate*(again?12:3);
+    float[] Before(float[] v){var y=new float[past+v.Length];if(again)v.AsSpan(3*Rate,5*Rate).CopyTo(y.AsSpan(3*Rate));v.CopyTo(y,past);return y;}
     var asks=new[]{"Go back to the first tab.","Please close this window.","Turn the volume down.","Open the settings and find the display."};
     string[] W(string t)=>new string(t.ToLowerInvariant().Where(c=>c==' '||char.IsLetter(c)).ToArray()).Split(' ',StringSplitOptions.RemoveEmptyEntries);
     int Hit(string want,string got){var g=W(got).ToList();int c=0;foreach(var w in W(want))if(g.Remove(w))c++;return c;}
     var cases=new (string N,double G,double Mute)[]{("headphones",0,0),("very quiet speakers",.02,0),("speakers",gain,0),("muted at 4 s",gain,4)};
-    foreach(var (kind,snd) in new[]{("video",Tile(talk,Rate*16)),("music",Tile(music,Rate*16))})foreach(var c in cases.Where(c=>args.Length<4||args[3].Split(",").Any(k=>(kind+" "+c.N).StartsWith(k)))){
+    foreach(var (kind,snd) in new[]{("video",Before(Tile(talk,Rate*16))),("music",Before(Tile(music,Rate*16)))})foreach(var c in cases.Where(c=>args.Length<4||args[3].Split(",").Any(k=>(kind+" "+c.N).StartsWith(k)))){
         string line="";
         foreach(double at in new[]{.3,1.5,4.5,9})foreach(float level in new[]{.5f,.15f}){
             int all=0,raw=0,was=0,now=0;double change=0;int m=0;
             foreach(var ask in asks)foreach(int who in new[]{16,2}){
-                var v=Say(ask,who);int o=(int)(at*Rate);var near=At(v,o,Rate*16,level);
+                var v=Say(ask,who);int o=past+(int)(at*Rate);var near=At(v,o,past+Rate*(at<2?6:16),level);
                 var x=Run(snd,snd,false,near,c.G,1600,m+70,null,0,true,0,0,null,0,true,c.Mute);
                 // Listen only around the request. Everything else is the video.
                 float[] Cut(float[] z)=>z[Math.Max(0,o-4000)..Math.Min(z.Length,o+v.Length+8000)];
@@ -225,7 +231,8 @@ if(kindWanted.StartsWith("safe")){
         ("late: Windows is 60 ms late",talk,(float)gain,null,.06,true,1600),
         ("late: Windows is 200 ms late",talk,(float)gain,null,.2,true,1600),
         ("Bluetooth speaker, 250 ms",talk,(float)gain,null,0,true,4000),
-        ("Bluetooth speaker, 400 ms",talk,(float)gain,null,0,true,6400)};
+        ("Bluetooth speaker, 400 ms",talk,(float)gain,null,0,true,6400),
+        ("speaker, 800 ms",talk,(float)gain,null,0,true,12800)};
     int only=kindWanted.Length>4?kindWanted[4]-'0':-1;
     for(int c=0;c<cases.Length;c++){
         if(only>=0 && c%4!=only)continue;

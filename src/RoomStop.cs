@@ -38,7 +38,7 @@ internal sealed class RoomStop : IDisposable
     internal RoomStop(Func<MainVoice> load,params Func<float[],CancellationToken,string>[] readers){this.load=load;this.readers=readers;}
 
     // "Stop" over a TV is often written as a word like it. In a short sound that stands out like this one, they count.
-    static readonly Regex stop=new(@"^(?:(?:no+|wait|hey|oh|uh|um|i m|okay|ok|please|just|now|i said|and|a|i|is|so|you|they|home|the|god ?view) ){0,2}(?:(?:un)?st[aou][bmp]+(?:able|ing|er|ed)?|snub|cancel|halt)(?: (?:it|that|this|now|please|stop|everything|on))*$",RegexOptions.CultureInvariant);
+    static readonly Regex stop=new(@"^(?:(?:no+|wait|hey|oh|uh|um|i m|okay|o k|ok|please|just|now|i said|and|a|i|is|so|you|they|home|the|god ?view) ){0,2}(?:(?:un)?st[aou][bmp]+(?:able|ing|er|ed)?|snub|cancel|halt)(?: (?:it|that|this|now|please|stop|everything|on))*$",RegexOptions.CultureInvariant);
     internal static bool Is(string text)=>text.Length<60 && !text.TrimEnd().EndsWith('?') && stop.IsMatch(Regex.Replace(text.ToLowerInvariant(),@"[^a-z]+"," ").Trim());
 
     /// <summary>The next 32 ms from the microphone, before anything was turned down.</summary>

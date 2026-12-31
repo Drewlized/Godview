@@ -6,12 +6,12 @@ using System.Threading;
 
 namespace DrewOrbit;
 
-// The last two seconds that left this PC's loudspeakers, by the moment they were played.
+// The last four seconds that left this PC's loudspeakers, by the moment they were played.
 // Only used to take that sound out of the microphone. Never saved, sent or read as words
 // of its own, and gone when the microphone closes. 16 kHz mono.
 internal sealed class RoomSound
 {
-    internal const int Rate=16000,Length=32768;
+    internal const int Rate=16000,Length=65536;
     internal static long Moment=>At(Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency);
     internal static long At(double seconds)=>(long)(seconds*Rate);
     readonly float[] ring=new float[Length];
@@ -34,6 +34,8 @@ internal sealed class RoomSound
             }
         }
     }
+    // Up to when the sound is known.
+    internal long Known{get{lock(gate)return front;}}
     // Something could be heard during the last ms before this moment.
     internal bool Heard(long at,int ms){lock(gate)return at-loud<=ms*(Rate/1000);}
     // Between two samples when the clocks of microphone and loudspeaker differ a little.

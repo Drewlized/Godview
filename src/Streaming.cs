@@ -26,7 +26,7 @@ internal sealed class Streaming : IDisposable
     internal static Func<bool>? PartialVoice;
     // Another app plays sound right now.
     internal static Func<bool>? Playing;
-    readonly OnlineRecognizer decoder;
+    internal readonly OnlineRecognizer decoder;
     /// <summary>Hears a stop over a TV or another voice in the room.</summary>
     internal RoomStop? OverRoom;
     internal Func<float[],Task<float>>? Completion;
@@ -403,7 +403,7 @@ internal sealed class Streaming : IDisposable
                     feed.Removing=removed && echo!.Playing;feed.Behind=queue.Behind;
                     feed.Push(pcm);
                     // A second listener knows only "stop", from sound in which nothing was turned down.
-                    if(ear!=null && !queue.Behind && ear.Push(echo!.Open,echo.Played,echo.Playing) is {} stop && once.Ear(Environment.TickCount64))
+                    if(ear!=null && !queue.Behind && ear.Push(echo!.Open,echo.Played,echo.Playing && !echo.Useless) is {} stop && once.Ear(Environment.TickCount64))
                         callback(stop.Words,true,stop.Sound);
                 },ct).ConfigureAwait(false);
                 RequireCurrent();
