@@ -157,6 +157,9 @@ public partial class Popup
             PillText.Text=setupShown=setupLine;PillText.ToolTip="Click to hide";CaptionPill.Visibility=Visibility.Visible;
         }else if(setupShown!=null && PillText.Text==setupShown)CaptionPill.Visibility=Visibility.Collapsed;
         ShowSlow(view?.Tail==true);
+        // The mouse stays where it was after a click, and its hint would cover the words.
+        bool hints=CaptionPill.Visibility!=Visibility.Visible && !CardOpen;
+        if(System.Windows.Controls.ToolTipService.GetIsEnabled(PillMic)!=hints){System.Windows.Controls.ToolTipService.SetIsEnabled(PillMic,hints);System.Windows.Controls.ToolTipService.SetIsEnabled(PillGear,hints);}
         ShowMeter(mini && IsVisible && view?.Level==true);
     }
     string? slowShown;
@@ -169,8 +172,8 @@ public partial class Popup
             if(next!=null && BarHides(next))next="one more thing";
             line=story.Slow(Now,next,pendingTurns.Count-1,Live);
         }
-        else if(aside!=null && mini && !words && !CardOpen && heard=="" && session==null && floating?.Visible!=true && (ours || Now>=quietUntil))
-            line=Live?"Still looking at your screen. Say “stop” to end it":"Still looking at your screen";
+        else if(aside is {Done:false} && mini && !words && !CardOpen && heard=="" && session==null && floating?.Visible!=true && (ours || Now>=quietUntil))
+            line=(aside.Screen?"Still looking at your screen":"Still thinking about your question")+(Live?". Say “stop” to end it":"");
         if(line!=null){if(PillText.Text!=line)PillText.Text=line;PillText.ToolTip=line;slowShown=line;CaptionPill.Visibility=Visibility.Visible;}
         else if(ours){CaptionPill.Visibility=Visibility.Collapsed;if(mode!=2)slowShown=null;}
     }

@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 
-/// <summary>A slow look at the screen steps aside for a simple request, such as "open Notepad", and is answered afterwards.
-/// The picture was taken before, so the request can't change what the answer is about.</summary>
+/// <summary>A slow question to the AI steps aside for a simple request, such as "open Notepad", and is answered afterwards.
+/// A picture of the screen was taken before, so the request can't change what the answer is about.</summary>
 internal static class StepAside
 {
     const string Verbs="open|start|launch|close|minimi[sz]e|maximi[sz]e|restore|go to|visit|show|hide|switch to|mute|unmute|pause|play|resume|next|previous|skip|volume|louder|quieter|turn|lower|raise|increase|decrease|"+
@@ -26,19 +26,18 @@ internal static class StepAside
 // Dispatcher-owned.
 public partial class Popup
 {
-    sealed class SlowLook(string question,CancellationTokenSource stop){
-        internal string Question=>question;internal CancellationTokenSource Stop=>stop;
+    sealed class SlowLook(string question,bool screen,CancellationTokenSource stop){
+        internal string Question=>question;internal bool Screen=>screen;internal CancellationTokenSource Stop=>stop;
         internal readonly TaskCompletionSource Leave=new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal bool Left,Seen,Began;
+        internal bool Left,Seen,Began,Done;
     }
     SlowLook? look,aside; // The one that runs now, and the one that stepped aside. Never more than one of each.
 
     /// <summary>Runs a question to the model. later turns its result into the answer when it comes after another request, or null to ask again.</summary>
-    async Task<T> Looking<T>(string q,bool seen,Func<CancellationToken,Task<T>> ask,Func<T,string?> later,CancellationToken token){
+    async Task<T> Looking<T>(string q,bool seen,Func<CancellationToken,Task<T>> ask,Func<T,string?> later,CancellationToken token,bool screen=true){
         if(check || fieldMode || brain.Online!=null)return await ask(token);
-        DropAside(); // A new question about the screen replaces the older one.
         var stop=new CancellationTokenSource();
-        var mine=look=new(q,stop){Seen=seen};
+        var mine=look=new(q,screen,stop){Seen=seen};
         using var ends=token.Register(()=>{if(!mine.Left)stop.Cancel();});
         try{
             var work=ask(stop.Token);
@@ -59,9 +58,9 @@ public partial class Popup
     void LookBegan(){if(look!=null)look.Began=true;}
     /// <summary>Makes room for a simple request. False when the task that runs can't step aside.</summary>
     bool StepsAside(string words){
-        if(look is not {Seen:true,Began:false,Left:false} now || session==null || mode!=2 || pausedTask!=null || possibleStop!=null || !StepAside.Simple(words))return false;
+        if(look is not {Seen:true,Began:false,Left:false} now || aside!=null || session==null || mode!=2 || pausedTask!=null || possibleStop!=null || !StepAside.Simple(words))return false;
         now.Left=true;look=null;aside=now;
-        Flow(phrase,"the look at the screen steps aside");
+        Flow(phrase,"the question steps aside");
         now.Leave.TrySetResult();EndTurn();
         return true;
     }
@@ -72,9 +71,10 @@ public partial class Popup
         try{answer=later(await work);}
         catch(Exception e){
             if(aside!=mine)return;
-            aside=null;Flow(0,"the look that stepped aside failed · "+e.GetType().Name);
-            Caption("I couldn’t finish looking at your screen.");return;
+            aside=null;Flow(0,"the question that stepped aside failed · "+e.GetType().Name);
+            Caption(mine.Screen?"I couldn’t finish looking at your screen.":"I couldn’t finish the answer to “"+(mine.Question.Length>60?mine.Question[..59]+"…":mine.Question)+"”.");return;
         }
+        Flow(0,"the question that stepped aside is ready");mine.Done=true;
         // Not into a sentence, another task or a question, and not over what the last request just answered.
         while(aside==mine && !(NothingOpen && !standby && mode is 0 or 1 && !Unheard() && Now>=quietUntil && pendingTurns.Count==0)){
             if(Dispatcher.HasShutdownStarted)return;

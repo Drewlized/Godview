@@ -52,7 +52,7 @@ def request(name,text,wait=25,window=""):
         s=seen()
         if s!=last:
             if first is None:first=time.time()-said
-            if s.get("PillTitle")=="Speaking" and not any("Speaking" in x for x in states):picture("answers-"+name)
+            if s.get("PillTitle")=="Speaking" and not any("Speaking" in x for x in states):picture("answers-"+name);time.sleep(1.5);picture("answers-more-"+name)
             states.append(f"{time.time()-said:.1f} s {s}");last=s;still=time.time()
         time.sleep(.25)
     print("  first change after",f"{first:.1f} s" if first else "never");[print("   ",s) for s in states[:14]];print("  in front:",front());picture("says-"+name);return last
@@ -91,10 +91,13 @@ try:
     time.sleep(20);step("pause","twenty seconds later, nobody talks")
     while time.time()-began<540 and "my AI" in words("PillTitle"):time.sleep(2)
     step("ai-ready","the AI is there, or time is up")
-    request("capital","What is the capital of France?",90);request("screen","What's on my screen?",12);paint=time.time();request("paint","Open Paint.",25,"Paint");print("  the screen question so far:",seen());picture("still-looking")
-    while time.time()-paint<240 and not any(k in seen() for k in ("Answer",)) and "Speaking" not in words("PillTitle"):time.sleep(2)
-    print(f"  the answer about the screen came {time.time()-paint:.0f} s after Paint was asked for, or not in time");step("late-answer","the answer about the screen")
-    time.sleep(12);request("screen","What's on my screen?",12);request("stop","Stop.",15);step("stopped","after stop");request("close","Close it.",25);request("thanks","Thank you.",20)
+    def later(name,limit,what):
+        t=time.time()
+        while time.time()-t<limit and "Speaking" not in words("PillTitle"):time.sleep(1)
+        print(f"  {what} came after {time.time()-t:.0f} s" if "Speaking" in words("PillTitle") else f"  {what} didn't come in {limit} s");picture(name);time.sleep(1.5);step(name+"-2",what);time.sleep(12)
+    request("capital","What is the capital of France?",8);request("paint","Open Paint.",25,"Paint");picture("still-thinking");later("late-capital",150,"the capital")
+    request("screen","What's on my screen?",12);request("close","Close it.",25);print("  Paint is gone:",not ui.WindowControl(searchDepth=1,SubName="Paint").Exists(0,0));picture("still-looking");later("late-screen",420,"the answer about the screen")
+    request("screen","What's on my screen?",12);request("stop","Stop.",15);step("stopped","after stop")
     print("\n== wants it out of the way");c=find("PillMic",2)
     if c:click(c)
     time.sleep(3);step("mic-off","the microphone is off");time.sleep(5)
@@ -105,4 +108,6 @@ finally:
     for p in procs():
         try:p.kill()
         except psutil.Error:pass
+log=next(pathlib.Path(os.environ["LOCALAPPDATA"]).glob("*/voice-steps.log"),None)
+print("\n== the steps");print(log.read_text("utf-8",errors="replace")[-9000:] if log else "no log")
 print("DONE",count,"pictures")
