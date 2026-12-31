@@ -49,7 +49,7 @@ public static class Actions
         for(int i=0;i<5;i++){
             // A desktop suffix scopes a local text lookup. Removing it can
             // turn the remaining words into a query for the focused website.
-            if(cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && ScreenLookup.Parse(cmd)!=null)break;
+            if(cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && (ScreenLookup.Parse(cmd)!=null || OnMyDesktop.Matters(cmd)))break;
             var shorter=Regex.Replace(cmd,@",? (?:please|then|now|right now|for me|real quick|on my (?:pc|computer|desktop)|if you can|thanks|thank you|orbit)$","",flags);
             if(shorter==cmd)break;
             cmd=shorter;

@@ -8,10 +8,11 @@ void Same(string? got,string want,string name)=>Check(got==want,$"{name}\n   got
 var now=new DateTime(2026,12,30,16,0,0);
 
 if(args is ["--phrases",..]){
+    Office.On=true;
     // Lists which lines of other test files these readers would take.
     foreach(string line in args.Skip(1).SelectMany(File.ReadLines).SelectMany(l=>l.Split('\t').SelectMany(p=>p.Split("||"))).Select(l=>l.Trim().TrimEnd('.')).Where(l=>l.Contains(' ')).Distinct())
         foreach(var front in Enum.GetValues<FrontApp>())
-            if(DirectRequest.Read(line,front,now) is {} r)Console.WriteLine($"{front}\t{line}\t{string.Join("+",r.Files.Select(f=>f.Verb.ToString()).Concat(r.Sheets.Select(s=>s.Verb.ToString())))}");
+            if(DirectRequest.Read(line,front,now) is {} r)Console.WriteLine($"{front}\t{line}\t{string.Join("+",r.Files.Select(f=>f.Verb.ToString()).Concat(r.Sheets.Select(s=>s.Verb.ToString())).Concat(r.Office.Select(o=>o.App.ToString())))}");
     return 0;
 }
 string Said(string text,FrontApp front=FrontApp.Explorer)
