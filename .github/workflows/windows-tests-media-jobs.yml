@@ -1,4 +1,4 @@
-name: Picture, video and Blender jobs
+name: Names in Windows' own programs
 on:
   push:
     branches: [windows-tests/media-jobs]
@@ -8,19 +8,16 @@ concurrency:
   group: windows-tests-media-jobs
   cancel-in-progress: true
 jobs:
-  media:
+  look:
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
-        script: [tests/MediaTrial.ps1]
-    runs-on: windows-2025
-    timeout-minutes: 45
+        os: [windows-11-arm, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - run: pwsh -NoProfile -File ${{ matrix.script }} -DisposableSession
+      - shell: powershell
+        run: ./tests/skills-windows/Look.ps1 -DisposableSession
