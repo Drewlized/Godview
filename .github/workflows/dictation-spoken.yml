@@ -28,7 +28,7 @@ jobs:
     needs: voices
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix:
         again: [1, 2, 3]
     runs-on: windows-2025
