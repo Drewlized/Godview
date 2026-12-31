@@ -206,6 +206,12 @@ public partial class Popup{
             else if(hold.Open && !returning && hold.Home==handle && Input.Text.Length==0 && Now-typeAsked>600)_=FinishTyping();
         }catch(InputTakeoverException ex){Caption(hold.Stop(ex.Message));}
     }
+    // Enter in the empty box lets the task go on. Windows' own time for it counts, while the keyboard is still here.
+    void EmptyEnter(KeyEventArgs e){
+        uint key=unchecked((uint)e.Timestamp),last=Desktop.LastInputAt();
+        Desktop.Typing.Key(Desktop.Front()==handle && !Desktop.KeyDown(1,2,4,5,6) && unchecked(last-key)<100?last:key);
+        _=FinishTyping();
+    }
     // Wait for the keys to come up, give the app its window back, then go on.
     async Task FinishTyping(){
         var hold=Desktop.Typing;var owner=typingFor;

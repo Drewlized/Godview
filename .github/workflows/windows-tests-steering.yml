@@ -1,11 +1,11 @@
-name: Type while it works on real windows
+name: Enter in the empty box on real windows
 on:
   push:
-    branches: ["windows-tests/steering"]
+    branches: ["windows-tests/empty-enter"]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-steering
+  group: windows-tests-empty-enter
   cancel-in-progress: true
 jobs:
   session:
@@ -13,9 +13,9 @@ jobs:
     timeout-minutes: 38
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix:
-        parts: [first mute steer, upload attach memory draw continue behind]
+        parts: [enter]
     steps:
       - uses: actions/checkout@v4
         with:
