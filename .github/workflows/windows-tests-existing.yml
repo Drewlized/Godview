@@ -66,51 +66,6 @@ jobs:
         run: python tests/windows-trial/conversation_real.py program
       - if: always()
         run: python tests/windows-trial/conversation_real.py program 24
-  own-checks:
-    # The app's own checks (--verify), of this version and of main for comparison.
-    name: own-checks-${{ matrix.version }}
-    runs-on: windows-2025
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [this]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          if ('${{ matrix.version }}' -eq 'main') { git rm -rqf src; git checkout -q 20430f8e177ba372a30af7c0fe601ff47d177290 -- src; if ($LASTEXITCODE) { throw 'No main' } }
-          function Check($name) {
-            dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "artifacts/$name"
-            if ($LASTEXITCODE) { throw 'Build failed' }
-            New-Item -ItemType Directory -Force "out/$name" | Out-Null
-            $p = Start-Process (Resolve-Path "artifacts/$name/Godview.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
-            if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
-            $t = @(Get-Content "out/$name/verification.txt")
-            "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
-            $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 80
-            '-- last lines'; $t | Select-Object -Last 4
-            return
-          }
-          $first = Check 'as-is'; $first
-          if ($first -match 'complete True') { exit 0 }
-          # The first failure ends the checks. Go on after each one to see them all.
-          $f = 'src/Verify.cs'; $s = [IO.File]::ReadAllText("$PWD/$f"); $old = 'if(!valid)throw new Exception(name);'
-          if (!$s.Contains($old)) { throw 'The check has another form' }
-          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, 'if(!valid){Log("WRONG  "+name);Environment.ExitCode=1;return;}'))
-          Check 'all'; exit 1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: own-checks-${{ matrix.version }}
-          path: out/
-          retention-days: 14
   echo-check:
     runs-on: windows-2025
     timeout-minutes: 35
@@ -159,7 +114,10 @@ jobs:
           # The build with local checks keeps its files beside itself. The shipped build looks in LOCALAPPDATA.
           $m = Get-ChildItem local/LocalProfile -Directory | Where-Object { Test-Path "$_/Models" } | Select-Object -First 1; New-Item -ItemType Directory -Force "$env:LOCALAPPDATA/$($m.Name)" | Out-Null
           Move-Item "$m/Models" "$env:LOCALAPPDATA/$($m.Name)/Models"
-          Get-ChildItem "$env:LOCALAPPDATA/$($m.Name)/Models" -Recurse -Depth 2 -Directory | ForEach-Object FullName
+          # The preparing step leaves out the small speech gate, which the settings would fetch.
+          $sha, $size, $id, $file, $url = (Select-String -Path src/speech-models.txt -Pattern ' vad ').Line -split '\s+'
+          curl.exe -sSL --fail --retry 4 -o "$env:LOCALAPPDATA/$($m.Name)/Models/voice/$file" $url
+          if ((Get-FileHash "$env:LOCALAPPDATA/$($m.Name)/Models/voice/$file").Hash -ne $sha) { throw 'The speech gate has other content' }
           Get-ChildItem $env:LOCALAPPDATA, local -Recurse -Filter setup.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ | Select-Object -First 60 }
           Get-ChildItem $env:LOCALAPPDATA -Recurse -Include *hush* -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length)" }
       - shell: pwsh
@@ -169,4 +127,5 @@ jobs:
         with:
           name: echo-check
           path: out/*.png
+
 

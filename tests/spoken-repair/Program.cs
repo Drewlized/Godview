@@ -32,6 +32,13 @@ Check("close this tab, I don't need it anymore", Kind.Rewritten, "close this tab
 Check("search for close friends, I don't need them", Kind.Same);
 Check("type close this tab, I don't need it", Kind.Same);
 
+// "Make it bigger" is a second request, not another name for the first one.
+foreach (string s in new[]{"open Notepad, make it bigger and turn the volume down", "open Word, make it full screen", "play some jazz, make it louder",
+    "play some jazz, make it a little quieter", "open Notepad, make it bigger", "open the calculator and make it smaller", "write an email to Tom, make it friendly",
+    "open Chrome, make that full screen", "open Paint, make it half the screen", "play the next video, make it go faster",
+    "open Notepad, make it wider and scroll down", "open Word, make it full screen and type hello"})
+    Check(s, Kind.Same);
+
 // Units and names are not hesitations.
 foreach (string s in new[]{"google 9 mm socket size", "search for ER season 2", "play ER on youtube", "set the margin to 5 mm please",
     "set the margin to five mm please", "search for mm to inches"})
