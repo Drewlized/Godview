@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -52,7 +54,22 @@ public partial class Popup
         if(screenReading is {} seen && Now-seen.View.At<ReadingLife && seen.Shows(window))return seen;
         return await StartReading(window,token).WaitAsync(token);
     }
-    void ForgetScreen(){DropEarlyAnswer();screenReading=null;screenTopic=null;readingScreen=null;readingWindow=0;}
+    void ForgetScreen(){DropEarlyAnswer();screenReading=null;screenTopic=null;readingScreen=null;readingWindow=0;looks.Clear();}
+
+    // How a window looked when a question about it was answered, for "what changed?". In memory only, for ten minutes,
+    // a few windows at most, and never because of anything but a question.
+    readonly List<(IntPtr Window,ScreenNotes Notes,long At)> looks=[];
+    const int LookLife=600000,MostLooks=8;
+    void RememberLook(ScreenReading seen){
+        looks.RemoveAll(l=>Now-l.At>LookLife || !Desktop.Viewable(l.Window));
+        // The same question again, with a few more words, is still the same look.
+        if(looks.Any(l=>l.Window==seen.View.Window && seen.View.At-l.At<5000))return;
+        looks.Add((seen.View.Window,seen.Notes,seen.View.At));
+        while(looks.Count>MostLooks)looks.RemoveAt(0);
+        if(looks.Count==1)_=Fade();
+        async Task Fade(){while(looks.Count>0){await Task.Delay(60000);looks.RemoveAll(l=>Now-l.At>LookLife);}}
+    }
+    ScreenDirect.Seen? EarlierLook(IntPtr window,string q)=>ScreenDirect.Before(looks.Where(l=>l.Window==window && Now-l.At is >5000 and <LookLife).Select(l=>new ScreenDirect.Seen(l.Notes,TimeSpan.FromMilliseconds(Now-l.At))),q);
 
     // An answer that has begun before the question is final. Nothing of it is shown until the final words match.
     sealed class EarlyAnswer(string key,IntPtr window,CancellationTokenSource cancel){
@@ -139,16 +156,19 @@ public partial class Popup
         if(reading==null)return new("",default,"",false,true,window);
         var notes=reading.Notes;
         var mouse=point is {} p && p.Window==window?p.Cursor:Desktop.PointNow() is {} now && now.Window==window?now.Cursor:(Point?)null;
-        var step=ScreenQuestion.First(notes,q,mouse,before);
+        var step=ScreenQuestion.First(notes,q,mouse,before,null,EarlierLook(window,q));
+        RememberLook(reading);
         while(true){
             token.ThrowIfCancellationRequested();
-            if(step is ScreenQuestion.Say say){show(say.Text,say.About,say.Label);return new(say.Text,say.About,say.Label,false,false,window);}
+            if(step is ScreenQuestion.Say say){show(say.Text,say.About,say.Label);return new(say.Text,say.About,say.Label,say.Unseen,false,window);}
             var ask=(ScreenQuestion.Ask)step;bool picture=ask.Crop!=null;
             string? image=ask.Crop is {} part?await Task.Run(()=>reading.Picture(part),token):null;
             Rectangle area=default;string label="";bool placed=false;
             var raw=await brain.Screen(ask.System,ask.Prompt,image,ask.Grammar,text=>{
                 // Hold the first words until one is whole and it is known where they belong.
                 if(token.IsCancellationRequested || ScreenQuestion.Read(text,picture) is not {End:ScreenQuestion.End.Answer} part || part.Text.IndexOf(' ')<1)return;
+                // An amount is checked before a word of it is said.
+                if(!picture && (ScreenQuestion.Invented(ask.Prompt,part.Text,q) || !part.Unseen && !placed && ScreenQuestion.Careful(q) && !ScreenQuestion.Settled(part.Text)))return;
                 if(!part.Unseen && !placed){
                     if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);
                     else if(picture){}
@@ -163,6 +183,7 @@ public partial class Popup
             var reply=ScreenQuestion.Read(raw,picture);
             if(reply==null || reply.End==ScreenQuestion.End.Other)return new("",default,"",false,true,window);
             if(!picture && ScreenQuestion.Second(notes,q,reply,before) is {} look){step=look;continue;}
+            if(!picture && ScreenQuestion.Invented(ask.Prompt,reply.Text,q))reply=new(ScreenQuestion.End.Answer,ScreenQuestion.Unsure,true);
             if(ScreenQuestion.Leaves(q,reply,before!=null))return new("",default,"",false,true,window);
             if(!placed && !reply.Unseen){
                 if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);else if(!picture && notes.Place(reply.Text) is {} place)(area,label)=(place.Box,place.Label);

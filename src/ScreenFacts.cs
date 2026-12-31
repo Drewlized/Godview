@@ -12,7 +12,7 @@ namespace DrewOrbit;
 internal static class ScreenFacts
 {
     const RegexOptions I=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    static readonly Regex Asks=new(@"\b(?:which|compare|difference|cheap\w*|most|least|best|better|worst|worse|more|less|fewer|fewest|first|last|before|after|\p{L}{3,}(?:er|est))\b",I);
+    static readonly Regex Asks=new(@"\b(?:which|compare|difference|cheap\w*|most|least|best|better|worst|worse|more|less|fewer|fewest|first|last(?! (?:year|time|week|month|night)\b)|(?:before|after)(?= (?:\S*\d|one\b|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|lunch))|(?!(?:after|number|order|other|another|over|under|never|ever|paper|letter|computer|printer|server|user|folder|water|weather|summer|winter|customer|driver|owner|member|offer|answer|cent(?:er|re)|corner|dinner|power|manager|teacher|interest|request|test|rest|guest|west|invest|suggest|header|footer|poster|matter|remember|whether|either|together|later|letter|butter|tower|flower|shower|partner|speaker|player|browser|charger|buyer|seller|sender|writer|reader|mother|father|brother|sister|daughter|per|her|fewer|september|october|november|december)\b)\p{L}{3,}(?:er|est))\b",I);
     static readonly Regex Price=new(@"\b(?:cheap\w*|price|prices|costs?|expensive|afford\w*)\b",I);
     internal readonly record struct Value(string Kind,double Amount);
     const string Months="jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
@@ -45,62 +45,184 @@ internal static class ScreenFacts
         }
         return null;
     }
+    // A table: the names down the side, and the columns whose values can be compared.
+    sealed record Column(string Head,string Kind,Dictionary<int,(string Said,double Amount)> Values);
+    sealed record Table(string[] Names,ScreenNotes.Piece[][] Rows,List<Column> Columns);
+    static readonly string[] Week=["monday","tuesday","wednesday","thursday","friday","saturday","sunday"];
+    static readonly Regex Total=new(@"\b(?:total|altogether|in all|sum|add(?:s|ed)? up|come to|comes to|(?:have|did) (?:i|we) (?:spent?|pa(?:y|id))|spent|(?:whole|entire|full) (?:\w+ ){1,3}(?:cost(?:s|ing)?|come|comes)|cost(?:s|ing)? (?:us |me )?(?:altogether|in all|overall|together))\b",I);
+    static readonly Regex Part=new(@"\b(?<from>\d[\d,]*)\s?(?:[–—-]|to)\s?(?<to>\d[\d,]*) (?:of|from|out of) (?<all>\d[\d,]*)\b",I);
+    // Which numbers a question is about. Without a match all of them are given.
+    static string[] Wanted(string q)=>
+        Regex.IsMatch(q,@"\b(?:cheap\w*|expensive|dear(?:er|est)?|price|costs?)\b",I)?["money"]:
+        Regex.IsMatch(q,@"\b(?:quick\w*|fast\w*|short\w*|long(?:er|est)|slow\w*)\b",I)?["duration"]:
+        Regex.IsMatch(q,@"\b(?:new(?:er|est)|old(?:er|est)|latest|recent(?:ly)?)\b",I)?["date","day","weekday"]:
+        Regex.IsMatch(q,@"\b(?:soon\w*|earl\w+|first|here|there)\b",I)?["time","day","date","weekday"]:[];
+    static string Bare(string s)=>Regex.Replace(s.ToLowerInvariant().Replace("’","").Replace("'",""),@"[^\p{L}\p{N}]+"," ").Trim();
+    static readonly HashSet<string> Empty=["many","much","have","spent","this","that","these","those","them","here","there","still","total","altogether","month","week","year","today","with","from","what","which","does","come","comes","list","they","been","more","most","left","need","about","screen","window","show","shown","things","whole","costs","cost"];
+    static readonly Regex Soon=new(@"\bmy next\b|\bnext (?:thing|meeting|call|event|appointment|class|lesson)\b|\bwhat[’']?s next\b",I);
+    static readonly Regex Slot=new(@"^(?<what>.{2,80}?),? (?<from>\d{1,2}:\d\d)\s?(?:[–—-]|to)\s?\d{1,2}:\d\d",I);
+    // The next entry in the column of a calendar that says "today".
+    static string Upcoming(ScreenNotes notes,string q,DateTime now){
+        if(!Soon.IsMatch(q))return "";
+        var day=notes.Pieces.Where(p=>Regex.IsMatch(p.Text,@"\d.*\(?\btoday\b\)?$",I)).Select(p=>p.Pane).Distinct().ToArray();
+        if(day.Length!=1)return "";
+        var next=notes.Pieces.Where(p=>p.Pane==day[0]).Select(p=>Slot.Match(p.Text)).Where(m=>m.Success && TimeSpan.TryParse(m.Groups["from"].Value,out var t) && t>now.TimeOfDay).OrderBy(m=>TimeSpan.Parse(m.Groups["from"].Value)).FirstOrDefault();
+        if(next==null)return "";
+        int wait=(int)Math.Ceiling((TimeSpan.Parse(next.Groups["from"].Value)-now.TimeOfDay).TotalMinutes);
+        return $"Compared exactly for you. It is {now:HH:mm}. The next entry today is “{next.Groups["what"].Value}” at {next.Groups["from"].Value}, in {(wait>=60?$"{wait/60} h ":"")}{wait%60} min.\n";
+    }
+    static string[] Rare(string q)=>Bare(q).Split(' ').Where(w=>w.Length>=3 && !Empty.Contains(w) && !Asks.IsMatch(w) && !Regex.IsMatch(w,"^(?:one|ones|the|and|for|how|are|did|you|can|our|all|any|was|has|its|whats|get|got|ive|out|who|not|add|sum)$")).Select(Stem).Distinct().ToArray();
+    static int Match(string[] rare,string text){var words=Bare(text).Split(' ').Select(Stem).ToHashSet();return rare.Count(words.Contains);}
+    static string Stem(string w)=>w.Length>3 && w.EndsWith('s') && !w.EndsWith("ss",StringComparison.Ordinal)?w[..^1]:w;
     // Lines such as "Price: lowest $29.50 (Fern kettle), highest $34.90 (Brook kettle)."
-    internal static string For(ScreenNotes notes,string question){
-        if(!Asks.IsMatch(question))return "";
-        var facts=new List<string>();
-        var rows=notes.Rows;
+    internal static string For(ScreenNotes notes,string question,DateTime? today=null){
+        bool many=Regex.IsMatch(question,@"\bhow many\b",I),sum=Total.IsMatch(question),compare=Asks.IsMatch(question) || Regex.IsMatch(question,@"\bcheapest\b",I);
+        if(Upcoming(notes,question,today??DateTime.Now) is {Length:>0} next)return next;
+        if(!many && !sum && !compare)return "";
+        var facts=new List<string>();var rows=notes.Rows;
+        // "3/2/2026" is the third of February or the second of March. One day above twelve tells which.
+        var slashed=notes.Pieces.Select(p=>Slashed.Match(p.Text)).Where(m=>m.Success).ToArray();
+        bool dayFirst=slashed.Any(m=>int.Parse(m.Groups["a"].Value)>12) || !slashed.Any(m=>int.Parse(m.Groups["b"].Value)>12) && !CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern.StartsWith('M');
+        int now=((int)(today??DateTime.Now).DayOfWeek+6)%7;
+        Value? Of(string text){
+            if(Slashed.Match(text) is {Success:true} m){
+                int a=int.Parse(m.Groups["a"].Value),b=int.Parse(m.Groups["b"].Value),y=int.Parse(m.Groups["y"].Value);
+                return new("date",(y<100?y+2000:y)*372+(dayFirst?b*31+a:a*31+b)+(m.Groups["h"].Success?(int.Parse(m.Groups["h"].Value)*60+int.Parse(m.Groups["m"].Value))/1440d:0));
+            }
+            string word=text.Trim().ToLowerInvariant();
+            int day=Array.FindIndex(Week,d=>d==word || word.Length==3 && d.StartsWith(word,StringComparison.Ordinal));
+            if(day>=0)return new("weekday",(day-now+7)%7);
+            return word switch{"today"=>new("weekday",0),"tomorrow"=>new("weekday",1),_=>Read(text)};
+        }
         bool Side(Rectangle a,Rectangle b)=>Math.Abs(a.Left-b.Left)<=14 || Math.Abs(a.Left+a.Width/2-b.Left-b.Width/2)<=10 || Math.Abs(a.Right-b.Right)<=6;
-        static bool Label(ScreenNotes.Piece p)=>p.Text.Length is >1 and <=60 && p.Text.Any(char.IsLetter) && Read(p.Text)==null && p.Kind is not "Image";
+        bool Label(ScreenNotes.Piece p)=>p.Text.Length is >1 and <=60 && p.Text.Any(char.IsLetter) && Of(p.Text)==null && p.Kind is not "Image";
+        var wanted=Wanted(question);
+        static string[] Ends(string kind)=>kind is "date" or "day" or "time" or "weekday"?["earliest","latest"]:kind=="duration"?["shortest","longest"]:["lowest","highest"];
+        string Line(string head,string kind,(string Name,string Said,double Amount)[] given){
+            var low=given.MinBy(x=>x.Amount);var high=given.MaxBy(x=>x.Amount);
+            if(low.Amount==high.Amount)return $"{head}: the same for all, {low.Said}.";
+            // Two in the first place is worth saying.
+            string Names(double amount)=>string.Join(" and ",given.Where(x=>x.Amount==amount).Select(x=>x.Name));
+            return $"{head}: {Ends(kind)[1]} is {Names(high.Amount)} with {high.Said}, {Ends(kind)[0]} is {Names(low.Amount)} with {low.Said}.";
+        }
+        var lines=new List<(string Text,string Head,string Kind)>();
         void Add(string head,List<(string Name,string Said,double Amount)> list,string kind){
             var given=list.DistinctBy(x=>x.Name).ToArray();
             if(given.Length<2 || given.Any(x=>x.Name.Length==0))return;
-            var low=given.MinBy(x=>x.Amount);var high=given.MaxBy(x=>x.Amount);
-            if(low.Amount==high.Amount){facts.Add($"{head}: the same for all, {low.Said}.");return;}
-            var (least,most)=kind is "date" or "day"?("earliest","latest"):kind=="time"?("earliest","latest"):kind=="duration"?("shortest","longest"):("lowest","highest");
-            // Two in the first place is worth saying.
-            string Names(double amount)=>string.Join(" and ",given.Where(x=>x.Amount==amount).Select(x=>x.Name));
             if(Limit(question,kind,given.Select(x=>x.Amount).ToArray()) is {} limit){
                 var fit=given.Where(x=>limit.Fits(x.Amount)).Select(x=>$"{x.Name} ({x.Said})").ToArray();
-                facts.Add($"{head} {limit.Said}: {(fit.Length==0?"none":fit.Length==given.Length?"all of them":"only "+string.Join(" and ",fit))}.");
+                lines.Add(($"{head} {limit.Said}: {(fit.Length==0?"none":fit.Length==given.Length?"all of them":"only "+string.Join(" and ",fit))}.",head,"limit"));
             }
-            facts.Add($"{head}: {most} is {Names(high.Amount)} with {high.Said}, {least} is {Names(low.Amount)} with {low.Said}.");
+            lines.Add((Line(head,kind,given),head,kind.Split(' ')[0]));
         }
-        // Down a column. The name is the first thing in each row, and the heading is above.
-        var used=new HashSet<ScreenNotes.Piece>();
-        for(int r=0;r<rows.Length;r++)foreach(var start in rows[r]){
-            if(used.Contains(start) || Read(start.Text) is not {} first || rows[r][0]==start || !Label(rows[r][0]))continue;
-            var column=new List<(string,string,double)>();var taken=new List<ScreenNotes.Piece>();
-            for(int k=r;k<rows.Length;k++){
-                var cell=rows[k].FirstOrDefault(p=>Side(p.Box,start.Box));
-                if(cell==null || Read(cell.Text) is not {} v || v.Kind!=first.Kind || !Label(rows[k][0]) || !Side(rows[k][0].Box,rows[r][0].Box))break;
-                column.Add((rows[k][0].Text,cell.Text,v.Amount));taken.Add(cell);
+        var used=new HashSet<ScreenNotes.Piece>();var tables=new List<Table>();
+        // Tables first: rows below each other with the same columns.
+        for(int r=0;r<rows.Length;){
+            int end=r+1;
+            bool Row(int k)=>rows[k].Length>=2 && rows[k][0].Pane==rows[r][0].Pane && rows[k].Any(p=>Of(p.Text)!=null);
+            if(Row(r))while(end<rows.Length && Row(end) && Math.Abs(rows[end][0].Box.Left-rows[r][0].Box.Left)<=14 && rows[end].Count(p=>rows[r].Any(o=>Side(o.Box,p.Box)))>=Math.Min(rows[end].Length,rows[r].Length)*.6)end++;
+            if(end-r<2){r++;continue;}
+            var body=rows[r..end];
+            var heads=r>0 && rows[r-1][0].Pane==rows[r][0].Pane && rows[r-1].Count(Label)>=2?rows[r-1]:[];
+            // Without a heading and without names it is a row of cards, not a table.
+            if(heads.Length<3 && !body.All(x=>Label(x[0]))){r++;continue;}
+            // A row is called by its first cell. When that is a number or a date, the first words after it belong to the name.
+            string Name(ScreenNotes.Piece[] row)=>Label(row[0])?row[0].Text:row.Skip(1).FirstOrDefault(p=>p.Kind!="Button" && Label(p)) is {} word && Of(row[0].Text)?.Kind is not "time"?$"{row[0].Text} {word.Text}":row[0].Text;
+            var table=new Table(body.Select(Name).ToArray(),body,[]);
+            var places=heads.Length>0?heads.Select(h=>(Box:h.Box,h.Text)).ToArray():body.MaxBy(x=>x.Length)!.Select(p=>(Box:p.Box,Text:"")).ToArray();
+            foreach(var (box,text) in places){
+                var values=new Dictionary<int,(string,double)>();var kinds=new List<string>();
+                for(int k=0;k<body.Length;k++){
+                    var cell=body[k].FirstOrDefault(p=>Side(p.Box,box));
+                    if(cell==null || cell==body[k][0] && heads.Length==0)continue;
+                    if(Of(cell.Text) is {} v){values[k]=(cell.Text,v.Amount);kinds.Add(v.Kind);used.Add(cell);}
+                    else if(Regex.IsMatch(cell.Text,"^free$",I)){values[k]=(cell.Text,0);used.Add(cell);}
+                }
+                // A running number says which row it is, not how much.
+                if(kinds.Count>0 && kinds[0]=="number " && (values.Keys.All(k=>Side(body[k][0].Box,box)) || Regex.IsMatch(text,@"^(?:order|no|nr|id|#|number|year|page|code|room)\b\.?",I))){continue;}
+                if(kinds.Count<2 || kinds.Distinct().Count()>1)continue;
+                table.Columns.Add(new(text!=""?text:Plain(kinds[0]),kinds[0],values));
             }
-            if(column.Count<2)continue;
-            foreach(var p in taken)used.Add(p);
-            var head=r>0?rows[r-1].FirstOrDefault(p=>Side(p.Box,start.Box) && Label(p)):null;
-            Add(head?.Text??Plain(first.Kind),column,first.Kind);
+            // From leaving to arriving is how long it takes.
+            if(!table.Columns.Any(c=>c.Kind=="duration") && table.Columns.FirstOrDefault(c=>c.Kind=="time" && Regex.IsMatch(c.Head,"^(?:leave|depart|start)",I)) is {} from && table.Columns.FirstOrDefault(c=>c.Kind=="time" && Regex.IsMatch(c.Head,"^(?:arriv|end)",I)) is {} to){
+                var took=new Dictionary<int,(string,double)>();
+                foreach(int k in from.Values.Keys.Where(to.Values.ContainsKey)){double t=(to.Values[k].Amount-from.Values[k].Amount+1440)%1440;took[k]=((t>=60?$"{(int)t/60} h ":"")+$"{t%60} min",t);}
+                if(took.Count>1)table.Columns.Add(new("Time needed","duration",took));
+            }
+            tables.Add(table);r=end;
+        }
+        var rare=Rare(question);
+        foreach(var table in tables){
+            // What is paid in the end counts, not the price before delivery.
+            bool all=wanted is ["money"] && table.Columns.Any(c=>c.Kind.StartsWith("money",StringComparison.Ordinal) && Bare(c.Head).StartsWith("total",StringComparison.Ordinal));
+            var columns=table.Columns.Where(c=>!all || !c.Kind.StartsWith("money",StringComparison.Ordinal) || Bare(c.Head).StartsWith("total",StringComparison.Ordinal)).ToArray();
+            (string,string,double)[] Given(Column c,IEnumerable<int> which)=>which.Where(c.Values.ContainsKey).Select(k=>(table.Names[k],c.Values[k].Said,c.Values[k].Amount)).ToArray();
+            var each=Enumerable.Range(0,table.Names.Length).ToArray();
+            // "Which of these contracts": only the rows with that word.
+            var meant=each.Where(k=>table.Rows[k].Any(p=>Match(rare,p.Text)>0)).ToArray();
+            string of="";
+            if(meant.Length>1 && meant.Length<each.Length){each=meant;of="Of those with “"+string.Join(" ",rare.Where(w=>meant.Any(k=>table.Rows[k].Any(p=>Match([w],p.Text)>0))))+"”, ";}
+            if(compare)foreach(var c in columns)Add(of+c.Head,Given(c,each).ToList(),c.Kind);
+            // "The cheapest one that gets there before twelve": first what fits, then the cheapest of those.
+            var limited=columns.Where(c=>c.Values.Count>1).Select(c=>(c,limit:Limit(question,c.Kind,c.Values.Values.Select(v=>v.Amount).ToArray()))).Where(x=>x.limit!=null).ToArray();
+            if(compare && limited.Length>0){
+                bool there=Regex.IsMatch(question,@"\b(?:arriv\w*|(?:gets?|be) (?:me |us |him |her |them )?(?:there|here|in|home))\b",I);
+                var by=limited.FirstOrDefault(x=>Regex.IsMatch(x.c.Head,there?"^(?:arriv|end)":"^(?:leave|depart|start)",I));if(by.c==null)by=limited[0];
+                var fit=each.Where(k=>by.c.Values.TryGetValue(k,out var v) && by.limit!.Value.Fits(v.Amount)).ToArray();
+                var joint=new List<string>();
+                if(fit.Length>1)foreach(var c in columns.Where(c=>c!=by.c && (wanted.Length==0 || wanted.Contains(c.Kind.Split(' ')[0])))){
+                    var some=Given(c,fit);
+                    if(some.Length>1)joint.Add($"Of those with {by.c.Head} {by.limit!.Value.Said}, "+Line(c.Head,c.Kind,some));
+                }
+                if(joint.Count>0 && wanted.Length>0){lines.Clear();lines.AddRange(joint.Select(j=>(j,"","limit")));}
+            }
         }
         // Along a row, as in cards and in tables that stand on their side. The name is above.
-        for(int r=1;r<rows.Length;r++){
-            var values=rows[r].Where(p=>!used.Contains(p)).Select(p=>(p,v:Read(p.Text))).Where(x=>x.v!=null).ToArray();
+        if(compare)for(int r=1;r<rows.Length;r++){
+            var values=rows[r].Where(p=>!used.Contains(p)).Select(p=>(p,v:Of(p.Text))).Where(x=>x.v!=null).ToArray();
             foreach(var group in values.GroupBy(x=>x.v!.Value.Kind).Where(g=>g.Count()>1)){
                 var list=new List<(string,string,double)>();
                 foreach(var (p,v) in group){
                     // The highest name in the unbroken block above this value.
                     string name="";
-                    for(int k=r-1;k>=0;k--){var above=rows[k].FirstOrDefault(a=>Side(a.Box,p.Box));if(above==null)continue;if(Label(above) && rows[k].Count(Label)>=group.Count())name=above.Text;}
+                    for(int k=r-1;k>=0 && rows[k][0].Pane==p.Pane && p.Box.Top-rows[k][0].Box.Bottom<260;k--){var above=rows[k].FirstOrDefault(a=>Side(a.Box,p.Box));if(above==null)continue;if(Label(above) && rows[k].Count(Label)>=group.Count())name=above.Text;}
                     list.Add((name,p.Text,v!.Value.Amount));
                 }
-                Add(Label(rows[r][0]) && Read(rows[r][0].Text)==null?rows[r][0].Text:Plain(group.Key),list,group.Key);
+                Add(Label(rows[r][0]) && Of(rows[r][0].Text)==null?rows[r][0].Text:Plain(group.Key),list,group.Key);
             }
         }
-        if(Price.IsMatch(question) && notes.Pieces.Count(p=>Read(p.Text) is {} v && v.Kind.StartsWith("money",StringComparison.Ordinal))<2 && !notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\d\s?(?:€|£|kr)|[$€£¥]\s?\d")))
+        if(compare && Price.IsMatch(question) && notes.Pieces.Count(p=>Read(p.Text) is {} v && v.Kind.StartsWith("money",StringComparison.Ordinal))<2 && !notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\d\s?(?:€|£|kr)|[$€£¥]\s?\d")))
             return "There are no prices in this window.\n";
+        if(wanted.Length>0 && lines.Any(l=>wanted.Contains(l.Kind)))lines.RemoveAll(l=>l.Kind!="limit" && !wanted.Contains(l.Kind));
+        facts.AddRange(lines.Select(l=>l.Text));
         // Better reviews are more stars. How many people wrote one is something else.
         if(Better.IsMatch(question) && facts.Any(f=>Rated.IsMatch(f)))facts.RemoveAll(f=>Regex.IsMatch(f,@"^(?:reviews|ratings|votes)\b",I));
+        var part=notes.Pieces.Select(p=>Part.Match(p.Text)).FirstOrDefault(m=>m.Success && Number(m.Groups["to"].Value)-Number(m.Groups["from"].Value)+1<Number(m.Groups["all"].Value) && Number(m.Groups["from"].Value)<Number(m.Groups["to"].Value));
+        if((many || sum) && part!=null)return $"Only {part.Value} are in view, so the total and the count for all of them are not on the screen.\n";
+        if(many || sum)foreach(var table in tables.Where(t=>t.Names.Length>2)){
+            int Hits(string text)=>Match(rare,text);
+            int best=rare.Length==0?0:table.Rows.Max(r=>r.Max(p=>Hits(p.Text)));
+            var fit=Enumerable.Range(0,table.Rows.Length).Where(k=>best>0 && table.Rows[k].Any(p=>Hits(p.Text)==best)).ToArray();
+            // The same words in one column, such as a state or a type, are what is counted. A name that only contains them isn't.
+            var repeated=fit.SelectMany(k=>table.Rows[k].Where(p=>Hits(p.Text)==best).Select(p=>(k,Text:p.Text))).GroupBy(x=>x.Text).Where(g=>g.Count()>1).OrderByDescending(g=>g.Count()).FirstOrDefault();
+            if(many){
+                if(repeated!=null)facts.Add($"Rows with “{repeated.Key}”: {repeated.Count()} ({string.Join("; ",repeated.Select(x=>table.Names[x.k]).Take(12))}).");
+                else if(fit.Length>0)facts.Add($"Rows that match: {fit.Length} ({string.Join("; ",fit.Select(k=>table.Names[k]).Take(12))}).");
+                else facts.Add($"Rows in this table: {table.Names.Length}.");
+            }
+            if(sum){
+                var which=fit.Length>0?fit:Enumerable.Range(0,table.Rows.Length).ToArray();
+                foreach(var c in table.Columns.Where(c=>c.Kind.StartsWith("money",StringComparison.Ordinal) || c.Kind=="number " && Regex.IsMatch(c.Head,@"[$€£¥]|amount|value|price|cost|paid|spent|hours|total",I)).Where(c=>!Regex.IsMatch(c.Head,"balance",I))){
+                    var list=which.Where(c.Values.ContainsKey).Select(k=>c.Values[k]).ToArray();
+                    if(list.Length<2)continue;
+                    string sign=Regex.Match(list[0].Said+c.Head,@"[$€£¥]").Value;
+                    facts.Add($"{c.Head}{(fit.Length>0?" for the rows that match":"")}: {list.Length} amounts, {string.Join(" + ",list.Take(20).Select(v=>v.Said))} = {sign}{list.Sum(v=>v.Amount).ToString("#,0.##",CultureInfo.InvariantCulture)} together.");
+                }
+            }
+        }
         return facts.Count==0?"":"Compared exactly for you:\n"+string.Join("\n",facts.Distinct().Take(8))+"\n";
     }
+    static readonly Regex Slashed=new(@"^(?<a>\d{1,2})[/.](?<b>\d{1,2})[/.](?<y>\d{4}|\d\d)(?:,? (?<h>\d{1,2}):(?<m>\d\d))?$");
     static readonly Regex Better=new(@"\b(?:better|best|good|highest|top|worst|worse)\b.*\b(?:review|rat(?:ed|ing)|score)",I);
     static readonly Regex Rated=new(@"^(?:stars?|rating|score)\b(?!s)",I);
     static readonly string[] Numbers=["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"];
@@ -128,5 +250,5 @@ internal static class ScreenFacts
         Func<double,bool> fits=word switch{"before" or "under" or "below" or "less than" or "cheaper than"=>a=>a<limit,"after" or "later than" or "over" or "above" or "more than"=>a=>a>limit,"from" or "at least"=>a=>a>=limit,_=>a=>a<=limit};
         return (fits,$"{word} {shown}");
     }
-    static string Plain(string kind)=>kind.Split(' ')[0] switch{"money"=>"Price","size"=>"Size","date" or "day"=>"Date","duration"=>"Time needed","time"=>"Time","weight"=>"Weight","length"=>"Length",_=>kind.Contains(' ')&&kind.Length>7?kind[7..]:"Number"};
+    static string Plain(string kind)=>kind.Split(' ')[0] switch{"money"=>"Price","size"=>"Size","date" or "day" or "weekday"=>"Date","duration"=>"Time needed","time"=>"Time","weight"=>"Weight","length"=>"Length",_=>kind.Contains(' ')&&kind.Length>7?kind[7..]:"Number"};
 }

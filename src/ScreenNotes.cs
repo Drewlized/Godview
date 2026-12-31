@@ -14,7 +14,7 @@ internal sealed class ScreenNotes
 {
     internal sealed record Control(string Kind,string Name,string Value,string Help,bool Secret,bool? On,bool Selected,Rectangle Box,bool Dialog=false);
     internal sealed record Word(string Text,Rectangle Box);
-    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false){
+    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false,int Pane=0,bool Read=false){
         internal bool Named=>Text.Length>0 || Value.Length>0;
         internal string Line(){
             var line=new StringBuilder();
@@ -84,8 +84,8 @@ internal sealed class ScreenNotes
         foreach(var line in Lines(words.Where(w=>Kept(w.Box) && !written.Any(b=>Within(w.Box,b)>.6))))
             // Marks that a text reader makes out of icons are not words.
             if((line.Text.Count(char.IsLetterOrDigit)>=3 || line.Text.Any(char.IsDigit) || line.Text.Length==2 && line.Text.All(char.IsUpper)) && line.Text.Count(char.IsLetterOrDigit)*2>line.Text.Count(c=>!char.IsWhiteSpace(c)) && !(line.Box.Bottom<area.Top+48 && Plain(title).Contains(line.Text)))
-                pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8));
-        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Rows=Arrange(Aside(pieces,area))};
+                pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8,Read:true));
+        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Rows=Arrange(Columns(Aside(pieces,area),area))};
     }
     static double Middle(Rectangle r)=>r.Top+r.Height/2d;
     // Words into lines, cut where a gap is too wide for a space.
@@ -111,22 +111,50 @@ internal sealed class ScreenNotes
             list.Count(p=>beside.Any(q=>q.Box.Left>=edge && Math.Abs(Middle(p.Box)-Middle(q.Box))<=2))>list.Length*.6)return pieces;
         return pieces.Select(p=>!p.Front && p.Box.Right<=edge && p.Box.Bottom>top && p.Box.Top<bottom?p with{Side=true}:p).ToList();
     }
+    // Every column gets its own rows. A message box in front is taken apart on its own.
+    static List<Piece> Columns(List<Piece> pieces,Rectangle area){
+        var result=new List<Piece>();int pane=0;
+        foreach(var group in pieces.GroupBy(p=>(p.Front,p.Side)).OrderBy(g=>g.Key.Front?0:1).ThenBy(g=>g.Key.Side?1:0))
+            foreach(var (part,side) in ScreenPanes.Cut(group.ToList(),group.Key.Front?group.Select(p=>p.Box).Aggregate(Rectangle.Union):area)){
+                result.AddRange(part.Select(p=>p with{Pane=pane,Side=p.Side || side}));pane++;
+            }
+        return result;
+    }
     static Piece[][] Arrange(List<Piece> pieces){
         var rows=new List<List<Piece>>();
-        foreach(var p in pieces.OrderBy(p=>p.Front?0:1).ThenBy(p=>p.Side?0:1).ThenBy(p=>Middle(p.Box)).ThenBy(p=>p.Box.Left)){
+        foreach(var p in pieces.OrderBy(p=>p.Pane).ThenBy(p=>Middle(p.Box)).ThenBy(p=>p.Box.Left)){
             var row=rows.Count==0?null:rows[^1];
-            if(row!=null && row[0].Front==p.Front && row[0].Side==p.Side && Math.Abs(Middle(row[0].Box)-Middle(p.Box))<=Math.Max(5,Math.Min(row[0].Box.Height,p.Box.Height)*.4))row.Add(p);
+            if(row!=null && row[0].Pane==p.Pane && Math.Abs(Middle(row[0].Box)-Middle(p.Box))<=Math.Max(5,Math.Min(row[0].Box.Height,p.Box.Height)*.4))row.Add(p);
             else rows.Add([p]);
         }
-        return rows.Select(r=>r.OrderBy(p=>p.Box.Left).ToArray()).ToArray();
+        return Cards(rows.Select(r=>r.OrderBy(p=>p.Box.Left).ToArray()).ToList());
+    }
+    // Small cards side by side: a name, and below it what belongs to it. Read across, a line that one card lacks
+    // would move to its neighbor. Lines this close together are cards. A table gives its rows more room.
+    static Piece[][] Cards(List<Piece[]> rows){
+        var result=new List<Piece[]>();
+        for(int i=0;i<rows.Count;){
+            var top=rows[i];int end=i+1;
+            bool Fits(Piece[] row,Piece[] above)=>row[0].Pane==top[0].Pane && row[0].Front==top[0].Front && row.All(p=>p.Kind=="Text") &&
+                row.Min(p=>p.Box.Top)-above.Max(p=>p.Box.Bottom)<=Math.Min(6,row.Min(p=>p.Box.Height)*.4) && row.Select(Column).ToArray() is var at && at.All(n=>n>=0) && at.Distinct().Count()==at.Length;
+            int Column(Piece p)=>Array.FindIndex(top,t=>Math.Abs(t.Box.Left-p.Box.Left)<=5 || Math.Abs(t.Box.Left+t.Box.Right-p.Box.Left-p.Box.Right)<=8);
+            if(top.Length is >1 and <9 && top.All(p=>p.Kind=="Text" && p.Text.Any(char.IsLetter)))while(end<rows.Count && end-i<5 && Fits(rows[end],rows[end-1]))end++;
+            // Whole lines on both sides read well as they are.
+            bool cards=end-i>1 && rows.Skip(i+1).Take(end-i-1).Any(r=>r.Length<top.Length) && !(end<rows.Count && end-i==5 && Fits(rows[end],rows[end-1]));
+            if(!cards){result.Add(top);i++;continue;}
+            for(int c=0;c<top.Length;c++)result.Add(rows.Skip(i).Take(end-i).SelectMany(r=>r.Where(p=>Column(p)==c)).ToArray());
+            i=end;
+        }
+        return result.ToArray();
     }
     // The numbered rows for the model. A long window keeps the rows that share words with
     // the question and their neighbors, everything in an open dialog, then fills from the top.
     internal const int MostLetters=6500;
     static readonly HashSet<string> Common=["the","and","for","this","that","these","those","what","which","who","how","does","say","about","with","from","can","you","tell","read","mean","means","where","when","there","here","are","was"];
     internal string Text(string question=""){
+        // Long entries beside each other, as in a calendar, stand on their own.
         var asked=Regex.Matches(question.ToLowerInvariant(),@"[\p{L}\p{N}]{3,}").Select(m=>m.Value).Where(w=>!Common.Contains(w)).ToHashSet();
-        var lines=Rows.Select(r=>string.Join(" | ",r.Select(p=>Short(p.Line())))).ToArray();
+        var lines=Rows.Select(r=>string.Join(r.Count(p=>p.Kind is "Button" or "ListItem" && p.Text.Length>24)>1?"\n":" | ",r.Select(p=>Short(p.Line())))).ToArray();
         var keep=new SortedSet<int>();int letters=0;
         void Keep(int i){if(i>=0 && i<lines.Length && letters+lines[i].Length<=MostLetters && keep.Add(i))letters+=lines[i].Length+5;}
         for(int i=0;i<lines.Length;i++)if(Rows[i][0].Front)Keep(i);
@@ -134,9 +162,11 @@ internal sealed class ScreenNotes
             foreach(int i in Enumerable.Range(0,lines.Length).Where(i=>asked.Any(w=>lines[i].Contains(w,StringComparison.OrdinalIgnoreCase))))for(int k=i-2;k<=i+2;k++)Keep(k);
         for(int i=0;i<lines.Length;i++)Keep(i);
         var text=new StringBuilder("Window: "+Short(Title)+"\n");
-        bool? front=null;
+        bool? front=null;int pane=-1;bool side=false;
         foreach(int i in keep){
             if(Dialog!=null && front!=Rows[i][0].Front){front=Rows[i][0].Front;text.Append(front==true?"In front, a message box:\n":"Behind it:\n");}
+            // A column at the side says so. Its words belong together and not to the rows beside it.
+            if(Rows[i][0].Pane!=pane){if(pane>=0 && Rows[i][0].Side)text.Append("In a column beside it:\n");else if(side)text.Append("Below that:\n");pane=Rows[i][0].Pane;side=Rows[i][0].Side;}
             text.Append(lines[i]).Append('\n');
         }
         if(keep.Count<lines.Length)text.Append($"({lines.Length-keep.Count} more rows are not listed.)\n");

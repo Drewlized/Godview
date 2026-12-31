@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+
+namespace DrewOrbit;
+
+// Many windows show several columns side by side: a list of accounts, a table, an advert. Read straight across,
+// the words of one end up in the rows of another, and a price gets the wrong name. So the columns are taken apart first.
+// Columns whose rows line up belong together, as in a table. No Windows calls here.
+internal static class ScreenPanes
+{
+    static double Middle(Rectangle r)=>r.Top+r.Height/2d;
+    // The groups in reading order. Of two columns the wider one comes first, and Side marks the other.
+    internal static List<(List<ScreenNotes.Piece> Pieces,bool Side)> Cut(List<ScreenNotes.Piece> pieces,Rectangle area){
+        var result=new List<(List<ScreenNotes.Piece>,bool)>();
+        Go(pieces,false,0);
+        return result;
+        void Go(List<ScreenNotes.Piece> set,bool side,int depth){
+            if(set.Count==0)return;
+            if(depth>6 || set.Count<6 || Best(set,area) is not {} cut){result.Add((set,side));return;}
+            var left=set.Where(p=>cut.In(p) && p.Box.Right<=cut.X+1).ToList();
+            var right=set.Where(p=>cut.In(p) && p.Box.Right>cut.X+1).ToList();
+            var rest=set.Where(p=>!cut.In(p)).ToList();
+            static int Wide(List<ScreenNotes.Piece> s)=>s.Max(p=>p.Box.Right)-s.Min(p=>p.Box.Left);
+            bool rightFirst=Wide(right)>Wide(left);
+            Go(rest.Where(p=>Middle(p.Box)<cut.Top).ToList(),side,depth+1);
+            Go(rightFirst?right:left,side,depth+1);
+            Go(rightFirst?left:right,true,depth+1);
+            Go(rest.Where(p=>Middle(p.Box)>=cut.Top).ToList(),side,depth+1);
+        }
+    }
+    readonly record struct Gutter(int X,double Top,double Bottom){internal bool In(ScreenNotes.Piece p)=>Middle(p.Box)>=Top && Middle(p.Box)<=Bottom;}
+    static Gutter? Best(List<ScreenNotes.Piece> set,Rectangle area){
+        (Gutter Cut,double Score)? best=null;
+        foreach(int x in set.Select(p=>p.Box.Right).Distinct()){
+            // What runs across ends the gap. Between two of those there can be a gap from top to bottom.
+            var ends=new List<double>{area.Top-1};
+            foreach(var p in set.Where(p=>p.Box.Left<x-1 && p.Box.Right>x+1).OrderBy(p=>p.Box.Top)){ends.Add(Middle(p.Box));}
+            ends.Add(area.Bottom+1);
+            for(int i=0;i+1<ends.Count;i++){
+                if(ends[i+1]-ends[i]<area.Height*.15)continue;
+                var band=set.Where(p=>Middle(p.Box)>ends[i] && Middle(p.Box)<ends[i+1]).ToArray();
+                var left=band.Where(p=>p.Box.Right<=x+1).ToArray();var right=band.Where(p=>p.Box.Right>x+1).ToArray();
+                if(left.Length<3 || right.Length<3 || right.Min(p=>p.Box.Left)-left.Max(p=>p.Box.Right)<10)continue;
+                var a=Lines(left);var b=Lines(right);
+                if(a.Length<3 || b.Length<3)continue;
+                double top=Math.Max(a[0].Top,b[0].Top),bottom=Math.Min(a.Max(r=>r.Bottom),b.Max(r=>r.Bottom));
+                if(bottom-top<area.Height*.15)continue;
+                // Only where both columns are there can their rows line up.
+                var seen=a.Where(r=>Middle(r)>=top-4 && Middle(r)<=bottom+4).ToArray();var other=b.Where(r=>Middle(r)>=top-4 && Middle(r)<=bottom+4).ToArray();
+                if(seen.Length<2 || other.Length<2)continue;
+                int fewer=Math.Min(seen.Length,other.Length);
+                double level=seen.Count(r=>other.Any(o=>Math.Abs(Middle(o)-Middle(r))<=3))/(double)fewer;
+                if(level>.55)continue;
+                // Messages of two people take turns. They are one column, not two.
+                double beside=(seen.Length<=other.Length?seen.Count(r=>other.Any(o=>o.Top<r.Bottom && o.Bottom>r.Top)):other.Count(r=>seen.Any(o=>o.Top<r.Bottom && o.Bottom>r.Top)))/(double)fewer;
+                if(beside<.25)continue;
+                // A column has an edge or a middle that its lines share. Loose words at the side don't.
+                if(Shared(left)<.4 || Shared(right)<.4)continue;
+                double score=(bottom-top)*(1-level);
+                if(best==null || score>best.Value.Score+.5)best=(new(x,Math.Min(band.Min(p=>Middle(p.Box)),ends[i]+1),ends[i+1]-.01),score);
+            }
+        }
+        return best?.Cut;
+    }
+    static double Shared(ScreenNotes.Piece[] set){
+        var lines=Lines(set);
+        return Math.Max(lines.Max(r=>lines.Count(o=>Math.Abs(o.Left-r.Left)<=8)),lines.Max(r=>lines.Count(o=>Math.Abs(o.Left+o.Width/2-r.Left-r.Width/2)<=8)))/(double)lines.Length;
+    }
+    // One box for each line of a column.
+    static Rectangle[] Lines(ScreenNotes.Piece[] set){
+        var rows=new List<Rectangle>();
+        foreach(var p in set.OrderBy(p=>Middle(p.Box))){
+            if(rows.Count>0 && Math.Abs(Middle(rows[^1])-Middle(p.Box))<=5)rows[^1]=Rectangle.Union(rows[^1],p.Box);
+            else rows.Add(p.Box);
+        }
+        return rows.OrderBy(r=>r.Top).ToArray();
+    }
+}

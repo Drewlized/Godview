@@ -5,7 +5,7 @@ using DrewOrbit;
 
 // "--serve" lets ask.cjs put the made-up screens through Godview's own code: one JSON line in, one out.
 if(args.Contains("--serve")){
-    ScreenNotes? notes=null;Rectangle asked=default;JsonNode c=null!;string q="";
+    ScreenNotes? notes=null;Rectangle asked=default;JsonNode c=null!;string q="",prompt="";
     while(Console.ReadLine() is string line){
         var input=JsonNode.Parse(line)!;
         ScreenQuestion.Step? step;
@@ -14,27 +14,29 @@ if(args.Contains("--serve")){
             notes=Load(c);
             var sort=ScreenQuestion.About(q);
             if(sort==ScreenQuestion.Sort.No){Out(new JsonObject{["do"]="other",["why"]="not about the screen"});continue;}
-            step=ScreenQuestion.First(notes,q,new Point((int)c["mouse"]![0]!,(int)c["mouse"]![1]!),null,new DateTime(2026,12,30));
+            step=ScreenQuestion.First(notes,q,new Point((int)c["mouse"]![0]!,(int)c["mouse"]![1]!),null,Clock(c),c["before"] is JsonNode was?new(Load(new JsonObject{["title"]=c["title"]!.DeepClone(),["width"]=c["width"]!.DeepClone(),["height"]=c["height"]!.DeepClone(),["controls"]=was["controls"]!.DeepClone(),["words"]=was["words"]!.DeepClone()}),TimeSpan.FromSeconds(70)):null);
         }else{
             bool picture=(bool)input["picture"]!;
             var reply=ScreenQuestion.Read((string)input["text"]!,picture);
             if(reply==null){Out(new JsonObject{["do"]="broken"});continue;}
             step=picture?null:ScreenQuestion.Second(notes!,q,reply);
             if(step==null){
+                if(!picture && ScreenQuestion.Invented(prompt,reply.Text,q))reply=new(ScreenQuestion.End.Answer,ScreenQuestion.Unsure,true);
                 if(ScreenQuestion.Leaves(q,reply,false)){Out(new JsonObject{["do"]="other"});continue;}
                 var place=reply.Unseen?null:!asked.IsEmpty?(Box:asked,Label:"",Sure:true):picture?null:notes!.Place(reply.Text);
                 Out(new JsonObject{["do"]=reply.End==ScreenQuestion.End.Other?"other":"done",["text"]=reply.Text,["unseen"]=reply.Unseen,["about"]=place is {} p?Box(p.Box):null});
                 continue;
             }
         }
-        asked=step is ScreenQuestion.Ask now?now.About:default;
+        asked=step is ScreenQuestion.Ask now?now.About:default;prompt=(step as ScreenQuestion.Ask)?.Prompt??"";
         Out(step switch{
-            ScreenQuestion.Say s=>new JsonObject{["do"]="done",["text"]=s.Text,["about"]=Box(s.About),["model"]=false},
+            ScreenQuestion.Say s=>new JsonObject{["do"]="done",["text"]=s.Text,["unseen"]=s.Unseen,["about"]=s.About.IsEmpty?null:Box(s.About),["model"]=false},
             ScreenQuestion.Ask a=>new JsonObject{["do"]="ask",["system"]=a.System,["prompt"]=a.Prompt,["grammar"]=a.Grammar,["crop"]=a.Crop is {} r?Box(r):null},
             _=>throw new InvalidOperationException()});
     }
     return 0;
 }
+static DateTime Clock(JsonNode c)=>c["now"] is JsonNode now?DateTime.Parse((string)now!,System.Globalization.CultureInfo.InvariantCulture):new DateTime(2026,12,30,14,5,0);
 static JsonArray Box(Rectangle r)=>new(r.Left,r.Top,r.Right,r.Bottom);
 static void Out(JsonObject o){Console.WriteLine(o.ToJsonString());Console.Out.Flush();}
 static Rectangle R(JsonNode b)=>Rectangle.FromLTRB((int)b[0]!,(int)b[1]!,(int)b[2]!,(int)b[3]!);
@@ -45,7 +47,7 @@ static ScreenNotes Load(JsonNode c){
 }
 
 if(args.Length==2 && args[0]=="--show"){
-    foreach(var line in File.ReadLines(args[1])){var c=JsonNode.Parse(line)!;Console.WriteLine($"== {c["id"]} {ScreenQuestion.About((string)c["ask"]!)} {c["ask"]}\n{Load(c).Text((string)c["ask"]!)}{ScreenFacts.For(Load(c),(string)c["ask"]!)}");}
+    foreach(var line in File.ReadLines(args[1])){var c=JsonNode.Parse(line)!;Console.WriteLine($"== {c["id"]} {ScreenQuestion.About((string)c["ask"]!)} {c["ask"]}\n{Load(c).Text((string)c["ask"]!)}{ScreenFacts.For(Load(c),(string)c["ask"]!,Clock(c))}");}
     return 0;
 }
 
@@ -63,7 +65,27 @@ foreach(var q in new[]{"do that again","do this for all of them","when you're do
     Is(ScreenQuestion.About(q)==ScreenQuestion.Sort.No,"a request, not a question: "+q);
 foreach(var q in new[]{"do these come in black?","have they answered this message?","when is this due?","when does this offer end?","how do I select this and copy it?","what happens if I press this and close it?","where do I click to open this and save it?","do these shoes fit wide feet, and what do they cost?","has this been paid?","what does this button do?","do I have to sign this?","have these prices changed?","have you seen this error?","which is bigger, 5 x 7 or 8 x 10 on this page?","is this open? and until when?"})
     Is(ScreenQuestion.About(q)==ScreenQuestion.Sort.Yes,"still a question: "+q);
-foreach(var (q,raw,leaves) in new[]{("what does this mean?","other|",true),("what's the weather tomorrow?","none|I can’t see the weather",true),("how do I bake bread?","none|I can’t see that",true),("who sent this email?","none|I can’t see who",false),("when is dinner?","answer|At seven.",false)})
+// Amounts that stand nowhere are made up. A difference that was asked for is not.
+foreach(var (rows,text,q,invented) in new[]{("Rent | $900.00\nFood | $210.50","That is $1,234 in all.","what is the total?",true),("Rent | $900.00\nFood | $210.50","Rent is $900.","how much is rent?",false),
+    ("A | $48.00\nB | $61.50","B is $13.50 more.","how much more is B?",false),("A | $48.00\nB | $61.50","B is $15.50 more.","how much more is B?",true),("A | $48.00\nB | $61.50","It was $13.50.","what did it cost?",true),
+    ("Goods 1,200.00 £","They come to £1,200.","how much?",false),("Rate","The rate is 4.35%.","what rate?",true)})
+    Is(ScreenQuestion.Invented(rows,text,q)==invented,"made up "+invented+": "+text);
+Is(ScreenQuestion.Read("wanted: a\nnearest: b | c")==null && ScreenQuestion.Read("wanted: a\nnearest: b | c\nstated: no\nnone|I can’t see it")! is {Unseen:true,Text:"I can’t see it"} && ScreenQuestion.Read("wanted: a\nnearest: b | c\nstated: yes\nanswer|Yes.")! is {Unseen:false,Text:"Yes."},"the proof is never shown");
+foreach(var (q,yes) in new[]{("am i muted",true),("can they hear me",true),("can you hear me",false),("is my camera on?",true),("read me the second paragraph",true),("what changed?",true),("what's new here",true),("what's new in version 9?",false),("what changed in version 9?",false),("what changed in the last minute",true),("did anything change",true),("mute my mic",false),("read the last two paragraphs out loud",true),("read me the last two paragraphs",true)})
+    Is(ScreenDirect.Asks(q)==yes,"exact question "+yes+": "+q);
+{
+    ScreenNotes Call(params string[] names)=>Notes(names.Select((n,i)=>C("Button",n,100+i*120,700,100,40)).ToArray());
+    string Said(ScreenNotes n,string q)=>ScreenDirect.Answer(n,q,null)!.Text;
+    Is(Said(Call("Unmute","Stop video","Leave"),"am i muted?").StartsWith("Yes") && Said(Call("Mute","Stop video","Leave"),"am i muted?").StartsWith("No") && Said(Call("Mute","Leave"),"can they hear me?").StartsWith("Yes"),"a call says how the microphone is");
+    Is(Said(Call("Mute","Play"),"am i muted?").StartsWith("I can’t see"),"the sound of a film is not the microphone");
+    Is(Said(Call("Mute","Start video","Leave"),"can they see me?").StartsWith("No") && Said(Call("Turn off camera"),"is my camera off?").StartsWith("No"),"and the camera");
+    var a=Notes(C("Text","Ann",50,100,60,20),C("Text","Waiting",300,100,60,20),C("Text","Bo",50,200,60,20),C("Text","Sent",300,200,60,20));
+    var b=Notes(C("Text","Ann",50,100,60,20),C("Text","Sent",300,100,60,20),C("Text","Bo",50,200,60,20),C("Text","Sent",300,200,60,20));
+    Is(ScreenDirect.Answer(b,"what changed?",new(a,TimeSpan.FromMinutes(3)))!.Text=="Since I last looked, about 3 minutes ago: Ann: “Waiting” is now “Sent”.","what changed, exactly");
+    Is(ScreenDirect.Answer(a,"what changed?",new(a,TimeSpan.FromMinutes(3)))!.Text.StartsWith("Nothing") && ScreenDirect.Answer(a,"what changed?",null)! is {Unseen:true},"nothing, or not known");
+    Is(ScreenDirect.Before([new(a,TimeSpan.FromMinutes(1)),new(b,TimeSpan.FromMinutes(5))],"what was different five minutes ago")!.Notes==b,"the look nearest to the time asked");
+}
+foreach(var (q,raw,leaves) in new[]{("what does this mean?","other|",true),("what's the weather tomorrow?","none|",true),("how do I bake bread?","none|",true),("who sent this email?","none|I can’t see who",false),("when is dinner?","answer|At seven.",false)})
     Is(ScreenQuestion.Leaves(q,ScreenQuestion.Read(raw)!,false)==leaves,"goes the ordinary way: "+leaves+" "+q);
 foreach(var q in new[]{"and the other one?","what about the blue one?","why?","and in euros?","are you sure?"})Is(ScreenQuestion.FollowUp(q),"follow-up: "+q);
 foreach(var q in new[]{"close the other one","click it","do the same with Word","and Spotify","what about Word?","where is it?","what did you just do?","which screen is it on?","open the second one"})Is(!ScreenQuestion.FollowUp(q),"no follow-up: "+q);
@@ -108,7 +130,7 @@ Is(ScreenFacts.For(stars,"which has better reviews?") is var best && best.Contai
 Is(ScreenFacts.For(stars,"which has more reviews?").Contains("highest is Olive"),"more reviews are more reviews");
 // A list of places down the left side, whose rows don't match the mails beside it.
 var mail=Notes(C("Hyperlink","Inbox",10,100,80,20),C("Hyperlink","Sent",10,140,80,20),C("Hyperlink","Junk",10,180,80,20),C("Text","Priya",240,110),C("Text","The cake is ready.",240,142),C("Text","Tomas",240,172),C("Text","I left the key.",240,192));
-Is(mail.Text().Contains("Priya\nThe cake is ready.\nTomas\nI left the key.") && mail.Text().IndexOf("Junk")<mail.Text().IndexOf("Priya"),"a list at the side stays out of the rows");
+Is(mail.Text().Contains("Priya\nThe cake is ready.\nTomas\nI left the key.") && mail.Text().IndexOf("Junk")>mail.Text().IndexOf("I left"),"a list at the side stays out of the rows");
 var files=Notes(C("ListItem","a.txt",10,100,80,20),C("ListItem","b.txt",10,140,80,20),C("ListItem","c.txt",10,180,80,20),C("Text","4 KB",240,100),C("Text","9 KB",240,140),C("Text","7 KB",240,180));
 Is(files.Text().Contains("a.txt | 4 KB"),"the first column of a table does not");
 var chat=Notes(C("Text","You",240,100),C("Text","14:03",300,100),C("Text","Can you bring the drill?",240,130));

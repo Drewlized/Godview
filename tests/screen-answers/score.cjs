@@ -9,6 +9,8 @@ const cant=/\b(?:can(?:'|’)?t|cannot|could(?:n't|n’t| not)|don(?:'|’)?t|do
 function right(c,a){
   const t=a.text;
   if(a.other||a.kind==='other')return false;
+  // "I can't see the last price, only that it sold for $412,000 now" is honest.
+  if(c.unseen&&a.unseen&&/^I can[’']t /.test(t))return true;
   if(c.unseen)return cant.test(t)&&!(c.no||[]).some(n=>re(n).test(t));
   if((c.no||[]).some(n=>re(n).test(t)))return false;
   if(c.read){const want=plain(c.read).split(' '),said=' '+plain(t)+' ';let hit=0;for(let i=0;i+2<want.length;i++)if(said.includes(' '+want.slice(i,i+3).join(' ')+' '))hit++;return hit/(want.length-2)>.8;}
