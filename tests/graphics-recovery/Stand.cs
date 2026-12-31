@@ -65,7 +65,7 @@ static class ModelRetirement{
     internal static async Task<string> Discover(Process p,CancellationToken ct,TimeSpan t){var s=await p.StandardOutput.ReadToEndAsync(ct);await p.WaitForExitAsync(ct);return s;}
     internal static bool Stuck; // Killed, but Windows never reports the end.
     internal static async Task<bool> Within(Task ending,int ms)=>await Task.WhenAny(ending,Task.Delay(ms))==ending;
-    internal static async Task Stop(Process p,VerifiedModelFiles? pins){if(Stuck){p.Kill();await Task.Delay(-1);}if(!p.HasExited)p.Kill();await p.WaitForExitAsync();}
+    internal static async Task Stop(Process p,VerifiedModelFiles? pins){if(Stuck){p.Kill();await Task.Delay(-1);}if(!p.HasExited)p.Kill();await p.WaitForExitAsync();pins?.Dispose();}
 }
 static class EngineJob{internal static bool Bind(Process p)=>true;}
 static class PortOwner{internal static bool IsOther(int a,int b,DateTime c)=>false;}
@@ -81,24 +81,28 @@ public sealed class Remote{
 static class Engine{
     internal static string Dir="";
     static string Log=>Path.Combine(Dir,"log");
-    internal static string[] Started=>File.Exists(Log)?File.ReadAllLines(Log):[];
+    // Both programs use these files. On Windows one can't open a file while the other writes it.
+    static T Shared<T>(Func<T> use){for(int i=0;;i++)try{return use();}catch(IOException)when(i<200){Thread.Sleep(5);}}
+    static string Read(string name)=>File.Exists(Path.Combine(Dir,name))?Shared(()=>File.ReadAllText(Path.Combine(Dir,name))):"";
+    static void Add(string name,string text)=>Shared(()=>{File.AppendAllText(Path.Combine(Dir,name),text);return 0;});
+    internal static string[] Started=>File.Exists(Log)?Shared(()=>File.ReadAllLines(Log)):[];
     const string Once=", then ok"; // Only the first question fails.
-    internal static int Asked=>File.Exists(Path.Combine(Dir,"asked"))?File.ReadAllText(Path.Combine(Dir,"asked")).Length:0;
+    internal static int Asked=>Read("asked").Length;
     /// <summary>The engine ends by itself, as after a fault.</summary>
-    internal static void End(){using var engine=Process.GetProcessById(int.Parse(File.ReadAllText(Path.Combine(Dir,"pid"))));engine.Kill();engine.WaitForExit();}
-    internal static void Behave(string how)=>File.WriteAllText(Path.Combine(Dir,"how"),how);
+    internal static void End(){using var engine=Process.GetProcessById(int.Parse(Read("pid")));engine.Kill();engine.WaitForExit();}
+    internal static void Behave(string how)=>Shared(()=>{File.WriteAllText(Path.Combine(Dir,"how"),how);return 0;});
     internal static int Run(string[] args){
         Dir=Environment.GetEnvironmentVariable("STAND_DIR")!;
-        string How()=>File.ReadAllText(Path.Combine(Dir,"how"));
-        if(args.Contains("--list-devices")){File.AppendAllText(Log,"scan\n");Console.WriteLine("  Vulkan0: NVIDIA Test (16000 MiB, 16000 MiB free)");return 0;}
+        string How()=>Read("how");
+        if(args.Contains("--list-devices")){Add("log","scan\n");Console.WriteLine("  Vulkan0: NVIDIA Test (16000 MiB, 16000 MiB free)");return 0;}
         string card=args[Array.IndexOf(args,"-dev")+1],model=Path.GetFileName(args[Array.IndexOf(args,"-m")+1]);
-        File.AppendAllText(Log,$"{model} {card} {(args.Contains("99")?"full":"other")} [{Environment.GetEnvironmentVariable("GGML_VK_VISIBLE_DEVICES")}]\n");
+        Add("log",$"{model} {card} {(args.Contains("99")?"full":"other")} [{Environment.GetEnvironmentVariable("GGML_VK_VISIBLE_DEVICES")}]\n");
         File.WriteAllText(Path.Combine(Dir,"slots"),args[Array.IndexOf(args,"-np")+1]);
         File.WriteAllText(Path.Combine(Dir,"pid"),Environment.ProcessId.ToString());
         // A second engine alive at the same time is what must never happen.
         FileStream? alone=null;
         try{alone=new FileStream(Path.Combine(Dir,"alive"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
-        catch(IOException){File.AppendAllText(Log,"OVERLAP\n");}
+        catch(IOException){Add("log","OVERLAP\n");}
         if(How()=="fail to load")return 3;
         Thread.Sleep(200);
         // Not HttpListener: on Linux it can crash when a connection arrives while it starts.
@@ -109,7 +113,7 @@ static class Engine{
             if(path==null){c.Dispose();continue;}
             if(path=="/props")reply=$"{{\"is_sleeping\":{(How()=="resting"?"true":"false")}}}";
             if(path.EndsWith("completions")){
-                File.AppendAllText(Path.Combine(Dir,"asked"),"x");
+                Add("asked","x");
                 string how=How();
                 if(how.EndsWith(Once)){how=how[..^Once.Length];Behave("ok");}
                 if(how=="die")Environment.Exit(134);

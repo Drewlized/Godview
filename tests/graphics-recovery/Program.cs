@@ -73,7 +73,6 @@ if(OperatingSystem.IsWindows()){
     File.Copy(Environment.ProcessPath!,Path.Combine(dir,"llama-server.exe"));
 }else File.CreateSymbolicLink(Path.Combine(dir,"llama-server.exe"),Environment.ProcessPath!);
 Brain.ReturnAfterMs=Brain.RestAfterMs=300;
-var began=System.Diagnostics.Stopwatch.StartNew();System.Diagnostics.Trace.Listeners.Add(new Told());
 Engine.Behave("ok");
 Brain.Clock=GraphicsGuard.Clock;Brain.LongestRest=TimeSpan.Zero;
 long asleep=0;EngineRest.AsleepMs=()=>Interlocked.Read(ref asleep);
@@ -390,5 +389,3 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
 brain.Dispose();await Task.Delay(300);await CheckedModels.Forget();Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
 return 0;
-
-sealed class Told:System.Diagnostics.TraceListener{static readonly System.Diagnostics.Stopwatch at=System.Diagnostics.Stopwatch.StartNew();public override void Write(string? m)=>Console.Write(m);public override void WriteLine(string? m)=>Console.WriteLine($"TRACE {at.Elapsed.TotalSeconds:0.00} {m?.ReplaceLineEndings(" | ")[..Math.Min(900,m.ReplaceLineEndings(" | ").Length)]}");}

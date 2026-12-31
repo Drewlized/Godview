@@ -215,7 +215,6 @@ internal sealed class Brain : IDisposable
     async Task ReadRules(int expected){
         var stop=new CancellationTokenSource(); // Not disposed, because a request may cancel it at that very moment.
         bool failed=false;
-        Debug.WriteLine($"READ {expected}: gen {generation} read {rulesRead} failed {rulesFailed} client {client!=null} rules {Rules!=null} reading {reading!=null} asked {asked} card {placed.Card} active {ActiveModel}");
         try{
             HttpClient http;bool card;string chat;
             lock(lifecycle){
@@ -230,9 +229,9 @@ internal sealed class Brain : IDisposable
             }
             var rules=Rules();if(rules.Length==0)return; // On battery.
             foreach(var (slot,text) in rules.Append((Slot:EngineSlots.Chat,Text:chat))){
-                if(!await EngineRest.Read(http,text,slot,card?4000:400,stop.Token).ConfigureAwait(false)){Debug.WriteLine("READ refused");rulesFailed.Times++;failed=true;return;}
+                if(!await EngineRest.Read(http,text,slot,card?4000:400,stop.Token).ConfigureAwait(false)){rulesFailed.Times++;failed=true;return;}
             }
-            Volatile.Write(ref rulesRead,expected);Debug.WriteLine("READ done");
+            Volatile.Write(ref rulesRead,expected);
         }catch(Exception e)when(e is not OutOfMemoryException){if(!stop.IsCancellationRequested){rulesFailed.Times++;failed=true;}Debug.WriteLine(e);} // The request reads them itself, as before.
         finally{
             Interlocked.CompareExchange(ref reading,null,stop);

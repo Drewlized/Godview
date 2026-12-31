@@ -10,7 +10,7 @@ concurrency:
 jobs:
   test:
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,17 +18,41 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: The same checks again and again, with a record
+      - uses: actions/cache@v4
+        with:
+          path: data
+          key: first-request-${{ hashFiles('src/speech-models.txt', 'src/strong-models.txt') }}
+      - name: Fetch the model
+        shell: pwsh
+        run: ./tests/first-request/Models.ps1 -Data "$PWD\data"
+      - name: Build both versions
+        shell: pwsh
+        run: ./tests/first-request/build.ps1 -Work "$env:RUNNER_TEMP\fr"
+      - name: Try every reason to stop
+        id: guards
+        continue-on-error: true
+        shell: pwsh
+        run: ./tests/first-request/Guards.ps1 -Pack "$env:RUNNER_TEMP\fr\pack" -Data "$PWD\data"
+      - name: Measure, started as the README says
         shell: pwsh
         run: |
-          dotnet build tests/graphics-recovery -c Debug -o "$env:RUNNER_TEMP\gr" | Select-Object -Last 3
-          foreach($round in 1..6){
-            $all=foreach($i in 1..4){
-              $t="$env:RUNNER_TEMP\t$round-$i";New-Item -ItemType Directory $t | Out-Null;$env:TEMP=$t;$env:TMP=$t
-              Start-Process "$env:RUNNER_TEMP\gr\GraphicsRecovery.exe" -PassThru -NoNewWindow -RedirectStandardOutput "$t\out.txt" -RedirectStandardError "$t\err.txt"
-            }
-            foreach($p in $all){$null=$p.WaitForExit(240000);if(!$p.HasExited){$p.Kill()}}
-            foreach($i in 1..4){$t="$env:RUNNER_TEMP\t$round-$i";$last=Get-Content "$t\out.txt" -Tail 1
-              if($last -match 'checks passed'){"OK $round-$i $last";Select-String -Path "$t\out.txt" -Pattern 'READ refused|HttpRequestException' | ForEach-Object {$_.Line.Substring(0,[Math]::Min(400,$_.Line.Length))}}
-              else{"BAD $round-$i";Get-Content "$t\out.txt" -Tail 45;Get-Content "$t\err.txt" -Tail 8}}
-          }
+          $pack="$env:RUNNER_TEMP\fr\pack";$data="$PWD\data"
+          function List{(Get-ChildItem $data -Recurse -File -Force | ForEach-Object {"$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)"}) -join "`n"}
+          $was=List
+          $p=Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$pack\run.ps1`" -Data `"$data`" -Processor -Rounds 1 -Rest 3 -Break 5" -PassThru
+          $seen=@();while(!$p.WaitForExit(400)){$seen+=Get-Process first-request,llama-server -ErrorAction Ignore | Where-Object MainWindowHandle -ne 0 | ForEach-Object Name}
+          Get-Content "$pack\result.txt"
+          if((List) -ne $was){throw 'The model folder changed'};"PASS nothing changed in the model folder"
+          if($seen){throw "A window was open: $($seen | Select-Object -Unique)"};"PASS no window was open"
+          if(Get-Process llama-server,first-request -ErrorAction Ignore){throw 'Something is still running'};"PASS nothing is left running"
+          if($p.ExitCode){throw "Exit $($p.ExitCode)"}
+      - name: Lose the engine again and again
+        if: always()
+        shell: pwsh
+        run: |
+          foreach($i in 1..25){"Loss $i";& "$env:RUNNER_TEMP\fr\pack\after\first-request.exe" lost after --model 4B --data "$PWD\data" --processor}
+          exit 0
+      - name: Result of the reasons to stop
+        if: steps.guards.outcome != 'success'
+        shell: pwsh
+        run: throw 'A reason to stop did not work, see above'
