@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DrewOrbit;
 
 // The plain steps that make and carry files, on real made-up folders. The rules that read the model's answer are in tests/whole-job.
@@ -58,7 +59,7 @@ Fresh();Put("documents/Taxes/a.txt");Put("desktop/Taxes/b.txt");
 Check(Do("copy the newest file in taxes and call it final",Files("copy","newest file","taxes","same folder","final")).Contains("more than one") && All()=="desktop/Taxes/b.txt, documents/Taxes/a.txt","two folders with one name are asked about");
 
 // A condition that the plan lost, in the person's own words, or nothing.
-void Leaves(string goal,string which,string around,string? lost){string? got=Conditions.Unmet(goal,which,around);Check(lost==null?got==null:got!=null && got.Contains(lost,StringComparison.OrdinalIgnoreCase),$"{goal} [{which}] left out: {got??"nothing"}");}
+void Leaves(string goal,string which,string around,string? lost){string? got=Conditions.Unmet(goal,which,around,around);Check(lost==null?got==null:got!=null && got.Contains(lost,StringComparison.OrdinalIgnoreCase),$"{goal} [{which}] left out: {got??"nothing"}");}
 Leaves("Move all the pictures from Unsorted that were taken in 2025 into a folder called 2025 Trips.","all pictures","2025 Trips Unsorted","taken in 2025");
 Leaves("Move all the pictures from Unsorted that were taken in 2025 into a folder called 2025 Trips.","all pictures taken in 2025","2025 Trips Unsorted",null);
 Leaves("Put all the PDFs except the contracts into a folder called Papers","all PDFs","Papers","contracts");
@@ -149,6 +150,106 @@ Check(JobPicture.Find(800,500,Street,"",out _)!=null && JobPicture.Find(800,500,
 Check(JobPicture.Find(800,500,(x,y)=>x is >100 and <200 && y is >100 and <200 || x is >500 and <600 && y is >100 and <200?System.Drawing.Color.Red:System.Drawing.Color.White,"red",out nope)==null && nope.Contains("more than one"),"two red things are not guessed");
 Check(JobPicture.Find(800,500,(x,y)=>System.Drawing.Color.FromArgb((x*7+y*3)%256,(x*x+y)%256,(y*11)%256),"red",out nope)==null && nope.Contains("plain"),"a photo is left alone");
 
+// Whatever the words of a condition are, a plan without them moves nothing. Each line is the request, the files of the plan, and what is new. From the review of 31 December.
+foreach(string line in new[]{
+    "put the pdfs that aren't invoices in a folder called papers|pdfs|papers",
+    "move the photos nobody is in to a folder|photos|",
+    "move all photos where I'm not smiling to a folder|photos|",
+    "put every other picture in a folder|pictures|",
+    "put half of the photos in a folder called half|photos|half",
+    "move the photos bigger than 5 megabytes to a folder|photos|",
+    "put my unfinished documents in a folder|documents|",
+    "move the pdfs i haven't opened to old|pdfs|old",
+    "move the pdfs i never opened to old|pdfs|old",
+    "put the empty files in a folder|files|",
+    "put the duplicates in a folder called double|files|double",
+    "move the pictures from my phone to a folder|pictures|",
+    "put the photos from christmas in a folder called christmas|photos|christmas",
+    "put the photos from before christmas in a folder|photos|",
+    "move the photos if they are from paris|photos|",
+    "move the pictures as long as they are landscape|pictures|",
+    "put the longest videos in a folder|videos|",
+    "move the oldest photos to a folder|photos|",
+    "move the first photo to a folder|photos|",
+    "put the two newest photos in a folder|photos|",
+    "put the last three screenshots in a folder|screenshots|",
+    "move the open documents to a folder|documents|",
+    "move the photos to a folder but not mine|photos|",
+    "move everything but the videos to a folder|files|",
+    "move everything minus the pdfs|files|",
+    "move all files save for the pdfs|files|",
+    "move the photos, not the screenshots, to a folder|photos and screenshots|",
+    "move the photos, no screenshots, to a folder|photos and screenshots|",
+    "move the photos taken on monday|photos|",
+    "move the photos from 14 july|photos|",
+    "move the photos from the 3rd|photos|",
+    "move photos from this morning|photos|",
+    "move the photos from two weeks ago|photos|",
+    "move the photos a week old or older|photos|",
+    "move the biggest video to a folder|videos|",
+    "move the same pictures to one folder|pictures|",
+    "move the pictures named beach to a folder|pictures|",
+    "move the pictures called beach to a folder|pictures|",
+    "move the pictures i like to a folder|pictures|",
+    "move the good ones to a folder|pictures|",
+    "move the ones with dogs|pictures|",
+    "move the black and white photos|photos|",
+    "move the photos of ben and anna to a folder|photos of ben|",
+    "move the photos of ben or anna|photos of ben|",
+    "move the word documents to a folder|documents|",
+    "move the work documents to a folder|documents|",
+    "move photos taken in 2025 to a folder|photos from 2025|",
+    "move the invoices from 2025 except march|invoices from 2025|"}){var x=line.Split('|');Check(Conditions.Unmet(x[0],x[1],x[2],"here folder Stuff")!=null || Regex.IsMatch(x[1],"screenshots") && x[0].Contains(','),"lost: "+line);}
+foreach(string line in new[]{
+    "put all my photos in a folder called holiday|photos|holiday",
+    "put my photos into a folder on my desktop|photos|",
+    "can you move the pdfs from my downloads to documents|pdfs|documents",
+    "grab the screenshots and stick them in a new folder called game|screenshots|game",
+    "i need the invoices from march in one folder|invoices from march|",
+    "move these pictures to pictures please because my desktop is a mess|pictures|pictures",
+    "i have so many screenshots, put them all in a folder|screenshots|",
+    "zip the photos so i can send them to my mom|photos|",
+    "zip the photos for my mom|photos|",
+    "put the photos in a folder for my mom|photos|",
+    "put my homework files in a folder for school|homework files|",
+    "my pictures are everywhere, put them in one folder|pictures|",
+    "move the pictures i have here to a folder|pictures|",
+    "put all the files that are lying on my desktop in a folder|files|",
+    "tidy up my desktop and put the pdfs in documents|pdfs|documents",
+    "put the photos in a folder with a nice name|photos|nice",
+    "put the photos in a folder with today's date|photos|2026-12-31",
+    "rename the photos to beach 1, beach 2 and so on|photos|beach",
+    "move the photos to the folder with the other photos|photos|",
+    "move the photos over to my usb stick|photos|usb stick",
+    "make a folder for the trip and put the photos in it|photos|trip",
+    "put the photos from the beach in a folder called beach|beach photos|beach",
+    "put the photos from paris in a folder|paris photos|",
+    "please put the big videos on my d drive|big videos|d drive",
+    "move the pdfs to documents and then open the folder|pdfs|documents",
+    "put the pdfs in a folder and tell me how many there are|pdfs|",
+    "move the photos to a folder and leave the videos where they are|photos|",
+    "move the photos into a folder in the corner of my desktop|photos|",
+    "move the photos to a folder without the copy in the name|photos|",
+    "move the pictures in the downloads folder to the desktop|pictures|desktop",
+    "put my tax documents in a folder called taxes 2025|tax documents|taxes 2025",
+    "put my tax documents from last year in a folder|tax documents from last year|",
+    "the photos on my desktop should go in a folder|photos|",
+    "move the photos i want to print to a folder called print|photos|print"}){var x=line.Split('|');Check(Conditions.Unmet(x[0],x[1],x[2],"here folder Stuff")==null,"needless question: "+line+" → "+Conditions.Unmet(x[0],x[1],x[2],"here folder Stuff"));}
+foreach(string line in new[]{"put everything but the videos in a folder|all files except the videos","put everything minus the pdfs in a new folder called rest|all files except pdfs","move the oldest photos to a folder|oldest photos","put the last three screenshots in a folder|3 newest screenshots","put the first two photos in a folder|first two photos","move the photos of ben and anna to a folder|photos of ben and anna","move the pictures called beach to a folder|pictures called beach","put the photos in a folder if they are from paris|photos from paris","put the photos in a folder unless they are screenshots|photos except screenshots","move the open documents to a folder|open documents"})
+    {var x=line.Split('|');Check(Conditions.Unmet(x[0],x[1],"","here folder Stuff")==null,"the plan has it: "+line+" → "+Conditions.Unmet(x[0],x[1],"","here folder Stuff"));}
+Check(Conditions.Unmet("put the songs i just downloaded in music","songs","music","folder Downloads")==null && Conditions.Unmet("put the songs i just downloaded in music","songs","music","folder Stuff")!=null,"what was downloaded lies in Downloads");
+Check(Conditions.Places("change the font everywhere but in the first paragraph")!=null && Conditions.Places("make every heading bold but the last")!=null,"a place in a text behind “but”");
+foreach(string line in new[]{"move all photos where I'm not smiling to a folder|all pictures|Not Smiling","put the photos from christmas in a folder called christmas|all pictures|christmas","put the photos from before christmas in a folder|all pictures|Photos before Christmas","move the movies from my phone to a folder|all videos|"})
+    {var x=line.Split('|');Check(Conditions.Unmet(x[0],x[1],x[2],"here folder Stuff")!=null,"another word for the same files: "+line);}
+// Words that the code can't look up find nothing or are refused. They never mean more files than were said.
+foreach(string which in new[]{"photos nobody is in","pdfs i haven't opened","pdfs i never opened","all empty files","longest videos","same pictures","pictures i like","work documents","pictures from my phone","all PDFs that aren't invoices","photos of ben and anna","half of the photos","photos from paris","open documents","photos except mine","all pictures bigger than 5 megabytes"}){
+    Fresh();foreach(string f in new[]{"a.jpg","b.jpg","c.mp4","d.pdf","e.docx"})Put("desktop/Stuff/"+f);string old=All();
+    string heard=Do($"move the {which} from Stuff to a new folder called Rest",Files("move",which,"Stuff","new folder","Rest"));
+    Check(All()==old,$"nothing moves for “{which}”: {heard} → {All()}");
+}
+Fresh();Put("desktop/Stuff/a.jpg");Put("desktop/Stuff/b.mp4");Put("desktop/Stuff/c.pdf");
+Do("put everything but the videos from Stuff in a new folder called Rest",Files("move","all files except the videos","Stuff","new folder","Rest"));
+Check(All().Contains("Stuff/b.mp4") && All().Contains("Rest/a.jpg") && All().Contains("Rest/c.pdf"),"everything but the videos: "+All());
 Console.WriteLine($"{passed} passed, {failed} failed");return failed==0?0:1;
 
 sealed class Folders(string root):IExplorer

@@ -145,6 +145,8 @@ internal static class JobPlan
     internal const string Unsure="The step leaves out “";
     /// <summary>What the person hears then. Nothing was changed.</summary>
     internal static string? Doubt(string why)=>why.StartsWith(Unsure,StringComparison.Ordinal)?$"I’m not sure what “{why[Unsure.Length..].Split('”')[0]}” leaves out, so I changed nothing. Can you say it in other words?":null;
+    /// <summary>A choice of files that could not be used, for a request that leaves some of them out. The slower ways would not know that.</summary>
+    internal static string? Leaves(string answer,string goal,string place)=>answer.Contains("\"files\"",StringComparison.Ordinal) && Conditions.Unmet(goal,"all files "+Spoken(goal),"",place) is {} part?Doubt(Unsure+part+"”"):null;
     static bool Said(string value,string goal){
         var numbers=Numbers(goal);
         return Regex.Matches(value,@"[\p{L}\p{N}@.+-]+").All(w=>w.Value.Trim('.','-') is not {Length:>0} word || Regex.IsMatch(goal,@"(?<![\p{L}\p{N}])"+Regex.Escape(word)+@"(?![\p{L}\p{N}])",Loose) ||
@@ -182,6 +184,7 @@ internal static class JobPlan
         _=>!Asked.TryGetValue(kind,out var words) || Regex.IsMatch(goal,words,Loose)};
     /// <summary>The one kind of file that the request names, in its own word. Nothing when it names none or several.</summary>
     static string Spoken(string goal){
+        goal=Conditions.Meant(goal); // "Everything but the videos" is not about videos.
         var kinds=FileWords.Where(w=>!w.Kind.Contains("files") && !w.Kind.Contains("text")).Select(w=>Regex.Match(goal,w.Said,Loose)).Where(m=>m.Success).ToArray();
         return kinds.Length!=1?"":Regex.Replace(kinds[0].Value,"^(?:pics?|shots?|snaps?)$","photos",Loose);
     }
@@ -194,7 +197,7 @@ internal static class JobPlan
         (PlainStep[],string) No(string why)=>([],why);
         var steps=new List<PlainStep>();
         // A condition that got lost would touch files nobody meant.
-        string? Lost(string which,string around)=>Conditions.Unmet(goal,which,around+" "+seen.Front+" "+(seen.Titles.FirstOrDefault()??""));
+        string? Lost(string which,string around,string place)=>Conditions.Unmet(goal,which,around,place+" "+seen.Front+" "+(seen.Titles.FirstOrDefault()??""));
         try{
             using var doc=JsonDocument.Parse(json);
             if(doc.RootElement.ValueKind!=JsonValueKind.Object || !doc.RootElement.TryGetProperty("steps",out var list) || list.ValueKind!=JsonValueKind.Array)return No("The answer was no list of steps.");
@@ -294,17 +297,21 @@ internal static class JobPlan
                     case "files":{
                         string action=Say(e,"action").ToLowerInvariant(),to=Say(e,"to");
                         if(action is not ("move" or "copy" or "rename" or "zip" or "recycle"))return No("Files can only be moved, copied, renamed, zipped or recycled.");
-                        string which=Regex.Replace(Say(e,"which"),@"\b(?:last|latest|recent)\b","newest",Loose);
+                        string which=Regex.Replace(Conditions.Canonical(Say(e,"which")),@"\b(?:last|latest|recent)\b","newest",Loose);
                         if(which=="")return No("Which files is missing.");
+                        // Nobody can say which half, so the code can't either.
+                        if(Regex.Match(which,@"\b(?:every|each) (?:other|second|third|\w+th)\b|\b(?:half|some|most|a few|a couple|several|a third|a quarter)\b(?: of)?(?: the)?(?: \p{L}+)?",Loose) is {Success:true} vague)return No(Unsure+vague.Value+"”.");
                         bool these=seen.Front=="folder" && Regex.IsMatch(goal,@"\b(?:these|those|them)\b",Loose);
                         // "The two biggest" loses its number now and then.
                         if(!Regex.IsMatch(which,@"\d|\b(?:two|three|four|five|six|seven|eight|nine|ten)\b",Loose) && Regex.Match(goal,@"\b(?<n>\d{1,2}|two|three|four|five|six|seven|eight|nine|ten) (?:biggest|largest|newest|latest|last|most recent|oldest|smallest)\b|\b(?:biggest|largest|newest|latest|last|oldest|smallest) (?<n>\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b",Loose) is {Success:true} many &&
                             Regex.Match(which,@"\b(?:newest|largest|oldest|smallest|biggest)\b",Loose) is {Success:true} most)which=which.Insert(most.Index,many.Groups["n"].Value+" ");
-                        string plain=Regex.Replace(which,@"\b(?:all|the|every|my|of|in|here|newest|largest|biggest|oldest|smallest|first|\d+|two|three|four|five|six|seven|eight|nine|ten|files?|pictures?|photos?|images?|videos?|pdfs?|music|songs?|audio|text|documents?|screen ?shots?|zip|folders?)\b","",Loose);
+                        string plain=Regex.Replace(which,@"\b(?:all|the|every|my|of|in|here|newest|largest|biggest|oldest|smallest|first|except|\d+|two|three|four|five|six|seven|eight|nine|ten|files?|pictures?|photos?|images?|videos?|pdfs?|music|songs?|audio|text|documents?|screen ?shots?|zip|folders?)\b","",Loose);
                         if(Regex.Matches(plain,@"[\p{L}\p{N}]{3,}").Any(w=>!goal.Contains(w.Value.TrimEnd('s'),StringComparison.OrdinalIgnoreCase)))return No($"The request does not speak of {which}.");
                         if(!these && FileWords.FirstOrDefault(w=>Regex.IsMatch(which,w.Kind,Loose) && !Regex.IsMatch(goal,w.Said,Loose)) is {Kind:not null})return No($"The request does not speak of {which}.");
                         // Screenshots are pictures, and most pictures are no screenshots.
-                        if(Regex.IsMatch(goal,@"\bscreen ?shots?\b",Loose))which=Regex.Replace(which,@"\b(?:pictures?|images?|photos?)\b","screenshots",Loose);
+                        if(Regex.IsMatch(Conditions.Meant(goal),@"\bscreen ?shots?\b",Loose) && !Regex.IsMatch(which,@"\bscreen ?shots?\b",Loose))which=Regex.Replace(which,@"\b(?:pictures?|images?|photos?)\b","screenshots",Loose);
+                        // "Beach" for "the pictures called beach": a paper of that name is no picture.
+                        if(!Regex.IsMatch(which,@"\b(?:everything|all$|pictures?|pics?|photos?|images?|\w*shots?|snaps?|videos?|movies?|clips?|films?|recordings?|pdfs?|music|songs?|audio|tracks?|mp3s?|text|notes?|files?|documents?|docs?|spreadsheets?|presentations?|folders?|\w+s)\b",Loose) && Spoken(goal) is {Length:>0} kindly)which+=" "+kindly;
                         // "The" two biggest: a number the person didn't say would pick other files.
                         if(Numbers(which).Except(Numbers(goal)).Any())return No("That number of files is not in the request.");
                         bool copies=Regex.IsMatch(goal,@"\b(?:cop(?:y|ies)|duplicates?|back ?up)\b",Loose);
@@ -313,7 +320,7 @@ internal static class JobPlan
                         if(Regex.Match(goal,@"\b(?:from|of|in) (?:the month of )?(?<m>january|february|march|april|may|june|july|august|september|october|november|december)\b(?! \d)",Loose) is {Success:true} month && !Regex.IsMatch(which,@"\b"+month.Groups["m"].Value+@"\b",Loose))which+=" from "+month.Groups["m"].Value;
                         // "Beach 1, beach 2 and so on": the name is in there.
                         if(action=="rename" && Regex.Match(goal,@"\b(?:(?:like|to|as|them|here|call|name|rename|these|those) )*(?<n>[\p{L}]+(?: [\p{L}]+)?) (?:1|one),? (?:and )?(?:\k<n> )?(?:2|two)\b",Loose) is {Success:true} way && !name.StartsWith(way.Groups["n"].Value,StringComparison.OrdinalIgnoreCase))name=way.Groups["n"].Value;
-                        if(action!="recycle" && Lost(which,name+" "+to+" "+Say(e,"in")) is {} left)return No(Unsure+left+"”. Write it into “which” in the person’s words.");
+                        if(action!="recycle" && Lost(which,name+" "+to,Say(e,"in")) is {} left)return No(Unsure+left+"”. Write it into “which” in the person’s words.");
                         if(action=="recycle"){
                             // Only what was singled out. "All" and "these" have their own way, which this one is not.
                             if(!Regex.IsMatch(goal,@"\bget rid of (?:it|that|this)(?: one)?\b",Loose))return No("The request does not ask to get rid of a file.");

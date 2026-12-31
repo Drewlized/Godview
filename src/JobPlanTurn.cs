@@ -37,16 +37,18 @@ public partial class Popup
             others.Add(w.Kind=="web page"?new{title=w.Title,kind=w.Kind}:await Shown(w,false));
         string prompt=JsonSerializer.Serialize(new{request=q,windowInFront=shownFront??"none",openWindows=others},new JsonSerializerOptions{Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping});
         var facts=new JobPlan.Seen([..seen.Where(w=>w.Title!="").Select(w=>w.Title).Distinct()],[..texts],boxes,front.Kind??"");
-        PlainStep[] steps=[];string why="";string? doubt=null;
+        PlainStep[] steps=[];string why="",answer="";string? doubt=null;
         for(int turn=0;turn<2;turn++){
             State(2,"Thinking");
-            string answer=await brain.PlainSteps(JobPlan.Rules,turn==0?prompt:prompt+"\nYour last answer can't be used: "+why+" Correct it.",token,q);
+            answer=await brain.PlainSteps(JobPlan.Rules,turn==0?prompt:prompt+"\nYour last answer can't be used: "+why+" Correct it.",token,q);
             token.ThrowIfCancellationRequested();
             (steps,why)=JobPlan.Read(answer,q,facts);
             Flow(traceId,"plain steps "+(why!=""?"not used: "+Regex.Replace(why,"“[^”]*”","…"):string.Join("+",steps.Select(s=>s.Do))));
             doubt=JobPlan.Doubt(why)??doubt;
             if(why=="")break;
         }
+        // The choice of files failed for another reason, and the request leaves some out.
+        if(steps.Length==0 && why!="")doubt??=JobPlan.Leaves(answer,q,front.Title??"");
         // Another way would lose the same condition, only without anyone noticing.
         if(steps.Length==0 && doubt!=null)return doubt;
         // An answer from half of a text would look complete and be wrong.
@@ -91,7 +93,9 @@ public partial class Popup
         if(edits || closing.Go!=null || steps.Any(s=>s.Do=="append") || steps.Any(JobPlan.Delicate) || Navigate.IsChecked!=true)await AskInJob(q,plan+(closing.Go!=null && steps.Length==1?"":"\n\nIs that right?"),"Allow job",token);
         else{Thread(q,plan);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
         UndoLog.Begin(TaskHistoryRules.Keep(q).Text);
-        string said="";
+        string said="";string? before=null;
+        if(saves)try{before=(await Task.Run(()=>Desktop.ReadTextSpot(target),token).WaitAsync(TimeSpan.FromSeconds(4),token))?.Text;}
+            catch(Exception e)when(e is TimeoutException or System.Windows.Automation.ElementNotAvailableException or System.Runtime.InteropServices.COMException or InvalidOperationException && e is not OperationCanceledException){}
         string Stop(string why,int at)=>(said+why+(at+1<steps.Length || saves?" I stopped there.":"")).Trim();
         for(int i=0;i<steps.Length;i++){
             await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");
@@ -166,7 +170,7 @@ public partial class Popup
         }
         if(saves){
             var kept=await SaveStep(q,new("","",true),target,"Saving",token);
-            if(kept.Saved)SavesAgain(target);
+            if(kept.Saved)SavesAgain(target,before);
             said+=kept.Saved?kept.Text:"It isn’t saved. "+kept.Text;
         }
         // The new thing comes into view, as it would when a person makes it.
