@@ -23,3 +23,6 @@ block notifications from websites | see:(?i)notifications
 app | spotify | chrome:Spotify | chrome.exe :: --user-data-dir=C:\pages-profile --no-first-run --no-default-browser-check --lang=en-US --ignore-certificate-errors --host-resolver-rules="MAP open.spotify.com 127.0.0.1:8443,MAP discord.com 127.0.0.1:8443,MAP store.steampowered.com 127.0.0.1:8443" --new-window https://open.spotify.com/
 please put this playlist on shuffle | see:(?i)^disable shuffle | shut chrome;wait
 put the current song on repeat | see:(?i)^enable repeat one
+app | discord | chrome:Discord | chrome.exe :: --user-data-dir=C:\pages-profile --no-first-run --no-default-browser-check --lang=en-US --ignore-certificate-errors --host-resolver-rules="MAP open.spotify.com 127.0.0.1:8443,MAP discord.com 127.0.0.1:8443,MAP store.steampowered.com 127.0.0.1:8443" --new-window https://discord.com/channels/1/2
+deafen me | answer:. | shut chrome;wait
+mute me | answer:.

@@ -158,7 +158,7 @@ public partial class Popup{
         long started=Environment.TickCount64,asked=0;
         var desk=DeskFor(window,idle,new(goal,traceId,taken,Judge,
             Refuse:(_,_,_)=>Environment.TickCount64-started-Volatile.Read(ref asked)>=LongTask.LongestMs?"This job took ten minutes, so I paused it. Tell me what is left and I’ll go on from here.":null,
-            Asked:ms=>Interlocked.Add(ref asked,ms),AskAll:Navigate.IsChecked!=true,
+            Asked:ms=>Interlocked.Add(ref asked,ms),AskAll:Navigate.IsChecked!=true,Clear:only,
             Ready:here==null?null:()=>{if(!here(window))throw new InvalidOperationException("This is not the page those steps are for.");}))!;
         Flow(traceId,"known steps "+steps.Length);State(2,"Acting");
         var notes=new FastNotes();
@@ -177,7 +177,7 @@ public partial class Popup{
     }
 
     sealed record DeskJob(string Goal,int TraceId,List<string> Steps,Func<SecondCheck.Step,FastMay> Judge,Action<string>? Saw=null,Func<string,string,string,string?>? Refuse=null,
-        Action<string,string,string>? Did=null,Action<long>? Asked=null,bool AskAll=false,Action? Ready=null);
+        Action<string,string,string>? Did=null,Action<long>? Asked=null,bool AskAll=false,Action? Ready=null,bool Clear=false);
     // The window as the fast loop sees it. The loop runs away from this window's own thread, because
     // reading controls waits for the other app. Everything shown here goes through the dispatcher.
     Desktop.FastDesk? DeskFor(IntPtr h,Desktop.Activity idle,DeskJob? job)=>Desktop.FastDesk.For(h,idle,new(
@@ -198,6 +198,6 @@ public partial class Popup{
             job.Steps.Add(desc);job.Did?.Invoke(act,label,desc);
             Dispatcher.InvokeAsync(()=>{HistoryStep(job.TraceId,desc);Thread(job.Goal,desc);});
         },
-        Judge:job?.Judge,AskAll:job?.AskAll==true));
+        Judge:job?.Judge,AskAll:job?.AskAll==true,Clear:job?.Clear==true));
     sealed class Aside(Action end):IDisposable{public void Dispose()=>end();}
 }

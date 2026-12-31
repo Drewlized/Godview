@@ -17,13 +17,15 @@ public static partial class Desktop
         var look=Task.Run(()=>{
             try{
                 var parts=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.ProgressBar);
-                return !parts.Any(p=>p.Current.ControlType==ControlType.ProgressBar && !p.Current.IsOffscreen) &&
+                return (FileBox(h) || !parts.Any(p=>p.Current.ControlType==ControlType.ProgressBar && !p.Current.IsOffscreen)) &&
                     parts.Count(CancelButton)==1;
             }catch(Exception e)when(TextGone(e)){return false;}
         });
         // A program that doesn't answer must not hold up "cancel".
         return look.Wait(500) && look.Result;
     }
+    /// <summary>Windows' own window for opening or saving a file. Its bar only says that a folder is being read, and the files it lists say nothing about it.</summary>
+    static bool FileBox(IntPtr h)=>FindWindowEx(h,IntPtr.Zero,"DUIViewWndClassName",null)!=IntPtr.Zero;
     static bool CancelButton(AutomationElement a)=>a.Current.ControlType==ControlType.Button && a.Current.IsEnabled && !a.Current.IsOffscreen && a.Current.Name.Replace("&","").Trim().Equals("cancel",StringComparison.OrdinalIgnoreCase);
     /// <summary>The Cancel of a box where it only throws the box away, so that no question is needed. Null for everything else.</summary>
     static AutomationElement? HarmlessCancel(IntPtr h)
@@ -31,6 +33,7 @@ public static partial class Desktop
         try{
             var owner=GetWindow(h,4);
             if(owner==IntPtr.Zero || IsWindowEnabled(owner) || !IsWindowVisible(h) || Browser(h))return null;
+            if(FileBox(h))return Controls(AutomationElement.FromHandle(h),ControlType.Button).Where(CancelButton).ToArray() is {Length:1} only?only[0]:null;
             // What lies in a list, such as names of files, says nothing about the box.
             var parts=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.Text,ControlType.Group,ControlType.CheckBox,ControlType.RadioButton,ControlType.ProgressBar,ControlType.Document,ControlType.Hyperlink,ControlType.Edit,ControlType.Custom,ControlType.ComboBox,ControlType.Slider);
             if(parts.Length>600 || parts.Any(p=>p.Current.ControlType==ControlType.ProgressBar && !p.Current.IsOffscreen || p.Current.ControlType==ControlType.Document && Val(p).Contains("://")))return null;
