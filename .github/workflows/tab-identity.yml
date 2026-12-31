@@ -29,7 +29,7 @@ jobs:
           )
           $results = @($builds | ForEach-Object -Parallel {
             $flags = $_.flags
-            dotnet publish $_.project -c Release -o "artifacts/$($_.folder)" @flags | Out-Host
+            dotnet publish $_.project --disable-build-servers -c Release -o "artifacts/$($_.folder)" @flags | Out-Host
             $LASTEXITCODE
           })
           if ($results.Count -ne $builds.Count -or ($results -ne 0).Count) { throw 'Tab publish failed' }
