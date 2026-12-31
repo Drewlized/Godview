@@ -187,7 +187,7 @@ public static class Actions
         if (Regex.Match(raw, @"^search (?:up )?(?!for\b)(.+)$", RegexOptions.IgnoreCase) is { Success: true } question && AsksWeb(question.Groups[1].Value)) raw = "search for " + question.Groups[1].Value;
         var payload = Regex.Match(raw, @"^(search the web for|search for|search google for|google|copy to clipboard|copy to the clipboard|copy|type|insert|dictate)[: ,]+(.+)$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        if (!payload.Success) return null;
+        if (!payload.Success || Desktop.InsertsThing(text)) return null;
         string value = payload.Groups[2].Value.Trim();
         if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:search|google)")) value = WithoutPlease(value);
         if (string.IsNullOrWhiteSpace(value)) return null;
@@ -386,7 +386,10 @@ public static class Actions
             try
             {
                 devices = (IDevices)Activator.CreateInstance(Type.GetTypeFromCLSID(new("BCDE0395-E52F-467C-8E3D-C4579291692E"))!)!;
-                devices.GetDefaultAudioEndpoint(0, 1, out device);
+                // Windows answers "element not found" when nothing can play sound.
+                try { devices.GetDefaultAudioEndpoint(0, 1, out device); }
+                catch (COMException e) when (e.HResult == unchecked((int)0x80070490))
+                { throw new InvalidOperationException("Windows has no speaker or headphones connected right now, so there’s no volume to change."); }
                 var iid = typeof(IEndpoint).GUID;
                 device.Activate(ref iid, 23, IntPtr.Zero, out endpoint);
                 use(endpoint);

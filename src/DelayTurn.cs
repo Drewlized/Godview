@@ -119,7 +119,7 @@ public partial class Popup
                 TellWaiting(asked?$"I didn’t do “{item.Title}”, because there was no answer.":$"I didn’t do “{item.Title}”. It was due {Clock(item.Due)}, and the PC was asleep, locked or busy then.");
             }
             else if(step==WaitingStep.Run){StartWaiting(item);break;}
-            if(item.State==WaitingState.Ringing && item.Sounds<5 && (now-item.Since).TotalSeconds>=item.Sounds*4){item.Sounds++;System.Media.SystemSounds.Exclamation.Play();}
+            if(item.State==WaitingState.Ringing && item.Sounds<5 && (now-item.Since).TotalSeconds>=item.Sounds*4){item.Sounds++;Chime(System.Media.SystemSounds.Exclamation);}
         }
         if(changed)WaitingChanged();else ShowWaiting();
     }
@@ -129,7 +129,8 @@ public partial class Popup
         if(IsVisible && session==null && !modal)Caption(message);
         // A watch must not read this message back from the screen.
         watchQuiet=DateTimeOffset.UtcNow+TimeSpan.FromSeconds(12);
-        tray?.ShowBalloonTip(6000,"Godview",message.Length>240?message[..240]+"…":message,Forms.ToolTipIcon.Info);
+        // What rings or asks also stays in the list in the corner.
+        Announce(message,IsVisible && session==null && !modal || waiting.Items.Any(i=>i.State!=WaitingState.Waiting));
     }
 
     async void StartWaiting(WaitingItem item)
@@ -150,7 +151,7 @@ public partial class Popup
             item.Question=$"It’s time for “{item.Title}”. "+(act.Question??"Should I do it now?");
             Ask(new(null,0,null,false,Each:new(item.Question,token=>RunAsked(item,item.Text,token))),180);
             WaitingChanged();TellWaiting(item.Question);
-            System.Media.SystemSounds.Asterisk.Play();return;
+            Chime(System.Media.SystemSounds.Asterisk);return;
         }
         waiting.Remove(item);WaitingChanged();
         if(!IsVisible)TellWaiting($"It’s time: {item.Title}.");

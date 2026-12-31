@@ -115,7 +115,7 @@ public partial class Popup
         string question=press.Several?"Press the “"+name+"” at the arrow?":"Press “"+name+"”?";
         Ask(new(null,0,null,false,Each:new(question,ct=>{
             Attach(2);
-            return Operate(goal,press.Window,ct,0,done:steps,before:pressed,going:job,agreed:press);
+            return Operate(goal,press.Window,ct,0,done:steps,before:pressed,going:job,risk:press);
         },Once:true,Name:press.Name)),45);
         return question;
     }

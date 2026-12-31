@@ -10,6 +10,7 @@ namespace DrewOrbit;
 internal sealed class GuideOverlay:Forms.Form{
     readonly Point tip;
     readonly string title;
+    readonly double scale;
     readonly Forms.Timer timer=new(){Interval=9500};
     protected override bool ShowWithoutActivation=>true;
     protected override Forms.CreateParams CreateParams{
@@ -21,10 +22,14 @@ internal sealed class GuideOverlay:Forms.Form{
     internal static GuideOverlay? Create(Rectangle r,string label){
         var p=new Point(r.Left+r.Width/2,r.Top+r.Height/2);
         var screen=Forms.Screen.FromPoint(p);
-        var frame=GuideLayout.Frame(p,screen.WorkingArea,screen.Bounds);
-        return frame.IsEmpty?null:new GuideOverlay(frame,p,label);
+        // A display with too little room for the larger arrow gets the small one.
+        double scale=LabelSurface.ScaleAt(screen.Bounds);
+        var frame=GuideLayout.Frame(p,screen.WorkingArea,screen.Bounds,scale);
+        if(frame.IsEmpty && scale>1)frame=GuideLayout.Frame(p,screen.WorkingArea,screen.Bounds,scale=1);
+        return frame.IsEmpty?null:new GuideOverlay(frame,p,label,scale);
     }
-    GuideOverlay(Rectangle frame,Point p,string label){
+    GuideOverlay(Rectangle frame,Point p,string label,double scale){
+        this.scale=scale;
         FormBorderStyle=Forms.FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
         StartPosition=Forms.FormStartPosition.Manual;AutoScaleMode=Forms.AutoScaleMode.None;
         BackColor=TransparencyKey=Color.Magenta;DoubleBuffered=true;
@@ -51,28 +56,29 @@ internal sealed class GuideOverlay:Forms.Form{
         }catch(Exception ex){System.Diagnostics.Trace.WriteLine("Guide arrow watch ended: "+ex.GetType().Name);}
     }
     protected override void Dispose(bool disposing){if(disposing)timer.Dispose();base.Dispose(disposing);}
-    internal static void Draw(Graphics g,Point tip,string title,Size? size=null){
+    internal static void Draw(Graphics g,Point tip,string title,Size? size=null,double scale=1){
+        int S(int length)=>GuideLayout.At(scale,length);
         g.SmoothingMode=SmoothingMode.AntiAlias;
         var frame=size??new Size(450,200);
-        if(frame.Width<120 || frame.Height<160)return;
-        var plate=GuideLayout.Plate(tip,frame);
+        if(frame.Width<S(120) || frame.Height<S(160))return;
+        var plate=GuideLayout.Plate(tip,frame,scale);
         int x=plate.X,y=plate.Y,w=plate.Width;
-        using var font=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel);
-        using var line=new Pen(Color.FromArgb(85,239,254),4);
+        using var font=new Font("Segoe UI",S(14),FontStyle.Bold,GraphicsUnit.Pixel);
+        using var line=new Pen(Color.FromArgb(85,239,254),S(4));
         using var cap=new AdjustableArrowCap(4,5);
         line.CustomEndCap=cap;
-        using var shadow=new Pen(Color.FromArgb(10,17,37),8);
-        var start=new Point(x+w/2,y+20);
-        var end=new Point(tip.X,tip.Y+(tip.Y>=frame.Height/2?-8:8));
+        using var shadow=new Pen(Color.FromArgb(10,17,37),S(8));
+        var start=new Point(x+w/2,y+S(20));
+        var end=new Point(tip.X,tip.Y+(tip.Y>=frame.Height/2?-S(8):S(8)));
         g.DrawLine(shadow,start,end);g.DrawLine(line,start,end);
         using var path=new GraphicsPath();
-        path.AddArc(x,y,40,40,90,180);path.AddArc(x+w-40,y,40,40,270,180);path.CloseFigure();
+        int round=S(40);path.AddArc(x,y,round,round,90,180);path.AddArc(x+w-round,y,round,round,270,180);path.CloseFigure();
         using var bg=new LinearGradientBrush(new Point(x,y),new Point(x+w,y),Color.FromArgb(8,44,62),Color.FromArgb(40,21,75));
-        using var edge=new Pen(Color.Aqua,2);g.FillPath(bg,path);g.DrawPath(edge,path);
+        using var edge=new Pen(Color.Aqua,S(2));g.FillPath(bg,path);g.DrawPath(edge,path);
         using var fmt=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap};
-        g.DrawString(title,font,Brushes.White,new RectangleF(x+10,y,w-20,40),fmt);
+        g.DrawString(title,font,Brushes.White,new RectangleF(x+S(10),y,w-S(20),S(40)),fmt);
     }
-    protected override void OnPaint(Forms.PaintEventArgs e)=>Draw(e.Graphics,tip,title,ClientSize);
+    protected override void OnPaint(Forms.PaintEventArgs e)=>Draw(e.Graphics,tip,title,ClientSize,scale);
 }
 public static partial class Desktop{
     internal static string? GuideLabel(string q){
