@@ -1,0 +1,47 @@
+name: How evenly the animations move
+on:
+  push:
+    branches: [windows-tests/smooth]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: windows-tests-smooth
+  cancel-in-progress: true
+jobs:
+  smooth:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # The pretend displays were built by the run that looks at real screens.
+      - uses: actions/download-artifact@v4
+        with:
+          name: programs
+          run-id: 52918861619
+          github-token: ${{ github.token }}
+      - run: |
+          $a=Start-Process pwsh '-NoProfile','-File','tests/smoothness/Build.ps1','-From','213653ce','-Out','old' -PassThru -NoNewWindow;$null=$a.Handle
+          ./tests/smoothness/Build.ps1 -Out new
+          $a.WaitForExit();if($a.ExitCode){throw 'Build of the old version failed'}
+        shell: pwsh
+      - run: ./tests/screens/Displays.ps1
+        shell: pwsh
+      - run: |
+          ./tour/Godview.exe --moving
+          ./tour/Godview.exe --arrange '1920x1080@100;1920x1080@100'
+          foreach($v in 'old','new'){& "./$v/Godview.exe" "$PWD/$v.txt" --no-ai;"exit $LASTEXITCODE"}
+          exit 0
+        shell: pwsh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smooth
+          path: '*.txt'
+          retention-days: 3
