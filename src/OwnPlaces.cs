@@ -35,6 +35,9 @@ internal static class OwnPlaces
     internal static void Move(Window w,Rectangle to){if(Handle(w) is var h && h!=0)SetWindowPos(h,0,to.X,to.Y,0,0,0x15);}
     /// <summary>Keeps a dialog inside its display, also after it grows or goes to a display of another size.</summary>
     internal static void Keep(Window dialog){
+        // The same slim scroll bar as the menu, instead of the wide white one of Windows.
+        if(dialog is AudioSetup or Gestures && dialog.Owner?.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] is Style slim)
+            dialog.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)]=slim;
         double smallest=dialog.MinHeight,narrowest=dialog.MinWidth;
         void Fit(){
             nint h=Handle(dialog);
