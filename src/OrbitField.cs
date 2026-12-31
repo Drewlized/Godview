@@ -157,7 +157,7 @@ public sealed class OrbitField : Image
     protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
     // 60 pictures a second, or 30, look like a stutter on a fast display. The new orbs calculate more for each point, so while
     // the AI works on the same card, and while an orb comes to rest, half as many pictures are enough.
-    double Pause{get{bool moves=OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked);return OrbRest.Pause(Reduced,software,Saving,moves && !(OrbLooks.Own(Drawn) && Mode==2) && !Tile);}}
+    double Pause{get{bool moves=OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked);return OrbRest.Pause(Reduced,software,Saving,moves && Mode!=2 && !Tile);}}
     void Tick(object? sender,EventArgs e){
         double now=clock.Elapsed.TotalSeconds;
         // Windows Presentation Foundation can announce the same refresh twice.

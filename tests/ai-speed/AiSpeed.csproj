@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/SceneChange.cs;../../src/SceneIndex.cs;../../src/InspectionGuard.cs;../../src/FastSignals.cs;../../src/KnownStep.cs;../../src/FastPlan.cs;../../src/FastLoop.cs;../../src/AnotherWay.cs;../../src/FastPlanner.cs;../../src/SecondCheck.cs;../../src/EngineJob.cs" />
+    <Compile Include="../../src/SceneChange.cs;../../src/SceneIndex.cs;../../src/InspectionGuard.cs;../../src/FastSignals.cs;../../src/KnownStep.cs;../../src/FastPlan.cs;../../src/FastLoop.cs;../../src/AnotherWay.cs;../../src/FastPlanner.cs;../../src/SecondCheck.cs;../../src/MoveWords.cs;../../src/EngineJob.cs" />
     <None Include="../fast-planner/cases.jsonl" Link="cases.jsonl" CopyToOutputDirectory="Always" />
     <None Include="../../src/Operator.cs" Link="rules.txt" CopyToOutputDirectory="Always" />
   </ItemGroup>
