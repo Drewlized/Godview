@@ -51,6 +51,9 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         // "Save this on my desktop as groceries" and "save this as groceries on my desktop".
         const string Places="(?<place>desktop|documents|downloads|pictures|music|videos)(?: folder)?",Saved="(?:it|this|that|(?:this|the|my) (?:document|doc|file|note|letter|text|picture|drawing|image|photo|work))";
         var put=Regex.Match(cmd,$"^(?:save|store|put) (?:{Saved} )?(?:on|in|to|into) (?:the |my )?{Places} (?:as|under the name|with the name|called|named) (?<name>.+)$",i);
+        // The usual reading takes "on my desktop" off the end, because it is often only said along. Here it says where.
+        string whole=Regex.Replace(q.Trim().TrimEnd('.','!','?',' '),@"(?:,? (?:please|for me|now|right now|thanks|thank you))+$","",i);
+        if(!put.Success && Regex.IsMatch(whole," on my desktop$",i))put=Regex.Match(Regex.Replace(cmd," on my desktop$","",i)+" on my desktop",$"^(?:save|store) (?:{Saved} )?as (?<name>.+?) on my {Places}$",i);
         if(!put.Success)put=Regex.Match(cmd,$"^(?:save|store) (?:{Saved} )?as (?<name>.+?) (?:on|in|to|into) (?:the |my )?{Places}$",i);
         if(put.Success){
             string named=SpokenRepair.Unquote(put.Groups["name"].Value.Trim());
@@ -165,7 +168,8 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
     {
         string name=Label(label);
         if(act==ProgramAct.SortBy)return name==text;
-        if(act==ProgramAct.Entry)return MenuWords.Of(text)?.Names.Contains(name)==true;
+        // Where a window has to follow, the dots say that one does. Without them some programs do it at once.
+        if(act==ProgramAct.Entry)return MenuWords.Of(text) is {} words && words.Names.Contains(name) && (!words.Window || Regex.IsMatch(label.Split('\t')[0],@"(?:…|\.\.\.)\s*$"));
         return MenuNames(act).Contains(name) && (act is not (ProgramAct.Print or ProgramAct.SaveAs or ProgramAct.Export) || Regex.IsMatch(label.Split('\t')[0],@"(?:…|\.\.\.)\s*$"));
     }
     /// <summary>The name of a menu entry or button without its access key, dots and shortcut.</summary>

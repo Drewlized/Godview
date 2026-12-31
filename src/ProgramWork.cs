@@ -120,12 +120,14 @@ public static partial class Desktop
         for(int i=0;i<MenuCount(bar);i++)
             if(SubMenu(bar,i)==menu)ButtonMessage(h,0x117,menu,i,2,400,out _);
     }
-    // Word processors show it themselves: "6 words, 41 characters".
+    // Word processors show it themselves: "6 words, 41 characters". The name has to be nothing but the count, because
+    // a line of the text can begin the same way: "500 words about my summer".
+    internal static string CountIn(string name)=>Regex.Match(name.Trim(),@"^(?:(?<n>\d[\d,. ]{0,12}) words?(?:[,;·|]? *\d[\d,. ]{0,12} characters?(?: \(.{1,40}\))?)?|word count:? (?<n>\d[\d,. ]{0,12})(?: words?)?)[.]?$",RegexOptions.IgnoreCase).Groups["n"].Value.Trim(' ',',','.');
     static string? WordCount(nint h)
     {
         var kinds=new[]{ControlType.Text,ControlType.Button,ControlType.StatusBar,ControlType.Edit,ControlType.Custom}.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray();
         var found=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new OrCondition(kinds)).Cast<AutomationElement>()
-            .Select(a=>Regex.Match(a.Current.Name??"",@"^(?:Word Count:? )?(?<n>\d[\d,. ]{0,12}) words?\b(?!.*selected)",RegexOptions.IgnoreCase)).Where(m=>m.Success).Select(m=>m.Groups["n"].Value.Trim()).Distinct().Take(2).ToArray();
+            .Select(a=>CountIn(a.Current.Name??"")).Where(n=>n.Length>0).Distinct().Take(2).ToArray();
         return found.Length==1?$"{found[0]} words.":null;
     }
     static ProgramWay? FromButton(ProgramWay way)
