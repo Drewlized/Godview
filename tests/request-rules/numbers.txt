@@ -1,0 +1,64 @@
+# What is said | what it means while numbers are shown. Empty: nothing for the numbers.
+show numbers | show
+Show the numbers, please. | show
+can you show me numbers | show
+put numbers on everything | show
+put a number on every button | show
+number everything | show
+number the links | show
+numbers | show
+numbers on | show
+label the buttons with numbers | show
+seven | 7
+Seven. | 7
+7 | 7
+number seven | 7
+number for | 4
+click twelve | 12
+press 7 | 7
+press number forty two | 42
+okay, twenty one | 21
+I want number three | 3
+it's 15 | 15
+the seventh one | 7
+a hundred and five | 105
+right click seven | right 7
+double click number 3 | double 3
+open 9 please | 9
+go with 11 | 11
+more numbers | more
+next page | more
+show me the rest | more
+previous page | before
+hide numbers | hide
+get rid of the numbers | hide
+take the numbers away | hide
+# Nothing may be pressed for these.
+one second |
+two more minutes |
+I have 3 |
+7 percent |
+set the volume to 7 |
+seven people came |
+for |
+to |
+first |
+not seven |
+don't press seven |
+7:30 |
+3.5 |
+minus 4 |
+go back |
+number |
+zero |
+one of them |
+type seven |
+seven or eight |
+what is seven times eight |
+show me the number of rows |
+give me a number |
+page 7 |
+the one |
+click the one |
+the seven | 7
+bring numbers up | show

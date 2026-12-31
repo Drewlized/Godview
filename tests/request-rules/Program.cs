@@ -722,6 +722,45 @@ Check(Turn("pause", "Playing", "Paused.", "pause") == ("Paused.", 0), "The video
 Check(Turn("pause", "Playing", null, "play") == ("Paused another tab in Edge.", 1), "Pausing another tab says so");
 Check(Turn("pause", "Playing", null, "") == ("Paused Edge.", 1) && Turn("play", "Paused", null, "") == ("Playing in Edge.", 1) && Turn("play", "Playing", null, "") == ("It’s already playing.", 0), "A page that shows nothing leaves it to Windows, as before");
 
+
+// Numbers on the controls: "show numbers", then "seven".
+string Spoken(string words)
+{
+    if (Call("NumberWords", "Asks", words) is true) return "show";
+    if (Call("NumberWords", "Hides", words) is true) return "hide";
+    if (Call("NumberWords", "Turns", words) is int turn && turn != 0) return turn > 0 ? "more" : "before";
+    return Call("NumberWords", "Pick", words) is ValueTuple<int, string> pick ? (pick.Item2 == "click" ? "" : pick.Item2 + " ") + pick.Item1 : "";
+}
+foreach (string line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "numbers.txt")).Concat(args.Contains("--closed") ? File.ReadLines(Path.Combine(AppContext.BaseDirectory, "numbers-closed.txt")) : []))
+{
+    if (line.Length == 0 || line[0] == '#') continue;
+    var f = line.Split('|').Select(x => x.Trim()).ToArray();
+    string got = Spoken((string)Call("Actions", "CommandText", f[0])!);
+    Check(got == f[1], $"Numbers: \"{f[0]}\" is \"{f[1]}\"" + (got == f[1] ? "" : $", got \"{got}\""));
+}
+int[] Worth(params (string, System.Drawing.Rectangle)[] all) => ((List<int>)Call("NumberWords", "Worth", (object)all)!).ToArray();
+Check(Worth(("Hyperlink", Rect(0, 0, 200, 100)), ("Image", Rect(5, 5, 190, 60)), ("Button", Rect(300, 0, 80, 30))) is [0, 2], "The picture inside a link gets no number of its own");
+Check(Worth(("ListItem", Rect(0, 0, 200, 40)), ("Hyperlink", Rect(2, 1, 196, 38))) is [1] && Worth(("Button", Rect(0, 0, 80, 30)), ("Button", Rect(0, 0, 80, 30))) is [0], "One place gets one number");
+Check(Worth(("Image", Rect(0, 0, 1000, 800)), ("Button", Rect(20, 20, 80, 30)), ("ListItem", Rect(0, 900, 900, 60)), ("Button", Rect(800, 910, 60, 30))) is [0, 1, 2, 3], "A button on a picture or in a row keeps its own");
+var place = new Random(7); int covered = 0, farOff = 0, outside = 0, hidden = 0, shownNumbers = 0;
+for (int round = 0; round < 60; round++)
+{
+    // Windows on a display left of the main one too, with tight toolbars and small icons.
+    var window = new System.Drawing.Rectangle(round % 3 == 0 ? -1920 : 40, 20, 1400, 900); int size = round % 2 == 0 ? 17 : 34;
+    var controls = Enumerable.Range(0, 60).Select(i => i < 24 ? new System.Drawing.Rectangle(window.X + 4 + i * (size + 6), window.Y + 4, size + 4, size + 4) : new System.Drawing.Rectangle(window.X + place.Next(1200), window.Y + 80 + (i - 24) * 22, 60 + place.Next(140), 20)).ToArray();
+    var spots = (System.Drawing.Rectangle[])Call("NumberWords", "Spots", window, controls, (Func<int, System.Drawing.Size>)(i => new(i < 9 ? size : size * 3 / 2, size)))!;
+    for (int i = 0; i < spots.Length; i++)
+    {
+        shownNumbers++;
+        if (!window.Contains(spots[i])) outside++;
+        if (spots.Where((x, j) => j != i).Any(x => x.IntersectsWith(spots[i]))) covered++;
+        var near = controls[i]; near.Inflate(size * 2, size * 2); if (!near.IntersectsWith(spots[i])) farOff++;
+        if (controls.Where((c, j) => j != i && !c.IntersectsWith(controls[i])).Any(c => spots[i].Contains(c.X + c.Width / 2, c.Y + c.Height / 2))) hidden++;
+    }
+}
+Console.WriteLine($"{shownNumbers} numbers placed: {outside} outside, {covered} on another number, {farOff} away from their control, {hidden} over the middle of another control");
+Check(outside == 0 && covered == 0 && farOff == 0, "Every number is inside the window, alone, and at its own control");
+
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

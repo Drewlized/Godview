@@ -255,7 +255,7 @@ internal static class WindowsFaults{
         int bands=ListeningGlow.Panels().Length*4;
         void Verify(string when){
             Check(Layered(caption.Handle)&&OwnAlpha(caption.Handle)&&Layered(pointer.Handle)&&OwnAlpha(pointer.Handle),when+": caption and pointer keep their own alpha");
-            Check(Layered(guide.Handle)&&Keyed(guide.Handle)&&Layered(numbers.Handle)&&Keyed(numbers.Handle),when+": guide and numbers keep the clear colour");
+            Check(Layered(guide.Handle)&&OwnAlpha(guide.Handle)&&Layered(numbers.Handle)&&OwnAlpha(numbers.Handle),when+": guide and numbers keep their own alpha");
             var edges=Glow();
             Check(edges.Length==bands&&edges.All(h=>Layered(h)&&OwnAlpha(h)&&(GetWindowLong(h,-20)&0x20)!=0),when+$": {edges.Length} edge lights stay clear and click-through");
         }

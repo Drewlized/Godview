@@ -78,21 +78,23 @@ public partial class Popup
     }
     // Labels cover other apps, so they expire with the microphone off too.
     void CloseStaleNumbers(){
-        if(numberBoard!=null && (Now-shownAt>60000 || !Desktop.BoardValid(numberBoard))){
-            ClearNumbers();Caption("Numbers closed · ask to show them again");
+        // Somebody who is just saying a number gets a little longer.
+        if(numberBoard!=null && (Now-shownAt>(heard!="" || session!=null?25000:15000) || !Desktop.BoardValid(numberBoard))){
+            ClearNumbers();Caption("Numbers closed. Say “show numbers” to see them again.");
         }
     }
-    internal static int? ChoiceIndex(string words){
-        string q=Actions.CommandText(words).ToLowerInvariant();
-        q=Regex.Replace(q,@"^(?:(?:click|select|tap|choose|pick|press|go to|use|open)(?: on)? )?(?:(?:the )?(?:number|option|button) |#)?","");
-        if(q.Contains("percent") || string.IsNullOrWhiteSpace(q))return null;
-        int? n=Actions.SpokenNumber(q);
-        return n is >=1 and <=24?n-1:null;
-    }
+    internal static int? ChoiceIndex(string words)=>NumberWords.Pick(words) is {} pick?pick.Number-1:null;
     /// <summary>Words that belong to the numbers on the screen while they are shown.</summary>
-    internal static bool BoardCommand(string cmd)=>ChoiceIndex(cmd)!=null || cmd is "more numbers" or "next numbers" or "previous numbers" or "previous page" or "next page" or
-        "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers";
-    internal static bool NumberRequest(string q)=>Regex.IsMatch(q,@"^(?:(?:show|display|put up|give me|show me|turn on|bring up) (?:the |some |all )?)?(?:numbers|number labels|numbered controls|numbered buttons)(?: on (?:the |my )?screen)?$|^number (?:the |all |these )?(?:buttons|controls|options|links|everything|screen)$");
+    internal static bool BoardCommand(string cmd)=>NumberWords.Board(cmd);
+    internal static bool NumberRequest(string q)=>NumberWords.Asks(q);
+    /// <summary>With numbers on the screen a number belongs to them, before "press seven" could be a key or "next page" the web page.
+    /// Anything else closes them. Null when the request goes on.</summary>
+    async Task<string?> NumbersTurn(string q,IntPtr target,CancellationToken token){
+        if(numberBoard==null)return null;
+        string cmd=Actions.CommandText(q);
+        if(!BoardCommand(cmd)){ClearNumbers();return null;}
+        return await Numbers(cmd,target,token);
+    }
     async Task<string> Numbers(string cmd,IntPtr target,CancellationToken token){
         if(NumberRequest(cmd)){
             ClearNumbers();
@@ -105,14 +107,20 @@ public partial class Popup
             // Numbers asked for right after a name wasn't found: the choice teaches that name.
             if(missedName!=null && Now-missedAt<60000)teachTarget=missedName;
             missedName=null;
-        }else if(cmd is "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"){
+        }else if(NumberWords.Hides(cmd)){
             ClearNumbers();return "Numbers hidden.";
-        }else if(numberBoard!=null && cmd is ("next numbers" or "more numbers" or "previous numbers" or "next page" or "previous page")){
-            numberPage=Math.Clamp(numberPage+(cmd.StartsWith("previous")?-1:1),0,numberBoard.Pages-1);
-        }else if(numberBoard is {} board && ChoiceIndex(cmd) is int index){
+        }else if(numberBoard!=null && NumberWords.Turns(cmd) is not 0 and var turn){
+            int to=numberPage+turn;
+            // The same page again would look as if nothing was heard.
+            if(to<0 || to>=numberBoard.Pages){shownAt=Now;return numberBoard.Pages==1?"These are all the numbers.":turn>0?"These are the last numbers.":"These are the first numbers.";}
+            numberPage=to;
+        }else if(numberBoard is {} board && NumberWords.Pick(cmd) is {} pick){
             var page=board.Page(numberPage);
-            if(index>=page.Length)return "Choose a visible number.";
+            int index=pick.Number-1-numberPage*Desktop.Board.PerPage;
+            // Only a number that the person can see. The others stay for another try.
+            if(index<0 || index>=page.Length){shownAt=Now;return $"I see no number {pick.Number} here. Say one that is shown.";}
             var item=page[index];var learnFrom=teachTarget;ClearNumbers();
+            if(pick.Act!="click")return await NumberedMouse(board,item,pick,cmd,token);
             await HandOver(board.Window,token);
             var idle=await Desktop.ReadyForRequest(token);
             bool ordinary=await Task.Run(()=>Desktop.Choose(board,item),token);
@@ -142,11 +150,36 @@ public partial class Popup
                 },token);
             }finally{Opacity=1;}
             if(!check && ordinary && learnFrom!=null && !Desktop.KeepsNothing(board.Window))try{Lessons.Mine.Observe(learnFrom,item.Label);}catch(System.IO.IOException){}catch(UnauthorizedAccessException){}
-            return "Selected "+(index+1)+".";
+            return $"Selected {pick.Number}, “{BestChoice.Short(item.Label,44)}”.";
         }else{
             ClearNumbers();return "Numbers hidden.";
         }
         DrawNumbers();
         return "Say a number or “hide numbers”."+(numberBoard!.Pages>1?$" Page {numberPage+1} of {numberBoard.Pages}. Say “more numbers” for more.":"");
+    }
+    /// <summary>"Right click seven" and "double click seven", with the same rules as a mouse click on a named item.</summary>
+    async Task<string> NumberedMouse(Desktop.Board board,Desktop.Choice item,(int Number,string Act) pick,string cmd,CancellationToken token){
+        if(check || !LongerJobs.On)return "I can only press that one.";
+        await HandOver(board.Window,token);
+        var idle=await Desktop.ReadyForRequest(token);
+        string id=item.Id.ToString(),said=pick.Act+" click “"+BestChoice.Short(item.Label,44)+"”";
+        var verdict=await Task.Run(()=>{Desktop.UseBoard(board,item);return Desktop.JudgeMouse(board.Window,pick.Act,id,"",pick.Act+" click "+item.Label,null);},token);
+        token.ThrowIfCancellationRequested();idle.RequireUnchanged();
+        if(verdict.Refuse is string no)return no;
+        if(!verdict.Auto || Navigate.IsChecked!=true){
+            await Review(cmd,verdict.Ask??char.ToUpperInvariant(said[0])+said[1..]+"?","Allow step",token);
+            await HandOver(board.Window,token);
+            idle=await Desktop.ReadyForRequest(token);
+        }
+        token.ThrowIfCancellationRequested();
+        try{
+            Opacity=0;
+            await Task.Delay(65,token);idle.RequireUnchanged();
+            await Task.Run(()=>{
+                if(!Desktop.BoardValid(board))throw new InvalidOperationException("The window changed. Ask for numbers again.");
+                Desktop.MouseAct(board.Window,pick.Act,id,"",token,after=>{if(after)idle.RequireInput(Desktop.Measure(),true);else idle.RequireUnchanged();},board.State,RequireReadyToDispatch);
+            },token);
+        }finally{Opacity=1;}
+        return (pick.Act=="double"?"Double-clicked":"Right-clicked")+$" {pick.Number}, “{BestChoice.Short(item.Label,44)}”.";
     }
 }

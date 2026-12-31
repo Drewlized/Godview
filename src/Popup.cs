@@ -429,7 +429,7 @@ public partial class Popup : Window
     {
         pendingChoice=null;interruptedTask=null;pick=null;conversation.DropChoice();
         SettleEarly(null);
-        ForgetWindowsTurn();ForgetJobs();
+        ForgetWindowsTurn();ForgetJobs();ClearNumbers();
         lastSpoken=null;ForgetReplies();
         EndLive();DropAside();
         EndTurn();
@@ -707,6 +707,16 @@ public partial class Popup : Window
             // The bar gets its turn to draw first. What follows can keep this thread busy for a moment.
             // From here on another request waits for this one, and "stop" meets a task that is under way.
             if(!check && !fieldMode){State(2,"Thinking");await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
+            if(!check && !fieldMode && !conversationOnly && request!=1 && !mine && due==null){
+                if(await NumbersTurn(q,target,token) is string numbered){
+                    if(session!=null && session!=current)return; // They asked for something else meanwhile.
+                    predictions.Reset();TraceStep("a number on the screen");
+                    Thread(q,numbered);if(Live)Caption(numbered);return;
+                }
+                // "Put a number on every button" is the same wish. No other rule has to know the wording.
+                if(NumberRequest(Actions.CommandText(q)))q=asSaid.Form("show numbers");
+                else if(NumberWords.Hides(Actions.CommandText(q)))q=asSaid.Form("hide numbers");
+            }
             // Before anything that would do the second half of the sentence now.
             if(!mine && due==null && !check && !fieldMode && !conversationOnly && request!=1 && windowsAsked.Job==null && jobWatch==null && !RoutineOwns(token) && !AssistantAddress.Discussion(q) && await WheneverTurn(q,windowsAsked,token) is string wheneverReply){
                 predictions.Reset();TraceStep("every time");panel?.Leave(true);

@@ -1,0 +1,17 @@
+# Written before the first run and not looked at until the rules were finished.
+could you put little numbers on the screen | show
+I need to see the numbers | show
+bring the numbers back | show
+uh, number eighteen | 18
+pick the 6 | 6
+tap on thirty three | 33
+let's do 24 | 24
+right-click on number 10 | right 10
+the third button | 3
+yeah eight thanks | 8
+turn the numbers off | hide
+none of those | more
+wait a second |
+I need 2 minutes |
+open the 7 zip file |
+twenty percent off |
