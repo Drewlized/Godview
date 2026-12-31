@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [conversation, around, projects-words]
+        group: [flow, conversation, around, projects-words]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,3 +66,49 @@ jobs:
         run: python tests/windows-trial/conversation_real.py program
       - if: always()
         run: python tests/windows-trial/conversation_real.py program 24
+  own-checks:
+    # The app's own checks (--verify), of this version and of main for comparison.
+    name: own-checks-${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [this]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.version }}' -eq 'main') { git rm -rqf src; git checkout -q 20430f8e177ba372a30af7c0fe601ff47d177290 -- src; if ($LASTEXITCODE) { throw 'No main' } }
+          function Check($name) {
+            dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "artifacts/$name"
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            New-Item -ItemType Directory -Force "out/$name" | Out-Null
+            $p = Start-Process (Resolve-Path "artifacts/$name/Godview.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
+            if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
+            $t = @(Get-Content "out/$name/verification.txt")
+            "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
+            $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 80
+            '-- last lines'; $t | Select-Object -Last 4
+            return
+          }
+          $first = Check 'as-is'; $first
+          if ($first -match 'complete True') { exit 0 }
+          # The first failure ends the checks. Go on after each one to see them all.
+          $f = 'src/Verify.cs'; $s = [IO.File]::ReadAllText("$PWD/$f"); $old = 'if(!valid)throw new Exception(name);'
+          if (!$s.Contains($old)) { throw 'The check has another form' }
+          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, 'if(!valid){Log("WRONG  "+name);Environment.ExitCode=1;return;}'))
+          Check 'all'; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: own-checks-${{ matrix.version }}
+          path: out/
+          retention-days: 14
+

@@ -25,7 +25,7 @@ At [a24966df8a3c352d04d3f5544bd2f3c50c0ab0da](https://github.com/Drewlized/Godvi
 
 The Verify fixture supplies the nine shared Zipformer losses by index (355, 363, 463, 496, 498, 499, 502, 503, 504), two recovered prohibitions (282 and 354) and three conflicting audio pairs. All eleven recorded pairs were compared directly with their artifact rows. It checks the recorded branch and the busy task queue so a silent exception cannot count as successful abstention. Clear requests, a question, dictation and Stop have separate guard checks.
 
-[Targeting 83](https://github.com/Drewlized/Godview/actions/runs/52891348434) and [Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) are pending after the clip 363 fix. No successful full replay claimed.
+[Targeting 83 offline](https://github.com/Drewlized/Godview/actions/runs/52891348434/job/163743835932) passed 475 checks at [2832a82](https://github.com/Drewlized/Godview/commit/2832a8221c69564c9df48d1523e3bdb3904bbc3a). All 14 supplied pairs including clip 363 took the expected hold branch without dispatch. Four stamped interruption cases canceled before queue advancement. These are synthetic turns. [Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) is separate and includes the audio harness.
 
 Run `pwsh -NoProfile -File tests/Offline.ps1`. These readings were used in development. They are not held-out accuracy evidence. No selected microphone, VB-Cable, competing audio, live correction timing or physical input is exercised by this transcript replay.
 
@@ -84,6 +84,12 @@ On “unmute”, Zipformer returned exactly “mute” in 9/12 and Nemotron in 4
 Run `node tools/paired-speech.cjs --self-test` and `node tools/paired-speech.cjs stream-compare.json`. Local tests passed for empty and missing decodes, misplaced indices and mismatched finals. An independent Python replay matched all 14 prompt groups, including 168 live rows, opposite commands, exact counts, empty counts and both percentiles. The existing counts and shared losses matched the earlier output. Block counts matched all 1,280 stored audio durations.
 
 [Comparison 4](https://github.com/Drewlized/Godview/actions/runs/52893783505) is queued for the C# self-test and model replay. No positive-control final result is claimed.
+
+## Microphone reconnect feedback
+
+[b03baa8e95ce331ce515040fc57ee028af43f799](https://github.com/Drewlized/Godview/commit/b03baa8e95ce331ce515040fc57ee028af43f799) adds Popup.PostCaptureUpdate. A reconnect keeps the same microphone session. A late gap report used to pass the session check and could clear the next attempt's partial transcript. Readiness, overload, lost speech, exact wording and lag updates now compare the capture attempt at dispatcher delivery. The readiness check runs before shared callbacks are installed. The offline fixture queues a gap across a retry, accepts a fresh callback and cancels a queued readiness report. [Windows 269](https://github.com/Drewlized/Godview/actions/runs/52894384500) and [targeting 85](https://github.com/Drewlized/Godview/actions/runs/52894384551) were queued. Both changed files matched the published source. Dispatcher execution and physical unplug and reconnect remain open.
+
+Check the Windows 269 audio stage and the targeting 85 offline log for both reconnect assertions. Follow with the paired control replay and a real device reconnect during speech.
 
 ## Next checks
 

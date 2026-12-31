@@ -160,7 +160,11 @@ public partial class Popup{
         if(!active)AnswerWindowsTurn(words,ref prior);
         // The answer to an open question is compared with the question, so it stays as it was said.
         bool answering=false;Answering(ref answering);
-        var turn=SpokenRepair.Resolve(answering?words:PlainSpeech.Restart(words,PlainName),prior,active,replacementExpected);
+        string once=answering?words:PlainSpeech.Restart(words,PlainName);
+        var turn=SpokenRepair.Resolve(once,prior,active,replacementExpected);
+        // "Open the second tab. Open the second tab." is one request. Restart has joined it already, so Resolve finds nothing left
+        // to repair and the joined words would be lost. "Next, next" is meant twice, and Resolve never joined that.
+        if(turn.Kind==SpokenRepair.Kind.Same && once!=words && SpokenRepair.Resolve(words,prior,active,replacementExpected).Kind==SpokenRepair.Kind.Rewritten)turn=turn with{Kind=SpokenRepair.Kind.Rewritten};
         replacementExpected=false;
         // "Don't send it, save it as a draft": what is under way ends first, and the second half is done instead.
         bool corrects=false;if(active && id>=0 && turn.Kind is SpokenRepair.Kind.Rewritten or SpokenRepair.Kind.Same)CorrectsRunning(words,ref corrects);
