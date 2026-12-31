@@ -1080,7 +1080,7 @@ public partial class Popup
 
     // True when a close or delete request was not read the same way twice.
     internal static bool UnconfirmedAction(string words,string streaming,string decoded)=>
-        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded) && !HeardRequest.SameButHesitation(streaming,decoded);
+        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded) && !HeardRequest.SameButHesitation(streaming,decoded) && !HeardRequest.SameButOneLetter(streaming,decoded);
     static bool ConflictingPolarity(string first,string final){
         const string negative=@"(?i)\b(?:never|not|don(?:['’]|\s+)?t|do\s+n['’]?t|without|avoid)\b";
         const string action=@"(?i)\b(?:"+GuardedAction+@"|volume|louder|quieter)\b";

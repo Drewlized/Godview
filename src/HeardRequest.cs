@@ -40,6 +40,13 @@ internal static class HeardRequest
             if(hesitation.Contains(words[i].Trim(',','.').ToLowerInvariant()) && Same(string.Join(' ',words.Where((_,k)=>k!=i)),final))return true;
         return false;
     }
+    // "Close this tub" is "close this tab" with one letter misheard. Only for the tab or window in front, and only when every
+    // other word is the same. "Tabs" is another request.
+    internal static bool SameButOneLetter(string live,string final){
+        string a=Key(live),b=Key(final);
+        if(a.Length!=b.Length || Regex.Match(b,@"^close(?:this|that)?(?=(?:tab|window)$)") is not {Success:true} same || !a.StartsWith(same.Value,System.StringComparison.Ordinal))return false;
+        return a.Where((c,i)=>c!=b[i]).Count()==1;
+    }
     internal static bool Negative(string text)=>Regex.IsMatch(text,
         @"^(?:\W*(?:hey|orbit|godview|please|um|uh|no|actually|just|okay)\b)*\W*(?:i\s+)?(?:do\s+not|don\s*['’]?\s*t|do\s+n['’]?t|never|not)\b",RegexOptions.IgnoreCase);
     // "No no, don't close it", "I said do not delete that". A question ("why don't you close it") and a
