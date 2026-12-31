@@ -224,9 +224,10 @@ internal sealed class Brain : IDisposable
         try{
             HttpClient http;bool card;string chat;
             lock(lifecycle){
+                if(generation!=expected)return; // Late, for an engine that is gone.
                 if(rulesFailed.At!=expected)rulesFailed=(expected,0);
                 if(rulesFailed.Times>=2)return;
-                if(generation!=expected || rulesRead==expected || client is not {} current || EngineSlots.Count(ActiveModel)==2 || Rules==null)return;
+                if(rulesRead==expected || client is not {} current || EngineSlots.Count(ActiveModel)==2 || Rules==null)return;
                 http=current;card=placed.Card!=null;chat=Persona(Identity(ActiveModel));
                 // On the processor it takes half a minute of work. That is only worth it while the microphone is on.
                 if(!card && Listening?.Invoke()!=true)return;

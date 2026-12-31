@@ -30,9 +30,10 @@ internal sealed class RequestMoment(Func<long> asleepMs)
         long now=asleepMs();heard[id]=now;Volatile.Write(ref hearing,now);
     }
     /// <summary>A request begins. A typed one, or one whose words nobody noted, was asked just now.</summary>
-    internal void Begin(int id,bool spoken){
+    /// <param name="since">For a later part of a sentence: the moment of the part before it.</param>
+    internal void Begin(int id,bool spoken,long? since=null){
         Volatile.Write(ref stepped,0);
-        Volatile.Write(ref turn,spoken && heard.Remove(id,out long at)?at:asleepMs());
+        Volatile.Write(ref turn,since??(spoken && heard.Remove(id,out long at)?at:asleepMs()));
     }
     /// <summary>The person has just said that it goes on.</summary>
     internal void Renew(){if(Volatile.Read(ref turn)!=None)Volatile.Write(ref turn,asleepMs());}

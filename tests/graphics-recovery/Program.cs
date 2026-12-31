@@ -354,7 +354,8 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     moment.Renew();Check(!Late(),"after a yes they are not");Sleep(30_000);Check(!Late(),"a short sleep changes nothing");Sleep(40_000);Check(Late() && !moment.Stepped,"sleeps add up");
     moment.Step();Check(moment.Stepped,"a step was done");moment.Begin(6,true);Check(!Late() && !moment.Stepped,"a new request starts clean");
     moment.Hear(7,true);Sleep(600_000);moment.Hear(7,true);moment.Begin(7,true);Check(!Late(),"new first words after a sleep are new");
-    Sleep(600_000);moment.End();Check(!Late() && moment.At(true,true)==null,"without a request nothing is late");
+    moment.Begin(8,false);long? first=moment.At(true,false);moment.End();Sleep(600_000);moment.Begin(8,true,first);Check(Late(),"a later part of a sentence is as old as the sentence");
+    moment.Begin(9,false);Sleep(600_000);moment.End();Check(!Late() && moment.At(true,true)==null,"without a request nothing is late");
     moment.Renew();Check(moment.At(true,true)==null,"and a late resume makes none");
 
     // An engine that can't read ahead isn't asked all day.

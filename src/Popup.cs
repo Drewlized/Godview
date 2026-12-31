@@ -644,7 +644,7 @@ public partial class Popup : Window
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
-        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;moment.Begin(turn,fromMic);if(fromMic || text==null)story.Understood(Now);
+        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;moment.Begin(turn,fromMic,partStart?parts?.Since:null);if(fromMic || text==null)story.Understood(Now);
         bool spoken=text==null,recalling=false,noWords=false,needsAi=false,installedOpen=false;string? unclear=null;
         var speechTurn=new SpeechTurn(this,token);
         PartList? partList=null;
