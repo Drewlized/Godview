@@ -54,7 +54,7 @@ internal sealed partial class ExplorerJobs
         string what=all==1?"1 file":$"{plan.Count:N0} files";
         string pairs3=string.Join(", ",plan.Take(3).Select(p=>$"{Show(p.From)} to {Show(p.To)}"))+(plan.Count>3?$", and the last one {Show(plan[^1].From)} to {Show(plan[^1].To)}":"");
         string ask=$"Rename {what}{(ordered && all>1?" in the order File Explorer shows them":"")}: {pairs3}?";
-        return new(){Question=ordered && all>1?ask:null,Summary=ask,Button="Rename",Run=gate=>{
+        return new(){Question=ordered?ask:null,Summary=ask,Button="Rename",Run=gate=>{
             var run=new JobRun("rename "+what,gate);
             foreach(var (from,to) in order){
                 if(!run.Next(Show(from)))continue;
