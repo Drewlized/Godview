@@ -7,7 +7,8 @@ static class CalcChecks
     static dynamic Doc=>LibreOffice.Docs("com.sun.star.sheet.SpreadsheetDocument",LibreOffice.Calc).First().Doc;
     static dynamic Sheet=>Doc.getCurrentController().getActiveSheet();
     static SheetView View=>calc.Open().First(v=>v.Window==front);
-    static void Close(){foreach(object one in LibreOffice.Each((object)LibreOffice.Desk().getComponents()).ToArray()){((dynamic)one).setModified(false);((dynamic)one).close(true);}}
+    // A file with two windows is in the list twice, and the second time it is closed already.
+    static void Close(){foreach(object one in LibreOffice.Each((object)LibreOffice.Desk().getComponents()).ToArray())try{((dynamic)one).setModified(false);((dynamic)one).close(true);}catch(System.Runtime.InteropServices.COMException){}}
     static object At(int row,int col)=>(object)Sheet.getCellByPosition(col-1,row-1);
     static string Shown(int row,int col)=>(string)((dynamic)At(row,col)).getString();
     static string Inside(int row,int col)=>(string)((dynamic)At(row,col)).getFormula();
@@ -82,7 +83,10 @@ static class CalcChecks
         said=Do("put 50 in B6");check(Shown(6,2)=="" && said.Contains("rule"),"a rule on the cell: "+said);Do("put 5 in B6");same(Shown(6,2),"5","and what it allows");
         // Undo leaves later work alone.
         Fresh();Do("put 25 in B3");((dynamic)At(3,2)).setValue(26.0);same(Back(),"the cells changed since then","a later change stays");same(Shown(3,2),"26","as the person left it");
+        // A second window of the same file, which is what a running slide show is too.
+        Fresh();LibreOffice.Order(Doc,"NewWindow");Thread.Sleep(500);v=calc.Open().Single();check(v.Window!=0 && v.Region==Area.Parse("A1:C4"),"one file with two windows is one file: "+v.Window);
         // Sheets, going there, and files
+        Fresh();
         Doc.getSheets().insertNewByName("Plan B",(short)1);check(Do("go to the sheet plan b").Contains("in front") && View.Sheet=="Plan B","another sheet");check(calc.Find(View.Key,"Sheet1") is {Window:0,Sheet:"Sheet1"},"a sheet behind is found");Do("go to the sheet Sheet1");
         said=Do("go to B4");check(View.Active==Area.Parse("B4"),"go to a cell: "+said+" "+View.Active);
         check(Do("save this workbook").Contains("never been saved"),"nowhere to save yet");
