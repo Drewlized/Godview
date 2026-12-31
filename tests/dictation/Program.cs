@@ -223,6 +223,10 @@ foreach(var (q,rest) in new[]{("Answer him definitely.","definitely."),("Tell hi
 {var b=new Fake("");var t=new DictationTypist(b);t.Update("One two three.");b.Clear();var w=System.Diagnostics.Stopwatch.StartNew();t.Update("One two three. Four five.");Is(b.All.Trim(),"Four five.","sent in between");True(w.ElapsedMilliseconds<1000,"no long wait after that: "+w.ElapsedMilliseconds);}
 // Only words further in front change, and the browser is slow. The end looks right before anything happened.
 {var b=new Slow(1500);var t=new DictationTypist(b);string tail=" and then we go on with the long rest of this sentence, which stays as it was.";t.Update("I met Ana"+tail);t.Update("I met Hannah"+tail);System.Threading.Thread.Sleep(700);t.Update("I met Hannah"+tail+" Good.");t.Update("We met Hannah"+tail+" Good. Bye.");Is(b.Now(),"We met Hannah"+tail+" Good. Bye.","changes far in front in a slow browser");Is(t.Locks+"","0","they lock nothing");}
+// A busy browser gives no answer for a moment. Corrections still work after it.
+{var b=new Fake("");var t=new DictationTypist(b);t.Update("On Fridays second we");b.Mute=20;t.Update("On Fridays. Second, we");b.Mute=4;t.Update("On Fridays. Second, we go.");Is(b.All,"On Fridays. Second, we go.","a moment without an answer");Is(t.Locks+"","0","no answer locks nothing");}
+// It gives none for long, and then it does again.
+{var b=new Fake("");var t=new DictationTypist(b);t.Update("One two");b.Mute=100000;True(t.Blind(),"no answer for long");b.Mute=0;True(!t.Blind(),"it answers again");t.Update("One two. Three");t.Update("One two. Three four.");t.Update("One two. Three, five.");Is(b.All,"One two. Three, five.","and corrections work again");}
 // What stands behind a locked part is found by its words, not by their number.
 foreach(var (old,now,rest) in new[]{("Drop the books of the","Drop the books at the library. The total is ten."," library. The total is ten."),("We meet at six thirty and","We meet at 6:30 and then we go."," then we go."),("One two three","One two three",""),
     ("A list:\nmilk and bread. I also need","A list:\nMilk.\nBread. I also need to go."," to go.")})
@@ -242,7 +246,7 @@ sealed class Slow(int late):IDictationBox{
 sealed class Fake(string text,bool tells=true):IDictationBox{
     string left=text,right="";bool touched;internal Func<string,string>? Auto;internal string All=>left+right;
     internal bool Deaf;public bool Draws{get;init;}
-    internal int Gone;public string? Before(int most)=>Deaf || Gone-->0?"":tells?left[Math.Max(0,left.Length-most)..]:null;
+    internal int Gone,Mute;public string? Before(int most)=>Mute-->0?null:Deaf || Gone-->0?"":tells?left[Math.Max(0,left.Length-most)..]:null;
     public bool Touched(){bool t=touched;touched=false;return t;}
     internal bool Full;public void Write(string gone,string words){int back=gone.Length;if(Full){left=left[..^back];return;}left=left[..^back]+words;if(Auto!=null)left=Auto(left);}
     internal void Person(string s){left+=s;touched=true;}
