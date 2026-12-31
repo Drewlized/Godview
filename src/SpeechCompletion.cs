@@ -92,9 +92,10 @@ public partial class Popup{
             ClearQueuedSpeech();
             Flow(phrase,"voice completion "+ex.GetType().Name);
             EndTurn();
-            string said=ex is OperationCanceledException?"":ex is TimeoutException?"I couldn’t read your last words in time, so I did nothing with them.":"I couldn’t check your last words, so I did nothing with them.";
-            PartsCutOff(ref said);
-            if(said.Length>0)Caption(said.TrimStart());
+            string done="";PartsCutOff(ref done);
+            if(ex is not OperationCanceledException)
+                NotHeard(ex is TimeoutException?HearReason.ComputerBusy:HearReason.CheckFailed);
+            if(done.Length>0)Caption(done.TrimStart());
             return;
         }
         if(session!=owner)return;
@@ -118,7 +119,7 @@ public partial class Popup{
         if(first.words==null)return false;
         // Later steps may depend on the expired one. Keep the sequence together.
         ClearQueuedSpeech();
-        Caption("Too much changed while “"+first.words+"” was waiting, so I skipped it.");
+        NotHeard(HearReason.QueueExpired,first.words);
         return true;
     }
     const int QueueLife=120000,MostQueued=8;
@@ -182,7 +183,7 @@ public partial class Popup{
                 Flow(id,turn.Kind==SpokenRepair.Kind.Withdrawn?"correction without replacement":"correction unclear");
                 if(Live)State(1,"Listening");
                 Caption(turn.Kind==SpokenRepair.Kind.Withdrawn?"Request cleared. What should I do next?":
-                    "I’m not sure what to change, so I stopped. Please say the whole request.");
+                    "I wasn’t sure what to change, so I stopped.");
                 return;
             case SpokenRepair.Kind.Unfinished:
                 DropWindowsQuestion();
@@ -232,7 +233,7 @@ public partial class Popup{
         }
         if(pendingTurns.Count>=MostQueued){
             Flow(id,"follow-up declined at capacity");
-            Caption("Eight requests are waiting already, so I didn’t add “"+words+"”.");
+            NotHeard(HearReason.QueueFull,words);
             return;
         }
         if(point!=null && Desktop.NeedsControlIdentity(words))
@@ -263,7 +264,7 @@ public partial class Popup{
             lastLive="";
             issuedAt=0;
             Flow(next.id,"queued pointer unavailable or changed");
-            Caption("The pointer or window changed, so I skipped “"+next.words+"”.");
+            NotHeard(HearReason.PointerMoved,next.words);
             return;
         }
         DropLateWindowsAnswer(next.at);

@@ -257,7 +257,7 @@ float4 composite(float4 position:SV_POSITION):SV_TARGET{
     }
     float window=smoothstep(.0,.19,1.-abs(p.y))*smoothstep(.0,.21,1.55-abs(p.x));
     alpha=saturate(max(alpha,max(rgb.r,max(rgb.g,rgb.b))))*window;
-    float3 ink=float3(8,13,21)/255.;
+    float3 ink=0; // The window is solid black.
     if(heat>0){
         float energy=max(rgb.r,max(rgb.g,rgb.b));
         float ember=smoothstep(.54,1.36,energy);

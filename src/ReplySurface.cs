@@ -92,10 +92,10 @@ internal sealed class ReplyPaint:IDisposable{
             if(painted==t)return Rectangle.Empty;
             var was=m.At(painted);
             // Finished lines stay as they are, unless the plate behind them changes too.
-            if(now.Wiped==0 && was.Wiped==0 && t>painted && painted>=look.Appear && (look.Plate.A==0 || now.Plate.Width==was.Plate.Width)){
+            if(now.Wiped==0 && was.Wiped==0 && t>painted && painted>=m.Begins && (look.Plate.A==0 || now.Plate.Width==was.Plate.Width)){
                 double row=m.Text(1).Y-m.Text(0).Y,high=m.Text(m.Unwritten(painted)).Y-edge-(look.Plate.A>0?row:0);
                 foreach(double moment in new[]{t,painted})
-                    for(int i=0;i<=look.Tail;i++)high=Math.Min(high,m.Dot(Math.Max(0,moment-i*ReplyStyle.TailStep)).Y-m.Radius*1.4-look.Rim*em-2);
+                    for(int i=0;i<=look.Tail;i++)high=Math.Min(high,m.Dot(Math.Max(0,moment-i*ReplyStyle.TailStep)).Y-Math.Max(m.Radius*1.4,Math.Max(now.Radius,was.Radius)+1)-look.Rim*em-2);
                 from=Math.Clamp((int)Math.Floor(high)+Soft,0,to);
             }
         }
@@ -119,7 +119,8 @@ internal sealed class ReplyPaint:IDisposable{
                     var was=m.Dot(Math.Max(0,t-i*ReplyStyle.TailStep));double k=1-i/(look.Tail+1d);
                     if(ReplyTrip.Distance(was,now.Circle)>.1*em)Dot(g,was,now.Radius*k,k*.55);
                 }
-                Circle(g,new(now.Circle,now.Radius/m.Radius,0,0),now.Core);
+                // The light center keeps its size while the dark ring around it opens.
+                Circle(g,new(now.Circle,now.Radius/m.Radius,0,0),look.Slides?now.Core*m.Radius/now.Radius:now.Core);
             }
             g.Flush(FlushIntention.Sync);
         }
@@ -135,13 +136,15 @@ internal sealed class ReplyPaint:IDisposable{
     }
     // The link between the plate and the circle that slides out of it.
     void Neck(Graphics g,Brush fill,ReplyMotion.Frame now){
-        float r=(float)now.Radius,cx=now.Circle.X,cy=now.Circle.Y,from=now.Plate.Right-r*.6f;
-        if(cx-r<=from)return;
-        float thick=(float)(r*.57*now.Neck),middle=(from+cx)/2;
+        double part=1-now.Neck;
+        float cx=now.Circle.X,cy=now.Circle.Y,from=now.Plate.Right-(float)(.2*em),middle=(now.Plate.Right+cx)/2;
+        float thin=(float)(.36*em*now.Neck),wide=(float)(Math.Min(now.Plate.Height/2,look.Corner*em)*.62*(1-.75*part)),near=(float)(look.Circle*em/2*.85*(1-.6*part));
         using var path=new GraphicsPath();
-        path.AddBezier(from,cy-r*.95f,middle,cy-thick,middle,cy-thick,cx,cy-r*.85f);
-        path.AddLine(cx,cy-r*.85f,cx,cy+r*.85f);
-        path.AddBezier(cx,cy+r*.85f,middle,cy+thick,middle,cy+thick,from,cy+r*.95f);
+        // A curve with one handle, written as one with two.
+        void Curve(float x0,float y0,float x1,float y1,float x2,float y2)=>path.AddBezier(x0,y0,x0+(x1-x0)*2/3,y0+(y1-y0)*2/3,x2+(x1-x2)*2/3,y2+(y1-y2)*2/3,x2,y2);
+        Curve(from,cy-wide,middle,cy-thin,cx,cy-near);
+        path.AddLine(cx,cy-near,cx,cy+near);
+        Curve(cx,cy+near,middle,cy+thin,from,cy+wide);
         path.CloseFigure();g.FillPath(fill,path);
     }
     void Line(ReplyMotion m,int i,double t,int from,int to){
@@ -178,7 +181,8 @@ internal sealed class ReplyPaint:IDisposable{
         var image=new Bitmap(box.Width,box.Height,PixelFormat.Format32bppPArgb);
         using var g=Graphics.FromImage(image);g.SmoothingMode=SmoothingMode.AntiAlias;g.TranslateTransform(-box.X,-box.Y);
         foreach(var p in tail)Dot(g,p.At,r*p.K,p.K*.55);
-        Circle(g,now,look.Core*em);
+        // Without a rim it travels as a plain dark circle and opens where it writes.
+        Circle(g,now,look.Slides?0:look.Core*em);
         return(image,box.Location);
     }
     internal (Bitmap Image,Point At) Still(PointF middle){

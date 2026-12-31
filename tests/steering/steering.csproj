@@ -11,6 +11,7 @@
     <Compile Include="../../src/TypingHold.cs" />
     <Compile Include="../../src/SteeringTurn.cs" />
     <Compile Include="../../src/SpeechCompletion.cs" />
+    <Compile Include="../../src/BarStory.cs" />
     <Compile Include="../../src/StopRequest.cs;../../src/PlainSpeech.cs;../../src/SpokenRepair.cs;../../src/SpokenDictation.cs" />
     <Compile Include="../../src/InspectionGuard.cs" />
     <Compile Include="../../src/Pointing.cs" />

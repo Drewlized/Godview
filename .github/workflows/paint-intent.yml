@@ -16,7 +16,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-      - run: dotnet run --file tests/paint-intent/Checks.cs -- artifacts/program/DrewOrbit.dll
+      - run: dotnet run --file tests/paint-intent/Checks.cs -- artifacts/program/Godview.dll
       - name: Unmodified offline checks on private desktop
         if: ${{ !cancelled() }}
         run: pwsh -NoProfile -File tests/Offline.ps1
