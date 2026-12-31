@@ -78,7 +78,6 @@ chrome.side-bookmarks
 chrome.split-view
 chrome.task-manager
 chrome.theme
-chrome.translate
 edge.duplicate
 edge.read-aloud
 edge.settings
@@ -163,7 +162,6 @@ notepad.open
 notepad.page-setup
 notepad.recent
 notepad.replace
-notepad.select-all
 notepad.settings
 notepad.status-bar
 notepad.word-wrap
@@ -253,14 +251,12 @@ settings.caption-style
 settings.clock
 settings.color-blind
 settings.color-filters-off
-settings.color-filters-on
 settings.contrast
 settings.dark-windows
 settings.default-browser
 settings.dnd-off
 settings.dnd-on
 settings.filter-keys-off
-settings.filter-keys-on
 settings.focus
 settings.free-space
 settings.gpu-app

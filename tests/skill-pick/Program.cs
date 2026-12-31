@@ -116,6 +116,8 @@ string Method(string name)=>Regex.Match(turnFile,@"\n    (?:static )?async Task<
 string pickPart=Method("PickSkill"),offer=Method("OfferSkill");
 Check(pickPart!="" && !Regex.IsMatch(pickPart,@"DoSkill|CarrySkill|RunKnown|Operate\("),"PickSkill only reads");
 Check(pickPart.Contains("brain.Online!=null") && pickPart.Contains("SkillsOn") && pickPart.Contains("brain.FastPick"),"only with skills on and only with the model on this PC");
+Check(pickPart.Contains("MouseWords.Read(Actions.CommandText(goal))!=null)return null;"),"words for the mouse never go to the model first");
+Check(File.ReadAllText(Path.Combine(root,"src/Popup.cs")).Contains("var picked=anchor==null && done==null &&"),"after a yes nothing is picked anew");
 int door=offer.IndexOf("return await Everyday(goal,question,question??skill.Do+",StringComparison.Ordinal);
 Check(door>0 && !Regex.IsMatch(offer[..door],@"DoSkill|Operate\(") && Regex.Matches(offer,@"DoSkill\(").Count==1,"the steps are only in the part behind the question");
 string everyday=File.ReadAllText(Path.Combine(root,"src/EverydayTurn.cs"));
@@ -126,7 +128,7 @@ Check(offer.Contains("string? question=gentle?null:SkillReply.Offer(") && offer.
 var goes=SkillPick.Usable().Where(SkillPick.Gentle).Select(s=>s.Id).Order(StringComparer.Ordinal).ToArray();
 var looked=File.ReadAllLines(Path.Combine(root,"tests/skill-pick/goes.txt")).Where(l=>l.Trim()!="").ToHashSet();
 foreach(string id in goes.Where(id=>!looked.Contains(id)))Check(false,id+" goes without a question and is not in goes.txt");
-foreach(string id in new[]{"browser.reload","browser.page-back","npp.sort","npp.trim","obs.studio-on","photos.rotate","vlc.stop","calculator.memory-store","paint.new"})
+foreach(string id in new[]{"browser.reload","browser.page-back","npp.sort","npp.trim","obs.studio-on","photos.rotate","vlc.stop","chrome.translate","settings.filter-keys-on","settings.color-filters-on","notepad.select-all","calculator.memory-store","paint.new"})
     Check(SkillBook.All.Single(s=>s.Id==id) is var s && !SkillPick.Gentle(s),id+" asks first");
 Check(SkillPick.Usable().All(s=>s.Tested!="none" && !s.UsesMouse),"by default the model may only choose tasks that worked in the real program");
 

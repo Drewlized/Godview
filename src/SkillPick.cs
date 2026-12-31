@@ -56,8 +56,8 @@ internal static class SkillPick
 
     // Programs whose skills were looked through one by one. Any other program asks first.
     static readonly HashSet<string> looked=[.."browser firefox chrome edge explorer settings calculator mediaplayer notepad npp obs vlc paint photos snipping".Split(' ')];
-    // These can lose something typed or the place in a video, change a text or a picture, or show in a recording that runs.
-    static readonly Regex asks=new(@"^(?:(?:browser|firefox)\.(?:reload|page-(?:back|forward)|home$)|calculator\.memory|notepad\.(?:time-date|link|style|bullets|numbers)|paint\.(?:new|background|import|crop)|photos\.rotate|vlc\.(?:stop|snapshot|wallpaper|visual)|"+
+    // These send a page to a company, make the keyboard or the screen seem broken, can lose something typed or the place in a video, change a text or a picture, or show in a recording that runs.
+    static readonly Regex asks=new(@"^(?:chrome\.translate|settings\.(?:filter-keys-on|color-filters-on)|notepad\.select-all|(?:browser|firefox)\.(?:reload|page-(?:back|forward)|home$)|calculator\.memory|notepad\.(?:time-date|link|style|bullets|numbers)|paint\.(?:new|background|import|crop)|photos\.rotate|vlc\.(?:stop|snapshot|wallpaper|visual)|"+
         @"obs\.(?:record(?:-|$)|stream|replay|vcam|studio|transition|scene$|add-scene|mute|collection|profile|fit|docks-reset)|npp\.(?:sort|duplicate|empty|up$|down$|case|trim|tabs|comment|path|filename|reverse|join|replace|utf8|column))",RegexOptions.CultureInvariant);
     /// <summary>
     /// The model can read a request wrongly. A task that only opens or shows something, or that is seen at once and easily
