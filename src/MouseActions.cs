@@ -47,7 +47,8 @@ public static partial class Desktop
         public void Wait(int ms)=>Thread.Sleep(ms);
         public long Now=>Environment.TickCount64;
         MouseEar? ear;
-        public IDisposable? Listen(Point at)=>ear=MouseEar.Start(at);
+        public IDisposable? Listen(Point at){Helper.Ready();return ear=MouseEar.Start(at);}
+        public void Guard(MouseGuard.Hold? hold)=>Helper.Tell(hold);
         public Point? Taken()=>ear?.Tally.Taken;
         public bool Pressed(bool right)=>ear?.Tally.Pressed(Physical(right)?2:1)==true;
         [StructLayout(LayoutKind.Sequential)] struct ThreadState{public int Size,Flags;public nint Active,Focus,Capture,Menu,MoveSize,Caret;public int Left,Top,Right,Bottom;}
@@ -70,10 +71,52 @@ public static partial class Desktop
         }
         // Windows' own drag looks for this message itself, wherever the keyboard is.
         public void Cancel(nint window){
-            var to=source!=0?source:window;
+            var to=source!=0 && GetAncestor(source,2)==window?source:window;
             if(to==0)return;
             Post(to,0x100,27,0x00010001);Post(to,0x101,27,unchecked((nint)0xC0010001));
         }
+    }
+
+    /// <summary>What the helper does: it waits for the pipe to close and lets go of what was still held.</summary>
+    internal static void GuardMouse(){if(MouseGuard.Listen(Console.In) is {} held)MouseGuard.LetGo(new WindowsMouse(null),held);}
+
+    /// <summary>Starts the helper when a gesture begins and lets it end 20 seconds after the last one. Without a helper everything else goes on as before.</summary>
+    static class Helper
+    {
+        static readonly object gate=new();
+        static System.Diagnostics.Process? helper;static Task? starting;static long used;
+        static readonly Timer rest=new(_=>{lock(gate)if(helper!=null && Environment.TickCount64-used>=20_000)End();},null,5000,5000);
+        internal static void Ready(){
+            // Only GODVIEW itself can be the helper. In a test another program would be started.
+            if(Environment.ProcessPath is not {} own || !Path.GetFileNameWithoutExtension(own).Equals(typeof(Desktop).Assembly.GetName().Name,StringComparison.OrdinalIgnoreCase))return;
+            lock(gate){
+                used=Environment.TickCount64;
+                if(starting is {IsCompleted:false} || helper is {HasExited:false})return;
+                starting=Task.Run(()=>{
+                    try{
+                        var made=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(own,MouseGuard.Argument){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true});
+                        lock(gate){helper?.Dispose();helper=made;used=Environment.TickCount64;}
+                    }catch(Exception e)when(e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException){}
+                });
+            }
+            GC.KeepAlive(rest);
+        }
+        internal static void Tell(MouseGuard.Hold? hold){
+            try{
+                if(hold!=null)starting?.Wait(400);
+                System.Diagnostics.Process? to;lock(gate){to=helper;used=Environment.TickCount64;}
+                if(to==null)return;
+                // A helper that hangs must never hold up the mouse.
+                if(!Task.Run(()=>{to.StandardInput.WriteLine(MouseGuard.Say(hold));to.StandardInput.Flush();}).Wait(200))Drop(to);
+            }catch(Exception e)when(e is AggregateException or InvalidOperationException or IOException){System.Diagnostics.Process? bad;lock(gate)bad=helper;if(bad!=null)Drop(bad);}
+        }
+        // Ended, not only forgotten: a late "hold" would stay with it, and closing its pipe means "let go".
+        static void Drop(System.Diagnostics.Process which){
+            lock(gate)if(helper==which)helper=null;
+            try{which.Kill();}catch(Exception e)when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
+            which.Dispose();
+        }
+        static void End(){try{helper!.StandardInput.Close();}catch(Exception e)when(e is InvalidOperationException or IOException){}helper?.Dispose();helper=null;}
     }
 
     /// <summary>

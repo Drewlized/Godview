@@ -242,6 +242,47 @@ internal sealed class ExcelApp:ISheets
         book.Save();
         if(!(bool)book.Saved)throw new InvalidOperationException("Excel didn’t confirm that it saved.");
     });
+    public bool[] Showing(SheetView view,Area area)=>Do(()=>{
+        dynamic/*Worksheet*/ sheet=Sheet(view);
+        return Enumerable.Range(area.Row1,area.Rows).Select(r=>!Equals((object?)((dynamic/*Range*/)sheet.Rows[r,None]).Hidden,true)).ToArray();
+    });
+    static IEnumerable<object> ChartsOn(object sheet)
+    {
+        dynamic/*ChartObjects*/ all=(dynamic/*ChartObjects*/)((dynamic/*Worksheet*/)sheet).ChartObjects(None);
+        for(int i=1;i<=(int)all.Count;i++)yield return (object)all.Item(i);
+    }
+    public SheetChart[] Charts(SheetView view)=>Do(()=>{
+        // The chart that is clicked has the same name as its frame on this sheet.
+        string chosen="";
+        if(view.Window!=0 && Reach(view.Window) is {} at && at.Window.ActiveChart is {} active && ((dynamic)active).Parent is {} frame)
+            try{chosen=(string)((dynamic)frame).Name;}catch(RuntimeBinderException){/* A chart sheet has no frame. */}
+        return ChartsOn((object)Sheet(view)).Select(o=>{
+            dynamic/*ChartObject*/ one=(dynamic/*ChartObject*/)o;
+            return new SheetChart((string)one.Name,(bool)one.Chart.HasTitle?(string)one.Chart.ChartTitle.Text:"",(string)one.Name==chosen);
+        }).ToArray();
+    });
+    public void Picture(SheetView view,SheetChart chart,string path)
+    {
+        Do(()=>{
+            object found=ChartsOn((object)Sheet(view)).FirstOrDefault(o=>(string)((dynamic/*ChartObject*/)o).Name==chart.Name)??throw new InvalidOperationException("That chart is gone.");
+            ((dynamic/*ChartObject*/)found).Chart.Export(path,"PNG",false);
+        });
+        // Excel gives an empty file for a chart that it has not drawn yet.
+        if(!System.IO.File.Exists(path) || new System.IO.FileInfo(path).Length<100)throw new InvalidOperationException("Excel didn’t give me a picture of the chart. Scroll to the chart so that it is showing, then ask again.");
+    }
+    public string? Stamp(string path){var file=new System.IO.FileInfo(path);return file.Exists?file.Length+" "+file.LastWriteTimeUtc.Ticks:null;}
+    public void Pdf(SheetView view,string path,bool replace)
+    {
+        // Made elsewhere first, so a failure can't spoil the old PDF.
+        string made=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"godview-"+Guid.NewGuid().ToString("N")+".pdf");
+        try{
+            Do(()=>{Sheet(view).ExportAsFixedFormat((dynamic/*XlFixedFormatType*/)0,made,(dynamic/*XlFixedFormatQuality*/)0,true,false,None,None,false,None);});
+            System.IO.File.Move(made,path,replace);
+        }
+        catch(System.IO.FileNotFoundException){throw new InvalidOperationException("Excel didn’t make a PDF.");}
+        catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){throw new InvalidOperationException("I couldn’t put the PDF in that folder. It may be open in another program, or the folder may be protected.");}
+        finally{try{System.IO.File.Delete(made);}catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){}}
+    }
     public string New()
     {
         object made=Do(()=>{

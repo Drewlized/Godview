@@ -51,13 +51,23 @@ internal interface ISheets
     void Activate(SheetView view,string sheet);
     void Save(SheetView view);
     string New();
+    /// <summary>For each row, whether it is showing. A filter and a person can hide rows.</summary>
+    bool[] Showing(SheetView view,Area area)=>Enumerable.Repeat(true,area.Rows).ToArray();
+    SheetChart[] Charts(SheetView view)=>[];
+    /// <summary>Writes a picture of one chart to a new file.</summary>
+    void Picture(SheetView view,SheetChart chart,string path)=>throw new InvalidOperationException("I can’t make a picture of a chart here.");
+    /// <summary>What tells one version of a file from another, or null when there is no such file.</summary>
+    string? Stamp(string path)=>null;
+    void Pdf(SheetView view,string path,bool replace)=>throw new InvalidOperationException("I can’t make a PDF here.");
 }
+/// <summary>One chart on a sheet. Chosen is the one that the person clicked.</summary>
+internal sealed record SheetChart(string Name,string Title,bool Chosen);
 
 /// <summary>
 /// Plans and carries out jobs on the open sheet. It asks before replacing anything that is there, keeps the old
 /// cells for a later undo, reads the result back, and saves only when saving was the request.
 /// </summary>
-internal sealed class ExcelJobs(ISheets excel,nint front)
+internal sealed partial class ExcelJobs(ISheets excel,nint front)
 {
     internal const int Most=20000,Block=500;
     internal static string Quote(string s,int most=60)
@@ -76,13 +86,18 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
             if(missing!=null && missing.Contains("installed"))return DirectStep.Say(missing);
             return new(){Summary="Start a new workbook?",Button="Create",Run=gate=>Simple("make a new workbook",gate,"workbook",()=>excel.New(),name=>$"{Quote(name)} is open and empty. It isn’t saved yet.",name=>new("workbook",name,""))};
         }
-        if(missing!=null)return DirectStep.Say(missing);
+        return Book(view=>On(job,view));
+    }
+    /// <summary>The workbook in front, the only one, or a question.</summary>
+    DirectStep Book(Func<SheetView,DirectStep> then)
+    {
+        if(excel.Missing() is {} missing)return DirectStep.Say(missing);
         var views=excel.Open();
-        if(views.FirstOrDefault(v=>v.Window==front) is {} here)return On(job,here);
-        if(views.Length==1)return On(job,views[0]);
+        if(views.FirstOrDefault(v=>v.Window==front) is {} here)return then(here);
+        if(views.Length==1)return then(views[0]);
         if(views.Length==0)return DirectStep.Say("I can’t reach a workbook in Excel. If it opened in Protected View, choose Enable Editing first.");
         return new(){Question="Which workbook do you mean: "+string.Join(", ",views.Take(6).Select((v,i)=>$"{i+1}. {Quote(v.Book)}"))+"?",
-            Choices=views.Take(6).Select(v=>(v.Book,(Func<DirectStep>)(()=>On(job,v)))).ToArray()};
+            Choices=views.Take(6).Select(v=>(v.Book,(Func<DirectStep>)(()=>then(v)))).ToArray()};
     }
     DirectStep On(SheetJob job,SheetView view)=>job.Verb switch{
         SheetVerb.Read=>Read(job,view),SheetVerb.Formula=>Where(job.At!,view,a=>Formula(view,a)),SheetVerb.Stat=>Stat(job,view),
