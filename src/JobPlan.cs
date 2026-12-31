@@ -55,6 +55,11 @@ internal static class JobPlan
         return q.Length is >=20 and <=500 && q.Count(c=>c==' ')>=5 && !others.IsMatch(q) && !Intent.IsDiscussion(q) && Regex.IsMatch(q,@"\b"+Does+@"\b",Loose) && Regex.IsMatch(q,@"\b"+Things+@"\b",Loose);
     }
 
+    /// <summary>After the file is found, there is more to do with it.</summary>
+    internal static bool GoesOn(string q)=>Regex.IsMatch(q,@"(?:,|;|\band\b|\bthen\b) (?:then |and |please )*(?:make|copy|move|put|stick|rename|call|name|save|turn|drop|chuck|duplicate|back)\b|\b(?:in|into) (?:one|a|an|its own|their own) (?:new |own )?folder\b",Loose);
+    /// <summary>"Trip 1, trip 2 and so on" is no list of names, it is a way to go on.</summary>
+    internal static bool Counts(string q)=>Regex.IsMatch(q,@"\d,? (?:and so on|and so forth|etc|et cetera)\W*$",Loose);
+
     static readonly string[] small="zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".Split(' ');
     static readonly string[] tens="twenty thirty forty fifty sixty seventy eighty ninety".Split(' ');
     static decimal Plain(string digits)=>decimal.Parse(digits.Replace(",",""),NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture);

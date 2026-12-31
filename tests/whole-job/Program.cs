@@ -231,6 +231,9 @@ foreach (string q in new[] {
     "open the second link and tell me what it says about the price", "click the blue button and then put the window on the left", "log in with my password and put the files in a folder",
     "don't put the pictures in a new folder on the desktop", "why did you put the pictures in a new folder on the desktop",
 }) Check(!Maybe(q), "keeps its old way: " + q);
+bool More(string q) => (bool)Call("JobPlan", "GoesOn", q)!;
+Check(More("Find the newest file in reports, make a copy and call it final.") && More("find my resume and put a copy on the desktop") && !More("find the newest file in reports"), "a search that goes on");
+Check(!More("find the letter I made for the call with Kim"), "a search that is only a search");
 var seenType = app.GetType("DrewOrbit.JobPlan+Seen", true)!;
 (string Steps, string Why, Array Raw) Read(string goal, string answer, string[]? titles = null, string[]? texts = null, string[]? boxes = null) {
     var seen = Activator.CreateInstance(seenType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new object[] { titles ?? [], texts ?? [], boxes ?? [] }, null)!;
