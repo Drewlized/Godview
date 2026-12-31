@@ -14,4 +14,21 @@ foreach(var (a,b) in new[]{("New tables","GREEN CHAIRS"),("Mute","UNMUTE"),("Unm
 void Broken(string full,string live,bool want){n++;if(CloseName.Broken(full,live,CloseName.Fix(live,names),names)!=want){bad++;Console.WriteLine($"FAIL  broken name  {full} / {live}  (want {want})");}}
 Broken("Opens pati for you.","OPEN SPATIFI",true);Broken("Opens pati fi.","OPEN SPOTIFY",true);
 foreach(var (a,b) in new[]{("Opens pati for you.","OPEN THE DOOR"),("Don't open Spotify.","OPEN SPOTIFY"),("Opens up new ways to work.","OPEN SPOTIFY"),("Open Discord.","OPEN SPOTIFY"),("Opens pati for you, no wait.","OPEN SPATIFI"),("Closes pati for you.","CLOSE SPATIFI"),("Open the first video.","OPEN SPOTIFY")})Broken(a,b,false);
+// The start of a request that a video garbled. The names here are only apps that are on a PC.
+string[] here=["Notepad","Notepad++","Spotify","Google Chrome","Chrome","Microsoft Edge","Discord","Steam","Word","Excel","PowerPoint","Outlook","OneNote","Sticky Notes","Paint","Photos","Calculator","Calendar","Clock","File Explorer","Settings","Snipping Tool","Task Manager","Visual Studio Code","Armoury Crate","G-Helper","OBS Studio","VLC media player","Telegram Desktop","WhatsApp","Slack","Zoom Workplace","Terminal","Weather","Camera","Realtek Audio Console","Phone Link","Xbox","Maps","Media Player","Microsoft Store","Copilot","Quick Assist"];
+void Start(string said,string want){n++;string got=CloseName.Guess(CloseName.Fix(said,names),here);if(got!=want){bad++;Console.WriteLine($"FAIL  start  {said}  ->  {got}  (want {want})");}}
+foreach(string q in new[]{"God here, open note.","God you open note.","God you, open note.","Got you, open note.","Godview open notes.","God view open note","God views open note.","God use open note.","The McGodview open note.","Godvier, open notepad.","Good view open note.","God hear, open note bad."})Start(q,"Godview, open Notepad");
+foreach(string q in new[]{"What opens pati for you?","Spoken spatify it.","With open spotify.","Opens pati for you.","Opens potify","And open spotify."})Start(q,"Open Spotify");
+Start("With open Google Chrome.","Open Google Chrome");Start("Godview opens Spotify.","Godview opens Spotify.");Start("Godview open notebook.","Godview open Notepad.");
+Start("Open Nepad.","Open Notepad");Start("God view open notes","Godview, open Notepad");Start("Open nomads","Open nomads");Start("Open people","Open people");
+foreach(string q in new[]{"Open note.","Open notes.","God view open the note","God here, close note.","God here, don't open note.","Godview, open settings","God view open downloads","What opens at nine?","Open the door","Godview, open WhatsApp web","Godview, open Spotify web","Godview, open Microsoft","Well, open notes.","And open notes."})Start(q,q);
+void Pair(string full,string live,string want){n++;string got=CloseName.Meant(full,live,here);if(got!=want){bad++;Console.WriteLine($"FAIL  both  {full} / {live}  ->  {got}  (want {want})");}}
+Pair("God you open note.","GOD VIEW OPEN NOTEPAD","Godview, open Notepad");Pair("God use open note.","GUARD YOU OPEN","Godview, open Notepad");Pair("Open note.","OPEN NOTEPAD","Open Notepad");
+Pair("God you open note.","THE CAT SAT ON A MAT","God you open note.");Pair("Open note.","OPEN THE DOOR","Open note.");Pair("Open note.","CLOSE NOTEPAD","Open note.");Pair("Don't open note.","OPEN NOTEPAD","Don't open note.");Pair("Open word.","OPEN WORDPAD","Open word.");
+// Ordinary talk with the same words. The made-up names above are all on this PC.
+string lines="";for(var d=new DirectoryInfo(AppContext.BaseDirectory);d!=null && lines=="";d=d.Parent)if(Directory.Exists(Path.Combine(d.FullName,"tests","close-name","lines")))lines=Path.Combine(d.FullName,"tests");
+if(lines=="")lines="tests";
+int talk=0,taken=0;foreach(string file in new[]{"close-name/lines/tv.txt","meant-for-me/lines/unseen-talk.txt","meant-for-me/train/talk.txt","meant-for-me/train/talk-2.txt","meant-for-me/train/tv.txt"})
+    foreach(string q in File.ReadAllLines(Path.Combine(lines,file)).Where(l=>l.Trim()!="")){talk++;string got=CloseName.Guess(q,here);if(got!=q){taken++;Console.WriteLine($"TALK  {q}  ->  {got}");}}
+n++;if(taken>0)bad++;Console.WriteLine($"{talk} lines of talk, {taken} taken for a request");
 Console.WriteLine($"{n-bad} of {n} right");return bad==0?0:1;

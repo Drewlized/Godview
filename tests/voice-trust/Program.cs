@@ -24,7 +24,8 @@ partial class Popup{
     TaskCompletionSource? pausedTask,possibleStop;Task? checkingEndpoint;long negativeUntil;bool negativeNeedsVerb;CancellationTokenSource? negativeSession;Task speakerTail=Task.CompletedTask;
     bool Live=>live!=null;
     readonly List<string> ran=new();
-    async Task<string> Refine(float[] s,CancellationToken t){await Task.Delay(5,t);return decoded;}
+    async Task<string> Refine(float[] s,CancellationToken t){string said=decoded;await Task.Delay(reading,t);return said;}
+    int reading=5; // How long the careful reader takes.
     void Flow(int id,string stage){}
     void CutReply(){}void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
@@ -32,7 +33,7 @@ partial class Popup{
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
     void StopSession(){ResetTurns();live?.Cancel();live=null;EndTurn();}
-    long roomStopped=-60000;
+    long roomStopped=long.MinValue/2;int stoppedAt;
     // No question about a best guess is open in these checks.
     sealed record OpenPick(long Asked);OpenPick? pick=null;bool PickOpen=>pick!=null;partial void DropPick(long at){pick=null;}static (BestChoice.Reply,int?) ReadPick(OpenPick open,string words)=>(BestChoice.Reply.None,null);
     void Cancel(object s,EventArgs e)=>StopSession();
@@ -185,7 +186,54 @@ partial class Popup{
             Is(p.ran.Count==0 && p.pendingTurns.Count==0,"older words are dropped, question="+question);
         }
     }
+    static async Task DontDoThat(){
+        // "Don't send it", with both readings the same or as the two readers wrote it. first: what is under way, or nothing.
+        // then: what starts or waits. A request that starts with "don't" is held by the rules in Run.
+        foreach(var (first,live,full,then,ends) in new[]{
+            ("send the mail to Anna","No, don't send it.","","",true),("send the mail to Anna","Don't send it.","","",true),("send the mail to Anna","Don't send that.","","",true),
+            ("send the mail to Anna","Wait, don't send it yet.","","",true),("send the mail to Anna","No, don't press that.","","",true),("send the mail to Anna","Don't close it.","","",true),
+            ("send the mail to Anna","No, don't open it.","","",true),("send the mail to Anna","Don't type that.","","",true),
+            ("send the mail to Anna","Don't click that, click Save.","","click Save",true),("press the blue one","Don't press the blue one, press the red one.","","press the red one",true),
+            ("click the first one","No, don't click the first one, click the second one.","","click the second one",true),("send the mail to Anna","Don't send it, save it as a draft.","","save it as a draft",true),
+            ("send the mail to Anna","Don't send it to Anna, send it to Maria.","","send it to Maria",true),("press play","Don't press play, press pause.","","press pause",true),
+            ("click it","Actually don't click it, scroll down.","","scroll down",true),("press Enter","Wait, don't press Enter, press Escape.","","press Escape",true),
+            ("click Save","don't click","","",true),("click Save","never click that","","",true),("click Save","no, don't click that","","",true),("click Save","don't click Save","","",true),
+            ("send the mail to Anna","Don't click send.","","",true),("open paint","don't click Save","","",false),("open Notepad","don't click Bob","","",false),("click send","don't click send","","",true),("click send","never press","","",true),("click send","don't send","","",true),("open paint","don't mute it, turn it down","","turn it down",false),
+            ("open paint","never send anything without asking me","","",false),
+            // Only one reader heard the refusal.
+            ("send the mail to Anna","SEND IT","Don't send it.","",true),("send the mail to Anna","DON'T SEND IT","Send it.","",true),("open paint","DO NOT CLICK SEND","Click send.","",false),
+            ("","SEND","Do not click send.","",false),("","DO NOT CLICK SEND","Click send.","",false),("","MUTE","Do not unmute.","",false),("","DON'T UNMUTE","Unmute.","",false),
+            ("","Don't click that, click Save.","","click Save",false),("","Don't press the blue one, press the red one.","","press the red one",false),
+            ("","Don't send it to Anna, send it to Maria.","","send it to Maria",false),("","CLICK SAVE","Don't click that, click Save.","click Save",false),("","don't click send","","",false),
+            // Nobody has to say these again.
+            ("","mute","Unmute.","Unmute",false),("","unmute","Mute.","Mute",false),("","volume up","lower volume","lower volume",false),("","mute","Mute.","mute",false),
+            ("","prison as a corn","And ever delete that file.","",false),("","UNDU ONE WOULD","He asked unnecessary one with the","",false),("open paint","UNDU ONE WOULD","He asked unnecessary one with the","",false),
+            // Half a sentence waits for the rest, or does nothing.
+            ("","open the folder","Open the folder with the","",false),("open paint","open the folder","Open the folder with the","",false),("","OPEN THE FOLDER","The folder with the","",false),
+            ("","open the folder","Open the folder with the arrow.","Open the folder with the arrow",false),("","what's the weather","What's the weather in the","What's the weather in the",false)}){
+            SpeakerFilter.Enabled=false;Hear(Room.Quiet);var p=Open();CancellationTokenSource? task=null;
+            if(first!=""){task=p.session=new();p.mode=2;p.workingText=p.priorSpeech=first;p.priorAt=Now;}
+            p.decoded=full==""?live:full;p.OnWords(live,true,new float[16000],p.live!.Token);await p.Settle();
+            string got=string.Join('|',p.ran.Concat(p.pendingTurns.Select(t=>t.words)).Where(t=>!new Popup().HoldNegatedSpeech(t,true))).Trim('.');
+            Is(got.Equals(then,StringComparison.OrdinalIgnoreCase) && (task==null || task.IsCancellationRequested==ends) && p.heardOpen==null && !p.caption.Contains("repeat") && !p.caption.EndsWith("?"),
+                $"“{live}” / “{full}” during “{first}”: “{got}”, task {(task?.IsCancellationRequested==true?"stopped":"goes on")}, says “{p.caption}”");
+        }
+        {
+            Hear(Room.Quiet);var p=Open();p.workingText=p.priorSpeech="click the red button";p.priorAt=Now;
+            p.decoded="Know the blue button.";p.OnWords("KNOW THE BLUE BUTT",true,new float[16000],p.live!.Token);await p.Settle();
+            Is(p.ran.Count==1 && p.ran[0].Contains("blue button") && p.ran[0].Contains("click"),"“know the blue button” corrects “click the red button”: "+string.Join('|',p.ran));
+            p=Open();p.decoded="Open the folder with the";p.OnWords("open the folder",true,new float[16000],p.live!.Token);await p.Settle();bool waits=p.ran.Count==0 && p.caption.EndsWith("go on");
+            await p.Say("blue arrow");Is(waits && p.ran.Count==1 && p.ran[0]=="Open the folder with the blue arrow","half a sentence is finished by the next words: "+string.Join('|',p.ran));
+            // After a refusal and a pause, its target belongs to it.
+            p=Open();var task=p.session=new();p.mode=2;p.workingText=p.priorSpeech="click Send";p.priorAt=Now;await p.Say("don't click");
+            Is(task.IsCancellationRequested && p.HoldNegatedSpeech("the send button",true),"“the send button” after “don't click” starts nothing");
+            // A click that still waits is taken off the list, with what follows it.
+            p=Open();task=p.session=new();p.mode=2;p.workingText=p.priorSpeech="open paint";p.QueueSpeech("play music",null,5);p.QueueSpeech("click Save",null,6);p.priorSpeech="click Save";
+            await p.Say("don't click Save");Is(!task.IsCancellationRequested && string.Join('|',p.pendingTurns.Select(t=>t.words))=="play music","“don't click Save” takes only that click off the list: "+string.Join('|',p.pendingTurns.Select(t=>t.words)));
+        }
+    }
     static async Task Main(){
+        await DontDoThat();
         await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
@@ -349,6 +397,21 @@ partial class Popup{
             var p=Open();_=p.Ask(true);await p.Say(talk);Is(p.Card && p.ran.Count==0,"not a refusal: "+talk);
         }
 
+        // A stop beside the PC's sound, then the next request, and the person takes that back at once. The usual reader hears
+        // that second stop while the request is still being read.
+        foreach(int between in new[]{600,1500,2400}){
+            Hear(Room.Quiet);var again=Open();again.session=new();again.mode=2;again.StopOverRoom(true);
+            Is(again.session==null && again.Live,"a stop beside the PC's sound ends the task and not listening");
+            again.reading=120;again.decoded="open notepad";again.OnWords("open notepad",true,new float[16000],again.live!.Token);
+            Clock.Skip(between);again.OnWords("stop",true,new float[8000],again.live!.Token);await again.Settle(25);
+            Is(again.ran.Count==0 && again.Live,"a second stop after "+between+" ms takes back the request that was still being read");
+        }
+        // The usual reader hears the first stop late. That is one stop, and the next request still counts.
+        foreach(string twice in new[]{"stop",""}){
+            Hear(Room.Quiet);var one=Open();one.session=new();one.mode=2;one.StopOverRoom(true);
+            Clock.Skip(700);one.OnWords(twice,true,new float[8000],one.live!.Token);await one.Settle(3);Is(one.Live,"one stop that is heard twice doesn't end listening: "+twice);
+            Clock.Skip(300);await one.Say("open notepad");Is(one.ran.Contains("open notepad",StringComparer.OrdinalIgnoreCase),"the next request after one stop: "+twice);
+        }
         // The sound ends before the words are decoded.
         Hear(Room.Playing);var slow=Open();await slow.Say("turn off wi-fi");
         Hear(Room.Playing);slow.decoded="yes";slow.OnWords("yes",true,new float[16000],slow.live!.Token);
@@ -476,7 +539,7 @@ static class SpeakerFilter{internal static bool Enabled,Same=true;internal const
 static class Clock{static long skip;internal static long Now=>Environment.TickCount64+Interlocked.Read(ref skip);internal static void Skip(long ms)=>Interlocked.Add(ref skip,ms);}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
-static class Apps{internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
+static class Apps{internal static IReadOnlyCollection<string> HereNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static bool OpensFreely(string name)=>true;internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
 interface IWindowsHardware{void OpenPage(string uri);string Sound();void Unmute();}
 sealed class WindowsHardware:IWindowsHardware{
     internal readonly List<string> Done=new();bool muted=true;

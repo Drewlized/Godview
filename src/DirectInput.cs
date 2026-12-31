@@ -53,7 +53,7 @@ public static partial class Desktop{
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref FocusInfo info);
     internal static bool AccessibleClick(IntPtr h,Pointing? anchor,CancellationToken ct){
         if(anchor==null || h!=anchor.Window)return false;
-        Check(h);anchor.CheckClick(h);
+        ct.ThrowIfCancellationRequested();Check(h);anchor.CheckClick(h);
         var p=anchor.Cursor;
         AutomationElement? CurrentHit(){
             var hit=ActionUnder(h,p);
@@ -73,15 +73,24 @@ public static partial class Desktop{
         if(current==null || !Automation.Compare(el,current) || current.Current.Name!=title || current.Current.BoundingRectangle!=rect || current.Current.ControlType!=kind)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
         AnnounceIndependent(p,ct);
-        anchor.CheckClick(h);
+        ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
+        // UIA pattern lookup can block. Resolve it before the final hit and queue checks.
+        SelectionItemPattern? selection=null;
+        InvokePattern? invocation=null;
+        if(kind!=ControlType.Edit){
+            if(el.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select))selection=(SelectionItemPattern)select;
+            else if(el.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke))invocation=(InvokePattern)invoke;
+            else return false;
+        }
+        ct.ThrowIfCancellationRequested();
         var hit=CurrentHit();
         if(hit==null || !Automation.Compare(el,hit) || hit.Current.Name!=title || hit.Current.BoundingRectangle!=rect ||
-            !hit.Current.IsEnabled || hit.Current.IsOffscreen)return false;
-        ct.ThrowIfCancellationRequested();RequireFocus(h);
+            hit.Current.ControlType!=kind || hit.Current.IsPassword || !hit.Current.IsEnabled || hit.Current.IsOffscreen)return false;
+        RequireFocus(h);anchor.CheckClick(h);ct.ThrowIfCancellationRequested();
         if(kind==ControlType.Edit){el.SetFocus();return el.Current.HasKeyboardFocus;}
-        if(el.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select)){((SelectionItemPattern)select).Select();return true;}
-        if(el.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)){((InvokePattern)invoke).Invoke();return true;}
-        return false;
+        if(selection!=null)selection.Select();
+        else invocation!.Invoke();
+        return true;
     }
 }
 

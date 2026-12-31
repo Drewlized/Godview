@@ -107,7 +107,9 @@ static float[] At(float[] x,int offset,int length,float gain=1){var y=new float[
     var guard=new EchoGuard(new PlaybackReference(),new RoomSound(),()=>false);
     foreach(int size in new[]{512,512,480,511,1,1000}){var x=new float[size];guard.Process(x,new(0,5000));Assert(x.Length==size && x.All(float.IsFinite) && guard.Open.Length is 0 || guard.Open.Length==size,"any packet size "+size);}
     var once=new StopEar.Once();
-    Assert(once.Main("stop",false,1000) && once.Ear(1100) && !once.Main("stop",true,1400) && once.Main("stop the music",true,1500) && once.Main("stop",true,3200) && !once.Ear(3300) && once.Ear(5300),"one stop counts once, and a later one counts again");
+    Assert(once.Main("stop",false,1000) && once.Ear(1100) && once.Main("stop",true,1400) && once.Main("stop the music",true,1500) && once.Main("stop",true,3200) && !once.Ear(3300) && once.Ear(5300),"one stop counts once, and a later one counts again");
+    StopEar.Wanted=()=>false;Assert(once.Ear(9000) && !once.Main("stop",false,9200),"the same stop doesn't show again");
+    StopEar.Wanted=()=>true;Assert(once.Main("stop",false,9400) && once.Main("stop",true,9600),"something new runs: the usual reader's stop reaches it");
     StopEar.Wanted=()=>false;using(var resting=new StopEar(null!))Assert(resting.Push(new float[512],new float[512],true)==null,"with nothing to stop, the stop listener rests"); // It would need its reader otherwise.
     StopEar.Wanted=null;
     Console.WriteLine($"{(failed==0?"PASS":"FAILED")} {passed} echo guard checks, {plain.Cost:0.00} ms for each packet of 32 ms");

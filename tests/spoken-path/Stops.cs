@@ -4,7 +4,7 @@ namespace DrewOrbit;
 // "start end name" in samples for everything that is said over it. Counts what ends the task, and when.
 // OVER=0 leaves the listener for a stop over other voices out. USUAL is the person's usual loudness.
 partial class Popup{
-    long roomStopped=long.MinValue/2;
+    long roomStopped=long.MinValue/2;int stoppedAt;
     static void Stops(string folder){
         bool apart=Environment.GetEnvironmentVariable("NEXT")=="1";
         bool over=Environment.GetEnvironmentVariable("OVER")!="0";
