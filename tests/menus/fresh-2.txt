@@ -1,4 +1,5 @@
 # A second set, written on 31 December before any was tried. Four of the programs were in no earlier menu test. Not to be changed to make them pass.
+# Only two starts were put right after the first run: Audacity is in another folder, and Inkscape stood behind its import questions.
 app | f-irfanview | i_view64 | C:\Program Files\IrfanView\i_view64.exe :: $FILES\holiday.png
 open the image menu and choose resize | title:(?i)resize | until holiday;esc
 go to help, then about IrfanView | title:(?i)about | esc
@@ -17,8 +18,8 @@ click tracks, add new, mono track | look | esc
 choose about audacity from the help menu | title:(?i)about | esc
 open edit, then preferences | title:(?i)preferences | esc
 
-app | f-inkscape | inkscape | C:\Program Files\Inkscape\bin\inkscape.exe :: $FILES\holiday.png
-open the file menu and choose document properties | title:(?i)document properties or see:(?i)document properties | until holiday;esc
+app | f-inkscape | inkscape | C:\Program Files\Inkscape\bin\inkscape.exe :: $FILES\..\plan.svg
+open the file menu and choose document properties | title:(?i)document properties or see:(?i)document properties | until plan;esc
 go to the help menu and pick about inkscape | title:(?i)about | esc
 
 app | f-edge | msedge | msedge.exe :: --no-first-run http://127.0.0.1:8123/menus
