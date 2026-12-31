@@ -9,13 +9,13 @@ namespace DrewOrbit;
 internal static class CloseRequest
 {
     internal const string What="What should I close? Say its name, such as “Word”, or “this window”. I never shut down Windows.";
-    internal const string Power="I don’t shut down, restart or sign out of Windows. Use Start, then Power.";
+    internal const string Power="I don’t shut down or restart Windows, sign out, or put the PC to sleep. Use Start, then Power.";
     static string Ask(string text)=>Regex.Replace(WindowsSettings.RequestWords(text),"^(?:(?:can|could|would|will) you|go ahead and|ok|okay|now|orbit|godview) (?:please |just )?","");
     internal static bool Unclear(string text)=>text.Length<60 && Regex.IsMatch(Ask(text),"^(?:shut|power) (?:it|this|that|this thing|everything) (?:all )?down$|^shut down(?: (?:it|this|that))?$|^shut (?:it|this|that) off$|^power (?:it|this|that) (?:down|off)$");
     internal static bool WantsPower(string text)
     {
         const string pc="(?:the |my |this )?(?:windows|pc|computer|laptop|machine|system)";
-        return text.Length<80 && Regex.IsMatch(Ask(text),$"^(?:shut ?down|power (?:off|down)|turn off|switch off|restart|reboot|hibernate|log ?(?:out|off)(?: of)?|sign out(?: of)?) {pc}$|^(?:shut|turn|switch|power) {pc} (?:down|off)$|^(?:reboot|hibernate)$");
+        return text.Length<80 && Regex.IsMatch(Ask(text),$"^(?:shut ?down|power (?:off|down)|turn off|switch off|restart|reboot|hibernate|log ?(?:out|off)(?: of)?|sign out(?: of)?) {pc}$|^(?:shut|turn|switch|power) {pc} (?:down|off)$|^(?:reboot|hibernate)$|^(?:put|send) {pc} to sleep$|^(?:sleep|suspend) {pc}$|^make {pc} (?:go to )?sleep$");
     }
     // Windows this app already closes on request, without asking.
     internal static bool Known(string process)=>process is "explorer" or "notepad" or "mspaint" or "calculatorapp" or "calculator" or "microsoft.photos" or "spotify" or "steam" or "vlc" or

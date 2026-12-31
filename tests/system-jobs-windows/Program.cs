@@ -67,7 +67,7 @@ static class SystemJobsWindows
         // ---- Words that only fit when such a thing is here ----
         bool Fits(string words) => (bool)app.GetType("DrewOrbit.SystemJobs")!.GetMethod("Fits", any)!.Invoke(null, [Job(words), words])!;
         foreach (string words in new[] { "put the title on the left and the chart on the right", "put chart and table side by side", "snap the grid to the left", "change the audio to Spanish", "switch the music to jazz", "play everything from Adele", "send the audio to Mike", "switch to food network" }) Check(!Fits(words), "left to somebody else: " + words);
-        foreach (string words in new[] { "switch the sound to my headphones", "change the audio output to Realtek", "connect to the wifi called HomeNet", "put the Excel window and the Word window side by side" }) Check(Fits(words), "answered here: " + words);
+        foreach (string words in new[] { "switch the sound to my headphones", "change the audio output to Realtek", "connect to the wifi called HomeNet", "snap the Excel window to the left" }) Check(Fits(words), "answered here: " + words);
 
         // ---- Colors, files, taskbar ----
         const string theme = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", explorer = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
