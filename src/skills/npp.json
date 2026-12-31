@@ -740,7 +740,7 @@
       "id": "npp.record-macro",
       "do": "Record a macro",
       "say": [
-        "(start|begin) recording [a macro]",
+        "(start|begin) recording (a|my) macro",
         "record (a|my) macro"
       ],
       "steps": [

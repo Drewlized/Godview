@@ -375,7 +375,9 @@
       "id": "calculator.memory-store",
       "do": "Keep this number in memory",
       "say": [
-        "(store|save|keep|remember|put) (this|this number|it|the result|the number) [in|to] [the] [memory]"
+        "(store|save|keep|remember|put) (this number|the number)",
+        "(store|save|keep|remember|put) (this|this number|it|the result|the number) (in|to) [the] memory",
+        "memory store"
       ],
       "steps": [
         {"do": "press", "name": ["Memory store"], "role": "Button", "then": {"unsure": true}}

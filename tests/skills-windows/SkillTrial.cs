@@ -466,6 +466,8 @@ internal static class SkillTrial{
     static async Task<string> One(Row row){
         Log($"--- {row.App} {row.Id}: “{row.Words}” at {clock.Elapsed:mm\\:ss}");
         nint h=Open(row);
+        // "refuse:" in front of a skill: something lies over its control, so it has to stop, and the expectations say what is still there.
+        bool refuse=row.Id.StartsWith("refuse:");if(refuse)row=row with{Id=row.Id[7..]};
         string app=SkillBook.All.Single(s=>s.Id==row.Id).Apps.Contains(row.App)?row.App:row.Id.Split('.')[0];
         var front=Desktop.SkillPlace(h);
         if(SkillFinder.Find(row.Words,front) is not {} found){Log("  no skill found, in front: "+string.Join(",",front));return "WRONG";}
@@ -516,6 +518,7 @@ internal static class SkillTrial{
         }
         // Leaves menus and dialogs, whatever happened.
         for(int i=0;i<2;i++)Press("Esc");
+        if(refuse)return good && !ran.StartsWith("finished")?"PROVEN":"WRONG";
         // A last step that is the person's own ends there, and that is right.
         bool carried=found.Skill.Steps.Length==0 || ran.StartsWith("finished") || ran.StartsWith("Person") && found.Skill.Steps[^1].Do==KnownDo.Yours;
         return good?(carried?"PROVEN":"WRONG"):row.Expect.Length==0?(carried?"OPEN":"WRONG"):"WRONG";
