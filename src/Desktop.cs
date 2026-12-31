@@ -570,12 +570,12 @@ public static partial class Desktop
                !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
                !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
-               !(bounded && !pointed && !toggle && PlainNamePress(view,item,said)) &&
+               !(bounded && !pointed && (!toggle || NamedAtOnce.On && (item.Kind is "MenuItem" or "CheckBox")) && PlainNamePress(view,item,said)) &&
                !(!pointed && !toggle && (SortChoice(item.Kind,Shown(item),goal) || OnTheWay(item.Kind,Shown(item),goal,view.Items.Where(i=>i!=item).Select(Shown).ToArray()) ||
                    item.Kind=="Hyperlink" && FirstAsked(goal,Shown(item),view.Items.Where(i=>i.Kind=="Hyperlink").OrderBy(i=>i.Rect.Y).ThenBy(i=>i.Rect.X).Select(Shown).ToArray()))) &&
                !(!pointed && FilterTick(item.Kind,Shown(item),goal) && item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out var box) && ((TogglePattern)box).Current.ToggleState==ToggleState.Off) &&
                !(!pointed && !bounded && PickedHere(view,item,goal,toggle)))return false;
-            if(!pointed && PlainStepAsks(view,item,goal))return false;
+            if(!pointed && (PlainStepAsks(view,item,goal) || NamedAtOnce.On && OlderMenuAsks(view,item)))return false;
             if(pointed)
             {
                 if(!GetCursorPos(out var location) || !item.Rect.Contains(location.X,location.Y))return false;
@@ -994,11 +994,16 @@ public static partial class Desktop
         var first=hit;
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
+            // Qt programs such as VLC sometimes give the same control a second time under another number.
+            if(SameControl(node,hit))return true;
             // Some programs answer with the whole menu bar for a point on one of its menus.
             if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.MenuBar &&
                TreeWalker.ControlViewWalker.GetParent(node) is {} bar && Automation.Compare(bar,hit))return true;
             // Programs made with an older Qt list an open menu twice, and Windows gives the two copies different numbers.
             if(SameMenuItem(node,hit))return true;
+            // Firefox answers with its whole right-click menu for a point on one of the entries.
+            if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.Menu && hit.Current.ProcessId==node.Current.ProcessId && TreeWalker.ControlViewWalker.GetParent(node) is {} list &&
+               (Automation.Compare(list,hit) || Inside(node,hit) || TreeWalker.ControlViewWalker.GetParent(hit) is {} outer && Automation.Compare(list,outer)))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
                 // Words or a picture inside a link: the browser may answer with the link itself.
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
@@ -1033,6 +1038,11 @@ public static partial class Desktop
         return top!=0 && window.NativeWindowHandle==(int)top && p.Y-window.BoundingRectangle.Top<96*Math.Max(1,GetDpiForWindow(top)/96.0) && Inside(node,hit) &&
             // A question that is open inside the window lies over this row too, and Windows still names only the window.
             !UnderBox(node,hit);
+    }
+    // The same program, kind and place to the pixel, and no other name. Two controls can't share that.
+    static bool SameControl(AutomationElement a,AutomationElement b){
+        var one=a.Current;var two=b.Current;
+        return one.ProcessId==two.ProcessId && one.ControlType==two.ControlType && one.ControlType==ControlType.MenuItem && one.BoundingRectangle==two.BoundingRectangle && one.BoundingRectangle.Width>0 && (one.Name==two.Name || string.IsNullOrEmpty(two.Name));
     }
     // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
     // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.

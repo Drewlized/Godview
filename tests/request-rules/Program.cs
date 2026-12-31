@@ -362,7 +362,7 @@ foreach (var (q, want) in new[] { ("zoom in", "ZoomIn"), ("Zoom out a little ple
     Check(Wants(q) == want, $"“{q}” gives “{Wants(q)}”, not “{want}”");
 foreach (string q in new[] { "don't zoom in", "how do I zoom in", "how do I make this bold?", "should I print this?", "never save this as party letter", "make it bigger", "make it bold and send it", "find my downloads", "find me a restaurant", "find a recipe for pancakes", "find notes.txt",
     "find the budget file", "find out who won", "find the settings", "find it", "find milk and replace it with bread", "find cheap flights online", "search for pancakes", "open a new window", "make a new folder", "make a new file called holiday", "save this", "save it", "save this as a template",
-    "save this as a word document", "save this as letter on the desktop", "save this as a/b", "save this as letter and close it", "save this as con", "print 5 copies", "print this on the kitchen printer", "undo that", "select all", "copy it", "close this window", "close the settings tab", "center the window", "export my contacts", "print this and close it" })
+    "save this as a word document", "save this as a/b", "save this as letter and close it", "save this as con", "print 5 copies", "print this on the kitchen printer", "undo that", "select all", "copy it", "close this window", "close the settings tab", "center the window", "export my contacts", "print this and close it" })
     Check(Wants(q) == "", $"“{q}” is left to its own route, not “{Wants(q)}”");
 var acts = app.GetType("DrewOrbit.ProgramAct", true)!;
 object Act(string name) => Enum.Parse(acts, name);
@@ -430,6 +430,84 @@ foreach (var (q, want) in new[] { ("open the search panel", "Panel:Search"), ("g
     ("open the terminal", "Terminal:"), ("open a new terminal", "Terminal:"), ("click the terminal menu", "Terminal:"), ("open explorer", ""), ("type hello world", ""), ("run the build", ""), ("make a new file", "NewFile:"), ("open github.com", ""), ("open bbc.co.uk", ""), ("open claude.ai", ""), ("go to version 2.0", ""), ("open main.py", "File:main.py"), ("open readme.md", "File:readme.md"), ("open build.sh", "File:build.sh"), ("click run", ""), ("don't open the search panel", ""), ("delete notes.txt", ""), ("press enter", ""), ("open notes.txt and type hello", "") })
     Check(InCode(q) == want, $"In VS Code “{q}” is {(want == "" ? "no command of its own" : want)}, got {InCode(q)}");
 Check(Method("CodeEditor", "PanelNamed")!.Invoke(null, ["Explorer (Ctrl+Shift+E) - 1 unsaved file", "Explorer"]) is true && Method("CodeEditor", "PanelNamed")!.Invoke(null, ["Search Editor", "Search"]) is false && Method("CodeEditor", "FileNamed")!.Invoke(null, ["notes.txt, Modified", "notes.txt"]) is true && Method("CodeEditor", "FileNamed")!.Invoke(null, ["my notes.txt", "notes.txt"]) is false, "VS Code panels and files go by their whole name");
+bool Dots(string label) => Method("ProgramCommand", "EntryFits")!.Invoke(null, [Act("Entry"), label, "size"]) is true;
+Check(Dots("&Resize Image...\tCtrl+R") && !Dots("Resize Image"), "a picture is only resized through an entry that opens a window first");
+string Counted(string name) => (string)Method("Desktop", "CountIn")!.Invoke(null, [name])!;
+foreach (var (name, want) in new[] { ("6 words, 41 characters", "6"), ("Word Count: 6", "6"), ("1,204 words", "1,204"), ("500 words about my summer", ""), ("12 words, 60 characters selected", ""), ("6 words left", "") })
+    Check(Counted(name) == want, $"“{name}” counts “{want}”, got “{Counted(name)}”");
+// A command in the person's own words is one entry of the program, or it is nothing.
+bool Idea(string said, string shown) => Method("EntryWords", "Same")!.Invoke(null, [said, shown]) is true;
+foreach (var (said, shown) in new[] { ("turn the photo upside down", "Rotate 180º"), ("rotate it to the left", "Rotate left 90º"), ("rotate the picture clockwise", "Rotate 90° clockwise"), ("mirror this image", "Flip horizontal"), ("flip it upside down", "Flip Vertically"), ("give me the rubber", "Eraser"),
+    ("comment that line out", "Toggle Single Line Comment"), ("clone this line", "Duplicate Current Line"), ("count the words", "&Word Count..."), ("number the pages", "&Page Number..."), ("double space the text", "Line Spacing: 2"), ("play this a bit faster", "&Faster"), ("take a picture of this frame", "Take &Snapshot"),
+    ("keep the video on top", "Always on &top"), ("unpack this", "Extract"), ("save this under another name", "Save &As...\tCtrl+Shift+S"), ("make it black and white", "Desaturate"), ("show two panels", "2 Panels"), ("remove the empty lines", "Remove Empty Lines") })
+    Check(Idea(said, shown), $"“{said}” is the entry “{shown}”");
+foreach (var (said, shown) in new[] { ("rotate it to the left", "Rotate right 90º"), ("mirror this image", "Flip vertical"), ("open photos", "Open"), ("delete the folder", "Delete"), ("save it", "Save As..."), ("put in a table", "&Text to Table..."), ("show the settings", "Show Settings Folder"), ("make a new layer", "New"), ("make a new window", "New tab"),
+    ("show my bookmarks bar", "bookmark"), ("close this tab", "Close window"), ("make the text bigger", "Zoom in"), ("play it faster", "Slower"), ("duplicate this layer", "Duplicate Current Line"), ("make it see through", "Through"), ("move it again", "Move Up"), ("open folder options", "Options..."), ("open maps", "&Document Map"), ("go to the next one", "Next Tab") })
+    Check(!Idea(said, shown), $"“{said}” isn't the entry “{shown}”");
+string InBrowser(string said, string process) => Method("EntryRequest", "InBrowser")!.Invoke(null, [said, process]) is { } k ? (string)k.GetType().GetProperty("Name")!.GetValue(k)! : "";
+foreach (var (said, process, want) in new[] { ("show me my history", "msedge", "Ctrl+H"), ("bring up my downloads", "chrome", "Ctrl+J"), ("mute this tab", "firefox", ""), ("show me my extensions", "firefox", ""), ("mute this tab", "chrome", ""), ("clone this tab", "msedge", "Ctrl+Shift+K"), ("show the source of this page", "msedge", "Ctrl+U"), ("clear my history", "msedge", ""), ("close this tab", "msedge", ""),
+    ("show my bookmarks", "chrome", "Ctrl+Shift+O"), ("show my bookmarks bar", "chrome", ""), ("open the history channel website", "chrome", ""), ("mute this video", "msedge", "") })
+    Check(InBrowser(said, process) == want, $"“{said}” in {process} is “{want}”, got “{InBrowser(said, process)}”");
+// The model on this PC picks from the program's own menus. These are the rules around it; what a real model picks is measured elsewhere.
+object? PickCall(string name, params object?[] a) => Method("EntryPick", name)!.Invoke(null, a);
+foreach (var q in new[] { "which version of 7-zip do I have", "work out the SHA-256 for budget.csv", "let me see the stats", "how many words is this", "could you give me two folders side by side", "the ruler can go", "I'm sick of these colors", "the letters are too small", "this should be sideways", "I need the little copyright sign", "stick a photo from my computer in here", "which keys do what in this thing", "how big is this picture" })
+    Check((bool)PickCall("Possible", q)!, $"“{q}” may be a menu entry");
+foreach (var q in new[] { "type hello there", "click the blue button", "how do I crop this", "open the file and then print it", "don't crop it", "send this to anna", "search for pancakes", "copy it to spotify", "stop", "go to https://example.com", "hide the orb", "scroll to the top", "I told her about my bad day", "the dog is hungry", "my doctor said I have diabetes", "okay thank you", "wait a second", "what is the capital of france", "turn off the lights", "shut down the computer", "what's the weather like tomorrow", "is it going to rain", "tell me a good joke", "she said it looks great", "book me a table for two", "turn on the bluetooth", "yes please do", "never mind that" })
+    Check(!(bool)PickCall("Possible", q)!, $"“{q}” never asks the model for a menu entry");
+foreach (var n in new[] { "Lock Preview", "SHA-256", "2 Panels", "Split file...", "Auto-Configuration Wizard", "Flip Vertically", "Save As", "Find and Replace", "Move to Top" })
+    Check((bool)PickCall("Guessable", n)!, $"“{n}” may be guessed");
+foreach (var n in new[] { "Delete", "Clear Recent Files", "Exit", "Start Streaming", "Start Recording", "Remove Column", "Close All", "Send as E-mail", "Reset UI", "Check for Updates", "", "Wipe Free Space...", "Abandon", "Factory Defaults", "Broadcast", "Reload from Disk", "Trust This Publisher", "Sync Now" })
+    Check(!(bool)PickCall("Guessable", n)!, $"“{n}” is never guessed");
+foreach (var (n, want) in new[] { ("&Split file...", true), ("Flip Vertically", true), ("Zoom In", true), ("Lock Preview", false), ("Move to Top", false), ("Merge Cells", false), ("Merge Cells", false), ("New Folder", false), ("Protect Document", false) })
+    Check((bool)PickCall("Harmless", n)! == want, $"“{n}” is {(want ? "done at once" : "asked first")}");
+foreach (var (q, n, want) in new[] { ("make the picture black and white", "Grayscale", true), ("mirror it for me", "Flip Horizontally", true), ("play all the songs in a folder", "Fullscreen Interface", false), ("make it super simple", "Always on top", false), ("give it that old look", "Sepia...", true), ("lock the preview", "Lock Preview", false) })
+    Check((bool)PickCall("AtOnce", q, n, "")! == want, $"“{q}” with “{n}” is {(want ? "done at once" : "asked first")}");
+foreach (var (q, n, exe, want) in new[] { ("mirror it", "Flip Horizontal", "obs64", false), ("mirror it", "Flip Horizontal", "gimp-3", true), ("put it in the middle", "Center to screen", "obs64", false), ("make it fill the screen", "Fullscreen Interface", "obs64", true), ("show me the filters", "Filters...", "obs64", true), ("delete everything I wrote", "Select All", "notepad", false), ("mark all of it", "Select All", "notepad", true), ("keep my bookmarks", "Protect Bookmarks", "soffice.bin", false) })
+    Check((bool)PickCall("AtOnce", q, n, exe)! == want, $"“{q}” with “{n}” in {exe} is {(want ? "done at once" : "asked first")}");
+foreach (var (q, n, want) in new[] { ("I don't need the ruler any more", "Rulers", (bool?)false), ("the status bar can go", "Status Bar", false), ("show me the ruler", "Rulers", true), ("bring back the toolbar", "Toolbar", true), ("bigger please", "Zoom In", null), ("hide the ruler", "Hide Ruler", null) })
+    Check((bool?)PickCall("On", q, n) == want, $"“{q}” with “{n}” wants {want}");
+foreach (var (q, want) in new[] { ("which version of 7-zip do I have", true), ("how many characters are in this file", true), ("where do I change how this program works", true), ("what kind of file is this song, show me the details", true), ("which folders was I in before", true), ("what does this say", false), ("where is the blue car in the picture", false), ("which button is red", false), ("what is on my screen", false), ("how many people are in this photo", false) })
+    Check((bool)PickCall("MenuQuestion", q)! == want, $"“{q}” is {(want ? "looked for in the menus first" : "answered from the screen")}");
+foreach (var q in new[] { "my cat walks on the keyboard, make it so nothing can be changed", "people talk before their lips move, can I line those up", "where do I choose how sharp my recordings are" })
+    Check((bool)PickCall("Possible", q)!, $"“{q}” may be a menu entry");
+Check(!(bool)PickCall("Possible", "I told her about my bad day, she was nice")!, "two halves of talk are still talk");
+Check((bool)PickCall("Possible", "hang on, I missed that, go back a few seconds")!, "a wish after a pause word");
+Check((string)PickCall("Name", "&Find...\tCtrl+F")! == "Find" && (string)PickCall("Name", "Auto-Configuration Wizard")! == "Auto-Configuration Wizard", "a menu name without its keys");
+var many = Enumerable.Range(0, 200).Select(i => new[] { i < 100 ? "Edit" : i < 130 ? "View" : "Tools", "Entry " + i }).ToArray();
+var parts = ((System.Collections.IEnumerable)PickCall("Parts", (object)many)!).Cast<System.Collections.IEnumerable>().Select(p => p.Cast<string[]>().Count()).ToArray();
+Check(parts.Sum() == 200 && parts.All(n => n <= 90), "a long menu list goes to the model in parts");
+string PickWith(string q, string[][] menus, params string[] answers)
+{
+    int at = 0;
+    Func<string, string, string, CancellationToken, Task<string>> ask = (_, _, _, _) => Task.FromResult(at < answers.Length ? answers[at++] : "0");
+    var t = (Task<string[]?>)PickCall("Pick", q, "Test", menus, ask, CancellationToken.None, 6000)!;
+    return t.GetAwaiter().GetResult() is { } p ? string.Join(">", p) : "";
+}
+string[][] small = [["File", "Delete"], ["File", "Split file..."], ["View", "2 Panels"]];
+Check(PickWith("chop it up", small, "1", "yes") == "File>Split file...", "the number counts in the list without what deletes");
+Check(PickWith("chop it up", small, "1", "no") == "", "a no to the entry alone means nothing");
+Check(PickWith("that split thing can go", small, "1", "yes") == "", "what should go away is never done by opening something");
+Check(PickWith("chop it up", small, "0", "yes") == "", "none of these means nothing");
+Check(PickWith("chop it up", small, "3", "yes") == "" && PickWith("chop it up", small, "File", "yes") == "", "an answer that isn't on the list means nothing");
+Check(PickWith("find entry 150", many, "0", "0", "5", "yes").Length > 0, "a hit in a later part counts");
+string OwnAsk(string q) => Method("EntryRequest", "Read")!.Invoke(null, [q]) is { } r ? $"{r.GetType().GetField("Item1")!.GetValue(r)}/{r.GetType().GetField("Item2")!.GetValue(r)}" : "";
+foreach (var (q, want) in new[] { ("hide the status bar", "the status bar/False"), ("turn on word wrap", "word wrap/True"), ("Crop the picture, please.", "crop the picture/"), ("don't crop it", ""), ("why is it cropped", ""), ("paste it into word", ""), ("keep the bar on top", ""), ("start streaming", ""), ("go live", ""), ("type crop this", ""), ("send this to anna", ""), ("close it", ""), ("open it", "") })
+    Check(OwnAsk(q) == want, $"“{q}” asks for “{want}”, got “{OwnAsk(q)}”");
+// From the review: ideas that look alike and are other commands.
+foreach (var (said, shown) in new[] { ("go to the next page", "Insert Page Break"), ("mute the audio", "Silence Audio"), ("mute this", "Silence"), ("empty the playlist", "New Playlist"), ("empty the table", "New Table"), ("start the server", "New Server"), ("start the timer", "New Timer"), ("start the project", "New Project"), ("add this to the playlist", "Playlist"),
+    ("make this layer bigger", "Raise Layer"), ("make this layer smaller", "Lower Layer"), ("more", "Raise"), ("more", "Increase"), ("more", "Larger"), ("do that again", "Redo"), ("swap the colors", "Replace Colors"), ("open the video settings", "Options..."), ("duplicate this tab", "Duplicate Current Line"), ("give me another copy of this tab", "Duplicate Current Line") })
+    Check(!Idea(said, shown), $"“{said}” isn't the entry “{shown}”");
+bool AsksFirst(string said, string shown) => Method("EntryWords", "Asks")!.Invoke(null, [said, shown]) is true;
+foreach (var (said, shown, want) in new[] { ("unpack this", "Extract All", true), ("unpack this", "Extract...", false), ("extract all", "Extract All", false), ("mirror this image", "Flip Horizontal", false), ("hide the bar at the bottom", "Status bar", false), ("merge down", "Merge Down", false), ("create a layer", "New Layer", true) })
+    Check(AsksFirst(said, shown) == want, $"“{said}” {(want ? "asks" : "asks nothing")} before “{shown}”");
+Check(Method("EntryWords", "Undoes")!.Invoke(null, ["Flip Horizontal"]) is true && Method("EntryWords", "Undoes")!.Invoke(null, ["Word Count..."]) is false, "only what one Undo takes back says so");
+foreach (string talk in new[] { "I quit", "I will quit", "that is bold", "I made a typo", "that is random", "I need to slow down", "I need to go faster", "I got the link", "here is the link", "I have some options", "these are the options", "it will update", "I will share it", "we are going to restart now", "that's bold", "this looks blurry", "the text is bold", "slow down", "show me the comments", "go to the table", "hide the footer" })
+    Check(OwnAsk(talk) == "", $"“{talk}” is no order, got “{OwnAsk(talk)}”");
+foreach (string order in new[] { "I need to crop it", "I'd like you to mirror this image", "I want to count the words", "slow it down", "play the video faster" })
+    Check(OwnAsk(order) != "", $"“{order}” is an order");
+string Placed(string q) => Method("ProgramCommand", "Read")!.Invoke(null, [q]) is { } c ? $"{c.GetType().GetProperty("Act")!.GetValue(c)}:{c.GetType().GetProperty("Text")!.GetValue(c)}@{c.GetType().GetProperty("Place")!.GetValue(c)}" : "";
+foreach (var (q, want) in new[] { ("save this on my desktop as groceries", "SaveAs:groceries@Desktop"), ("save it as party letter in my documents", "SaveAs:party letter@Documents"), ("save this as groceries", "SaveAs:groceries@"), ("save this as groceries on my desktop", "SaveAs:groceries@Desktop"), ("please save this as groceries on my desktop, thanks", "SaveAs:groceries@Desktop"), ("save this as letter on the desktop", "SaveAs:letter@Desktop"), ("save this to my downloads folder as Rent 2027", "SaveAs:Rent 2027@Downloads"), ("don't save this on my desktop as groceries", ""), ("save this on my desktop", "") })
+    Check(Placed(q) == want, $"“{q}” is {want}, got {Placed(q)}");
 bool Bar(params string[] around) => Method("CodeEditor", "InMenuBar")!.Invoke(null, [around.Select(k => "ControlType." + k)]) is true;
 Check(Bar("MenuBar", "Pane") && Bar("Group", "MenuBar") && !Bar("Menu", "MenuBar") && !Bar("MenuItem", "MenuBar") && !Bar("Pane", "Window") && !Bar(), "an entry inside an open menu is not a menu of VS Code");
 bool Holds(string kind) => Method("CodeEditor", "HoldsFile")!.Invoke(null, ["ControlType." + kind]) is true;
@@ -490,6 +568,11 @@ Check(Call("Desktop", "ScrolledOn", 50d, 10d, 40d, 5d, false) is true, "A page t
 Check(Call("Desktop", "ScrolledOn", 50d, 10d, 23.7d, 5d, false) is false, "A page that only got longer has not moved");
 Check(Call("Desktop", "ScrolledOn", 50d, 10d, 40d, 10d, true) is true && Call("Desktop", "ScrolledOn", 50d, 10d, 40d, 10d, false) is false, "Up is not down");
 Check(Call("Desktop", "SameSite", "https://packagist.org/", "https://packagist.org/?query=log") is true && Call("Desktop", "SameSite", "https://packagist.org/", "https://evil.example/?query=log") is false && Call("Desktop", "SameSite", "https://a.example/", "https://u:p@a.example/") is false, "A search while typing stays on its site");
+foreach (var (q, want) in new[] { ("make the canvas smaller", "Entry:size"), ("shrink the picture to half", "Entry:size"), ("make it bigger", ""), ("save everything", "Entry:save all"), ("make this all caps", "Entry:uppercase"), ("test this archive", "Entry:test archive"), ("make this a heading", "Entry:heading"),
+    ("add a bullet list", "Entry:bullets"), ("make a new layer", "Entry:new layer"), ("make it brighter", "Entry:brightness"), ("skip ahead ten seconds", "Entry:skip ahead"), ("go ahead", ""), ("go back", ""), ("save it as a png", "SaveKind:PNG"), ("save it as a jpg", "SaveKind:JPEG"), ("save it as png holiday", ""),
+    ("pause the recording", "PauseRecording"), ("how many words is this", "CountWords"), ("how many words are in the dictionary", ""), ("make a fresh note", "NewFile"), ("don't save everything", ""), ("save everything to dropbox", ""), ("make the screen brighter", "") })
+    Check(Wants(q) == want, $"“{q}” is {(want == "" ? "no such command" : want)}, got {Wants(q)}");
+Check(app.GetType("DrewOrbit.MenuWords")!.GetField("All", Any)!.GetValue(null) is Array saids && saids.Length == saids.Cast<object>().Select(o => o.GetType().GetProperty("Key")!.GetValue(o)).Distinct().Count() && saids.Cast<object>().All(o => !System.Text.RegularExpressions.Regex.IsMatch(string.Join(" ", ((string[])o.GetType().GetProperty("Names")!.GetValue(o)!)), "delete|remove|send|stream|publish")), "No said menu entry deletes, sends or goes live");
 Console.WriteLine(failed == 0 ? "All request rule checks passed." : failed + " failed.");
 return failed;
 

@@ -1,0 +1,38 @@
+name: menus
+on:
+  push:
+    branches: ['windows-tests/menus*']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {on: windows-2025, apps: 'm-chrome,m-edge,m-drawio', list: requests}
+          - {on: windows-2025, apps: 'm-notepad,m-paint,m-explorer,m-notepad++,m-7-zip', list: requests}
+          - {on: windows-2025, apps: 'm-libreoffice,m-vlc,m-obs', list: requests}
+          - {on: windows-2025, apps: 'f-chrome,f-firefox,f-explorer,f-notepad,f-gimp', list: fresh}
+          - {on: windows-2025, apps: 'f-libreoffice,f-obs,f-vlc', list: fresh}
+          - {on: windows-2025, apps: 'f-irfanview,f-paintdotnet,f-audacity,f-inkscape,f-edge,f-notepad++,f-7-zip', list: fresh-2}
+          - {on: windows-11-arm, apps: 'm-notepad,m-paint,m-explorer', list: requests}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    env:
+      REAL_MODEL: none
+      REAL_MINUTES: '35'
+      ORBIT_DIRECT_PRESSES: '1'
+      ORBIT_ANOTHER_WAY: '1'
+      ORBIT_LONGER_JOBS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}' -Requests tests/menus/${{ matrix.list }}.txt

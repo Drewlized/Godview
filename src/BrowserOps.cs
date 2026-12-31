@@ -95,8 +95,15 @@ public static partial class Desktop{
     }
     static AutomationElement ReadingPage(IntPtr h){
         if(!Browser(h))throw Error("I need a browser window.");
-        return MainDocument(AutomationElement.FromHandle(h),x=>ReadablePage(Val(x)))
-            ??throw Error("I don’t scroll, go back or reload on this browser page.",StopReason.PageType);
+        for(int i=0;;i++){
+            var root=AutomationElement.FromHandle(h);
+            if(MainDocument(root,x=>ReadablePage(Val(x))) is {} page)return page;
+            // Right after a click the new page can be there without its address, or not be there yet. Only a page that says it is another kind is refused at once.
+            bool own=MainDocument(root) is {} shown && Val(shown).Length>0;
+            if(own || i>=9)throw own?Error("I don’t scroll, go back or reload on this browser page.",StopReason.PageType)
+                :Error("The browser hasn’t shown me this page yet. Try again in a moment.",StopReason.PageNotReady);
+            Thread.Sleep(150);
+        }
     }
     // Only for switching between tabs. Nothing inside the page is used.
     static AutomationElement TabPage(IntPtr h){

@@ -23,6 +23,8 @@ public static partial class Desktop{
         public bool Dialog;     // The window belongs to another window, or shows a dialog.
         public bool Whole=true; // The look reached every part of the window.
         public bool Busy;       // The window shows a progress bar.
+        public bool Toggle;     // It is a check mark: a press switches it.
+        public List<string> Opened=new();   // An entry of a menu or ribbon: what is open above it, such as "View" and "Sort by".
         public List<string> Around=new();   // The names of what the button sits in: a group, a pane, a row, a dialog.
         public List<string> Ids=new();      // The ids an app gave the button and what it sits in: "btnPlaceOrder", "checkout-form".
         public List<string> Labels=new();   // Words on the button or touching its neighbourhood.
@@ -153,6 +155,8 @@ public static partial class Desktop{
     // An id is a programmer's word, so only the plainest words for a lasting step count in one.
     static readonly Regex riskyId=PlainRule(@"buy|purchase|checkout|cart|basket|pay|payment|(?<!sort |tab |z |display |reading |word |byte |column |row )order|subscribe|donate|bid|bet|send|submit|post|publish|reply|share|invite|call|dial|delete|remove|erase|install|uninstall|sign|login|signin|signup|password|confirm|accept|agree|transfer|withdraw|deposit|book|reserve");
 
+    /// <summary>The name says that something is changed, stored, started or ended.</summary>
+    internal static bool SaysChange(string name)=>changeWords.IsMatch(PlainFlat(name));
     // Words run together count as their parts: "QuickOrder", "btnBuyNow".
     static string PlainFlat(string text)=>Words(Regex.Replace(text,@"(?<=\p{Ll})(?=\p{Lu})"," "));
     // "" when nothing in the text points to a risk, else what it points to.
@@ -218,12 +222,34 @@ public static partial class Desktop{
         return false;
     }
 
+    // A menu entry gets its meaning from what is open above it: "Album" under "Add to" moves something, and
+    // "Large icons" under "View" only shows it. So the way to it must be known, and every part of it harmless.
+    static readonly Regex menuWay=PlainRule(@"sort|sort by|group by|arrange by|arrange icons by|format|window|go|go to|panes?|show or hide");
+    // In a menu these do something to the thing that is selected: "Desktop background" on a picture, "Cover" on a photo.
+    static readonly Regex menuDoes=PlainRule(@"backgrounds?|wallpaper|cover|logo|primary|main|favorites|featured|popular|quality|calculate|translate|animals|presentation");
+    // A check mark that is about being watched or about the program's own reach.
+    static readonly Regex switchAsks=PlainRule(@"tracking|privacy|safety|statistics|stats|history|plugins?|extensions?|features?|apps|help|accessibility|completion|content|news|system");
+    static string MenuAsks(PlainScene s){
+        string name=PlainFlat(s.Name);
+        if(menuDoes.IsMatch(name))return "in a menu this name does something";
+        if(s.Toggle && switchAsks.IsMatch(name))return "a check mark that is about more than looks";
+        if(s.Opened.Count==0)return "nothing says which menu this is";
+        foreach(string way in s.Opened)if(!HarmlessName(way) && !Regex.IsMatch(PlainFlat(way),"^(?:"+menuWay+")$") || menuDoes.IsMatch(PlainFlat(way)))return "the menu it is in: "+way;
+        return "";
+    }
+
+    // The older list of harmless names looks at the name alone. In a menu below "Send to", "Move to" or "Export",
+    // "Music" and "Documents" are places something goes to.
+    static readonly Regex menuMoves=new(@"(?:^| )(?:to|as|into|onto|with|new|insert|export|import|save|create)(?: |$)",plainOptions);
+    internal static bool MenuWayAsks(IEnumerable<string> opened)=>opened.Any(way=>way.Length>0 && !Regex.IsMatch(PlainFlat(way),"^(?:"+menuWay+")$") && (menuMoves.IsMatch(PlainFlat(way)) || Governs(way).Length>0));
+
     // "" when the press needs no question, else what stands against it.
     internal static string PlainPress(PlainScene s){
-        if(s.Kind!="Button")return "not a button";
+        if(s.Kind is not ("Button" or "MenuItem"))return "not a button or a menu entry";
         if(!SaidWholeName(s.Goal,s.Name))return "not the whole name";
         if(!HarmlessName(s.Name))return "a word that is not on the list";
         if(LastingEffect(s.Name) || FormatsDisk(s.Kind,s.Name) || UnclearCommand(s.Kind,s.Name))return "a lasting name";
+        if(s.Kind=="MenuItem" && MenuAsks(s) is {Length:>0} menu)return menu;
         if(ChoiceWithoutSign(s))return "a choice, and the window does not say of what";
         if(!s.Whole)return "the window was not read to its end";
         if(s.Busy)return "a progress bar";

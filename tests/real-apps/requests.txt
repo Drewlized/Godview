@@ -52,7 +52,7 @@ sort by date modified | look
 switch to list view | look
 select all the files | picked:3
 open groceries.txt | front:notepad or front:notepad++ or front:openwith | esc
-search for pancakes | title:(?i)pancakes or see:(?i)pancake.*
+search for pancakes | title:(?i)pancakes.*File Explorer | esc
 open this folder's properties | see:(?i)Properties
 close this window | fewer | esc
 
@@ -184,7 +184,198 @@ pick the paintbrush | look | esc
 choose the eraser tool | look | esc
 zoom in | look
 make it black and white | title:(?i)\(gr[ae]y
-undo that | look
+undo that | title:RGB color | esc
 flip the picture | title:^\*
 export it | title:(?i)Export | esc
 close GIMP | answer:^Closed or closed:gimp-3 or title:(?i)Quit | esc
+
+# Requests in other words, written before any rule for them. In file order, every second one was never looked at while GODVIEW was changed.
+# "held" after the last bar marks those.
+app | new-notepad | notepad | notepad.exe
+make a fresh note | title:(?i)^\*?Untitled | keys 72 73
+bump the font up a notch | see:^\s*1[1-9]0% | none | held
+wrap the lines so I can see everything | answer:^Word wrap is | esc
+replace milk with bread | see:(?i)Replace | esc | held
+save this on my desktop as groceries | answer:^Saved as .*Desktop | esc
+undo that last bit | answer:Ctrl\+Z | esc | held
+
+app | new-paint | mspaint | mspaint.exe
+make the canvas smaller | see:(?i)Resize | esc
+rotate it to the right | see:(?i)Rotate right or title:\* | esc | held
+flip this picture sideways | title:\* | esc
+give me the eraser | focus:(?i)eraser | esc | held
+start a new picture | title:(?i)Untitled or see:Save | esc
+crop this | answer:(?i)crop | esc | held
+save it as a jpeg | see:File name | esc
+
+app | new-settings | applicationframehost:Settings | ms-settings:
+take me to the wifi page | see:(?i)Wi-?Fi|Network
+where do I change my wallpaper | see:(?i)Background|Personalize | none | held
+check for updates | see:(?i)Check for updates|Windows Update | none | held
+turn off notifications | see:(?i)Notifications
+how much storage do I have left | see:(?i)Storage or answer:(?i)\d+ ?(GB|TB) | none | held
+change my default browser | see:(?i)Default apps
+go to sound settings | see:(?i)Sound | none | held
+
+app | new-explorer | explorer | explorer.exe :: $FILES
+go to my downloads | title:(?i)Downloads
+take me back to the last folder | title:(?i)Trial | none | held
+show me the biggest files first | answer:(?i)^Sorted.*(size|largest|biggest) | run explorer.exe :: $FILES
+open the newest file | answer:(?i)^Open | files;esc | held
+make a folder for my photos | file:(?i)photos | run explorer.exe :: $FILES
+show hidden files | answer:(?i)hidden files | esc | held
+how big is this folder | answer:(?i)\d+(\.\d+)? ?(bytes|KB|MB) | run explorer.exe :: $FILES | held
+
+app | new-edge | msedge | msedge.exe :: http://127.0.0.1:8123/
+open youtube in a new tab | title:(?i)YouTube | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen
+reload the page | answer:(?i)reload|refreshed | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen | held
+make the page bigger | see:^Zoom: 1[1-9] | esc | held
+go to the top of the page | see:^Kitchen tip 1\b | esc
+print this page | see:(?i)total: \d+ (?:sheets?|pages?) | esc | held
+show my history | see:(?i)^History or title:(?i)History | esc
+mute this tab | see:(?i)Unmute|muted | esc | held
+
+app | new-firefox | firefox | firefox.exe :: http://127.0.0.1:8123/
+find the word chicken on this page | see:(?i)Find in page|Phrase not found | run firefox.exe :: http://127.0.0.1:8123/;until Kitchen
+save this page for later | see:(?i)Add bookmark|Edit bookmark|Saved to | esc
+scroll all the way down | gone:^Kitchen tip 1\b | esc | held
+look up the weather in Miami | answer:(?i)°F.*Miami|weather | esc
+
+app | new-vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+skip ahead ten seconds | answer:(?i)jump forward | run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+go back a little | answer:(?i)jump backward | esc | held
+play it faster | answer:(?i)faster | esc | held
+next song please | answer:(?i)next|Now playing | esc | held
+shuffle my music | answer:(?i)random|shuffl | esc | held
+
+app | new-7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\pictures.zip"
+unzip this here | see:(?i)Copy|Extract | run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\pictures.zip"
+take out all the files | see:(?i)Copy to|Extract to | esc | held
+test this archive | see:(?i)no errors|Testing|Archives: | esc
+show me what's inside | answer:(?i)holiday | esc | held
+get info on this file | see:(?i)Properties | esc | held
+
+app | new-notepad++ | notepad++ | %ProgramFiles%\Notepad++\notepad++.exe
+save everything | see:(?i)File name or answer:(?i)Save All or answer:(?i)turned off | keys 72 73
+jump to line 20 | see:(?i)Go to | esc | held
+make this all caps | answer:(?i)uppercase | esc
+duplicate this line | title:^\* | esc | held
+switch to the other tab | answer:(?i)next tab | esc
+comment this out | title:^\* | esc | held
+
+app | new-vscode | code | %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
+bring up the files on the side | see:(?i)^Explorer.*(Selected|On) | run %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES" | held
+show me my extensions | see:(?i)Extensions.*(Selected|On) | esc
+make everything a bit bigger | answer:(?i)zoom in | esc | held
+show me the problems | see:(?i)^Problems.*(Selected|On) | esc | held
+
+app | new-libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
+make this a heading | see:(?i)Paragraph style = Heading 1 | keys 72 73
+put it in italics | answer:italic now | esc | held
+double space this | answer:(?i)spac | esc | held
+add a bullet list | answer:(?i)bullet list | esc
+check my spelling | title:(?i)Spelling | esc | held
+how many words is this | answer:^\d+ words | esc
+send this to the printer | see:(?i)Print | esc | held
+
+app | new-obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+pause the recording | answer:isn.t recording or answer:paused | esc
+stop the recording | answer:isn.t recording | esc | held
+add my screen as a source | see:(?i)Display Capture|Create/Select | esc | held
+show me my recordings | front:explorer | esc | held
+
+app | new-gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
+make it brighter | title:(?i)Brightness | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;wait;wait;esc;wait;esc
+crop the picture | answer:(?i)crop | esc | held
+make a new layer | title:(?i)New Layer | esc
+blur this | title:(?i)blur | esc | held
+shrink the picture to half | title:(?i)Scale Image | esc
+turn it upside down | title:^\* | esc | held
+save it as a png | title:(?i)Export | esc
+
+# Sealed test set: 60 requests written without looking at what GODVIEW understands. Never tune for these.
+# Same format as requests.txt: request | what must be true afterwards | what the test does first | held
+# "look" is judged by reading the record. Every line is held.
+app | fresh-notepad | notepad | notepad.exe
+stick today's date and time in here | text:\d{1,2}:\d\d(:\d\d)?\s?[AP]M | keys 72 73 | held
+put the letters back to their normal size | see:^\s*100% | esc;keys 17 107;keys 17 107 | held
+I want to print this sideways, can you set that up | see:(?i)^Landscape.*\[Selected\] | esc | held
+hide that little bar along the bottom | gone:(?i)Ln \d+, ?Col \d+ && see:^View$ | esc | held
+can I pick a different font for this | see:(?i)^(Font style:?|Family)$ | esc | held
+
+app | fresh-paint | mspaint | mspaint.exe
+switch to the pencil | see:(?i)pencil.*\[(On|Selected)\] or focus:(?i)pencil | esc | held
+give me some grid lines so I can draw straight | look | esc | held
+none of these colors work, let me mix my own | see:(?i)^(Basic colors|Add to custom colors|Hex)\b | esc | held
+let me see the details of this picture, like its resolution | see:(?i)^(Inches|Resolution|Units)\b | esc | held
+show just the picture on the whole screen | gone:(?i)^(Brushes|Pencil|Fill)$ && front:mspaint | esc | held
+
+app | fresh-settings | applicationframehost:Settings | ms-settings:
+I want to change how long before the computer goes to sleep | see:(?i)Screen,? (and )?sleep|my screen (off )?after|device to sleep | run ms-settings: | held
+fix my time zone | see:(?i)^(Time zone|Set time zone automatically) | run ms-settings: | held
+turn the night light on | see:(?i)night light.*\[On\]|^Turn off now | run ms-settings: | held
+I need to type in Spanish, where do I add a language | see:(?i)^(Preferred languages|Add a language|Windows display language) | run ms-settings: | held
+make the little arrow bigger so I can find it | see:(?i)Mouse pointer style | run ms-settings: | held
+
+app | fresh-explorer | explorer | explorer.exe :: $FILES
+zip up the recipes folder | file:(?i)^recipes\.zip$ | run explorer.exe :: $FILES | held
+make me a second copy of the budget file | file:(?i)^budget - copy | run explorer.exe :: $FILES | held
+copy the full path of budget so I can paste it somewhere | clip:(?i)Trial\\budget\.csv | run explorer.exe :: $FILES | held
+I want to see the endings on the file names, like dot txt | see:(?i)^budget\.csv$ | run explorer.exe :: $FILES | held
+let me peek at files on the side without opening them | see:(?i)file to preview|No preview available | run explorer.exe :: $FILES | held
+
+app | fresh-edge | msedge | msedge.exe :: http://127.0.0.1:8123/
+oops, bring back the tab I just closed | title:(?i)Pancakes | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen;run msedge.exe :: http://127.0.0.1:8123/pancakes;until Pancakes;keys 17 87 | held
+take a screenshot of this page | see:(?i)Capture (area|full page) | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen | held
+where are all the favorites I saved | see:(?i)Search favorites|^Add folder | esc | held
+put my tabs down the left side instead of across the top | look | esc | held
+read this page out loud to me | see:(?i)Voice options|next paragraph | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen | held
+
+app | fresh-firefox | firefox | firefox.exe :: http://127.0.0.1:8123/
+keep my bookmarks open on the side | see:(?i)Search bookmarks|^Bookmarks Menu | run firefox.exe :: http://127.0.0.1:8123/;until Kitchen | held
+shrink the page a little so more fits | see:\b[89]0% | esc | held
+download a copy of this page to my computer | see:(?i)File name | esc | held
+change what comes up when I start the browser | title:(?i)^Settings | esc | held
+take me to the add-ons | title:(?i)Add-ons Manager | esc | held
+
+app | fresh-vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+jump to one minute in | title:(?i)Go to Time or see:\b0?1:[0-2]\d\b | run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav" | held
+slow this down a bit | see:^0\.\d+ ?x | esc | held
+what kind of file is this song, show me the details | title:(?i)Media Information | esc | held
+let me mess with the bass and treble | title:(?i)Adjustments and Effects | esc | held
+keep this window on top of everything else | look | esc | held
+
+app | fresh-7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
+which version of 7-zip do I have | title:(?i)About 7-Zip | run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\" | held
+put a copy of budget in the recipes folder | title:^Copy or file:(?i)^recipes\\budget\.csv$ | esc | held
+work out the SHA-256 for budget.csv | see:(?i)\b[0-9A-F]{32} | esc | held
+chop holiday.png into smaller pieces | title:(?i)^Split | esc | held
+show me two folders side by side | look | esc | held
+
+app | fresh-notepad++ | notepad++ | %ProgramFiles%\Notepad++\notepad++.exe
+color this like it's HTML | see:(?i)Hyper ?Text Markup | run %ProgramFiles%\Notepad++\notepad++.exe :: "$FILES\budget.csv" | held
+how many characters are in this file | title:(?i)^Summary | esc | held
+show me where the spaces and tabs are | look | esc | held
+I need to look for a word in a whole folder of files | title:(?i)^Find in Files | esc | held
+sort these lines backwards, Z to A | title:(?i)^\*.*notes\.txt | esc;files;run %ProgramFiles%\Notepad++\notepad++.exe :: "$FILES\notes.txt";until notes\.txt | held
+
+app | fresh-libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
+underline that | see:(?i)^Underline.*\[On\] | keys 72 73;keys 17 65 | held
+push the text over to the right side | see:(?i)^(Align )?Right\b.*\[(On|Selected)\] | esc | held
+make the letters blue | look | esc;keys 17 65 | held
+start me on a new page | see:(?i)Page \d+ of [2-9] | esc;keys 17 35 | held
+I'd like page numbers at the bottom | title:(?i)Page Number | esc | held
+
+app | fresh-obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+put some text on my scene | see:(?i)Create/Select|^Text \(GDI | esc | held
+am I dropping any frames, show me the stats | title:(?i)^Stats or see:(?i)Frames missed | esc | held
+lock the preview so I don't bump anything | look | esc | held
+make me a separate profile for gaming | see:(?i)Add Profile|name of the profile | esc | held
+run that wizard that figures out the best settings for me | title:(?i)Auto-Configuration | esc | held
+
+app | fresh-gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
+make it look like a photo negative | title:^\* | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;wait;wait;esc;wait;esc | held
+turn it a quarter turn to the left | title:\b400.640\b | esc | held
+make the colors pop more | title:(?i)Saturation|Vibran | esc | held
+give it that old brown photo look | title:(?i)Sepia|Old Photo | esc | held
+let me grab a color out of the picture | look | esc | held
