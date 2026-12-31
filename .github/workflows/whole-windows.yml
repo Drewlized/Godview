@@ -1,11 +1,11 @@
 name: Whole jobs on real windows
 on:
   push:
-    branches: [windows-tests/whole-jobs-9]
+    branches: [windows-tests/whole-jobs-10]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-whole-jobs-9
+  group: windows-tests-whole-jobs-10
   cancel-in-progress: true
 jobs:
   whole:
