@@ -103,15 +103,31 @@ const string click="{\"action\":\"click\",\"value\":\"4\"}";
 Check(!Stuck(click,[],null) && !Stuck(click,["Click 3"],true) && !Stuck("{\"action\":\"done\"}",["Click 3"],false),"a plain next step isn't stuck");
 Check(Stuck("{\"action\":\"stop\",\"value\":\"no\"}",[],null) && Stuck("nonsense",[],null) && Stuck(click,[],null,true) && Stuck(click,["Click 4"],true) && Stuck(click,["Click 3"],false),"nothing fits, not in the list, the same again, or nothing changed: stuck");
 budget.GetMethod("SetLimit",any)!.Invoke(null,[5d]);
+long later=0;brainType.GetField("Ticks",any)!.SetValue(null,(Func<long>)(()=>later));
 // A password in the question or the request.
 foreach(string words in new[]{"My password is hunter2horse. Is that strong?","my pin is 4471, is it easy to guess","Is sk-proj-abcdefghijklmnop1234 a valid key?","my card number is 4111 1111 1111 1111"}){
     Start(Remote(true),true);about=words;
     Check(await Talk(words)=="local" && await Run("Ask",words,picture,quiet,CancellationToken.None,Seen())=="local" && await Run("InspectDisplays","Screens.\nUser question: "+words,picture,quiet,CancellationToken.None,words,Seen())=="local" && await Help()==null && online.Seen.Count==0,"stays here: "+words);
+    await Talk("And what about bluebird7?");Check(online.Seen.Count==0,"the question right after it stays here too");
+    later+=130000;
     await Talk("And now?");Check(online.Seen.Count==1 && !online.Seen[0].Body.Contains(words[^12..]),"and it isn't told later either");
 }
+bool Secret(string t)=>(bool)T("OnlineShare").GetMethod("Secret",any)!.Invoke(null,[t])!;
+foreach(string words in new[]{
+    // The review's own
+    "is hunter2 a good password","how strong is the password bluebird","my password for netflix is bluebird","the password to my laptop is bluebird","password bluebird","type hunter2 into the password box","my cvv is 123","my door code is 4821","my gmail login is bluebird","mi contraseña es girasol","mein Passwort ist sonnenblume",
+    // Others
+    "would bluebird do as a passphrase","I use bluebird everywhere as my pass word","fill bluebird in where it says Password","PASSWORDS: bluebird, robin","is bluebird ok as pasword","wifi_password=bluebird","passwd bluebird","my pw is bluebird","pass code four eight two one","the P.I.N. for my card is easy","can someone guess the pin of my phone if it is my birthday",
+    "the alarm code is four eight two one","our gate code is bluebird","the code for my garage is star","I got the code 48 21 by text, what is it for","remember that the safe's combination is left ten right four","my username is robin and the rest is bluebird","sign in with robin and bluebird","my recovery words are apple tree river","seed phrase apple tree river",
+    "my mother's maiden name is Robin","the secret word is bluebird","my wifi key is bluebird","the product key starts with AB","is my debit card ending in 11 still ok","my account number starts with 12","my otp was 991","use the access token bluebird",
+    "bluebird, good enough to protect my email login?","should I change hunter2 or keep it as my password","enter four eight two one as the unlock code","my bike lock combo is 482","does robin1 work as a user name","my ssh key passphrase is short","the numbers on my visa card are worn off","tell me if 4821 is a common code","my phone's passcode has my birth year","store this: netflix log-in robin, bluebird","my voicemail pin's 48","the entry code at grandma's is star","what if someone knows my security answer Rex","two factor backup codes: robin star",
+    "Mein WLAN-Kennwort lautet Sonne","das Bankpasswort ist Sonne","meine Geheimzahl ist 4821","mein Türcode ist 48","mon mot de passe est soleil","mots de passe: soleil","mi clave es sol","mi código es 48","la password è sole","a minha senha é sol","mijn wachtwoord is zon","mitt lösenord är sol","min adgangskode er sol","moje hasło to slonce","moje heslo je slunce","şifrem güneş","мой пароль солнце","パスワードは太陽です","我的密码是太阳","비밀번호는 태양","मेरा पासवर्ड सूरज है","كلمة المرور شمس","pass\u200Bword bluebird","contrasen\u0303a sol"})
+    Check(Secret(words),"stays here: "+words);
+foreach(string words in new[]{"Tell me about Paris","How tall is Mount Everest","Write a poem about a bluebird","Why is the sky blue","What does this code do","Explain dress codes at weddings","Write code for a small game","How do I plant sunflower seeds","How long do I boil two eggs","Who won the cup in 2022","What is a good name for a dog","Compare a train pass with single tickets","What is the key to a happy life","Is a combination of rice and beans healthy","How do I get a passport","What does compass mean","Translate good morning to German","Plan three days in Rome","Is the moon moving away"})
+    Check(!Secret(words),"may go out: "+words);
 about="Open the letter";
 Start(Remote(true),true);
-Check(await Talk("How do I pick a strong password?")=="online" && await Run("InspectDisplays","Order 12345678 on screen.\nUser question: What is this?",picture,quiet,CancellationToken.None,"What is this?",Seen())=="online","an ordinary question still goes out");
+Check(await Talk("How do I pick a good book?")=="online" && await Run("InspectDisplays","Order 12345678 on screen.\nUser question: What is this?",picture,quiet,CancellationToken.None,"What is this?",Seen())=="online","an ordinary question still goes out");
 // The window in the picture counts, not the one in front later.
 Start(Remote(true),true);hidden=[7];var secretView=Seen(7);var plainView=Seen(1);
 Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,secretView)=="local" && online.Seen.Count==0,"a private window in the picture stays here");

@@ -768,6 +768,13 @@ internal sealed class Brain : IDisposable
     internal void RememberScreen(string question,string answer)=>Remember(history,question,answer);
 
     internal const string Question="\nUser question: ";
+    internal static Func<long> Ticks=()=>Environment.TickCount64;
+    long? secretAt;
+    /// <summary>A password or code is in it, or it comes right after a question that had one.</summary>
+    bool StaysHere(string text){
+        if(OnlineShare.Secret(text)){secretAt=Ticks();return true;}
+        return secretAt is {} at && Ticks()-at<OnlineShare.AfterMs;
+    }
     internal const int MostHelp=3;
     CancellationToken helping;int helped;
     static bool NoAnswer(Exception e)=>e is IOException or HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException or OperationCanceledException;
@@ -779,7 +786,7 @@ internal sealed class Brain : IDisposable
         if(token!=helping){helping=token;helped=0;}
         if(helped>=MostHelp)return null;
         if(!OnlineBudget.Room(remote)){CloudNotice=OnlineBudget.Why;return null;}
-        if(OnlineShare.Secret(about) || !await Leaves(view,token)){CloudNotice="stayed on this PC";return null;}
+        if(StaysHere(about) || !await Leaves(view,token)){CloudNotice="stayed on this PC";return null;}
         helped++;
         try{return await GenerateCore(remote,prompt,picture,_=>{},token,instructions,false,false,remote.Model);}
         catch(Exception e)when(!token.IsCancellationRequested && NoAnswer(e)){Debug.WriteLine(e.GetType().Name);return null;}
@@ -792,7 +799,7 @@ internal sealed class Brain : IDisposable
         var remote=here || offlineOnly || planner!=null || shape!=null?null:Online is {Talks:true} talks?talks:null;
         if(remote!=null && !OnlineBudget.Room(remote)){CloudNotice=OnlineBudget.Why;remote=null;}
         // The person's own password or code in the question stays here. What a screen shows has its own rule below.
-        if(remote!=null && OnlineShare.Secret(localFrame && prompt.LastIndexOf(Question,StringComparison.Ordinal) is >=0 and var asks?prompt[(asks+Question.Length)..]:UserWords(prompt,picture!=null))){
+        if(remote!=null && StaysHere(localFrame && prompt.LastIndexOf(Question,StringComparison.Ordinal) is >=0 and var asks?prompt[(asks+Question.Length)..]:UserWords(prompt,picture!=null))){
             CloudNotice="stayed on this PC";remote=null;
         }
         if(remote!=null && (picture!=null || localFrame) && !await Leaves(view,token)){
