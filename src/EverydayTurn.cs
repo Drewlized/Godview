@@ -9,7 +9,8 @@ public partial class Popup
 {
     /// <summary>One step that waits for a clear yes on the next turn.</summary>
     /// <param name="No">What a plain "no" leads to when the question itself was a guess. Null: it is left alone.</param>
-    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,bool Once=false,string Name="");
+    /// <param name="Back">A change on trial: every "no" takes it back at once, and "keep it" is a yes.</param>
+    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,bool Once=false,string Name="",Func<string>? Back=null);
     // A page change this app made a moment ago. "Undo that" still means that page first.
     Desktop.PageStep? undoPage;
 
@@ -17,6 +18,7 @@ public partial class Popup
     {
         if(await CodeTurn(q,target,token) is string inCode)return inCode;
         if(CommonAction.Read(q) is {} common && await CommonTurn(q,common,target,token) is {} said)return said;
+        if(await SystemTurn(q,target,token) is {} system)return system;
         if(await QuickAnswerTurn(q,target,token) is string quick)return quick;
         if(KeyRequest.Read(q) is {} key){
             if(undoPage is {} page && page.Window==target && Environment.TickCount64-page.Time is >=0 and <=45000 && Desktop.RecoveryRequest(q))return null;
@@ -34,8 +36,7 @@ public partial class Popup
         if(DesktopRequest.Read(q) is bool show && !Intent.IsDiscussion(q))
             return await Everyday(q,null,show?"Minimize all windows?":"Bring the windows back?","Continue",async ct=>{
                 await TaskCheckpoint(ct);RequireReadyToDispatch();
-                windows.ShowDesktop(show);
-                return show?"Here’s the desktop. Say “bring everything back” to undo that.":"I brought the windows back.";
+                return await windows.ShowDesktop(show,ct);
             },token);
         if(BrowserCommand.Read(q) is {} command && await BrowserTurn(q,command,target,token) is string browsed)return browsed;
         if(WindowsVersion.Asked(q) && WindowsVersion.Here() is string version)return version;
@@ -71,15 +72,16 @@ public partial class Popup
             return typing.Question;
         }
         await TaskCheckpoint(token);RequireReadyToDispatch();
-        if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token),token)){
+        string said="Typed.";
+        if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token,tell:s=>said=s),token)){
             // A page such as Google Docs draws its text and takes the keys in a hidden box.
             if(await Task.Run(()=>Desktop.TypeHidden(target,typing.Text,token,RequireReadyToDispatch),token) is not {} shown)return null;
             replyActed=true;
             return typing.Send && shown=="Typed."?shown+" "+await KeyTurn(q,new("Enter",13),target,token):shown;
         }
         replyActed=true; // "Make the text bigger" is about this text now, not about the answer.
-        // The text is in. Sending it is a separate step with its own question.
-        return typing.Send?"Typed. "+await KeyTurn(q,new("Enter",13),target,token):"Typed.";
+        // Sending is a separate step with its own question, and never for text that isn't there.
+        return typing.Send && said.StartsWith("Typed",StringComparison.Ordinal)?said+" "+await KeyTurn(q,new("Enter",13),target,token):said;
     }
     async Task<string> KeyTurn(string q,KeyRequest key,IntPtr target,CancellationToken token)
     {

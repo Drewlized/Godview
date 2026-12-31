@@ -1,4 +1,5 @@
 Live.cs|void DropDraft()
+Live.cs|void EndPauseRead()
 Live.cs|void EarlyDecode(
 Live.cs|string NoSpeech=>
 Live.cs|internal static async Task<string> ConfirmTranscript(

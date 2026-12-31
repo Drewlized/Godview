@@ -35,11 +35,11 @@ def view():return hook("/state?since=999999999")["view"]
 def titles():
     out=[]
     win32gui.EnumWindows(lambda x,_:out.append(win32gui.GetWindowText(x)) if win32gui.IsWindowVisible(x) else None,None);return out
-for words,done in (("a little higher on the page",lambda o:state["y"]<o["y"]-20),("make the page bigger",lambda o:state["zoom"]>o["zoom"]+.05),("look online for card tricks",lambda o:any("card tricks" in t.lower() for t in titles()))):
+for words,done in (("scroll down to the bigger picture",lambda o:state["y"]>o["y"]+20),("go up to the video",lambda o:state["y"]<o["y"]-20),("a little higher on the page",lambda o:state["y"]<o["y"]-20),("make the page bigger",lambda o:state["zoom"]>o["zoom"]+.05)):
     hook("/reset",b" ");win32api.keybd_event(win32con.VK_MENU,0,0,0);win32api.keybd_event(win32con.VK_MENU,0,2,0)
     try:win32gui.SetForegroundWindow(h)
     except Exception as e:print("  front:",e)
     time.sleep(1.5);old=dict(state);t=time.time();hook("/type",words.encode());did=until(lambda:done(old),20);took=time.time()-t;v=view()
     print(f'  "{words}" -> {"after %.1f s"%took if did else "nothing"}, before {old}, now {state}, answer {v["answer"][:150]!r}, asks {v["review"]}',flush=True)
-    for ok,name in ((bool(did),words+": it is done"),(not v["review"],words+": no question")):bad+=not ok;print(("PASS " if ok else "FAIL ")+name,flush=True)
+    for ok,name in ((bool(did),words+": it is done"),("volume" not in v["answer"].lower() and (abs(state["zoom"]-old["zoom"])<.01 or "bigger" in words and "page" in words),words+": no volume, no zoom unless asked"),(not v["review"],words+": no question")):bad+=not ok;print(("PASS " if ok else "FAIL ")+name,flush=True)
 app.kill();print(f"{bad} failed");sys.exit(bad>0)

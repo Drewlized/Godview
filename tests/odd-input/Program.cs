@@ -109,6 +109,46 @@ if (app.Has("MoveWords", "Settle"))
         ("press the green one", "navigation", "zoom out", "control"), ("bring up my calendar", "navigation", "scroll up", "control"), ("turn down the invitation", "navigation", "scroll down", "control"), ("the stairs go up to the roof", "navigation", "scroll up", "chat"), ("that's funny", "system", "time", "chat"),
         ("she turned the page up", "navigation", "zoom in", "chat") })
         Check(Settle(said, kind, value) == want, "the words settle a small move", said + ", " + value + " → " + Settle(said, kind, value));
+    // What the model chose rightly stays: a size or a sound word that only names the place changes nothing.
+    foreach (var (said, right) in new[] { ("Scroll down closer to the comments", "scroll down|page down"), ("scroll closer to the bottom", "scroll down|page down"), ("scroll down to the bigger picture", "scroll down|page down"),
+        ("go down to the larger table", "scroll down|page down"), ("scroll up, the text is too small", "scroll up|page up"), ("Scroll down in smaller steps", "scroll down|page down"),
+        ("Back to the page with the bigger pictures", "back"), ("find the bigger number", "find"), ("Page down to the sound section", "scroll down|page down"),
+        ("move down to the audio settings", "scroll down|page down"), ("go down to the music section", "scroll down|page down"), ("go down to the next song in the list", "scroll down|page down"),
+        ("Go up to the video", "scroll up|page up"), ("Pause the video and turn the volume down", "pause|volume down"), ("turn the music down", "volume down"),
+        ("make it louder", "volume up"), ("this is too loud", "volume down"), ("play the full video", "play"),
+        ("play the big video", "play"), ("start the full movie", "play"), ("Go back to the beginning of the article", "scroll up|page up"),
+        ("Go back to the headline", "scroll up|page up"), ("Go back to the first paragraph", "scroll up|page up"), ("Previous page", "back|page up|scroll up"),
+        ("scroll down to the search box", "scroll down|page down"), ("scroll up a bit, I missed the mark", "scroll up|page up"), ("how long until midnight", "time"),
+        ("scroll down to the smaller chart", "scroll down|page down"), ("go up to where the bigger photo was", "scroll up|page up"), ("page up, I can't read that yet", "scroll up|page up"),
+        ("scroll up to the volume slider", "scroll up|page up"), ("move up to the speaker section", "scroll up|page up"), ("scroll down until you see mute", "scroll down|page down"),
+        ("go up to the audio book list", "scroll up|page up"), ("bring the volume down a notch", "volume down"), ("could you make the music softer", "volume down"),
+        ("play the video and turn it up", "play|volume up"), ("pause the movie please", "pause"), ("start the bigger video", "play"),
+        ("put the video on full screen", "full screen"), ("make this movie fill the screen", "full screen"), ("play the video in full screen", "full screen"),
+        ("go back to the start of this", "scroll up|page up"), ("go back up to the introduction", "scroll up|page up"), ("jump back to the headline", "scroll up|page up"),
+        ("go back to the page I was on", "back"), ("go back", "back"), ("next page", "page down|scroll down|forward"),
+        ("scroll up to the login form", "scroll up|page up"), ("scroll down to where it says delete", "scroll down|page down"), ("find the larger size", "find"),
+        ("look for the bigger model on this page", "find"), ("make the text bigger", "zoom in"), ("make everything smaller", "zoom out"),
+        ("how many hours until midnight", "time"), ("how many days until Christmas", "date"), ("zoom out, the pictures are too big", "zoom out"),
+        ("scroll down some, I want the bigger map", "scroll down|page down"), ("can you go down to the larger photos", "scroll down|page down"), ("head down to the video player", "scroll down|page down"),
+        ("scroll up to the part about headphones", "scroll up|page up"), ("scroll down past the ads", "scroll down|page down"), ("turn the volume down to ten", "volume down"),
+        ("get the volume up please", "volume up"), ("less sound please", "volume down"), ("zoom in and scroll down", "zoom in|scroll down|page down"),
+        ("I need larger letters", "zoom in"), ("get me to the top", "scroll up|page up"), ("back up a little", "scroll up|page up"),
+        ("return to the title", "scroll up|page up"), ("back to the search results", "back"), ("play the short clip", "play"),
+        ("enlarge the video", "full screen"), ("stop the video", "pause"), ("pause the music and scroll down", "pause|scroll down|page down"),
+        ("search the page for the larger one", "find"), ("how long till six", "time"), ("next page please", "page down|scroll down|forward"),
+        ("can you scroll down so I see the big chart", "scroll down|page down"), ("scroll back up to the small print", "scroll up|page up"), ("go right down to the bottom", "scroll down|page down"),
+        ("page down to the movies", "scroll down|page down"), ("scroll down to the search results", "scroll down|page down"), ("scroll the page down please", "scroll down|page down"),
+        ("make the movie louder", "volume up"), ("play the whole song", "play"), ("the video should fill the whole screen", "full screen"),
+        ("back to the very top", "scroll up|page up"), ("back to the shop", "back"), ("find the smaller font", "find"),
+        ("make it all smaller", "zoom out"), ("zoom in on the map", "zoom in"), ("how many minutes until noon", "time"),
+        ("next tab please", "next tab"), ("skip this song", "next track") })
+        foreach (string step in right.Split('|')) { string kind = step is "volume up" or "volume down" or "mute" or "time" or "date" ? "system" : step is "play" or "pause" or "next track" or "full screen" ? "view" : "navigation"; Check(Settle(said, kind, step) == kind + " " + step, "the right step stays", said + ", " + step + " → " + Settle(said, kind, step)); }
+    // And a wrong one becomes the step that was said.
+    foreach (var (said, kind, value, want) in new[] { ("scroll down to the bigger picture", "navigation", "zoom in", "navigation scroll down"), ("go up to the video", "system", "volume up", "navigation scroll up"), ("page down to the sound section", "system", "volume down", "navigation scroll down"),
+        ("scroll up, the text is too small", "navigation", "zoom in", "navigation scroll up"), ("go back to the headline", "navigation", "back", "navigation scroll up"), ("go back to the start page", "navigation", "scroll up", "navigation back"), ("scroll down to where it says delete", "navigation", "scroll up", "navigation scroll down"), ("turn the music down", "navigation", "scroll down", "system volume down") })
+        Check(Settle(said, kind, value) == want, "the way that was said wins", said + ", " + value + " → " + Settle(said, kind, value));
+    foreach (string said in new[] { "she said scroll down", "we scroll down all day at work", "don't scroll down", "I told you to scroll up", "the lift goes up to the roof" })
+        Check(!((System.Collections.IEnumerable)app.Call("MoveWords", "Said", said)!).Cast<object>().Any(), "talk about scrolling is no wish", said);
     Check((string)app.Call("MoveWords", "Scroll", "a little higher on the page", "down")! == "up" && (string)app.Call("MoveWords", "Scroll", "find the prices and open them", "down")! == "down", "a task scrolls the way that was said");
 }
 
@@ -118,6 +158,9 @@ if (app.Has("PlanAgain", "Whole"))
     string view = "1 TabItem Members\n2 Button Hide members\n3 Button Credits\n4 Hyperlink Credits\n5 Button Save [focused]\nText: Delete members";
     int Whole(string goal, int chosen, params string[] steps) { using var plan = System.Text.Json.JsonDocument.Parse((string)app.Call("PlanAgain", "Whole", "{\"action\":\"click\",\"value\":\"" + chosen + "\",\"x\":0,\"y\":0}", view, goal, steps)!); return int.Parse(plan.RootElement.GetProperty("value").ToString()); }
     Check(Whole("go to hide members", 1) == 2 && Whole("the credits link please", 3) == 4 && Whole("press the credits button", 4) == 3, "the control with the whole name is pressed");
+    string send = "1 Button Send\n2 Button Send to\n3 Button Next\n4 Button Next to";
+    int Sends(string goal, int chosen) { using var plan = System.Text.Json.JsonDocument.Parse((string)app.Call("PlanAgain", "Whole", "{\"action\":\"click\",\"value\":\"" + chosen + "\",\"x\":0,\"y\":0}", send, goal, Array.Empty<string>())!); return int.Parse(plan.RootElement.GetProperty("value").ToString()); }
+    Check(Sends("click send to finish", 1) == 1 && Sends("press next to continue", 3) == 3 && Sends("click send to", 1) == 2, "a small word behind the name belongs to the sentence");
     Check(Whole("go to members", 1) == 1 && Whole("open members, then hide members", 1) == 1 && Whole("hide the members", 1) == 1 && Whole("open credits", 3) == 3 && Whole("hide members", 1, "Click Members") == 1, "otherwise the choice stands");
 }
 var refused = app.Second("no need to hit objects", "click", "Objects", "TabItem", "", "", [], "");
