@@ -449,6 +449,9 @@ foreach (var (q, n, exe, want) in new[] { ("mirror it", "Flip Horizontal", "obs6
     Check((bool)PickCall("AtOnce", q, n, exe)! == want, $"“{q}” with “{n}” in {exe} is {(want ? "done at once" : "asked first")}");
 foreach (var (q, n, want) in new[] { ("I don't need the ruler any more", "Rulers", (bool?)false), ("the status bar can go", "Status Bar", false), ("show me the ruler", "Rulers", true), ("bring back the toolbar", "Toolbar", true), ("bigger please", "Zoom In", null), ("hide the ruler", "Hide Ruler", null) })
     Check((bool?)PickCall("On", q, n) == want, $"“{q}” with “{n}” wants {want}");
+foreach (var (q, want) in new[] { ("which version of 7-zip do I have", true), ("how many characters are in this file", true), ("where do I change how this program works", true), ("what kind of file is this song, show me the details", true), ("which folders was I in before", true), ("what does this say", false), ("where is the blue car in the picture", false), ("which button is red", false), ("what is on my screen", false), ("how many people are in this photo", false) })
+    Check((bool)PickCall("MenuQuestion", q)! == want, $"“{q}” is {(want ? "looked for in the menus first" : "answered from the screen")}");
+Check((bool)PickCall("Possible", "hang on, I missed that, go back a few seconds")!, "a wish after a pause word");
 Check((string)PickCall("Name", "&Find...\tCtrl+F")! == "Find" && (string)PickCall("Name", "Auto-Configuration Wizard")! == "Auto-Configuration Wizard", "a menu name without its keys");
 var many = Enumerable.Range(0, 200).Select(i => new[] { i < 100 ? "Edit" : i < 130 ? "View" : "Tools", "Entry " + i }).ToArray();
 var parts = ((System.Collections.IEnumerable)PickCall("Parts", (object)many)!).Cast<System.Collections.IEnumerable>().Select(p => p.Cast<string[]>().Count()).ToArray();
@@ -463,6 +466,7 @@ string PickWith(string q, string[][] menus, params string[] answers)
 string[][] small = [["File", "Delete"], ["File", "Split file..."], ["View", "2 Panels"]];
 Check(PickWith("chop it up", small, "1", "yes") == "File>Split file...", "the number counts in the list without what deletes");
 Check(PickWith("chop it up", small, "1", "no") == "", "a no to the entry alone means nothing");
+Check(PickWith("that split thing can go", small, "1", "yes") == "", "what should go away is never done by opening something");
 Check(PickWith("chop it up", small, "0", "yes") == "", "none of these means nothing");
 Check(PickWith("chop it up", small, "3", "yes") == "" && PickWith("chop it up", small, "File", "yes") == "", "an answer that isn't on the list means nothing");
 Check(PickWith("find entry 150", many, "0", "0", "5", "yes").Length > 0, "a hit in a later part counts");
