@@ -4,10 +4,12 @@ namespace DrewOrbit;
 record Intent(string Kind,string Value=""){
     internal static List<string> Asked=[];
     internal static int ModelMs=60;
+    internal static bool Slept; // During the next question to the model.
     internal static bool IsDiscussion(string t)=>false;
     internal static bool MicCheck(string t)=>false;
     internal static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token){
         Asked.Add(window);await Task.Delay(ModelMs,token);token.ThrowIfCancellationRequested();
+        if(Slept){Slept=false;throw new LateRequestException(RequestMoment.Slept);}
         return new("app",text+" #"+Asked.Count);
     }
 }
