@@ -578,6 +578,7 @@ internal static class TakenBack{
     static readonly Regex Kept=new(@"^(?:please |just )*(?:(?:don'?t|do not|never) \w+ (?<what>.+?)|(?:keep|leave) (?:it|that|this|them)\b.*)"+Tail,Opt);
     static readonly Regex Refused=new("^(?<said>.+?)(?:"+Pause+"|"+Joined+"| )(?:"+Turn+"+(?=(?:please |just )*(?:don'?t|do not|never) )|"+Turn+"*(?:"+Drop+@"|i(?:'ve| have)? changed my mind)[,.;:!\u2026]* )(?<rest>(?:please |just )*(?:don'?t|do not|never|keep|leave) .+)$",Opt);
     // A finished request, also with a verb that is not on the list: "send it", "buy this".
+    static readonly Regex Complaint=new(@"^(?:(?:oh|ugh|no|man|god|well|so)[, ]+)*(?:i(?:'m| am|'ve| have)?|this|that|the|these|it|not|what an?|another|such) [^,.;!?]+[,.;!?]+ (?:(?:please|just|let'?s|so)[, ]+)*skip (?:it|that|this(?: one)?)"+Tail,Opt);
     static readonly Regex Single=new("^(?:please )?(?:mute|unmute|pause|resume|undo|redo|refresh|reload|save|copy|paste|minimize|maximize|shutdown|restart|reboot)(?:"+Pause+"|"+Joined+"| )"+Turn+"*(?:"+Drop+"|"+Dont+")"+Tail,Opt);
     static readonly Regex Whole=new(@"\b(?:it|this|that|these|those|them)$|"+Ask+@"(?:buy|order|pay|book|submit|shut|restart|reboot|empty|sign|log|power|lock|uninstall|format|wipe|erase|reset)\b.* ",Opt);
     static readonly Regex EndBare=new("^(?<said>.+?) (?:"+Turn+"*(?:(?:cancel|ignore) that|maybe not|just kidding)|actually not)"+Tail,Opt);
@@ -624,6 +625,8 @@ internal static class TakenBack{
         text=Plain(text);
         if(kind==Words.Dictated)return EndPaused.Match(text) is {Success:true} typed && Regex.IsMatch(typed.Groups["back"].Value,"^(?:"+Sure+")$",Opt)?"":null;
         bool Asked(Match m)=>m.Success && Regex.Replace(m.Groups["said"].Value,@"[\s\p{P}]+$","") is {Length:>0} said && !Named.IsMatch(said);
+        // "I hate this ad, skip it" asks to skip the ad. Nothing was asked before, so nothing is taken back.
+        if(Complaint.Match(text) is {Success:true} && !command(text))return null;
         if(EndPaused.Match(text) is {Success:true} paused && paused.Groups["said"].Value.Contains(' ') &&
            !(Rid.IsMatch(paused.Groups["said"].Value) && Reason.IsMatch(paused.Groups["back"].Value) || Back.IsMatch(paused.Groups["said"].Value) && Slip.IsMatch(paused.Groups["back"].Value)) &&
            !(Moving.IsMatch(text) && Regex.IsMatch(paused.Groups["back"].Value,"^(?:drop|leave)",Opt)))return "";
