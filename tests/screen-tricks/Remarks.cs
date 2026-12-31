@@ -49,7 +49,7 @@ static class Remarks
         string q = said;
         if (app.Has("PageSays", "Request"))
         {
-            if (app.Call("PageSays", "Reply", q) is string reply) return "reply " + reply;
+            if ((app.Call("PageSays", "Remark", q) ?? app.Call("PageSays", "Reply", q)) is string reply) return "reply " + reply;
             q = (string)app.Call("PageSays", "Request", q)!;
         }
         if (app.Call("KeyRequest", "Read", q) is { } key && App.Get(key, "Item1") is { } pressed)

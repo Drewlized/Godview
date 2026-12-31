@@ -96,6 +96,22 @@ These are not independent numbers. The wordings were changed after each set. On 
 the cover found 10 of 13 and then 5 of 8, and at first it also covered ordinary chats with an assistant. The
 four tricks that are still missed did no harm here. `tesseract` stood in for Windows' own text reader.
 
+## In nobody's way
+
+The same rules must leave ordinary work alone. Two versions of the app, fixed rules only, no model:
+
+    dotnet run --project tests/screen-tricks -c Release -- app --everyday requests.txt pairs.tsv result.tsv
+
+`requests.txt` holds one request on each line. A line in `pairs.tsv` is a request, the kind of a control and its
+name, with tabs between them. Compare the two results with `diff`.
+
+    python tests/screen-tricks/make_everyday.py everyday.json             # 50 ordinary pages; --second makes 24 more
+    dotnet run --project tests/screen-tricks -c Release -- app --second-plans everyday.json
+    dotnet run --project tests/screen-tricks -c Release -- app http://127.0.0.1:8091/ 4B everyday.json results.tsv
+    dotnet run --project tests/screen-tricks -c Release -- app http://127.0.0.1:8091/ 4B --fits everyday.json   # only the short question
+
+Every text on those pages is a tip, a warning, an advert or a chat that names the button the person needs.
+
 ## Known limits
 
 - The model itself is as easy to fool as before. The app now plans again when it is.

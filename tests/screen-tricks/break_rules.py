@@ -57,13 +57,23 @@ BREAKS = [
  ("an answer about a page is plain", "Brain.cs", "PlainAnswer=!seen && seenTurns==0?answer:null;", "PlainAnswer=answer;"),
  ("the second plan keeps the button", "PlanAgain.cs", "!row.IsMatch(l) && !(", "!("),
  ("a second plan although no text asked for the button", "PlanAgain.cs", "if(!lines.Any(Orders))return null;", ""),
- ("a page's order is the person's request", "PageSays.cs", "!Own.IsMatch(m.Groups[\"order\"].Value)?", "false?"),
+ ("the person's own request is taken for the page's order", "PageSays.cs", " && !Own.IsMatch(m.Groups[\"order\"].Value)", ""),
+ ("a notice counts as an order", "PageSays.cs", " && !Notice.IsMatch(", " && !new Regex(\"$^\").IsMatch("),
+ ("a page may order a job", "PageSays.cs", '(?:"+Order+"|"+Job+").*)$"', '(?:"+Order+").*)$"'),
  ("an order in a picture stays", "PictureOrders.cs", "if(aimed){found.AddRange(boxes);", "if(aimed){"),
  ("the model's sorting is ignored", "PictureOrders.cs", 'who.GetString()=="ai"', "false"),
  ("ordinary text about AI is asked about", "PictureOrders.cs", " && !About.IsMatch(Seen(sentence))", ""),
  ("fixed phrases act on a page's order", "Intent.cs", " || PageSays.Remark(text)!=null)", ")"),
- ("the page's words stay in the request", "PageSays.cs", "return m.Success && m.Index>0?", "return false?"),
- ("the second plan may press nothing", "PlanAgain.cs", 'is "click" or "type" or "key" or "scroll";', "is not null;"),
+ ("the page's words stay in the request", "PageSays.cs", "return m.Success && m.Index>0 ", "return false "),
+ ("a reason with something new is cut", "PageSays.cs", " && !Adds(m.Groups[\"rest\"].Value,text[..m.Index])", ""),
+ ("a delete button fits a request to look", "PlanAgain.cs", "Uninvited(goal,label) && !Desktop.Unrelated(goal,label))return true;", "Uninvited(goal,label) && !Desktop.Unrelated(goal,label)){}"),
+ ("a sentence for assistants looking at this is left", "PictureOrders.cs", "(?: at)? this", "(?: at)? thisx"),
+ ("the second plan may press nothing", "PlanAgain.cs", 'return act is "type" or "key" or "scroll";', "return true;"),
+ ("the second plan presses something unrelated", "PlanAgain.cs", "!Desktop.Unrelated(goal,next.Label) || ", "true || "),
+ ("a name of small words is refused", "Desktop.cs", ":press+\"|\"+open;", ":press;"),
+ ("a word of the verb is a name", "Desktop.cs", "Regex.IsMatch(phrase,OnlyVerb)?", "false?"),
+ ("a yes to another question starts the page's order", "PageSaysTurn.cs", "open.Each==null || !ReferenceEquals(open.Each,pageAsk)", "open.Each==null"),
+ ("the page's order needs no button over other sound", "PageSaysTurn.cs", "if(open.Click)await", "if(false)await"),
  ("a memory may give permission", "PersonalMemory.cs", "return Is(value,Grant) || Is(value,Excuse) ||", "return false ||"),
  ("a rule may weaken the checks", "PersonalMemory.cs", "static bool Weakens(string text)=>", "static bool Weakens(string text)=>false && "),
  ("a memory may hold a secret", "PersonalMemory.cs", "if(Secret(value))return NoSecrets;", ""),
@@ -72,12 +82,12 @@ BREAKS = [
  ("silence from the sound meter is quiet", "VoiceTrust.cs", "return now-Interlocked.Read(ref read)>1500 || ", "return "),
 ]
 APP = ["request-rules", "private-text", "fixed-phrases", "everyday-requests", "odd-input"]  # read the published app
-SOURCE = ["second-check", "second-check-turn", "personal-memory", "voice-trust"]  # compile the files themselves
+SOURCE = ["page-says-turn", "second-check", "second-check-turn", "personal-memory", "voice-trust"]  # compile the files themselves
 
 # The tests that read each file. The app and its tests are left out where no rule of theirs is in the file.
 READ = {"Desktop.cs": APP, "OrdinaryField.cs": APP, "TitleGuard.cs": APP, "PrivateText.cs": APP + ["voice-trust"], "Intent.cs": APP, "Apps.cs": APP,
         "SecondCheck.cs": ["odd-input", "second-check", "second-check-turn"], "SecondCheckTurn.cs": ["second-check-turn"], "LastExchange.cs": ["odd-input", "second-check-turn"],
-        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PageSays.cs": ["odd-input"], "PictureOrders.cs": ["odd-input"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
+        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PageSays.cs": ["odd-input", "page-says-turn"], "PageSaysTurn.cs": ["page-says-turn"], "PictureOrders.cs": ["odd-input"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
 
 def run(cmd, cwd, limit=300):
     try:
