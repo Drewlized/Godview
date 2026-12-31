@@ -309,5 +309,15 @@ text1 = After(list, "Opening Google Chrome.");
 Check(!Flag(list, "Ready") && text1 == "Opening Google Chrome. I left out the rest, as you said.", "and what follows it: " + text1);
 Check(listType.GetMethod("Refuse", Any)!.Invoke(Three(), [(Func<string, bool>)(p => p.Contains("Chrome"))]) is false, "A part that already runs is not taken off here");
 
+// "Yes, and close Word", when the yes led to another question: the second request waits for that answer.
+list = New(Part("delete these files", "Control"), Part("close Word", "Control"));
+text1 = After(list, "2 files can’t go to the Recycle Bin. Delete them for good?", question: true);
+Check(Flag(list, "Waiting") && text1.EndsWith("After that comes “close Word”."), "The rest waits for the open question: " + text1);
+After(list, "Deleted 2 files.");
+Check(Flag(list, "Ready"), "and goes on after its yes");
+list = New(Part("delete these files", "Control"), Part("close Word", "Control"));
+After(list, "Delete them for good?", question: true); listType.GetField("Declined", Any)!.SetValue(list, true);
+Check(After(list, "Okay. Nothing was changed.").Contains("didn’t do “close Word”") && !Flag(list, "Ready"), "but not after its no");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

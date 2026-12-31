@@ -94,6 +94,16 @@ foreach(string word in new[]{"okay","sure","yeah","yep"}){
     Check(fix.Asking && fix.Reply(word) is {Run:null,Ended:false} && fix.Asking,$"\"{word}\" repeats a checklist question");
 }
 Check(!WindowsControl.Unclear("yes") && !WindowsControl.Unclear("do it") && !WindowsControl.Unclear("no"),"a clear answer still counts");
+// Agreement in other words that people say to each other all day repeats the question in the same way.
+foreach(string word in new[]{"Of course.","Absolutely.","Definitely.","Certainly.","Sure thing.","For sure.","Yeah, sure.","Okay, sure.","Correct.","Exactly.","That's right."}){
+    Check(WindowsControl.YesNo(word)==true && WindowsControl.Unclear(word),$"\"{word}\" alone never disconnects anything");
+    var fix=new WindowsFix(WindowsProblems.All.Value.First(p=>p.Id=="wifi"));fix.Start();
+    Check(fix.Asking && fix.Reply(word) is {Run:null,Ended:false} && fix.Asking,$"\"{word}\" repeats a checklist question");
+}
+foreach(string word in new[]{"Yes, of course.","Sure, go ahead.","Yeah, do it.","Please do.","Go for it.","Yes, please.","Okay, do it.","Yes, absolutely."})
+    Check(WindowsControl.YesNo(word)==true && !WindowsControl.Unclear(word),$"\"{word}\" is a clear yes");
+foreach(string word in new[]{"Forget it.","Not yet.","No way.","Leave it alone.","Absolutely not.","Of course not."})
+    Check(WindowsControl.YesNo(word)==false && !WindowsControl.Unclear(word),$"\"{word}\" is a clear no");
 foreach(var (text,value) in new[]{("Turn on Bluetooth?","bluetooth on"),("Dim the screen?","brightness down")})
     Check(WindowsIntent.Accept(value,text,Number)==null,$"only asks: \"{text}\"");
 Check(WindowsIntent.Accept("bluetooth on","Can you turn on Bluetooth?",Number)=="bluetooth on","a polite question is a request");
