@@ -747,8 +747,13 @@ internal sealed class Brain : IDisposable
                 throw provider=="Local AI" && error.ToString().Contains(Compute,StringComparison.Ordinal)?new EngineFaultException("The local engine stopped working. Please try again."):new IOException($"{provider} reported an error before the reply finished. Please try again.");
             var choices=data.RootElement.GetProperty("choices");
             if(choices.GetArrayLength()==0)continue; // Usage after a finished choice.
-            if(ended)throw new IOException("The provider sent another choice after finishing the reply.");
             var choice=choices[0];
+            if(ended){
+                // Some engines send one more empty piece. The first reason for ending counts.
+                if(choice.TryGetProperty("delta",out var late) && late.ValueKind==JsonValueKind.Object && late.TryGetProperty("content",out var extra) && extra.ValueKind==JsonValueKind.String && extra.GetString() is {Length:>0})
+                    throw new IOException("The provider sent more text after finishing the reply.");
+                continue;
+            }
             if(choice.TryGetProperty("finish_reason",out var finish) && finish.ValueKind==JsonValueKind.String && finish.GetString() is {Length:>0} why){reason=why;ended=true;}
             if(!choice.TryGetProperty("delta",out var delta) || delta.ValueKind==JsonValueKind.Null){
                 if(ended)continue;
