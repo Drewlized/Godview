@@ -72,7 +72,7 @@ public partial class Popup
         bool screen=false;ScreenOwns(q,ref screen);
         // Other sound only means that a "yes" needs a click. The words still belong to the conversation.
         // "What's 15 percent of that" is about a number, not about a window or a file.
-        if(ThatNumber.Asks(Actions.CommandText(q)))return null;
+        if(AsksThat(Actions.CommandText(q)))return null;
         // My own "Search Google for dogs?" may be left open. Anything but a yes or no is a request like any other.
         if(asked.Each?.Question is {} mine && mine==maySearch && WindowsControl.YesNo(ReplyTo(asked,Actions.CommandText(q)))==null)asked=nothingOpen;
         if(screen || AnswersWindowPick(q) || asked with{Click=false}!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null)return null;

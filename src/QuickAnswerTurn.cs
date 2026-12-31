@@ -22,7 +22,7 @@ public partial class Popup
             voice.QuickSound=()=>Flow(phrase,"first sound of a quick answer");
             voice.QuickReply=Voice.PrepareSpeech(known);return known;
         }
-        if(ThatNumber.Asks(cmd))return await ThatTurn(q,cmd,target,token);
+        if(AsksThat(cmd))return await ThatTurn(q,cmd,target,token);
         if(CalendarAnswer.Read(cmd) is string day)return await CalendarTurn(q,day,target,token);
         if(PageAnswer.Read(cmd) is {} wanted)return await PageAnswerTurn(q,wanted,token);
         if(await QuickDoTurn(q,cmd,target,token) is not string done)return null;
@@ -30,18 +30,22 @@ public partial class Popup
     }
     // Only the number of the last answer, only in memory, and only for a few minutes.
     (string Number,long At)? lastNumber;
+    bool FreshNumber=>lastNumber is {} l && Now-l.At<180000;
+    bool AsksThat(string cmd)=>(FreshNumber || !ThatNumber.Orders(cmd)) && ThatNumber.Asks(cmd);
     void Remember(string answer){if(ThatNumber.Of(answer) is string number)lastNumber=(number,Now);}
     /// <summary>"What's 15 percent of that": the last answer, what is selected or what the mouse points at. The answer says which number was used.</summary>
     async Task<string?> ThatTurn(string q,string cmd,IntPtr target,CancellationToken token)
     {
-        string? last=lastNumber is {} l && Now-l.At<180000?l.Number:null,number=ThatNumber.Points(cmd)?null:last;
+        string? last=FreshNumber?lastNumber!.Value.Number:null,number=ThatNumber.Points(cmd)?null:last;
         if(number==null){
             var point=Desktop.PointNow();
             number=await numberTexts.TryRead(ct=>{
                 try{if(ThatNumber.In(ScreenText.Selection(target,ct)) is string marked)return marked;}catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){}
-                try{return point!=null?ThatNumber.In(Desktop.VisibleLabel(point,ct))??"":"";}catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return "";}
+                try{string there=point!=null?Desktop.VisibleLabel(point,ct):"";return ThatNumber.In(there)??(there.Any(char.IsDigit)?"?":"");}catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return "";}
             },TimeSpan.FromSeconds(2),token);
-            if(number is null or "")number=last;else windowsPrivate=true; // It came from the person's screen.
+            // Several numbers, a date or a phone number is under the mouse: the last answer isn't meant, so it asks.
+            if(number=="?"){number=null;windowsPrivate=true;}
+            else if(number is null or "")number=last;else windowsPrivate=true; // It came from the person's screen.
         }
         if(number==null)return "Which number do you mean? Say it, or point at it and ask again.";
         var (answer,page,missing)=ThatNumber.Work(cmd,number);

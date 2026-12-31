@@ -117,6 +117,9 @@ internal static class ThatNumber
     /// <summary>"This" is what the person points at. "That" is the last answer first.</summary>
     internal static bool Points(string cmd)=>Regex.IsMatch(QuickAnswer.Tidy(cmd),@"\bthis\b",Opt);
 
+    /// <summary>"Double this", "make it centimeters": in a sheet or a picture program that is an order. It is a sum only right after an answer with a number.</summary>
+    internal static bool Orders(string cmd)=>Regex.IsMatch(QuickAnswer.Tidy(cmd),@"^(?:(?:and|then|now|okay|so) )*(?:change|make|turn|put|add|plus|minus|times|square|double|triple|quadruple|halve|round|multiply|divide|subtract|take|knock|split|share)\b",Opt);
+
     /// <summary>The answer, or the search that has today's rate. Both null when this number doesn't fit, and Missing says what is needed.</summary>
     internal static (string? Answer,PageAnswer? Page,string? Missing) Work(string cmd,string number)
     {
@@ -147,6 +150,16 @@ internal static class ThatNumber
         if(eu==text && Regex.IsMatch(text,@"(?<![\d.,])\d{1,3}\.\d{3}(?![\d])",Opt) && Regex.IsMatch(text,"[$€£]|EUR|USD|GBP",Opt))return null;
         var all=Regex.Matches(eu,@"(?<![\w.,])(?<s>[-−])?(?<c>[$€£]|USD |EUR |GBP |US\$)?\s?(?<n>"+Digits+@")(?![\d])(?<u> ?(?:[$€£]|°[CF]|[A-Za-z]+(?: per hour| an hour| feet| meters)?))?",Opt);
         if(all.Count!=1 || Regex.Matches(eu,@"\d+").Count>Regex.Matches(all[0].Groups["n"].Value,@"\d+").Count)return null;
+        // "$1.5M" and "2 billion" are written out. "5k" and "3B" without a currency can be anything.
+        if(Regex.Match(eu[(all[0].Groups["n"].Index+all[0].Groups["n"].Length)..],@"^[ -]?(?<k>[kKMmBbT]|bn|mn|mm|mio|mrd|tn|hundred|thousand|million|billion|trillion|lakh|crore)s?(?![\p{L}\p{N}])",Opt|RegexOptions.IgnoreCase) is {Success:true} much){
+            string k=much.Groups["k"].Value.ToLowerInvariant(),before=all[0].Groups["c"].Value,rest=eu[(all[0].Groups["n"].Index+all[0].Groups["n"].Length+much.Length)..];
+            bool money=before!="" || Regex.IsMatch(rest,@"^\s?(?:[$€£]|(?:EUR|USD|GBP|dollars?|euros?|pounds?)\b)",Opt|RegexOptions.IgnoreCase),meters=!money && much.Groups["k"].Value is "m" or "mm";
+            decimal times=k switch{"hundred"=>100,"k" or "thousand"=>1000,"lakh"=>100000,"m" or "mn" or "mm" or "mio" or "million"=>1000000,"crore"=>10000000,"b" or "bn" or "mrd" or "billion"=>1000000000,_=>1000000000000};
+            if(!meters){
+                if(!money && k.Length<3 || !decimal.TryParse(all[0].Groups["n"].Value,NumberStyles.Number,CultureInfo.InvariantCulture,out decimal small) || small>1000000)return null;
+                return In(eu[..all[0].Groups["n"].Index]+(small*times).ToString("#,0.####",CultureInfo.InvariantCulture)+rest);
+            }
+        }
         var m=all[0];string n=(m.Groups["s"].Success?"-":"")+m.Groups["n"].Value,u=m.Groups["u"].Value.Trim(),c=m.Groups["c"].Value.Trim();
         string coin=(c+"|"+u) switch{"$|" or "US$|" or "USD|"=>"$","€|" or "EUR|"=>"€","£|" or "GBP|"=>"£",_=>c!=""?(c is "$" or "US$" or "USD"?"$":c is "€" or "EUR"?"€":"£"):u is "$" or "USD" or "usd" or "dollars" or "dollar"?"$":u is "€" or "EUR" or "euro" or "euros"?"€":u is "£" or "GBP"?"£":""};
         if(coin!="")return coin+n;
