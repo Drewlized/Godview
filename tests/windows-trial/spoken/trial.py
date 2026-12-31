@@ -335,7 +335,9 @@ def play(case,app,b):
     if "ROOM:1" in SETUP:post("/noise?v=0.0025")  # about -60 dB
     begun_at=tick();player=None
     if bed and "PLAYS:1" in SETUP:player=aloud(bed_sound(case),True)
-    if bed:post(f"/bed?gain={case['second']}",bed_sound(case));time.sleep(0 if "NOLEAD:1" in SETUP else 4)
+    # What follows a request is judged only if the request itself was taken, so that one is said while nobody else talks.
+    after=case["list"]=="after-request"
+    if bed and not after:post(f"/bed?gain={case['second']}",bed_sound(case));time.sleep(0 if "NOLEAD:1" in SETUP else 4)
     r["scene"]=scene
     def state():return hook(f"/state?since={mark}")
     def words():
@@ -351,8 +353,9 @@ def play(case,app,b):
             while time.time()<end:
                 if not fast:
                     v=state();ends=[e for e in v["events"] if e[2]=="speech-end"]
-                    if len(ends)>=n and not v["view"]["busy"] and v["now"]-ends[-1][1]>1600:break
+                    if len(ends)>=n and not v["view"]["busy"] and v["now"]-ends[-1][1]>1600 and (not after or any(e[2]=="run" for e in v["events"])):break
                 time.sleep(.05)
+        if bed and after and n==1:post(f"/bed?gain={case['second']}",bed_sound(case))
         if case["list"]=="tv" and "PLAYS:1" in SETUP or case["group"]=="talk" and n==1:player=aloud((SOUND/f'{case["id"]}-{n}.raw').read_bytes(),False)
         c=app.p_cpu();t0=time.time();said_at=tick();post(f"/say?id={n}",(SOUND/f'{case["id"]}-{n}.raw').read_bytes())
         end=time.time()+30
