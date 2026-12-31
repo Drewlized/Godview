@@ -30,11 +30,20 @@ internal static class EngineRest{
         return GlobalMemoryStatusEx(ref memory)?(int)Math.Min(int.MaxValue,memory.Free>>20):null;
     }
 
+    /// <summary>The same request, with the training on (1) or off (0). The engine leaves it on wherever nothing is said, so every request says it.</summary>
+    internal static byte[] WithLesson(byte[] payload,bool on){
+        ReadOnlySpan<byte> head=on?"{\"lora\":[{\"id\":0,\"scale\":1}],"u8:"{\"lora\":[{\"id\":0,\"scale\":0}],"u8;
+        var all=new byte[head.Length+payload.Length-1];
+        head.CopyTo(all);payload.AsSpan(1).CopyTo(all.AsSpan(head.Length));
+        return all;
+    }
+
     // Reads the fixed rules of the next requests into the engine, piece by piece. A request that comes in between waits
     // for one small piece at most, and what is already read stays read.
-    internal static async Task<bool> Read(HttpClient http,string rules,int slot,int piece,CancellationToken token){
+    internal static async Task<bool> Read(HttpClient http,string rules,int slot,int piece,CancellationToken token,bool? learned=null){
         for(int end=Math.Min(piece,rules.Length);;end=Math.Min(end+piece,rules.Length)){
             var ask=JsonSerializer.SerializeToUtf8Bytes(new {model="local",messages=new object[]{new{role="system",content=rules[..end]},new{role="user",content=""}},id_slot=slot,temperature=0.0,max_tokens=1,stream=false});
+            if(learned is {} on)ask=WithLesson(ask,on);
             using var body=new ByteArrayContent(ask);body.Headers.ContentType=new("application/json");
             using var reply=await http.PostAsync("v1/chat/completions",body,token).ConfigureAwait(false);
             if(!reply.IsSuccessStatusCode)return false;

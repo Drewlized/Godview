@@ -404,6 +404,38 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
         Check(await plan==(now==1?"Hello.":"late, another window"),now==1?"an action waits for a short rest too":"but not when another window is in front by then, "+plan.Result);
     }
 }
-brain.Dispose();await Task.Delay(300);await CheckedModels.Forget();Directory.Delete(dir,true);
+// The lesson for sorting requests.
+{
+    brain.Dispose();await Task.Delay(300);Engine.Behave("ok");GraphicsGuard.Clock.Advance(TimeSpan.FromHours(8));
+    string file=Path.Combine(dir,SortingLesson.Name);
+    const string Off="{\"lora\":[{\"id\":0,\"scale\":0}],",On="{\"lora\":[{\"id\":0,\"scale\":1}],";
+    async Task<(string[] Sorted,string[] Others,string Lesson,bool Answered)> Try(bool on,string? content,string how="ok",string model="4B",string saved=""){
+        if(content==null)File.Delete(file);else File.WriteAllText(file,content);
+        SortingLesson.On=on;SortingLesson.Failed=false;Engine.Behave(how);Engine.Bodies();
+        using var own=new Brain{Model=model};Brain.Memories=saved==""?null:(_,_)=>saved;own.Rules=()=>[(EngineSlots.Router,"today's rules")];
+        await own.Prepare();await Task.Delay(500);
+        var ask=SortingLesson.For("Search Google for cheap flights","","Start - Google Chrome\nVisible controls: Back",["Paint"]);
+        Engine.Bodies();await own.Route("Today's rules","Today's prompt\nNewest user utterance: Search Google for cheap flights",ask,default);var sorted=Engine.Bodies();
+        await own.Route("Today's rules","Today's prompt",default);await own.Ask("Hello there",null,_=>{},default);
+        var got=(sorted,Engine.Bodies(),Engine.Lesson,ask?.Answered==true);own.Dispose();await Task.Delay(300);await CheckedModels.Forget();return got;
+    }
+    var off=await Try(false,"the lesson");
+    Check(off.Lesson=="" && !off.Answered && off.Sorted.Concat(off.Others).All(b=>!b.Contains("lora")) && off.Sorted.Single().Contains("Today's prompt".Replace("'","\\u0027")),"switched off: no lesson, and nothing about it is sent");
+    foreach(var (name,content,model) in new[]{("missing",(string?)null,"4B"),("damaged","the lessom","4B"),("for another model","the lesson","8B")}){
+        var none=await Try(true,content,model:model);
+        Check(none.Lesson=="" && !none.Answered && none.Sorted.Concat(none.Others).All(b=>!b.Contains("lora")) && (model!="4B" || none.Sorted.SequenceEqual(off.Sorted)),"a lesson that is "+name+": the same bytes as without it");
+    }
+    var with=await Try(true,"the lesson");
+    Check(with.Lesson==SortingLesson.Name && with.Answered && with.Sorted.Single().StartsWith(On) && with.Sorted[0].Contains("\"id_slot\":"+SortingLesson.Slot) && with.Sorted[0].Contains("cheap flights") && !with.Sorted[0].Contains("Today") && !with.Sorted[0].Contains("Visible controls"),"with it, the sorting question is asked its way");
+    Check(with.Others.Length>=2 && with.Others.All(b=>b.StartsWith(Off)),"and every other question says that it isn't meant, "+with.Others.Length);
+    var remembered=await Try(true,"the lesson",saved:"I call Paint my canvas.");
+    Check(!remembered.Answered && remembered.Sorted.Single().StartsWith(Off),"what the person had it remember goes today's way");
+    int pauses=0;void Counted()=>pauses++;GraphicsGuard.Changed+=Counted;var refused=await Try(true,"the lesson","refuse the lesson");GraphicsGuard.Changed-=Counted;
+    Check(refused.Lesson=="" && !refused.Answered && refused.Sorted.SequenceEqual(off.Sorted) && pauses==0 && SortingLesson.Failed,"an engine that won't start with it starts without it, and the graphics card isn't blamed");SortingLesson.Failed=false;
+    Check(SortingLesson.For("öffne den Rechner","","x",[])==null && SortingLesson.For("play that again","play lofi","x",[])==null && SortingLesson.For("play lofi beats","open Paint","x",[])!=null,"other languages and follow-ups go today's way");
+    SortingLesson.On=false;Brain.Memories=null;
+    Check(SortingLesson.Dropped("{\"kind\":\"chat\",\"value\":\"\"}",true) && !SortingLesson.Dropped("{\"kind\":\"chat\",\"value\":\"\"}",false) && !SortingLesson.Dropped("{\"kind\":\"app\",\"value\":\"Paint\"}",true) && SortingLesson.Dropped("",true),"a request it calls talk is asked again, talk is not");
+}
+await Task.Delay(300);await CheckedModels.Forget();Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
 return 0;

@@ -28,7 +28,7 @@ try{
     foreach($file in 'AppPaths.cs','OldName.cs','ModelStore.cs','ModelInstaller.cs','HushModel.cs','ModelSafety.cs','LocalModelSetup.cs','Brain.cs','AdapterBudget.cs'){
         Copy-Item (Join-Path $Source $file) "$root/app/"
     }
-    foreach($file in 'PortOwner.cs','EngineJob.cs','CheckedModels.cs','LateRequest.cs','GraphicsGuard.cs','GraphicsPause.cs','EngineRest.cs','GraphicsTurn.cs','CardRoom.cs','PartHealth.cs','WhySlow.cs','OrbRest.cs','OldName.cs','CardWatch.cs'){if(Test-Path (Join-Path $Source $file)){Copy-Item (Join-Path $Source $file) "$root/app/"}}
+    foreach($file in 'PortOwner.cs','EngineJob.cs','CheckedModels.cs','LateRequest.cs','GraphicsGuard.cs','GraphicsPause.cs','EngineRest.cs','SortingLesson.cs','GraphicsTurn.cs','CardRoom.cs','PartHealth.cs','WhySlow.cs','OrbRest.cs','OldName.cs','CardWatch.cs'){if(Test-Path (Join-Path $Source $file)){Copy-Item (Join-Path $Source $file) "$root/app/"}}
     $installer=Get-Content -Raw "$root/app/ModelInstaller.cs"
     $installer=Swap $installer '6C7B5B12A95352B7F1B58A3BC073A11B221CB269228636E250296BF2D9E00E54' $digest
     Set-Content -NoNewline -LiteralPath "$root/app/ModelInstaller.cs" $installer

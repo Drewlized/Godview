@@ -152,7 +152,9 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             (partial?"\nStill speaking. Only return app for a clear completed launch request, otherwise chat.":"")+
             (form==Asked.Kind.Open && !partial?Unsure.Hint:"")+
             "\nNewest user utterance: "+text;
-        var result=await brain.Route(Instructions,prompt,token);
+        var sorting=partial?null:SortingLesson.For(text,recent,window,apps);
+        var result=await brain.Route(Instructions,prompt,sorting,token);
+        if(sorting?.Answered==true && SortingLesson.Dropped(result,asks || form is not (Asked.Kind.Told or Asked.Kind.Passed or Asked.Kind.Question) && Requests(text)))result=await brain.Route(Instructions,prompt,token);
         using var doc=JsonDocument.Parse(result);
         var root=doc.RootElement;
         string kind=root.TryGetProperty("kind",out var k)?k.ToString().Trim().ToLowerInvariant():"";

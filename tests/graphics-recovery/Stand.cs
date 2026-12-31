@@ -59,6 +59,7 @@ static class ModelSafety{
         return new([new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)]);
     }
     internal static int CheckMs;
+    internal static FileStream? VerifyFileAndPin(string path,string hash,CancellationToken ct)=>File.ReadAllText(path)=="the lesson"?new(path,FileMode.Open,FileAccess.Read,FileShare.Read):null;
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle file,uint code,nint a,int b,nint c,int d,out int e,nint f);
 }
 static class ModelRetirement{
@@ -88,6 +89,9 @@ static class Engine{
     static void Add(string name,string text)=>Shared(()=>{File.AppendAllText(Path.Combine(Dir,name),text);return 0;});
     internal static string[] Started=>File.Exists(Log)?Shared(()=>File.ReadAllLines(Log)):[];
     const string Once=", then ok"; // Only the first question fails.
+    internal static string Lesson=>Read("lesson");
+    /// <summary>What was sent since the last look.</summary>
+    internal static string[] Bodies(){string all=Read("bodies");Shared(()=>{File.Delete(Path.Combine(Dir,"bodies"));return 0;});return all.Split('\n').Where(x=>x.Contains("messages")).ToArray();}
     internal static int Asked=>Read("asked").Length;
     /// <summary>The engine ends by itself, as after a fault.</summary>
     internal static void End(){using var engine=Process.GetProcessById(int.Parse(Read("pid")));engine.Kill();engine.WaitForExit();}
@@ -104,7 +108,8 @@ static class Engine{
         FileStream? alone=null;
         try{alone=new FileStream(Path.Combine(Dir,"alive"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
         catch(IOException){Add("log","OVERLAP\n");}
-        if(How()=="fail to load")return 3;
+        File.WriteAllText(Path.Combine(Dir,"lesson"),args.Contains("--lora")?Path.GetFileName(args[Array.IndexOf(args,"--lora")+1]):"");
+        if(How()=="fail to load" || How()=="refuse the lesson" && args.Contains("--lora"))return 3;
         Thread.Sleep(200);
         // Not HttpListener: on Linux it can crash when a connection arrives while it starts.
         var http=new System.Net.Sockets.TcpListener(IPAddress.Loopback,int.Parse(args[Array.IndexOf(args,"--port")+1]));http.Start();
@@ -145,6 +150,7 @@ static class Engine{
                 var length=System.Text.RegularExpressions.Regex.Match(top,@"(?i)\ncontent-length: *(\d+)");
                 if(length.Success?body.Length<int.Parse(length.Groups[1].Value):top.Contains("chunked",StringComparison.OrdinalIgnoreCase) && !body.EndsWith("0\r\n\r\n",StringComparison.Ordinal))continue;
                 if(System.Text.RegularExpressions.Regex.Match(body,"\"id_slot\":(\\d+)") is {Success:true} slot)File.WriteAllText(Path.Combine(Dir,"slot"),slot.Groups[1].Value);
+                Add("bodies",body.ReplaceLineEndings(" ")+"\n");
                 return top.Split(' ')[1].Split('?')[0];
             }
         }catch(IOException){return null;}

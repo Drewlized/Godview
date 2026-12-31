@@ -170,6 +170,8 @@ try{
     if((Get-Code 'Brain.cs').Contains('public Task Prepare()=>')){Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'}
     else{Set-Stub 'Brain.cs' 'public Task Prepare()' 'return Task.CompletedTask;'}
     if($World){. $World}
+    # The real model answers the sorting question, on the same imitation PC.
+    if($env:ORBIT_TEST_ENGINE){. "$PSScriptRoot/../sorting-lesson/Engine.ps1"}
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name
         if($file.Name -notin 'Harness.cs','WindowsStub.cs','FilesStub.cs','Flow.cs'){
