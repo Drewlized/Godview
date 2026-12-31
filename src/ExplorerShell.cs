@@ -133,6 +133,45 @@ internal sealed class ExplorerShell:IExplorer
         return path==""?null:Path.TrimEndingDirectorySeparator(path);
     }
 
+    // While results are shown, the window no longer says which folder they come from.
+    static readonly Dictionary<nint,(string Folder,string Title)> searches=[];
+    /// <summary>The documented address of a search in one folder. Everything the person said is escaped.</summary>
+    internal static string SearchAddress(string folder,string words)=>"search-ms:query="+Uri.EscapeDataString(words)+"&crumb=location:"+Uri.EscapeDataString(folder)+"&displayname="+Uri.EscapeDataString("“"+words+"” in "+Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)));
+    public string Searched(ExplorerView view)=>searches.TryGetValue(view.Window,out var at) && at.Title==view.Title && Directory.Exists(at.Folder)?at.Folder:"";
+    /// <summary>The address as Windows keeps it. Given as plain text, File Explorer opens the results in another window.</summary>
+    static object Place(Uri address)
+    {
+        Marshal.ThrowExceptionForHR(SHParseDisplayName(address.OriginalString,0,out nint list,0,out _));
+        try{var bytes=new byte[ILGetSize(list)];Marshal.Copy(list,bytes,0,bytes.Length);return bytes;}finally{Marshal.FreeCoTaskMem(list);}
+    }
+    public string? Search(ExplorerView view,string words)
+    {
+        dynamic tab=Find(Searched(view)==view.Folder?view with{Folder=""}:view);
+        var before=Tabs().Select(t=>t.Window).ToHashSet();
+        tab.Navigate2(Place(new Uri(SearchAddress(view.Folder,words))));
+        for(long end=Environment.TickCount64+6000;Environment.TickCount64<end;System.Threading.Tasks.Task.Delay(150).Wait()){
+            // The same window, or a new one when Windows prefers that. Results have no ordinary folder.
+            var shown=Tabs().FirstOrDefault(t=>Real(t.Folder)=="" && t.Title.Contains(words,StringComparison.OrdinalIgnoreCase) && (t.Window==view.Window || !before.Contains(t.Window)));
+            if(shown.Window==0)continue;
+            searches[shown.Window]=(view.Folder,new FoundFile(shown.Title,default,default).Name);
+            return shown.Window==view.Window || Desktop.WatchShow(shown.Window)?null:"The results are open, behind your other windows.";
+        }
+        return "I asked File Explorer to search, but I can’t see the results yet.";
+    }
+    public string? Properties(ExplorerView view,string? path)
+    {
+        dynamic folder=Find(view).Document.Folder;
+        dynamic? item=path==null?folder.Self:folder.ParseName(Path.GetFileName(path));
+        if(item==null)return "File Explorer doesn’t show it any more.";
+        static nint[] Boxes()=>Desktop.WindowsOf("explorer").Where(h=>Desktop.AutomationClass(h)=="#32770").ToArray();
+        var before=Boxes();
+        // File Explorer opens it itself, so it stays when GODVIEW closes. The verb's name is the same in every language.
+        item.InvokeVerb("properties");
+        for(long end=Environment.TickCount64+6000;Environment.TickCount64<end;System.Threading.Tasks.Task.Delay(100).Wait())
+            if(Boxes().Except(before).FirstOrDefault() is not 0 and var box)return Desktop.WatchShow(box)?null:"The properties are open, behind your other windows.";
+        return "I asked File Explorer for the properties, but I can’t see them yet.";
+    }
+
     public string? OpenFolder(string folder)=>new WatchEyes().OpenFolder(folder);
     public string? OpenFile(string path)=>new WatchEyes().OpenFile(path);
     const uint Quiet=0x4|0x10|0x400,Recycled=0x80000,StopEarly=0x100000,CanUndo=0x20000000;
@@ -172,6 +211,8 @@ internal sealed class ExplorerShell:IExplorer
         public int UpdateProgress(uint total,uint done)=>0;public int ResetTimer()=>0;public int PauseTimer()=>0;public int ResumeTimer()=>0;
     }
 
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SHParseDisplayName(string name,nint context,out nint list,uint ask,out uint got);
+    [DllImport("shell32.dll")] static extern int ILGetSize(nint list);
     [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string path,nint context,ref Guid kind,out IShellItem item);
     [StructLayout(LayoutKind.Sequential)] internal struct SortColumn{public Guid Set;public uint Id;public int Direction;}
 
