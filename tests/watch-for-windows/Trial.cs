@@ -20,7 +20,7 @@ public partial class Popup{
     sealed class WatchPages:IDisposable{
         readonly TcpListener door=new(IPAddress.Loopback,0);
         internal volatile string[] Rows=["Smith: Shall we meet at noon?","You: Let me check"];
-        internal volatile string Mark="";
+        internal volatile string Mark="",Price="49.99";
         internal readonly ManualResetEventSlim Rest=new();
         internal string At=>"http://127.0.0.1:"+((IPEndPoint)door.LocalEndpoint).Port;
         internal WatchPages(){door.Start();_=Task.Run(async()=>{while(true){try{var c=await door.AcceptTcpClientAsync();_=Task.Run(()=>Serve(c));}catch(Exception e) when(e is SocketException or ObjectDisposedException or InvalidOperationException){return;}}});}
@@ -37,6 +37,10 @@ public partial class Popup{
                 }
                 string type="text/html",text=path switch{
                     "/rows"=>JsonSerializer.Serialize(new{mark=Mark,rows=Rows}),
+                    "/price"=>Price,
+                    // Like a shop: the price in three pieces, an old one, the postage and another lamp.
+                    "/shop"=>"<!doctype html><html lang=en><title>Practice shop</title><style>body{font:18px sans-serif;margin:60px}b{font-size:44px}sup{font-size:18px}s{font-size:18px}</style><h1>Practice lamp</h1><p><s>$59.99</s></p><p><b>$<span id=w>49</span><span>.</span><span id=c>99</span></b></p><p>$5.00 shipping</p><p>Practice desk $80.00</p><p>4.7 of 5, 1,204 ratings</p><script>"+
+                        "setInterval(async()=>{let t=(await(await fetch('/price')).text()).split('.');if(w.textContent!==t[0])w.textContent=t[0];if(c.textContent!==t[1])c.textContent=t[1]},400)</script>",
                     "/login"=>"<!doctype html><html lang=en><title>Practice sign-in</title><ul aria-label=Messages><li>Smith: hello</ul>",
                     _=>"<!doctype html><html lang=en><title>Practice chat</title><style>body{font:22px sans-serif;margin:60px}li{margin:12px 0}</style><h1>Chat</h1><ul id=m aria-label=Messages></ul><script>"+
                         "let had='';async function look(){try{let t=await(await fetch('/rows')).text();if(t!==had){had=t;let d=JSON.parse(t);document.title=d.mark+'Practice chat';while(m.children.length<d.rows.length){let l=document.createElement('li');l.textContent=d.rows[m.children.length];m.append(l)}}}catch{}}look();setInterval(look,300)</script>"};
@@ -258,6 +262,33 @@ public partial class Popup{
                 string reply=await Say("tell me when Smith answers");
                 Check(watchFor.Count==0 && reply.Contains("private"),"it refuses",reply);
                 await Person("close","Practice chat");
+            });
+            await Part("16 A price that changes",async()=>{
+                await Page("shop");await Person("window","Practice shop","25000");await Task.Delay(1500);
+                await Watch("tell me when the price changes");
+                Check(Answer.Text.Contains("$49.99"),"it took the big price, not the old one or the postage",Answer.Text);
+                await Quiet(8000);
+                pages.Price="44.49";await Tells("^The price went down from \\$49\\.99 to \\$44\\.49\\.$");
+                Check((await Person("title","Practice shop"))!="" && watchFor.Count==0,"the page is as it was, and the watch is over");
+            });
+            await Part("17 A price below a limit",async()=>{
+                pages.Price="49.99";await Page("shop");await Person("window","Practice shop","25000");await Task.Delay(1500);
+                await Watch("tell me when the price drops below 40 dollars");
+                pages.Price="42.00";await Quiet(8000);pages.Price="38.50";await Tells("to \\$38\\.50\\.$");
+                string reply=await Say("when the price drops, buy it");Check(watchFor.Count==0 && reply.Contains("only tell you"),"it never buys",reply);
+            });
+            await Part("18 It, without a bar",async()=>{
+                await Person("render");await Person("nobar");await Person("words","Rendering frame 12…");await Person("window","Practice render","8000");
+                await Watch("tell me when it's finished");
+                await Quiet(5000);
+                await Person("words","Ready for the next one");await Tells("most likely finished");
+                string reply=await Say("tell me when it's finished");Check(watchFor.Count==0 && reply.Contains("can’t see anything running"),"with nothing running it says so",reply);
+            });
+            await Part("19 Somebody writes in a window behind",async()=>{
+                pages.Mark="";await Chat();await Person("render");await Person("window","Practice render","8000");
+                await Watch("tell me when somebody writes");
+                await Quiet(6000);
+                pages.Mark="(1) ";await Tells("^Something new arrived in ");pages.Mark="";
             });
             await Part("14 A reminder rings on time",async()=>{
                 long asked=Now;string reply=await Say("remind me in one minute to stretch");

@@ -24,6 +24,7 @@ namespace DrewOrbit{
         public (WatchPlace?,WindowSight?,string) Find(WatchAsk ask,IntPtr front,CancellationToken t)=>Problem!=""?(null,null,Problem):(new(front,1,"practice"),Sight,"");
         public WindowSight Look(WatchPlace p,WatchAsk a,CancellationToken t){Looks++;Stuck?.Wait(20000);return Sight;}
         public bool Show(WatchPlace p){Did.Add("show");return !Gone;}
+        internal SeenTitle[] Open=[];public IReadOnlyList<SeenTitle> Titles(CancellationToken t){Looks++;return Open;}
         public string DownloadsFolder=>"/made-up/Downloads";
         public string? Newest(DateTime since,CancellationToken t)=>New;
         public string? OpenFolder(string f){Did.Add("folder "+f.Replace('\\','/'));return null;}

@@ -11,6 +11,12 @@ It works only while "Watch for something" is on (a checkbox in Settings, below �
 
 It never looks at private browser windows, protected or administrator apps, or sign-in and payment pages.
 
+- A price or another number ("tell me when the price drops below 50 dollars"): the texts in sight in the window in front, to find that one number again. Only the number is kept, in memory, and it is said when it changed. The one under the mouse is meant first, then the one beside its own word, then the clearly biggest price. If two could be meant, it asks for the mouse and doesn't watch.
+- "Tell me when it's finished": whatever shows in the window in front that it is working (a bar, "Rendering… 45%", "2 minutes left", a button "Stop generating"), otherwise a running download.
+- "Tell me when somebody writes": the chat in front, if there is one, and the number of new messages in the titles of the other open windows.
+
+These three only tell. "When the price drops, buy it" is refused. They never reload a page, and they say so.
+
 ## The sign
 Every watch is a row in the small list at the bottom right, with what is watched, the time left and a cross. Without that list in sight there is no look. A running task hides it for a moment, and the watch rests with it. A watch ends after one hour, or after the time that was said, four hours at most. That time is kept by the time of day and by the computer's own count, so a clock that is set back makes no watch longer, and a look that hangs doesn't hold up the end. Five run at once at most.
 
@@ -23,6 +29,10 @@ Every watch is a row in the small list at the bottom right, with what is watched
 Tell, bring the watched window forward, or open a folder, file, app or site by the existing fixed rules. Never a program that was downloaded. Any other ending is refused. Showing and opening wait until mouse and keyboard were still for two seconds, for five minutes at most. If Windows doesn't let the app hand over the keyboard, the window is only laid above the others, and what the person types stays where it was. With automatic actions off it asks first.
 
 ## Limits
+- A page that doesn't change by itself shows no new price until somebody reloads it.
+- When a sign such as "Rendering…" only disappears, it says that the work has most likely finished, not that it has.
+- A program that shows no number of new messages in its title, and a chat in a tab that isn't in front, can't tell that somebody wrote. Windows' own notifications aren't read.
+- Numbers that are only painted, such as in most games, can't be read.
 - Downloads can't be told apart by name. If several run, it waits for all of them. Only the Downloads folder counts.
 - Not every chat app gives Windows a readable message list. On another tab, or minimized, only the title helps.
 - A message that arrives in the same seconds in which the person uses that chat can be missed.
@@ -32,7 +42,7 @@ Tell, bring the watched window forward, or open a folder, file, app or site by t
 ## Automatic checks
 - `dotnet run --project tests/watch-for -c Release`: the rules.
 - `dotnet run --project tests/watch-for-turn -c Release`: the real `WatchForTurn.cs` with stand-ins for Windows and the windows around it.
-- `tests/watch-for-windows`: 13 parts with a made-up download, chat page and progress window. It runs on a hosted Windows desktop from the branch `windows-tests/watch-for`.
+- `tests/watch-for-windows`: parts 16 to 19 are the prices, "it" and "somebody writes" and have not run on Windows yet. Before them 13 parts with a made-up download, chat page and progress window. It runs on a hosted Windows desktop from the branch `windows-tests/watch-for`.
 
 `WatchForEyes.cs` and `SteadyClock.cs` need Windows. Here they only build.
 

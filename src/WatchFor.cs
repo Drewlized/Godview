@@ -8,13 +8,14 @@ namespace DrewOrbit;
 
 // "Tell me when the download is done", "when Smith answers, show me", "when the render finishes, open the folder".
 // Pure code: what was asked, and what counts as proof. Nothing is read, kept or opened here.
-internal enum WatchKind{Download,Reply,Progress}
+internal enum WatchKind{Download,Reply,Progress,Value}
 internal enum WatchThen{Tell,Show,Folder,File,Open}
 
 /// <summary>What to watch. Who is a person ("" when nobody was named), App a named app, What the word for the work.</summary>
-internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What,WatchThen Then,string Open,TimeSpan For,bool Shortened){
+internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What,WatchThen Then,string Open,TimeSpan For,bool Shortened,ValueAsk? Value=null,bool Anyone=false){
     internal static readonly TimeSpan Usual=TimeSpan.FromHours(1),Longest=TimeSpan.FromHours(4),Shortest=TimeSpan.FromMinutes(1);
     internal const string OnlyThis="When it happens I can only tell you, show it or open something, so I’m not watching.";
+    internal const string OnlyTell="When a number changes I can only tell you, so I’m not watching.";
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     const string Lead=@"^(?:(?:hey|ok|okay|please|just|now|so|also|um+|uh+|(?:can|could|would|will) you|i (?:want|need|would like|'d like) you to)[, ]+)*";
     const string When="(?:when|whenever|once|as soon as|the moment|after)";
@@ -22,14 +23,16 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
     const string Done=@"(?:(?:is|are|'s|has|have|gets)(?: (?:all|now|completely|finally|been))* (?:done|finished|complete|completed|ready|over|through)|finish(?:es)?|completes?|ends?|(?:is|are|'s) (?:done|finished))";
     const string The="(?:(?:all|both)(?: of)? )?(?:(?:the|my|this|that|these|those|its|a) )?";
     // The work that shows a progress bar.
-    const string Work="(?:(?:video|movie|file|photo|image|song|audio|project|windows|game|app|3d) )?(?:render(?:ing)?|export(?:ing)?|upload(?:ing)?|encod(?:e|ing)|convert(?:ing)?|conversion|install(?:ation|ing)?|update|updating|copy(?:ing)?|transfer(?:ring)?|build(?:ing)?|backup|scan(?:ning)?|compress(?:ion|ing)|extract(?:ion|ing)|unzipping|processing|progress(?: bar)?|sync(?:ing)?)";
+    const string Work="(?:(?:video|movie|file|photo|image|song|audio|project|windows|game|app|3d) )?(?:render(?:ing)?|export(?:ing)?|upload(?:ing)?|encod(?:e|ing)|convert(?:ing)?|conversion|install(?:ation|ing)?|update|updating|copy(?:ing)?|transfer(?:ring)?|build(?:ing)?|backup|scan(?:ning)?|compress(?:ion|ing)|extract(?:ion|ing)|unzipping|processing|progress(?: bar)?|sync(?:ing)?|job|process|task)";
     const string InApp="(?: (?:in|on|of) (?:the )?(?<app>[a-z0-9][a-z0-9 .+&-]{1,30}?)(?: app)?)?";
     const string Person=@"(?<who>(?!(?:the|it|this|that|there|i|you|we|my|your|what|which|a|an|when|if|ready|done|all|no|nobody)\b)[\p{L}][\p{L}'-]*(?: (?:(?!(?:has|have|is|will|finally|just)\b)[\p{L}][\p{L}'-]*)){0,2}|my (?:boss|friend|brother|sister|mom|mum|dad|wife|husband|partner|client|teacher|colleague))";
-    const string Answers=@"(?:(?:has|have|finally|just) )*(?:answers?|answered|repl(?:y|ies|ied)|responds?|responded|writes?(?: me)?(?: back)?|wrote(?: me)?(?: back)?|written back|texts?(?: me)?(?: back)?|texted(?: me)?(?: back)?|messages? me(?: back)?|messaged me(?: back)?|gets? back to me|got back to me|sends? (?:me )?(?:a |an )?(?:message|reply|answer))(?: me| to me)?";
+    const string Answers=@"(?:(?:has|have|finally|just) )*(?:(?:writes?|wrote|sends?|sent|posts?|posted)(?: me)? (?:something|anything)|writes? to me|wrote to me|(?:pings?|pinged|dms?|dmed|contacts?|contacted|reach(?:es)?|reached) (?:out to )?me|answers?|answered|repl(?:y|ies|ied)|responds?|responded|writes?(?: me)?(?: back)?|wrote(?: me)?(?: back)?|written back|texts?(?: me)?(?: back)?|texted(?: me)?(?: back)?|messages? me(?: back)?|messaged me(?: back)?|gets? back to me|got back to me|sends? (?:me )?(?:a |an )?(?:message|reply|answer))(?: me| to me)?";
     static readonly Regex
         download=new("^"+The+@"(?:(?<name>(?!(?:the|my|this|that|these|those)\b)[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)?) )?downloads? "+Done+"$|^"+The+@"(?:files?|it|they|(?<name>[\p{L}\p{N}]+)) (?:(?:is|are|'s) (?:done|finished|completely|fully)? ?download(?:ing|ed)|(?:has|have)(?: finished| been)? download(?:ing|ed)|finish(?:es)? downloading)$",Options),
-        reply=new("^"+Person+" "+Answers+InApp+"$|^(?:i (?:get|receive|have|got)|there(?:'s| is)) (?:a |an |any )?(?:new )?(?:reply|answer|response|message|text)(?: (?:from|by) "+Person+")?"+InApp+"$|^(?:a |an |any |the )?(?:new )?(?:reply|answer|response|message)(?: from "+Person+")? (?:comes?(?: in| through)?|arrives?|is there)"+InApp+"$",Options),
-        progress=new("^"+The+"(?<what>"+Work+") "+Done+InApp+"$|^"+The+"(?<what>"+Work+")"+InApp+" "+Done+@"$|^(?:it|(?<app>(?!(?:the|my|this|that|he|she|they|everything|i|you|we)\b)[a-z0-9][a-z0-9 .+&-]{1,30}?)) (?:(?:is|'s|has) (?:done|finished|through)(?: with)?(?: the)?|finish(?:es)?(?: the)?) (?<what>"+Work+")$",Options);
+        reply=new("^"+Person+" "+Answers+InApp+"$|^(?:i (?:get|receive|have|got)|there(?:'s| is)) (?:a |an |any |some )?(?:new )?(?:repl(?:y|ies)|answers?|responses?|messages?|texts?|e-?mails?|mails?|dms?)(?: (?:from|by) "+Person+")?"+InApp+"$|^(?:a |an |any |the )?(?:new )?(?:repl(?:y|ies)|answers?|responses?|messages?|texts?|e-?mails?|mails?|dms?)(?: from "+Person+")? (?:comes?(?: in| through)?|arrives?|pops? up|is there)"+InApp+"$",Options),
+        // "It's finished": whatever runs in the window in front.
+        vague=new(@"^(?:it|everything|(?:this|that)(?: thing| one)?) (?:(?:finally |ever )?"+Done+@"|stops?|loads?|(?:is|'s|has) (?:finally |now )?(?:loaded|stopped))(?: with (?:it|that|this|everything))?$|^(?:it|this|that|everything|the (?:ai|answer|page|site|computer|pc|program|app)) (?:(?:is|'s|has) (?:done|finished|stopped)|finish(?:es)?|stops?) (?:answering|writing|thinking|generating|loading|working|running|calculating|analy[sz]ing|searching|preparing|saving)$",Options),
+        progress=new("^"+The+"(?<what>"+Work+") "+Done+InApp+"$|^"+The+"(?<what>"+Work+")"+InApp+" "+Done+@"$|^(?:the|my|this|that) [\p{L}\p{N}]+(?: [\p{L}\p{N}]+)? (?:(?:is|'s|has) (?:done|finished|through)(?: with)?|finish(?:es)?) (?<what>"+Work+")$|^(?:it|(?<app>(?!(?:the|my|this|that|he|she|they|everything|i|you|we)\b)[a-z0-9][a-z0-9 .+&-]{1,30}?)) (?:(?:is|'s|has) (?:done|finished|through)(?: with)?(?: the)?|finish(?:es)?(?: the)?) (?<what>"+Work+")$",Options);
     static readonly Regex
         first=new(Lead+"(?:"+Tell+")(?: (?:right away|immediately))? "+When+" (?<event>.+)$",Options),
         whenFirst=new(Lead+When+" (?<rest>.+)$",Options),
@@ -38,6 +41,8 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
         whenLast=new(Lead+"(?<act>(?:show|bring|pop|take|switch|open|launch|go to|play|pull|"+Acts+@")\b.*?),? "+When+" (?<event>.+)$",Options),
         eye=new(Lead+"(?:(?:watch(?: for)?|keep an eye on|monitor|keep watch(?:ing)?(?: on)?|wait for) (?<thing>.+?))(?: to (?:finish|complete|be done|end|be ready))?(?:,? and (?:then )?(?<act>.+))?$",Options),
         waitFor=new(Lead+"(?:watch|wait) for (?<thing>.+?) to (?:answer|reply|respond|write back)(?:,? and (?:then )?(?<act>.+))?$",Options);
+    static readonly Regex iffy=new("(?<a>"+Lead+"(?:(?:watch|keep an eye on|monitor) .{2,60}?,? and )?(?:(?:"+Tell+") )?)if(?<b> .+)$",Options),
+        AboutNow=new(@"^ (?:(?:the|this|that|its|my|it) )?(?:[\p{L}\p{N}'-]+ ){0,6}?(?:is|are|was|were|has|have|had|there|there's|it's|answered|replied|wrote|responded|texted|messaged|sent|changed|dropped|fell|got|came|went|i got)\b",Options);
     // Words that start something else than telling, showing or opening. They are refused, not guessed at.
     const string Acts=@"close|quit|shut|turn|send|reply|answer|write|type|click|press|delete|remove|move|copy|rename|run|start|install|buy|pay|order|post|upload|download|share|restart|log|lock|sleep|hibernate|pause|resume|stop|mute|unmute|set|call|email|forward|cancel|kill|save|print|put|unzip|extract|execute|remind|make|create|minimi[sz]e|maximi[sz]e";
     const string Number=@"(?:\d{1,3}(?:\.5)?|an?|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty(?:[ -]five)?|fifty|sixty|ninety|a couple of)";
@@ -46,6 +51,11 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
     static string Clean(string text)=>Regex.Replace(text.Trim().Replace('’','\''),@"\s+"," ").TrimEnd(' ','.','!','?',',');
     /// <summary>A request with a null problem means that it can be watched. Both null: the words are about something else.</summary>
     internal static (WatchAsk? Ask,string? Problem) Read(string text){
+        // "Tell me if the price drops" waits. "Tell me if the price is below 50" and "if anyone wrote" ask about now.
+        if(iffy.Match(Clean(text)) is {Success:true} m){
+            var later=Read(m.Groups["a"].Value+"when"+m.Groups["b"].Value);
+            return later is {Ask.Kind:WatchKind.Value or WatchKind.Reply} && !AboutNow.IsMatch(m.Groups["b"].Value)?later:default;
+        }
         string q=Clean(text);
         if(q.Length is <8 or >200 || q.IndexOfAny(['"','“','”'])>=0 || q.Contains('\n'))return default;
         q=Regex.Replace(q,@"(?:,? (?:please|thanks|thank you|for me))+$","",Options);
@@ -69,13 +79,24 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
         else if(waitFor.Match(q) is {Success:true} w){happens=w.Groups["thing"].Value+" answers";act=w.Groups["act"].Value;}
         else if(whenFirst.Match(q) is {Success:true} b){
             string rest=b.Groups["rest"].Value;
-            var at=order.Matches(rest).FirstOrDefault(m=>Event(rest[..m.Index])!=null);
+            var at=order.Matches(rest).FirstOrDefault(m=>Event(rest[..m.Index])!=null || ValueAsk.Read(Clean(rest[..m.Index]))!=default);
             if(at==null)return default;
             happens=rest[..at.Index];act=at.Groups["act"].Value;
         }
         else if(whenLast.Match(q) is {Success:true} c){happens=c.Groups["event"].Value;act=c.Groups["act"].Value;loose=true;}
         else if(eye.Match(q) is {Success:true} e){
             string thing=e.Groups["thing"].Value;act=e.Groups["act"].Value;
+            // "Watch the price", "keep an eye on this price and tell me when it drops below 50".
+            if(ValueAsk.Read(thing+" changes").Ask is {What:not ""} number){
+                if(first.Match(act) is {Success:true} later){
+                    string event1=Clean(later.Groups["event"].Value);
+                    if(!timed)Limit(ref event1);
+                    number=ValueAsk.Read(Regex.Replace(event1,"^(?:it|that|this)\\b",thing,Options)).Ask;
+                    act="";
+                }
+                if(number==null)return default;
+                return Ending(act,WatchKind.Value) is {Do:WatchThen.Tell}?(new(WatchKind.Value,"","","",WatchThen.Tell,"",span,shortened,number),null):(null,OnlyTell);
+            }
             happens=Regex.IsMatch(thing,@"\b(?:reply|answer|response|message)\b",Options)?thing+" comes":thing+" is done";
             // "Watch the video" and "watch the installation video" are about something to look at.
             if(Regex.IsMatch(thing,@"\b(?:how|video|tutorial|movie|clip|stream|episode)\b",Options) && !Regex.IsMatch(thing,@"\b(?:render|export|upload|download)",Options))return default;
@@ -83,10 +104,20 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
         else return default;
         happens=Clean(happens);act=Clean(act);
         if(!timed)Limit(ref happens);
-        if(Event(happens) is not {} known)return default;
+        if(Event(happens) is not {} known){
+            // A number or a price. "In Chrome" at its end names the window.
+            string app1="";
+            var (number,why)=ValueAsk.Read(happens);
+            if(number==null && Regex.Match(happens,"^(?<event>.+?)"+InApp+"$",Options) is {Success:true} inApp && inApp.Groups["app"].Success){(number,why)=ValueAsk.Read(inApp.Groups["event"].Value);app1=inApp.Groups["app"].Value;}
+            if(number==null)return (null,why);
+            return Ending(act,WatchKind.Value) is {Do:WatchThen.Tell}?(new(WatchKind.Value,"",app1,"",WatchThen.Tell,"",span,shortened,number),null):(null,OnlyTell);
+        }
         var (kind,who,app,what)=known;
-        if(Ending(act,kind) is not {} then)return loose && !Regex.IsMatch(act,"^(?:"+Acts+@")\b",Options)?default:(null,OnlyThis);
-        return (new(kind,Name(who),app,what,then.Do,then.Open,span,shortened),null);
+        // "Remind me when it's done", "write …": what "it" is has to be named for anything but telling.
+        if(Ending(act,kind) is not {} then)return kind==WatchKind.Progress && what==""?default:loose && !Regex.IsMatch(act,"^(?:"+Acts+@")\b",Options)?default:(null,OnlyThis);
+        // What runs in front is only told. Opening or showing needs the name of the work.
+        if(kind==WatchKind.Progress && what=="" && then.Do!=WatchThen.Tell)return default;
+        return (new(kind,Name(who),app,what,then.Do,then.Open,span,shortened,Anyone:kind==WatchKind.Reply && who=="" && app=="" && then.Do==WatchThen.Tell && !Regex.IsMatch(happens,"^(?:he|she|they)\\b",Options)),null);
     }
     // The event has to be known. "When he answers the phone" and "when I say …" are not.
     internal static (WatchKind Kind,string Who,string App,string What)? Event(string happens){
@@ -98,8 +129,9 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
         else if(reply.Match(happens) is {Success:true} r){
             kind=WatchKind.Reply;who=r.Groups["who"].Value;app=r.Groups["app"].Value;
             if(Regex.IsMatch(who,"^(?:he|she|they|someone|somebody|anyone|anybody|people)$",Options))who="";
-        }else return null;
-        if(app.Length>0 && Regex.IsMatch(app,"^(?:it|here|there|time|this|that|full|screen|(?:this|that|my) .*)$",Options))app="";
+        }else if(vague.IsMatch(happens.Replace("'s "," is ")))kind=WatchKind.Progress;
+        else return null;
+        if(app.Length>0 && Regex.IsMatch(app,"^(?:chat|conversation|group|channel|it|here|there|time|this|that|full|screen|(?:this|that|my) .*)$",Options))app="";
         return (kind,who,app,what);
     }
     static string Name(string s)=>s.Length>1 && char.IsLower(s[0]) && !s.StartsWith("my ",StringComparison.OrdinalIgnoreCase)?char.ToUpperInvariant(s[0])+s[1..]:s;
@@ -128,6 +160,8 @@ internal sealed record WatchAsk(WatchKind Kind,string Who,string App,string What
     internal string Thing=>Kind switch{
         WatchKind.Download=>"your downloads",
         WatchKind.Reply=>Who.Length>0?$"an answer from {Who}":"a new message",
+        WatchKind.Value=>Value!.Thing,
+        WatchKind.Progress when What==""=>"the work in that window",
         _=>"the "+Regex.Replace(What,"^progress bar$","progress")+(App.Length>0?" in "+App:"")};
     internal string Row=>"Watching: "+Thing;
     internal string Promise=>Then switch{WatchThen.Tell=>"tell you",WatchThen.Show=>"tell you and show it",WatchThen.Folder=>"tell you and open the folder",WatchThen.File=>"tell you and open it",_=>"tell you and "+Open};
@@ -149,6 +183,7 @@ internal sealed record WatchCommand(string Action,WatchKind? Kind=null,string Wh
         if(!m.Success)return null;
         string what=m.Groups["what"].Value;
         if(Regex.IsMatch(what,@"\bdownloads?\b",Options))return new("stop",WatchKind.Download);
+        if(ValueAsk.Read(what+" changes").Ask is {What:not ""})return new("stop",WatchKind.Value);
         if(Regex.IsMatch(what,@"\b(?:render|export|upload|progress|install|update|copy|conversion|build|encod|transfer)",Options))return new("stop",WatchKind.Progress);
         var from=Regex.Match(what,"^(?:(?:the |an? |his |her |their |any )?(?:new )?(?:reply|answer|replies|message|messages|response|chat|conversation)(?: (?:from|with) (?<who>.+))?|(?<who>him|her|them)|(?<who>.+?) to (?:answer|reply|respond))$",Options);
         if(from.Success)return new("stop",WatchKind.Reply,Regex.IsMatch(from.Groups["who"].Value,"^(?:him|her|them|he|she|they|someone)?$",Options)?"":from.Groups["who"].Value);
@@ -229,7 +264,10 @@ internal sealed class DownloadWatch{
 /// <summary>A row of a chat. Key is a number made from its words, never the words. Own is null when nobody can tell.</summary>
 internal sealed record SeenRow(ulong Key,bool? Own=null);
 /// <summary>One look at the watched window. Readable is false while it is minimized, on another page or busy.</summary>
-internal sealed record WindowSight(bool Open,bool Readable,string Title="",IReadOnlyList<SeenRow>? Rows=null,double? Bar=null,int Bars=0,bool DoneWord=false,bool PersonThere=false,bool More=false);
+internal sealed record WindowSight(bool Open,bool Readable,string Title="",IReadOnlyList<SeenRow>? Rows=null,double? Bar=null,int Bars=0,bool DoneWord=false,bool PersonThere=false,bool More=false,bool Busy=false,SeenNumber? Number=null){
+    /// <summary>Something there shows that work is going on.</summary>
+    internal bool Runs=>Bars>0 || Busy || Bar!=null || WatchTitle.Percent(Title)!=null;
+}
 
 internal static class WatchTitle{
     // "(3) Chat", "Chat (3)", "Inbox (3) - Mail". A year or a long number is no count.
@@ -241,6 +279,14 @@ internal static class WatchTitle{
     static readonly Regex done=new(@"^(?:(?:render(?:ing)?|export(?:ing)?|upload(?:ing)?|encod(?:e|ing)|conver(?:sion|ting)|install(?:ation|ing)?|update|copy(?:ing)?|transfer|build|backup|scan|compression|extraction|processing|media|file|video) )?(?:is |has |was |successfully )*(?:done|finished|completed?|succeeded|100 ?%)(?: successfully)?[.!]?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     /// <summary>A short label that says the work is over. A sentence with the word in it is not proof.</summary>
     internal static bool Done(string label)=>label.Length<=60 && done.IsMatch(label.Trim());
+    // "Rendering… 45%", "Uploading 3 files", "2 minutes left". "Loading dock" and "Running shoes" are none.
+    const string Doing="(?:re-?)?(?:render|export|import|upload|download|encod|convert|install|updat|copy|transferr|build|compil|link|back|scann|compress|extract|unzipp|unpack|process|sync(?:hroni[sz])?|load|generat|think|analy[sz]|prepar|sav|calculat|creat|apply|optimi[sz]|search|index|archiv|burn|format|print|train|fetch|writ|work)ing(?: up)?";
+    static readonly Regex busy=new("^"+Doing+@"(?: .{1,50})?(?:…|\.\.\.)$|^"+Doing+@"\b.{0,50}?\d{1,3}(?:[.,]\d+)? ?%.{0,20}$|^(?:about |less than )?(?:an?|\d+)(?: (?:hours?|minutes?|mins?|seconds?|secs?|h|m|s))?(?:,? (?:and )?\d+ (?:minutes?|mins?|seconds?|secs?))? (?:left|remaining)$|^(?:(?:time|estimated time) )?(?:left|remaining): .{1,30}$|^please wait\b.{0,30}$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),
+        stop=new("^(?:stop|cancel|interrupt) (?:"+Doing+"|streaming|responding|answering|the (?:render|export|upload|build|scan))(?: response)?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),
+        share=new(@"^(?:"+Doing+@"\b.{0,50}?|.{0,30}?\b(?:progress|complete[d]?|done|finished):? ?)?(?<![\d.,])(?<n>\d{1,3})(?:[.,]\d+)? ?%(?: (?:complete[d]?|done|finished))?(?: ?[(–-].{0,30})?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static bool Busy(string label,bool button)=>label.Trim() is {Length:>0 and <=80} s && (button?stop:busy).IsMatch(s);
+    /// <summary>"Rendering 45%", "45% complete". A bare "45%" can be the battery or the zoom, so it is none.</summary>
+    internal static double? Share(string label)=>label.Trim() is {Length:<=80} s && share.Match(s) is {Success:true} m && s.Any(char.IsLetter) && int.Parse(m.Groups["n"].Value) is <=100 and int n?n:null;
     // "File 1 of 3": the bar can be at its end and the work not.
     static readonly Regex part=new(@"\b(?:steps?|parts?|pass(?:es)?|files?|items?|stages?|phases?|jobs?|clips?|videos?|images?|tracks?|scenes?|tasks?|disks?) ?#?(?<n>\d{1,5}) ?(?:of|/) ?(?<m>\d{1,5})\b|(?<![\d/:.])(?<n>\d{1,5}) of (?<m>\d{1,5}) (?:steps|parts|passes|files|items|stages|phases|jobs|clips|videos|images|tracks|scenes|tasks)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool MoreToCome(string label)=>label.Length<=120 && part.Match(label) is {Success:true} m && int.Parse(m.Groups["n"].Value)<int.Parse(m.Groups["m"].Value);
@@ -298,8 +344,25 @@ internal sealed class ReplyWatch(string who){
     WatchNews Someone()=>new(WatchEnd.New,who.Length>0?$"Something new arrived. I can’t tell whether it is from {who}.":"Something new arrived in the chat.");
 }
 
+/// <summary>"When somebody writes": the unread number in the title of every open window. Who wrote can't be told, only where.</summary>
+internal sealed record SeenTitle(IntPtr Window,string App,string Title,bool PersonThere=false);
+internal sealed class TitlesWatch{
+    readonly Dictionary<(IntPtr,string),int> counts=new();
+    internal WatchNews? Look(IReadOnlyList<SeenTitle> all){
+        WatchNews? news=null;
+        foreach(var t in all){
+            var at=(t.Window,WatchTitle.Page(t.Title));int now=WatchTitle.Unread(t.Title);
+            // A window or a page that was not seen before brings its old number along.
+            if(counts.TryGetValue(at,out int was) && now>was && !t.PersonThere)news??=new(WatchEnd.New,$"Something new arrived in {t.App}.");
+            counts[at]=now;
+        }
+        foreach(var gone in counts.Keys.Where(k=>all.All(t=>t.Window!=k.Item1)).ToArray())counts.Remove(gone);
+        return news;
+    }
+}
+
 internal sealed class ProgressWatch(string thing){
-    bool began,wordBefore,first=true;
+    bool barred,began,wordBefore,first=true;
     double? high;
     int full,lost,closed;
     internal bool Began=>began;
@@ -310,8 +373,8 @@ internal sealed class ProgressWatch(string thing){
         bool word=now.Readable && now.DoneWord || WatchTitle.Done(WatchTitle.Page(now.Title));
         if(first){first=false;wordBefore=word;}
         if(!word)wordBefore=false;
-        if(value!=null || now.Readable && now.Bars>0){
-            lost=0;
+        if(value!=null || now.Readable && (now.Bars>0 || now.Busy)){
+            lost=0;barred|=value!=null || now.Bars>0;
             // A bar that stood at its end before anything ran is an old one.
             if(value>=99.95 && !began)return null;
             began=true;
@@ -329,6 +392,7 @@ internal sealed class ProgressWatch(string thing){
         if(!now.Readable)return null;
         // It was at its end and didn't come back for another part.
         if(++lost>=2 && full>0)return Finished();
+        if(lost>=3 && !barred)return new(WatchEnd.Unclear,"It no longer shows that it is working, so it has most likely finished. Have a look.");
         return lost<3?null:new(WatchEnd.Unclear,$"I can’t see {thing} any more, and I didn’t see it reach the end. Have a look.");
     }
     WatchNews Finished()=>new(WatchEnd.Done,char.ToUpperInvariant(thing[0])+thing[1..]+" is done.");
@@ -336,7 +400,7 @@ internal sealed class ProgressWatch(string thing){
 
 // --- What Windows has to answer. The real one is in WatchForEyes.cs.
 // The window that is watched, and the one bar in it.
-internal sealed record WatchPlace(IntPtr Window,uint Process,string App){internal string Bar{get;set;}="";}
+internal sealed record WatchPlace(IntPtr Window,uint Process,string App){internal string Bar{get;set;}="";internal string Page{get;set;}="";internal SeenNumber? Number{get;set;}}
 
 /// <summary>What a watch may see. Only numbers, a title and yes or no come back. Words of a message never do.</summary>
 internal interface IWatchEyes{
@@ -347,6 +411,8 @@ internal interface IWatchEyes{
     (WatchPlace? Place,WindowSight? First,string Problem) Find(WatchAsk ask,IntPtr front,CancellationToken token);
     WindowSight Look(WatchPlace place,WatchAsk ask,CancellationToken token);
     bool Show(WatchPlace place);
+    // The titles of the windows that may be looked at.
+    IReadOnlyList<SeenTitle> Titles(CancellationToken token)=>[];
     string DownloadsFolder{get;}
     // The newest picture, video or sound that was written since then in the person's own folders, or null.
     string? Newest(DateTime since,CancellationToken token);

@@ -49,7 +49,7 @@ public partial class Popup{
         Switch(JustHappenedSwitch,JustHappened.Mine.On,on=>JustHappened.Mine.On=on && LiveScreen.On);
         Switch(OfficeSwitch,Office.Microsoft,on=>Office.Microsoft=on);
         // The same boxes, on the page "New abilities" of the settings panel.
-        Add("Watch for something","Say “tell me when the download is done”. It looks only at what you name, for an hour at most, and keeps nothing.","watch(?:ing)?(?: for (?:something|things))?|(?:the )?watch for",WatchForSwitch);
+        Add("Watch for something","Say “tell me when the download is done”, “when the price drops” or “when somebody writes”. It only looks at what you name, for an hour at most, and keeps nothing.","watch(?:ing)?(?: for (?:something|things))?|(?:the )?watch for",WatchForSwitch);
         Add("Routines with a name","Say “make a routine called work mode”, then “work mode”. It holds only steps I know, and risky steps still ask.","(?:named |my )?routines",RoutineSwitch);
         Add("Layouts with a name","Say “save this layout as work”, then “work layout”. It keeps which programs were where, never titles or pages, and stays on this PC.","(?:named |my |window )?layouts",LayoutSwitch);
         Add("Edit text by talking","Say “make the last sentence bold” or “replace blue with red”. “Undo that” takes it back.","edit(?:ing)? (?:my )?text(?: by (?:talking|voice))?|(?:text|voice) editing",EditTextSwitch);

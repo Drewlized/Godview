@@ -131,6 +131,31 @@ foreach(bool wallClock in new[]{true,false}){
     NewParts.Watch=true;var p=Popup.Make();WatchEyes.Last.Files=[F("a.crdownload",5)];p.mode=2;
     string? said=await p.Say("when the download is done, open the folder");Check(said?.StartsWith("I’m watching")==true && p.Watching==1,"it watches after a sentence with a comma: "+said);
 }
+{ // a price
+    var p=Popup.Make();var e=WatchEyes.Last;SeenNumber N(string s,decimal v)=>new(s,v,"$","1",0,0,0,9,9,"#");
+    e.Sight=new(true,true,Number:N("$50",50));string? r=await p.Say("tell me when the price drops below 45 dollars");
+    Has(r,"I’m watching for the price to go below 45 dollars and will tell you.","what it watches");Has(r,"It is $50 now.","the number it took");Check(p.waitBoard!.Rows is [{Title:"Watching: the price to go below 45 dollars"}],"the sign");
+    e.Sight=e.Sight with{Number=N("$47",47)};await p.Pass(6);Check(p.Told.Count==0,"not yet");
+    e.Sight=e.Sight with{Number=N("$44",44)};await p.Pass(6);Check(p.Told is ["The price went down from $47 to $44."] && e.Did.Count==0 && p.Ran.Count==0 && p.Watching==0,"told once, nothing done: "+string.Join("|",p.Told));
+    p=Popup.Make();e=WatchEyes.Last;e.Sight=new(true,true,Number:N("$40",40));Has(await p.Say("tell me when the price drops below 45 dollars"),"already $40","already so");Check(p.Watching==0,"no watch");
+    p=Popup.Make();e=WatchEyes.Last;e.Sight=new(true,true,Number:N("$40",40));await p.Say("tell me when the price changes for one minute");e.Sight=new(true,true);await p.Pass(65);Check(p.Told.Count==1 && p.Told[0].Contains("couldn’t look"),"out of sight at the end: "+string.Join("|",p.Told));
+    p=Popup.Make();e=WatchEyes.Last;e.Sight=new(true,true,Number:N("$40",40));await p.Say("tell me when the price changes");Has(await p.Say("stop watching the price"),"stopped watching for the price to change","stopped");
+    p=Popup.Make();e=WatchEyes.Last;e.Problem="I see 4 prices there.";Has(await p.Say("tell me when the price changes"),"I see 4 prices there. I’m not watching.","no guess");
+    p=Popup.Make();Has(await p.Say("when the price drops, buy it"),"I can only tell you","never buys");
+    NewParts.Watch=false;foreach(string q in new[]{"tell me when the price changes","tell me when it's finished","tell me when somebody writes"}){p=Popup.Make();Has(await p.Say(q),"once “Watch for something” is on","off: "+q);Check(p.Watching==0 && WatchEyes.Last.Looks==0,"off looks at nothing: "+q);}NewParts.Watch=true;
+}
+{ // "it"
+    var p=Popup.Make();var e=WatchEyes.Last;e.Sight=new(true,true,"Practice",Busy:true);Has(await p.Say("tell me when it's finished"),"the work in that window and will tell you","it");
+    e.Sight=e.Sight with{Busy=false};await p.Pass(12);Check(p.Told.Count==1 && p.Told[0].Contains("most likely finished") && p.Ran.Count==0,"it: "+string.Join("|",p.Told));
+    p=Popup.Make();e=WatchEyes.Last;e.Problem="Nothing runs.";e.Files=[F("a.crdownload",5)];Has(await p.Say("tell me when it's finished"),"your downloads and will tell you","the download that runs");e.Files=[F("a.zip",9)];await p.Pass(6);Check(p.Told is ["The download is done."],"the download: "+string.Join("|",p.Told));
+    p=Popup.Make();e=WatchEyes.Last;e.Problem="Nothing runs.";Has(await p.Say("tell me when it's finished"),"Nothing runs. I’m not watching.","nothing runs");
+}
+{ // somebody, anywhere
+    var p=Popup.Make();var e=WatchEyes.Last;e.Problem="No chat.";e.Open=[new(9,"Practice Chat","Chat")];Has(await p.Say("tell me when somebody writes"),"only at the titles of your open windows","anywhere");
+    await p.Pass(5);Check(p.Told.Count==0,"nobody yet");e.Open=[new(9,"Practice Chat","(1) Chat")];await p.Pass(4);Check(p.Told is ["Something new arrived in Practice Chat."] && e.Did.Count==0,"somebody: "+string.Join("|",p.Told));
+    p=Popup.Make();e=WatchEyes.Last;e.Open=[new(5,"Front","Practice chat"),new(9,"Practice Chat","Chat")];Has(await p.Say("tell me when somebody writes"),"the chat in front and the titles","both");
+    e.Sight=e.Sight with{Rows=[new(1),new(2),new(3)]};await p.Pass(4);Check(p.Told is ["Something new arrived in the chat."],"in the chat in front: "+string.Join("|",p.Told));
+}
 foreach(string f in failed)Console.WriteLine("FAIL "+f);
 Console.WriteLine($"{(failed.Count==0?"PASS":"FAILED")} {passed} watch-for turn checks, {failed.Count} failed");
 return failed.Count==0?0:1;

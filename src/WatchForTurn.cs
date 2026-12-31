@@ -49,14 +49,25 @@ public partial class Popup{
         // A video or another voice in the room can say such words. While something else plays, it begins with a click.
         if(asked.Click)await Review(q,$"Watch for {ask.Thing} and {ask.Promise}?","Start watching",token,true);
         // Asked for again, such as with another ending: the new one counts.
-        var same=watchFor.FirstOrDefault(w=>w.Ask.Kind==ask.Kind && w.Ask.Who==ask.Who && w.Ask.App==ask.App && w.Ask.What==ask.What);
+        var same=watchFor.FirstOrDefault(w=>w.Ask.Kind==ask.Kind && w.Ask.Who==ask.Who && w.Ask.App==ask.App && w.Ask.What==ask.What && w.Ask.Value?.What==ask.Value?.What && w.Ask.Value?.Subject==ask.Value?.Subject);
         if(watchFor.Count-(same==null?0:1)>=WatchForMost)return "I’m already watching for five things. Say “stop watching” first.";
         if(ask.Then==WatchThen.Open && await ReadDelayed(ask.Open,token) is not {Question:null})
             return $"I don’t know how to {ask.Open} by myself, so I’m not watching. I can open an app, a site, a folder or a Settings page.";
         var now=WatchClock();
         var run=new WatchRun(ask,WatchRow(ask.Row,now,now+ask.For),now);
-        string note="";
+        string note="",where="that window";
+        (WatchPlace? Place,WindowSight? First,string Problem) found=default;
+        if(ask.Kind!=WatchKind.Download){
+            found=await Task.Run(()=>watchEyes.Find(ask,target,token),token).WaitAsync(TimeSpan.FromSeconds(12),token);
+            // "Tell me when it's finished" with nothing running in front: a download that runs is meant.
+            if(found.Place==null && ask is {Kind:WatchKind.Progress,What:"",App:""} && await Task.Run(()=>watchEyes.Downloads(null),token).WaitAsync(TimeSpan.FromSeconds(8),token) is {} files && files.Any(f=>DownloadWatch.Partial(f.Name))){
+                ask=ask with{Kind=WatchKind.Download};
+                run=new WatchRun(ask,WatchRow(ask.Row,now,now+ask.For),now);
+                same=watchFor.FirstOrDefault(w=>w.Ask.Kind==ask.Kind && w.Ask.Who=="" && w.Ask.What=="");
+            }
+        }
         if(ask.Kind==WatchKind.Download){
+            where="your Downloads folder";
             var state=new DownloadWatch();
             HashSet<string>? known=null;
             var first=await Task.Run(()=>watchEyes.Downloads(null),token).WaitAsync(TimeSpan.FromSeconds(8),token);
@@ -71,12 +82,30 @@ public partial class Popup{
             note=!state.Begun?" None is running now, so I’ll wait for the next one.":state.Count>1?$" {state.Count} are running, and I’ll wait for all of them.":
                 ask.What.Length>0?$" I can’t tell by its name whether it is the {ask.What} one.":"";
         }else{
-            var (place,first,why)=await Task.Run(()=>watchEyes.Find(ask,target,token),token).WaitAsync(TimeSpan.FromSeconds(12),token);
-            if(place==null || first==null)return why+" I’m not watching.";
-            run.Place=place;
-            if(ask.Kind==WatchKind.Reply){
+            var (place,first,why)=found;
+            // Somebody can write anywhere, so every window that shows a number of new messages in its title counts.
+            TitlesWatch? titles=null;
+            if(ask.Anyone){
+                titles=new();titles.Look(await Task.Run(()=>watchEyes.Titles(token),token).WaitAsync(TimeSpan.FromSeconds(12),token));
+                where=place==null?"the titles of your open windows":"the chat in front and the titles of your other windows";
+                note=" An app that shows no number of new messages in its title can’t tell me.";
+            }
+            if(titles!=null && place==null)run.Look=stop=>titles.Look(watchEyes.Titles(stop));
+            else if(place==null || first==null)return why+" I’m not watching.";
+            else if(ask.Kind==WatchKind.Value){
+                if(first.Number is not {} number)return "I can’t read that number, so I’m not watching.";
+                var state=new ValueWatch(ask.Value!,number);
+                if(state.Not is {} already)return already+" I’m not watching.";
+                run.Look=stop=>{
+                    var sight=watchEyes.Look(place,ask,stop);
+                    if(sight is {Open:true,Number:null})run.MissedRead=true;
+                    return state.Look(sight);
+                };
+                note=ask.Value!.Words?"":$" It is {number.Shown} now.";
+                if(place.Page!="")note+=" I don’t reload the page, so I notice it only when the page itself changes.";
+            }else if(ask.Kind==WatchKind.Reply){
                 var state=new ReplyWatch(ask.Who);state.Look(first);
-                run.Look=stop=>state.Look(watchEyes.Look(place,ask,stop));
+                run.Look=stop=>state.Look(watchEyes.Look(place,ask,stop)) ?? titles?.Look(watchEyes.Titles(stop).Where(t=>t.Window!=place.Window).ToArray());
             }else{
                 var state=new ProgressWatch(ask.Thing);
                 if(first.Bar>=99.95 || WatchTitle.Percent(first.Title)==100)return "The progress there is already at its end, so there is nothing to watch.";
@@ -84,6 +113,7 @@ public partial class Popup{
                 run.Look=stop=>state.Look(watchEyes.Look(place,ask,stop));
                 if(!state.Began)note=" I see no progress there yet, so I’ll wait for it to begin.";
             }
+            run.Place=place;
         }
         token.ThrowIfCancellationRequested();
         if(same!=null)watchFor.Remove(same);
@@ -100,7 +130,6 @@ public partial class Popup{
             Closed+=(_,_)=>StopWatchFor();
         }
         watchForClock.Start();
-        string where=ask.Kind==WatchKind.Download?"your Downloads folder":"that window";
         return $"I’m watching for {ask.Thing} and will {ask.Promise}. I look only at {where}, for up to {WatchAsk.Long(ask.For)}{(ask.Shortened?", which is the most I do":"")}.{note}"+
             (Navigate.IsChecked!=true && ask.Then!=WatchThen.Tell?" I’ll ask you before I do it.":"")+" Say “stop watching” or press its cross to end it.";
     }

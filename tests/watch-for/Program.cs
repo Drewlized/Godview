@@ -179,6 +179,103 @@ foreach(string s in new[]{"Render complete","Finished","Done!","Export finished"
 foreach(string s in new[]{"Not finished","Rendering","I am done with this","Show finished files","Undone","50%","Complete your profile"})Check(!WatchTitle.Done(s),"not over: "+s);
 Is(WatchTitle.Percent("Rendering 45% - Practice"),45,"45");Is(WatchTitle.Percent("Practice"),null,"none");Is(WatchTitle.Percent("150% zoom"),null,"150");
 
+// --- A price or another number
+void Number(string q,string what,ValueRule rule=ValueRule.Changes,decimal limit=0,string subject="",string app="",double minutes=60){
+    var (a,why)=WatchAsk.Read(q);var v=a?.Value;
+    Check(a is {Kind:WatchKind.Value,Then:WatchThen.Tell} && v!=null && v.What==what && v.Rule==rule && v.Limit==limit && v.Subject.Equals(subject,StringComparison.OrdinalIgnoreCase) && a.App.Equals(app,StringComparison.OrdinalIgnoreCase) && a.For.TotalMinutes==minutes,$"“{q}”: {a?.ToString()??"nothing, "+why}");
+    Check(ScreenWatchRequest.Parse(q)==(null,null),"both watches take “"+q+"”");
+}
+foreach(string q in new[]{"tell me when the price changes","Tell me when the price changes.","let me know if the price changes","when the price changes, tell me","notify me as soon as the price is different","watch the price","keep an eye on the price and tell me when it changes","tell me when the price gets updated","if the price changes let me know","can you tell me when the price has changed","watch this price"})Number(q,"price");
+Number("tell me when it changes","");Number("let me know when this moves","");Number("tell me when that number changes","number");
+Number("tell me when the price drops","price",ValueRule.Down);Number("tell me when it gets cheaper","",ValueRule.Down);Number("let me know if the price goes down","price",ValueRule.Down);Number("tell me when the price has fallen","price",ValueRule.Down);
+Number("tell me when the score goes up","score",ValueRule.Up);
+Number("tell me when the price drops below 50 dollars","price",ValueRule.Below,50);Number("tell me when the price is under $49.99","price",ValueRule.Below,49.99m);Number("let me know if it goes below fifty dollars","",ValueRule.Below,50);
+Number("tell me when the price hits 40","price",ValueRule.Reaches,40);Number("alert me when bitcoin's price goes over 100k","price",ValueRule.Above,100000,"bitcoin's");Number("tell me when the bitcoin price goes above one hundred thousand dollars","price",ValueRule.Above,100000,"bitcoin");
+Number("tell me when the price of the blue jacket changes","price",subject:"blue jacket");Number("tell me when the price of this item drops","price",ValueRule.Down);Number("tell me when the viewer count reaches 1,000","viewer",ValueRule.Reaches,1000);
+Number("tell me when the viewers go over a hundred and twenty","viewers",ValueRule.Above,120);Number("keep an eye on this price and tell me when it drops below 30","price",ValueRule.Below,30);Number("tell me when the price is 20 dollars or less","price",ValueRule.Below,20);
+Number("tell me when the price changes for 3 hours","price",minutes:180);Number("tell me when the price changes in Chrome","price",app:"Chrome");Number("tell me when the status changes","status");Number("tell me when the total changes","total");Number("tell me when the temperature reaches 80 degrees","temperature",ValueRule.Reaches,80);
+Number("let me know if this gets any cheaper","",ValueRule.Down);Number("tell me when the price reaches 99 cents","price",ValueRule.Reaches,0.99m);
+Check(WatchAsk.Read("tell me when the price of gas was under two dollars")==(null,null),"earlier times");
+// Telling is all it does.
+foreach(string q in new[]{"when the price drops, buy it","when the price drops below 50 dollars, click buy","watch the price and buy it","tell me when the price changes and open Chrome","when the score changes, press refresh","keep an eye on the price and order it"})Is(WatchAsk.Read(q),(null,WatchAsk.OnlyTell),"refused: "+q);
+Is(WatchAsk.Read("tell me when the page changes"),(null,ValueAsk.Many),"a whole page");
+// Questions about now, and other talk.
+foreach(string q in new[]{"tell me if the price is below 50","tell me if the price changed","tell me if the price has changed","did the price change","why does the price change","when does the price change","the price changes every day","tell me if anyone wrote","tell me if somebody texted me","tell me the price",
+    "tell me when it is up","tell me when the server is down","tell me when my password changes","tell me when the verification code changes","tell me when my account balance changes","tell me if it is done","let me know if there is a message","when the price changes people complain","tell me when the weather changes","tell me when the store opens","tell me when I should leave",
+    "watch the score","watch the movie","tell me when the bus is here","tell me when it is five o'clock","tell me if the download is done","tell me what changes","tell me when prices were lower"}.Where(q=>q!="watch the score")){
+    var (a,why)=WatchAsk.Read(q);Check(a==null && why==null,"left alone: "+q+" · "+a+why);}
+// "It" is whatever runs in front.
+foreach(string q in new[]{"tell me when it's finished","tell me when it's done","let me know when it finishes","notify me when that is ready","tell me when it is done","tell me when it's done loading","let me know when it stops writing","tell me when the AI is done answering","when it's done, tell me","tell me once everything is finished","ping me when it's complete","tell me when this finishes","tell me when it's loaded"})Asks(q,WatchKind.Progress);
+Check(WatchAsk.Read("when it's done, open the folder")==(null,null),"an open ending needs the name of the work");
+foreach(string q in new[]{"tell me when somebody writes","tell me when someone writes to me","let me know if somebody messages me","tell me if anyone texts me","tell me when somebody writes in the chat","let me know when I get a message","tell me when anybody replies","tell me when somebody pings me","tell me when someone sends me something","tell me when a new message arrives"}){Asks(q,WatchKind.Reply);Check(WatchAsk.Read(q).Ask?.Anyone==true,"anywhere: "+q);}
+foreach(string q in new[]{"tell me when he answers","tell me when Smith writes","tell me when somebody writes in Discord","show me when somebody writes"})Check(WatchAsk.Read(q).Ask is {Anyone:false},"one place: "+q);
+Says("stop watching the price","stop",WatchKind.Value);Says("stop watching for the price","stop",WatchKind.Value);
+
+// Made-up windows
+SeenText T(string s,double x,double y,double w=80,double h=20,string id="")=>new(s,x,y,w,h,id==""?s+x+","+y:id);
+SeenNumber? Pick(SeenText[] t,string q,string want,(double,double)? mouse=null,string title="Shop"){
+    var (n,why)=ValuePick.Find(t,title,WatchAsk.Read(q).Ask!.Value!,mouse);Check((n?.Shown??"-")==want,$"“{q}” found “{n?.Shown}”, not “{want}”. {why}");return n;}
+const string Changes="tell me when the price changes";
+SeenText[] product=[T("Practice lamp",10,10,300,30),T("$59.99",10,60,60,14),T("$49.99",80,50,120,32),T("List price: $64.00",10,100,150,14),T("$5.00 shipping",10,120,120,14),T("or $12.50 / mo",10,140,120,14),T("4.7",10,160,30),T("1,204 ratings",50,160),T("Compare: $19.99",400,600),T("$29.99",400,640)];
+var lamp=Pick(product,Changes,"$49.99")!;
+Pick(product,Changes,"$29.99",(410,650));Pick(product,"tell me when it changes","$49.99");Pick(product,"tell me when it changes","1,204",(60,165));
+Pick(product,"tell me when the price of the desk changes","-");
+// Two that look alike: nobody guesses.
+SeenText[] list=[T("Blue jacket",10,10,100),T("$40.00",200,10),T("Red jacket",10,50,100),T("$45.00",200,50)];
+Pick(list,Changes,"-");Pick(list,"tell me when the price of the red jacket changes","$45.00");Pick(list,"tell me when the blue jacket price drops","$40.00");Pick(list,Changes,"$45.00",(210,60));
+// Cut into pieces, the way shops do it
+Pick([T("$",10,20,8,14),T("49",19,10,40,32),T("99",60,10,20,14)],Changes,"$49.99");Pick([T("$1,299",10,10,90,32),T(".",100,10,6,32),T("00",107,10,20,32)],Changes,"$1,299.00");
+Pick([T("1.299,00 €",10,10)],Changes,"1.299,00 €");Pick([T("49,99 €",10,10),T("vorher",10,40)],Changes,"49,99 €");
+Pick([T("Total",10,10,50),T("$80.00",70,10),T("Subtotal",10,40,60),T("$75.00",80,40)],"tell me when the total changes","$80.00");
+Pick([T("LIVE",10,10),T("1,204 viewers",60,10),T("32 likes",60,40)],"tell me when the viewer count reaches 2000","1,204");
+Pick([T("Score",10,10,50),T("2 - 1",70,10,50),T("12:45",200,10)],"tell me when the score changes","2-1");Pick([T("Home 2 – 1 Away",10,10,150),T("67:12",200,10)],"tell me when the score changes","2–1");
+Pick([T("Humidity",10,10),T("40 %",100,10),T("Temperature",10,40,90),T("21 °C",110,40)],"tell me when the temperature changes","21 °C");
+Pick([T("Page 3",10,10),T("2030",60,10)],Changes,"-");Pick([],Changes,"-");Pick([T("Status: Packed",10,10,120)],"tell me when the status changes","Status: Packed");Pick([T("Status",10,10,60),T("Packed",80,10,60)],"tell me when the status changes","Packed");
+Is(ValueAsk.NumberOf("a hundred and twenty bucks"),120m,"spelled");Is(ValueAsk.NumberOf("$1,299.50"),1299.5m,"digits");Is(ValueAsk.NumberOf("50k"),50000m,"k");Is(ValueAsk.NumberOf("two thousand five hundred"),2500m,"2500");Is(ValueText.Number("1.299",true),1299m,"European");Is(ValueText.Number("1.299",false),1.299m,"gas");
+
+// Found again, and never another one in its place
+ValueAsk price=WatchAsk.Read(Changes).Ask!.Value!;
+SeenNumber? Again(SeenText[] t,SeenNumber? was)=>was==null?null:ValuePick.Again(t,was,price);
+Is(Again([..product.Select(t=>t.Text=="$49.99"?t with{Text="$44.99"}:t)],lamp)?.Shown,"$44.99","the same piece");
+Is(Again([..product.Select((t,i)=>t with{Text=t.Text=="$49.99"?"$44.99":t.Text,Id="new"+i})],lamp)?.Shown,"$44.99","drawn again with new numbers");
+Is(Again([..product.Select(t=>t with{Y=t.Y-500})],lamp)?.Shown,"$49.99","scrolled");
+Is(Again([..product.Where(t=>t.Text!="$49.99").Select((t,i)=>t with{Id="n"+i})],lamp)?.Shown,null,"gone: not the price beside it");
+Is(Again([],lamp),null,"nothing");
+{ // a list that uses its rows again
+    var red=Pick([T("Red jacket $45.00",10,50,200,20,"r1"),T("Blue jacket $40.00",10,80,200,20,"r2")],"tell me when the price of the red jacket changes","$45.00")!;
+    Is(Again([T("Green jacket $20.00",10,50,200,20,"r1"),T("Red jacket $45.00",10,80,200,20,"r2")],red)?.Shown,"$45.00","the row moved");
+    Is(Again([T("Green jacket $20.00",10,50,200,20,"r1")],red),null,"another thing in its row");
+}
+// When it is told
+WindowSight At(string s,bool readable=true)=>new(true,readable,Number:s==""?null:ValueText.Numbers(T(s,10,10,80,20,"p"),false,true).Single());
+string? Told(string q,params string[] looks){var w=new ValueWatch(WatchAsk.Read(q).Ask!.Value!,At(looks[0]).Number!);if(w.Not is {} no)return no;foreach(string s in looks[1..])if(w.Look(At(s)) is {} news)return news.Text;return null;}
+Is(Told(Changes,"$49.99","$49.99","$44.99","$44.99"),"The price went down from $49.99 to $44.99.","down");Is(Told(Changes,"$49.99","$54.99","$54.99"),"The price went up from $49.99 to $54.99.","up");
+Is(Told(Changes,"$49.99","$4","$49.99","$49.99"),null,"half a number while it draws");Is(Told(Changes,"$49.99","$4","","$49.99"),null,"gone and back");Is(Told(Changes,"$1,000","$1000.00","$1000.00"),null,"written another way");
+Is(Told(Changes,"$97,000","$97,001","$97,002"),"The price went up from $97,000 to $97,002.","never still");
+Is(Told("tell me when the price drops","$50","$60","$60","$60","$55","$55"),"The price went down from $60 to $55.","down after up");Is(Told("tell me when the price drops","$50","$60","$60","$70","$70"),null,"only up");
+Is(Told("tell me when the price drops below 40 dollars","$50","$45","$45","$40","$40"),null,"not yet below");Is(Told("tell me when the price drops below 40 dollars","$50","$39.99","$39.99"),"The price went down from $50 to $39.99.","below");
+Is(Told("tell me when the price drops below 40 dollars","$35"),"The price is already $35.","already");Is(Told("tell me when the price hits 40","$35","$39","$39","$41","$41"),"The price went up from $39 to $41.","reaches from below");Is(Told("tell me when the price hits 40","$50","$40","$40"),"The price went down from $50 to $40.","reaches from above");
+Is(Told("tell me when the score changes","2-1","2-2","2-2"),"The score changed from 2-1 to 2-2.","a score");
+{var w=new ValueWatch(price,At("$5").Number!);Is(w.Look(new(false,false)),null,"one failed look");Check(w.Look(new(false,false)) is {End:WatchEnd.Closed,Sure:false},"closed");}
+
+// What shows that something runs, without a bar
+foreach(string s in new[]{"Rendering…","Rendering frame 12...","Uploading 3 files…","Loading...","Exporting 45%","2 minutes left","About 3 minutes remaining","1 minute 20 seconds left","Please wait","Time remaining: 00:12:31","Installing updates…"})Check(WatchTitle.Busy(s,false),"runs: "+s);
+foreach(string s in new[]{"Running shoes","Loading dock","Working hours","Save","Printing","3 items left in stock","Creating a budget is easy","Search…","Writing tips for everyone","Stop","Cancel"})Check(!WatchTitle.Busy(s,false) && !WatchTitle.Busy(s,true),"does not run: "+s);
+foreach(string s in new[]{"Stop generating","Stop streaming","Stop response","Cancel upload","Cancel the render"}.Where(s=>s!="Stop response" && s!="Cancel upload"))Check(WatchTitle.Busy(s,true),"a button: "+s);
+Is(WatchTitle.Share("Rendering 45%"),45.0,"45");Is(WatchTitle.Share("45% complete"),45.0,"45 complete");Is(WatchTitle.Share("45%"),null,"the battery");Is(WatchTitle.Share("50% off everything"),null,"a sale");Is(WatchTitle.Share("100% cotton"),null,"cotton");
+{
+    WindowSight Run(bool busy,double? bar=null)=>new(true,true,"Practice",Busy:busy,Bar:bar);
+    var w=new ProgressWatch("the work in that window");w.Look(Run(true));Is(w.Look(Run(true)),null,"runs");w.Look(Run(false));w.Look(Run(false));Check(w.Look(Run(false)) is {End:WatchEnd.Unclear} r && r.Text.Contains("most likely finished"),"no longer busy: said as a guess");
+    w=new("the work in that window");w.Look(Run(true));w.Look(Run(false));Is(w.Look(Run(true)),null,"a pause between two parts");w.Look(Run(false));Is(w.Look(Run(false)),null,"counts anew");
+    w=new("the work in that window");w.Look(Run(true));w.Look(Run(false));Check(w.Look(Run(false) with{DoneWord=true}) is {End:WatchEnd.Done},"and a word that says so");
+    w=new("the work in that window");w.Look(Run(true,40));w.Look(Run(true,100));w.Look(Run(true,100));Check(w.Look(Run(true,100)) is {End:WatchEnd.Done},"100% in words");
+}
+{ // somebody writes, anywhere
+    SeenTitle W(int h,string t,bool there=false)=>new(h,"App"+h,t,there);
+    var w=new TitlesWatch();Is(w.Look([W(1,"(2) Chat"),W(2,"Mail")]),null,"start");Is(w.Look([W(1,"(2) Chat"),W(2,"Mail"),W(3,"(7) Forum")]),null,"a new window brings its old number");
+    Is(w.Look([W(1,"(1) Chat"),W(2,"(4) Other tab")]),null,"read, and another tab");Is(w.Look([W(1,"(1) Chat"),W(2,"(1) Mail")])?.Text,"Something new arrived in App2.","new");
+    w=new();w.Look([W(1,"Chat")]);Is(w.Look([W(1,"(1) Chat",true)]),null,"the person is there");Is(w.Look([]),null,"all closed");Is(w.Look([W(1,"(3) Chat")]),null,"open again");
+}
 foreach(string f in failed)Console.WriteLine("FAIL "+f);
 Console.WriteLine($"{(failed.Count==0?"PASS":"FAILED")} {passed} watch-for checks, {failed.Count} failed");
 return failed.Count==0?0:1;

@@ -42,6 +42,10 @@ internal sealed class WatchEyes:IWatchEyes{
         return Desktop.WatchShow(place.Window);
     }
 
+    // A private window, or one that can't be told, is left out for good. Asking takes a moment, so it is asked once.
+    readonly Dictionary<IntPtr,bool> open=new();
+    public IReadOnlyList<SeenTitle> Titles(CancellationToken token)=>Desktop.WatchTitles(open,token);
+
     static readonly string[] media=[..FileRequest.Kinds.Where(k=>k.Kind is "video" or "picture" or "audio file").SelectMany(k=>k.Files.Split(' '))];
     public string? Newest(DateTime since,CancellationToken token){
         string At(Environment.SpecialFolder f)=>Environment.GetFolderPath(f);
@@ -126,16 +130,22 @@ public static partial class Desktop{
             token.ThrowIfCancellationRequested();
             if(WatchRefusal(h,token) is {} no){why=no;continue;}
             var place=new WatchPlace(h,WatchOwner(h),JobAppOf(h)!.Value.App);
+            if(ask.Kind==WatchKind.Value){
+                var (value,problem)=WatchValueFirst(place,ask.Value!,token);
+                if(value==null){why=problem;continue;}
+                return (place,value,"");
+            }
             // Browsers and apps made like one start to describe a page only after the first question.
             WindowSight sight=default!;
             for(int i=0;i<4;i++){
                 sight=eyes.Look(place,ask,token);
-                if(ask.Kind==WatchKind.Reply?sight.Rows is {Count:>0}:sight.Bars>0)break;
+                if(ask.Kind==WatchKind.Reply?sight.Rows is {Count:>0}:sight.Runs)break;
                 if(token.WaitHandle.WaitOne(350))token.ThrowIfCancellationRequested();
             }
             if(ask.Kind==WatchKind.Reply && sight.Rows is not {Count:>0}){
                 why="I can’t see a list of messages in that window. Open the chat, keep it in sight and ask again.";continue;}
             if(ask.Kind==WatchKind.Progress && sight.Bars>1 && WatchTitle.Percent(sight.Title)==null)return (null,null,$"I see {sight.Bars} progress bars there, so I can’t tell which one you mean.");
+            if(ask is {Kind:WatchKind.Progress,What:""} && !sight.Runs){why="I can’t see anything running in the window in front.";continue;}
             return (place,sight,"");
         }
         return (null,null,why);
@@ -158,6 +168,7 @@ public static partial class Desktop{
             // A tab can lead to another page at any time.
             if(Browser(h) && (JobAddress(h) is not {Length:>0} address || JobRules.PrivatePage(address)))return shut with{Title=""};
             var root=AutomationElement.FromHandle(h);
+            if(ask.Kind==WatchKind.Value)return WatchValueAgain(place,ask.Value!,shut,token);
             return ask.Kind==WatchKind.Reply?shut with{Readable=true,Rows=WatchRows(h,root,ask.Who,token)}:WatchBar(place,root,shut,token);
         }catch(Exception e) when(JobGone(e)){return shut;}
     }
@@ -199,7 +210,7 @@ public static partial class Desktop{
     }
     static WindowSight WatchBar(WatchPlace place,AutomationElement root,WindowSight sight,CancellationToken token){
         using(WatchCache(AutomationElement.RuntimeIdProperty).Activate()){
-            var all=root.FindAll(TreeScope.Descendants,WatchKinds(ControlType.ProgressBar,ControlType.Text)).Cast<AutomationElement>().Where(e=>!e.Cached.IsOffscreen).Take(600).ToArray();
+            var all=root.FindAll(TreeScope.Descendants,WatchKinds(ControlType.ProgressBar,ControlType.Text,ControlType.Button)).Cast<AutomationElement>().Where(e=>!e.Cached.IsOffscreen).Take(900).ToArray();
             token.ThrowIfCancellationRequested();
             var bars=all.Where(e=>e.Cached.ControlType==ControlType.ProgressBar).ToArray();
             static string Id(AutomationElement e)=>string.Join(".",(int[])e.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty));
@@ -211,8 +222,75 @@ public static partial class Desktop{
                 var c=((RangeValuePattern)p).Current;
                 if(c.Maximum>c.Minimum && double.IsFinite(c.Value))value=(c.Value-c.Minimum)*100/(c.Maximum-c.Minimum);
             }
-            return sight with{Readable=true,Bar=value,Bars=bars.Length,DoneWord=all.Any(e=>e.Cached.ControlType==ControlType.Text && WatchTitle.Done(e.Cached.Name??"")),
+            // Without a bar, words can show the same: "Rendering… 45%", or a button "Stop generating".
+            bool busy=false;
+            if(bars.Length==0 && place.Bar==""){
+                var shares=all.Where(e=>e.Cached.ControlType==ControlType.Text).Select(e=>WatchTitle.Share(e.Cached.Name??"")).Where(n=>n!=null).Distinct().ToArray();
+                if(shares.Length==1)value=shares[0];
+                busy=all.Any(e=>WatchTitle.Busy(e.Cached.Name??"",e.Cached.ControlType==ControlType.Button));
+            }
+            return sight with{Readable=true,Busy=busy,Bar=value,Bars=bars.Length,DoneWord=all.Any(e=>e.Cached.ControlType==ControlType.Text && WatchTitle.Done(e.Cached.Name??"")),
                 More=all.Any(e=>e.Cached.ControlType==ControlType.Text && WatchTitle.MoreToCome(e.Cached.Name??""))};
         }
+    }
+    // --- A price or another number. Only what is in sight is read, and only the one number is kept.
+    static List<SeenText> WatchTexts(IntPtr h,AutomationElement root,CancellationToken token){
+        var start=Browser(h)?WebPage(h):root;
+        using(WatchCache(AutomationElement.RuntimeIdProperty).Activate()){
+            var all=start.FindAll(TreeScope.Descendants,WatchKinds(ControlType.Text,ControlType.DataItem,ControlType.Hyperlink,ControlType.Button)).Cast<AutomationElement>()
+                .Where(e=>!e.Cached.IsOffscreen && !e.Cached.BoundingRectangle.IsEmpty && (e.Cached.Name??"").Length is >0 and <=200).Take(1500).ToArray();
+            token.ThrowIfCancellationRequested();
+            var texts=all.Where(e=>e.Cached.ControlType==ControlType.Text).ToArray();
+            // A link, a cell or a button counts only where no text inside it says the same.
+            return all.Where(e=>e.Cached.ControlType==ControlType.Text || !texts.Any(t=>e.Cached.BoundingRectangle.IntersectsWith(t.Cached.BoundingRectangle))).Select(e=>{
+                var r=e.Cached.BoundingRectangle;
+                return new SeenText(e.Cached.Name,r.X,r.Y,r.Width,r.Height,string.Join(".",(int[])e.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty)));
+            }).ToList();
+        }
+    }
+    static List<SeenText> FromCorner(IntPtr h,List<SeenText> all){
+        // Counted from the corner of the window, so a window that is moved is still the same.
+        var r=AutomationElement.FromHandle(h).Current.BoundingRectangle;
+        return all.Select(t=>t with{X=t.X-r.X,Y=t.Y-r.Y}).ToList();
+    }
+    static string WatchPage(string address)=>Uri.TryCreate(JobRules.Address(address) is {Length:>0} a?a:address,UriKind.Absolute,out var u)?u.GetLeftPart(UriPartial.Query):address;
+    static (WindowSight?,string) WatchValueFirst(WatchPlace place,ValueAsk ask,CancellationToken token){
+        var h=place.Window;string why="I can’t read that window.";
+        (double,double)? mouse=null;
+        if(GetCursorPos(out var p) && TopAt(p)==h){var r=AutomationElement.FromHandle(h).Current.BoundingRectangle;mouse=(p.X-r.X,p.Y-r.Y);}
+        if(Browser(h))place.Page=WatchPage(WatchAddress(h,token));
+        for(int i=0;i<3;i++){
+            token.ThrowIfCancellationRequested();
+            try{
+                var (number,problem)=ValuePick.Find(FromCorner(h,WatchTexts(h,AutomationElement.FromHandle(h),token)),Name(h),ask,mouse);
+                if(number!=null){place.Number=number;return (new(true,true,Number:number),"");}
+                why=problem;
+            }catch(Exception e) when(JobGone(e)){}
+            if(token.WaitHandle.WaitOne(350))token.ThrowIfCancellationRequested();
+        }
+        return (null,why);
+    }
+    static WindowSight WatchValueAgain(WatchPlace place,ValueAsk ask,WindowSight sight,CancellationToken token){
+        // Another page in the same window has other prices.
+        if(place.Number is not {} was || place.Page!="" && WatchPage(JobAddress(place.Window))!=place.Page)return sight;
+        var now=ValuePick.Again(FromCorner(place.Window,WatchTexts(place.Window,AutomationElement.FromHandle(place.Window),token)),was,ask);
+        if(now!=null)place.Number=now;
+        return sight with{Readable=true,Number=now};
+    }
+
+    // --- Titles only. What stands inside a window is not looked at.
+    internal static IReadOnlyList<SeenTitle> WatchTitles(Dictionary<IntPtr,bool> open,CancellationToken token){
+        uint still=0;IntPtr front=IntPtr.Zero;
+        try{var now=Measure();still=unchecked((uint)Environment.TickCount-now.At);front=now.Window;}catch(InputTakeoverException){}
+        var found=new List<SeenTitle>();
+        var all=Windows();
+        // Windows can give the number of a closed window to a private one.
+        foreach(var h in open.Keys.Where(h=>!all.Contains(h)).ToArray())open.Remove(h);
+        foreach(var h in all){
+            token.ThrowIfCancellationRequested();
+            if(!open.TryGetValue(h,out bool may))open[h]=may=JobAllowed(h) && !WatchPapers(h) && JobPrivateWindow(h,token)!=true;
+            if(may && JobAppOf(h) is {} app)found.Add(new(h,app.Name,Name(h),h==front && still<6000));
+        }
+        return found;
     }
 }
