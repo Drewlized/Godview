@@ -32,6 +32,10 @@ internal sealed record CodeEditor(CodeAct Act,string Name="")
     internal static bool PanelNamed(string shown,string wanted)=>Regex.IsMatch(shown,"^"+Regex.Escape(wanted)+@"(?: \([^)]*\))?(?: - .*)?$",RegexOptions.CultureInvariant);
     /// <summary>The list says "notes.txt" or "notes.txt, Modified".</summary>
     internal static bool FileNamed(string shown,string wanted)=>Regex.IsMatch(shown.Trim(),"^"+Regex.Escape(wanted)+@"(?:,.*| •.*)?$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>What lies around an entry, from the inside out. The menu bar has to come before any menu.</summary>
+    internal static bool InMenuBar(System.Collections.Generic.IEnumerable<string> around)=>around.FirstOrDefault(k=>k is "ControlType.MenuBar" or "ControlType.Menu" or "ControlType.MenuItem")=="ControlType.MenuBar";
+    /// <summary>Open files are tabs and the list on the side is a tree. A list can be the suggestions while somebody writes.</summary>
+    internal static bool HoldsFile(string kind)=>kind is "ControlType.TabItem" or "ControlType.TreeItem";
     /// <summary>The title begins with the whole name: "app.js - Trial - Visual Studio Code", perhaps after a dot for unsaved work.</summary>
     internal static bool TitleNames(string title,string wanted)=>Regex.IsMatch(title,@"^(?:● ?)?"+Regex.Escape(wanted)+@"(?: \([^)]*\))?(?: [-–—•] |$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 }
@@ -69,11 +73,9 @@ public static partial class Desktop
     // "Run" can also be an entry of a menu that is open. Pressing that would do it.
     static bool OnMenuBar(AutomationElement a)
     {
-        for(int i=0;i<5 && (a=TreeWalker.ControlViewWalker.GetParent(a))!=null;i++){
-            if(a.Current.ControlType==ControlType.MenuBar)return true;
-            if(a.Current.ControlType==ControlType.Menu || a.Current.ControlType==ControlType.MenuItem)return false;
-        }
-        return false;
+        var around=new System.Collections.Generic.List<string>();
+        for(int i=0;i<5 && TreeWalker.ControlViewWalker.GetParent(a) is {} up;i++,a=up)around.Add(up.Current.ControlType.ProgrammaticName);
+        return CodeEditor.InMenuBar(around);
     }
     static string ShowPanel(IntPtr h,string name,CancellationToken ct,Action guard)
     {
@@ -125,7 +127,7 @@ public static partial class Desktop
                     // Never a ListItem: the suggestions while somebody writes are those, and they hold file names too.
                     AutomationElement[] Rows()
                     {
-                        var all=Controls(AutomationElement.FromHandle(h),ControlType.TabItem,ControlType.TreeItem).Where(a=>!a.Current.IsOffscreen && a.Current.IsEnabled && Fits(a.Current.Name??"")).ToArray();
+                        var all=Controls(AutomationElement.FromHandle(h),ControlType.TabItem,ControlType.TreeItem).Where(a=>CodeEditor.HoldsFile(a.Current.ControlType.ProgrammaticName) && !a.Current.IsOffscreen && a.Current.IsEnabled && Fits(a.Current.Name??"")).ToArray();
                         var tabs=all.Where(a=>a.Current.ControlType==ControlType.TabItem).ToArray();
                         return tabs.Length>0?tabs:all;
                     }
