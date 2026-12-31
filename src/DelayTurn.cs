@@ -161,6 +161,7 @@ public partial class Popup
     {
         dueAct=(text,act);
         Run(text);
+        // Run takes it as soon as it begins. What is left here never began.
         if(dueAct==null)return;
         dueAct=null;TellWaiting($"I couldn’t start “{text}”. Nothing was changed.");
     }
@@ -211,11 +212,10 @@ public partial class Popup
         return app==null || app=="G-Helper" || Apps.NeedsReview(app) && !Apps.NamedLaunch(app,cmd)?null:new(null,null);
     }
 
-    async Task<string?> DelayTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
+    async Task<string?> DelayTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token,(string Text,DelayedAct Act)? dueNow=null)
     {
         waitBoard?.Hide();
-        if(dueAct is {} due){
-            dueAct=null;
+        if(dueNow is {} due){
             if(due.Act.Do==null)return null;
             await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");
             return await due.Act.Do(q,target,token);
