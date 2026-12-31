@@ -104,6 +104,10 @@ internal static class FastAsked{
         said=verbs.ToArray();
         return parts.Count==0?null:parts.ToArray();
     }
+    // Names that today's other ways understand better than a search through the menus: keys, "all", the third
+    // of something, and what only a look at the picture can find.
+    static readonly Regex elsewhere=new(@"^(?:esc|escape|enter|return|tab|space|space ?bar|backspace|caps lock|print screen|f\d{1,2}|(?:ctrl|control|alt|shift|win|windows|command|cmd)(?: .+)?|(?:up|down|left|right)(?: arrow)?(?: key)?|page (?:up|down)|.+ key|all|(?:whole|entire) .+|(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|\d+(?:st|nd|rd|th)?)(?: .+)?|(?:.+ )?(?:gear|cog|heart|star|arrow|dots?|circle|triangle|square|cross|x|plus|minus|bell|magnifying glass|thumbs? ?(?:up|down)?|logo|thumbnail|(?:red|green|blue|yellow|orange|black|white|grey|gray|pink|purple)(?: .+)?))$",Plain);
+    internal static bool Elsewhere(string name)=>elsewhere.IsMatch(FastScope.Words(name));
     // A quick look at the first words, before anything is read from the screen.
     internal static bool Possible(string request){
         string said=FastScope.Words(request)+" ";

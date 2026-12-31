@@ -44,7 +44,7 @@ internal enum WayEnd{Missing,Grey,Covered,Stuck,Time,Near}
 
 // Decides why a control can't be used and what to try next. It only reads what it is given.
 internal static class Ways{
-    internal const int Most=12,MostJob=30,StepMs=30_000,JobMs=90_000,Pages=40,Deep=2;
+    internal const int Most=12,MostJob=30,StepMs=30_000,WordsMs=8000,JobMs=90_000,Pages=40,Deep=2;
     internal const int BusyMs=15_000,GreyMs=4000,CoveredMs=2000,ThereMs=1200;
 
     static string W(string s)=>FastScope.Words(s);
@@ -236,6 +236,8 @@ internal sealed partial class FastLoop{
 
     async Task<((FastWhy Why,long Before,bool Already,FastSeen At) Reached,KnownStep Step)> Another(KnownStep step,FastTarget? next,Proof proof,FastNotes notes,int left){
         long start=Active;
+        // For a request in the person's own words another path is waiting, so that search is shorter.
+        int most=questions?Ways.StepMs:Ways.WordsMs;
         var trail=new WayTrail(Label(step));
         var tried=new HashSet<string>();Went=tried;
         var open=new List<(WayControl At,HashSet<string> Before)>();
@@ -246,7 +248,7 @@ internal sealed partial class FastLoop{
         try{
             while(true){
                 if(!await Ready())return End(FastWhy.WindowChanged);
-                if(tries>=Ways.Most || wayTries>=Ways.MostJob || Active-start>=Ways.StepMs || wayMs+Active-start>=Ways.JobMs){trail.End=WayEnd.Time;break;}
+                if(tries>=Ways.Most || wayTries>=Ways.MostJob || Active-start>=most || wayMs+Active-start>=Ways.JobMs){trail.End=WayEnd.Time;break;}
                 long seen=inbox.Version;
                 var view=await ways!.Survey(token);
                 if(view==null){
@@ -312,7 +314,7 @@ internal sealed partial class FastLoop{
                     case WayDo.Page:
                         trail.Scrolled=true;
                         bool found=false;
-                        for(int i=0;i<Ways.Pages && Active-start<Ways.StepMs;i++){
+                        for(int i=0;i<Ways.Pages && Active-start<most;i++){
                             if(!await Ready())return End(FastWhy.WindowChanged);
                             if(!await ways.Page(way.Part,i==0,step.Name![0],token))break;
                             await Next(inbox.Version,StillMs);
