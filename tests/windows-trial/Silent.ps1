@@ -2,7 +2,7 @@
 # Silent checks for a real PC: no mouse, no keyboard, no sound, no AI model, no window in front, no change in Windows.
 # Phrases and talks run on a private desktop with imitation windows, the word lists are plain programs in the background.
 # Every part has a time limit and writes its result at once to out\silent.tsv. Low priority, one after another. Usage: Silent.ps1 -Part words
-param([ValidateSet('stop','words','phrases','flow','offline','talks')][string]$Part='stop')
+param([ValidateSet('stop','words','phrases','flow','offline','talks')][string]$Part='stop',[string]$Only='')
 $ErrorActionPreference='Stop';Set-Location (Resolve-Path "$PSScriptRoot/../..").Path
 [Diagnostics.Process]::GetCurrentProcess().PriorityClass='BelowNormal' # What it starts gets the same.
 New-Item -ItemType Directory -Force out/logs | Out-Null
@@ -19,6 +19,7 @@ function Run($name,$file,$list,$minutes){
   "$name`t$r`t$([int]$w.Elapsed.TotalSeconds) s`t$say" | Tee-Object -Append out/silent.tsv
 }
 $projects=if($Part -eq 'stop'){$stop}elseif($Part -eq 'words'){$words}else{@()}
+if($Only){$projects=$Only -split ','}
 if(($projects | Where-Object {$needApp -contains $_}) -and !(Test-Path out/app/*.dll)){
   dotnet build src/DrewOrbit.csproj -c Release -o out/app -v q -nologo | Out-Null;if($LASTEXITCODE){throw 'Build failed'}
 }

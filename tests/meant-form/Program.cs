@@ -156,6 +156,8 @@ foreach(var (said,act,what,why) in new(string,string,string,string)[]{
     ("i have to stop at the grocery store and buy some snacks","add shopping","snacks","no list is meant"),
     ("where does that bus go","route","bus","a bus on the street"),
     ("did they enjoy the restaurant","reviews","the restaurant","no name"),
+    ("is milk off the shopping list","remove shopping","milk","a question"),
+    ("milk can come off the shopping list later","remove shopping","milk","for later"),
     ("where is this bus going","route","this bus","a bus on the street"),
     ("he needs a reminder of what he promised","reminders","","a remark"),
     ("it is too loud in here and I can't think","volume","down","the room"),

@@ -303,7 +303,7 @@ foreach(string q in File.ReadAllLines(Path.Combine(AppContext.BaseDirectory,"rem
 }
 foreach(string q in new[]{"what day is the first","what day is the second"})Check(QuickFree.Usual(q,now)?.StartsWith("what day is January",StringComparison.Ordinal)==true,$"“{q}”, asked at the end of December: {QuickFree.Usual(q,now)}");
 foreach(string q in new[]{"add milk or eggs to my shopping list","add nothing to my shopping list","add milk, not eggs, to my shopping list","add milk instead of eggs to my shopping list"})Check(ListAsk.Read(q)==null,$"“{q}”: {ListAsk.Read(q)}");
-foreach(string q in new[]{"tweet good morning from the bank","tweet @sam happy birthday","tweet the code is finally done"})Check(QuickPage.Read(q,now) is {Name:"X"} && QuickPage.Harmless("X",q),$"“{q}” is a post: {QuickPage.Read(q,now)}");
+foreach(string q in new[]{"tweet good morning from the bank","tweet @sam happy birthday","tweet the meeting at 10 was great","tweet I love 2027 already","tweet 3 miles in 20 minutes on my way home","tweet the road was closed for 3 hours","tweet the code is finally done"})Check(QuickPage.Read(q,now) is {Name:"X"} && QuickPage.Harmless("X",q),$"“{q}” is a post: {QuickPage.Read(q,now)}");
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;

@@ -1,0 +1,22 @@
+name: Silent checks
+on:
+  push:
+    branches: [windows-tests/silent-quick-requests]
+permissions:
+  contents: read
+concurrency:
+  group: silent-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  words:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: ./tests/windows-trial/Silent.ps1 -Part words -Only 'quick-actions,meant-form,two-things,quick-questions,quick-route,waiting'

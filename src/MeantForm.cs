@@ -70,6 +70,8 @@ internal static class MeantForm
     {
         string t=Regex.Replace(s,"\\b(?:why not|if (?:it|they)(?:'s| is|'re| are)? (?:not|isn't|aren't)[^,]*|(?:unless|if) .*(?:not|n't) .*|can't hear|cannot hear|don't forget (?:to|the)|not loud enough|isn't loud enough|(?:can't|won't|wouldn't|couldn't) you)\\b","",Opt);
         if(act.StartsWith("remove ",StringComparison.Ordinal))t=Regex.Replace(t,"\\b(?:don't|do not|doesn't|does not) (?:need|want|have to|belong)\\b|\\bnot need(?:ed)?\\b|\\bforget\\b(?= .+ (?:on|from) )","",Opt);
+        // "Is milk off the list" only asks, and "milk can come off later" is for later.
+        if(!act.StartsWith("add ",StringComparison.Ordinal) && Regex.IsMatch(t,"^(?:is|are|was|were) ",Opt) || Regex.IsMatch(t,"\\b(?:can|could|may|might) .+ later$",Opt) && !Regex.IsMatch(t,"^(?:can|could) you\\b",Opt))return true;
         if(act=="alarm" && Has(t,"already|alarm needed"))return true;
         // "She put milk on the list", "the baby erased the list". "I put", "I took" say that it is done.
         if(!Then.IsMatch(t) && !Regex.IsMatch(t,"^(?:please|can|could|would|will|let|have|i (?:need|want|would)|i'd)\\b",Opt) &&
