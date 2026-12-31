@@ -25,7 +25,8 @@
       ],
       "how": "Open the list of shapes and choose Window.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "snipping.area-full",
@@ -40,7 +41,8 @@
       ],
       "how": "Open the list of shapes and choose Full screen.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "snipping.area-freeform",
@@ -55,7 +57,8 @@
       ],
       "how": "Open the list of shapes and choose Freeform.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "snipping.area-rectangle",
@@ -70,7 +73,8 @@
       ],
       "how": "Open the list of shapes and choose Rectangle.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "snipping.delay-3",
@@ -85,7 +89,8 @@
       ],
       "how": "Open the list of delays and choose 3 second delay.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "snipping.delay-5",
@@ -100,7 +105,8 @@
       ],
       "how": "Open the list of delays and choose 5 second delay.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "snipping.delay-10",
@@ -115,7 +121,8 @@
       ],
       "how": "Open the list of delays and choose 10 second delay.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "snipping.delay-off",
@@ -129,7 +136,8 @@
       ],
       "how": "Open the list of delays and choose No delay.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "snipping.new",
@@ -159,7 +167,8 @@
       ],
       "how": "Choose Text extractor and draw around the text.",
       "source": "names",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     }
   ]
 }

@@ -106,7 +106,7 @@ internal static class SkillTrial{
             Log(line);
         }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException){Log("  hit "+n+": "+e.GetType().Name+" "+Cut(e.Message,100));}
     }
-    sealed record Item(string Kind,string Name,string State,string Id,double Left=0);
+    sealed record Item(string Kind,string Name,string State,string Id,double Left=0,double Top=0);
     static Item[] Items(nint h){
         var read=Task.Run(()=>{
             // Found before the cache is on. What comes from inside it can only be read, not searched.
@@ -126,7 +126,7 @@ internal static class SkillTrial{
                     if(kind=="ComboBox" && a.TryGetCurrentPattern(SelectionPattern.Pattern,out var c) && ((SelectionPattern)c).Current.GetSelection() is {Length:1} chosen)s+="="+chosen[0].Current.Name;
                     if(a.TryGetCurrentPattern(RangeValuePattern.Pattern,out var r))s+="="+((RangeValuePattern)r).Current.Value;
                 }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
-                return new Item(kind,a.Cached.Name??"",s,a.Cached.AutomationId??"",a.Cached.BoundingRectangle is {IsEmpty:false} box?box.Left:-1);
+                return new Item(kind,a.Cached.Name??"",s,a.Cached.AutomationId??"",a.Cached.BoundingRectangle is {IsEmpty:false} box?box.Left:-1,a.Cached.BoundingRectangle is {IsEmpty:false} high?high.Top:-1);
             }).ToArray();
         });
         try{return read.Wait(8000)?read.Result:[];}catch(AggregateException e){Log("  not read: "+e.InnerException?.GetType().Name+" "+Cut(e.InnerException?.Message??"",120));return [];}
@@ -172,6 +172,30 @@ internal static class SkillTrial{
         Log($"  picture {b.Width}x{b.Height}, at {x},{y}: {now}");return now==m.Groups[3].Value;
     }
 
+    static bool Log_(string line){Log(line);return true;}
+    static double Gap(Scene s){var rows=s.Items.Where(i=>i.Kind=="ListItem" && i.Top>0).Select(i=>i.Top).Distinct().OrderBy(y=>y).ToArray();return rows.Length<2?0:rows.Zip(rows.Skip(1),(a,b)=>b-a).Min();}
+    static double Slide(Scene s)=>s.Items.FirstOrDefault(i=>i.Kind=="Slider" && i.State.StartsWith('=') && double.TryParse(i.State[1..],out var at) && at>0)?.State[1..] is {} t?double.Parse(t):0;
+    static int Bright(Scene s,string v){
+        var at=v.Split(',').Select(int.Parse).ToArray();using var b=new Bitmap(1,1);
+        using(var g=Graphics.FromImage(b))g.CopyFromScreen(s.Place.L+at[0],s.Place.T+at[1],0,0,new Size(1,1));
+        int now=b.GetPixel(0,0).G;Log($"  brightness at {v}: {now}");return now;
+    }
+    // "View>Word wrap=Off": opens that menu and reads the switch of the entry.
+    static bool Tick(nint front,string v){
+        string menu=v.Split('>')[0],entry=v.Split('>')[1].Split('=')[0],want=v.Split('=')[1];string found="not found";
+        var read=Task.Run(()=>{
+            var top=AutomationElement.FromHandle(front);
+            PropertyCondition Is(string n)=>new(AutomationElement.NameProperty,n);
+            var head=top.FindFirst(TreeScope.Descendants,new AndCondition(Is(menu),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem)));
+            if(head==null || !head.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var open))return;
+            ((ExpandCollapsePattern)open).Expand();Thread.Sleep(700);
+            var item=top.FindFirst(TreeScope.Descendants,Is(entry));
+            foreach(AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ProcessIdProperty,top.Current.ProcessId)))item??=w.FindFirst(TreeScope.Descendants,Is(entry));
+            if(item!=null)found=item.TryGetCurrentPattern(TogglePattern.Pattern,out var t)?((TogglePattern)t).Current.ToggleState.ToString():"no switch";
+        });
+        try{read.Wait(8000);}catch(AggregateException e){found=e.InnerException?.GetType().Name??"";}
+        Press("Esc");Press("Esc");Log($"  {menu} > {entry}: {found}");return found==want;
+    }
     static string Saved(){Press("Ctrl+S");Thread.Sleep(500);string s=Regex.Replace(File.ReadAllText(Path.Combine(Files,opened)),@"\s+"," ");Log("  saved: "+Cut(s,120));return s;}
     static string Raw(){Press("Ctrl+S");Thread.Sleep(500);return File.ReadAllText(Path.Combine(Files,opened),Encoding.Latin1);}
     static string Clip(){string s="";var t=new Thread(()=>{try{s=System.Windows.Clipboard.GetText();}catch(COMException){}});t.SetApartmentState(ApartmentState.STA);t.Start();t.Join();Log("  clipboard: "+Cut(s,120));return s;}
@@ -213,6 +237,11 @@ internal static class SkillTrial{
             "menu"=>Ticked(GetMenu(now.Front),v),"raw"=>Regex.IsMatch(Raw(),v),"pixel"=>Pixel(v),
             "ask"=>Regex.Match(v,@"^(\d+),(\d+)=(.*)$") is var q && Regex.IsMatch(Ask(Editor(now.Front),uint.Parse(q.Groups[1].Value),nint.Parse(q.Groups[2].Value),0).ToString(),"^(?:"+q.Groups[3].Value+")$"),
             "undo"=>Undo().Contains(v,StringComparison.OrdinalIgnoreCase),
+            // A slider moved by about so much. A file came. An entry of a menu is on or off. How bright the window is at a place.
+            "slide"=>v.Split(',') is var d && Slide(now)-Slide(was) is var moved && Log_($"  slider moved {moved:0}") && moved>=double.Parse(d[0]) && moved<=double.Parse(d[1]),
+            "file"=>Directory.EnumerateFiles(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),v).Any(f=>File.GetLastWriteTime(f)>DateTime.Now.AddSeconds(-20)),
+            "denser"=>Gap(was) is >0 and var wide && Gap(now) is >0 and var close && Log_($"  rows {wide:0} apart, now {close:0}") && close<wide,
+            "tick"=>Tick(now.Front,v),"bright"=>Bright(now,v)>30,"dark"=>Bright(now,v)<=20,
             _=>throw new Exception("unknown expectation "+e)};
     }
     static string Show(Item i)=>i.Kind+" “"+Cut(i.Name,60)+"”"+(i.Id!="" && i.Id.Length<40 && !Regex.IsMatch(i.Id,@"^\d+$|^view_")?" #"+i.Id:"")+(i.State!=""?" "+Cut(i.State,60):"");

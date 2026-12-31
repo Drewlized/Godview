@@ -68,7 +68,9 @@ public static partial class Desktop{
         }
         bool Follow(nint front){
             if(front==window || PopupOf(window,front)){active=window;return true;}
-            if(!DialogOf(window,front)){Trouble="In front: "+(front==0?"nothing":ClassOf(front)+" of "+OwnerOf(front).ToString("X"));return false;}
+            // File Explorer's menus and hints keep the front for a while after they are gone. The window behind them is the one in use.
+            if(!IsWindowVisible(front) && OwnerOf(front)==window && ClassOf(front)=="Microsoft.UI.Content.PopupWindowSiteBridge"){active=window;return true;}
+            if(!DialogOf(window,front)){Trouble="In front: "+(front==0?"nothing":ClassOf(front)+" of "+OwnerOf(front).ToString("X")+", mine "+window.ToString("X")+(IsWindowVisible(front)?"":", hidden"));return false;}
             active=front;
             return true;
         }
@@ -80,7 +82,8 @@ public static partial class Desktop{
             if(front==0 || front==window || !IsWindowVisible(front))return false;
             GetWindowThreadProcessId(window,out uint a);GetWindowThreadProcessId(front,out uint b);
             string now=" "+FastScope.Words(Name(front))+" ";
-            return a==b && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
+            // A program in Windows' own frame opens its dialogs from another process. They belong to the frame.
+            return (a==b || OwnerOf(front)==window && ClassOf(window)=="ApplicationFrameWindow") && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
         }
         // VLC carries out what is chosen in a menu, and leaves the menu open in front of the window.
         public void CloseMenu(){
