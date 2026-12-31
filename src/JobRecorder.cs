@@ -6,7 +6,7 @@ namespace DrewOrbit;
 
 internal enum JobPlace{Open,Private,Protected}
 // What Windows says about the control under one press. Page: inside a web page, not the
-// browser's own buttons. Site: the address of the page before the press took effect. Box: as in JobStep.
+// browser's own buttons. Site: the address of the page before the press took effect. Box: as in ShownStep.
 // Opens: the press opens (true) or closes (false) a menu or a part of the window.
 internal sealed record SeenPress(string App,string AppName,string Role,string Name,string Id="",string Near="",
     bool? On=null,bool Browser=false,bool Page=false,string Site="",bool Secret=false,string Box="",bool? Opens=null);
@@ -19,7 +19,7 @@ internal enum PressKind{Left,Double,Right,Drag}
 // that were typed only in memory, apart from the steps, until the person says what to do with them.
 internal sealed class JobRecorder{
     internal const long CausedMs=8000;
-    readonly List<JobStep> steps=new();
+    readonly List<ShownStep> steps=new();
     readonly Dictionary<int,string> words=new();
     SeenField? field;
     string before="",last="";
@@ -38,7 +38,7 @@ internal sealed class JobRecorder{
     internal bool Watching=>!away && place==JobPlace.Open;
     internal string State=>away?"Not looking":place switch{JobPlace.Private=>"Private, not learning this",JobPlace.Protected=>"I don’t learn this app",_=>"Watching"};
 
-    void Add(JobStep step){
+    void Add(ShownStep step){
         if(Full)return;
         if(step.Name.Length>300 || step.Id.Length>300)step=new(JobDo.Yours,step.App,step.AppName,Name:"press the one you need");
         // One private part is one step, however much happens in it.
@@ -139,7 +139,7 @@ internal sealed class JobRecorder{
         if(c.Role is "Slider" or "Spinner"){Yours("set "+Short(c.Name),c.App,c.AppName);return;}
         if(JobRules.Pays(c.Name)){Yours("press "+Short(c.Name)+", because I never pay",c.App,c.AppName);return;}
         pressed=at;
-        var step=new JobStep(c.On!=null?JobDo.Set:JobDo.Press,c.App,c.AppName,c.Role,c.Name,c.Id,JobRules.Near(c.Near,c.App,SiteOf(c.App,c.Page)),On:c.On??c.Opens,Site:On(c.App,c.Browser && c.Page),Mark:MarkOf(c.App,c.Browser && c.Page),Box:c.Box);
+        var step=new ShownStep(c.On!=null?JobDo.Set:JobDo.Press,c.App,c.AppName,c.Role,c.Name,c.Id,JobRules.Near(c.Near,c.App,SiteOf(c.App,c.Page)),On:c.On??c.Opens,Site:On(c.App,c.Browser && c.Page),Mark:MarkOf(c.App,c.Browser && c.Page),Box:c.Box);
         // The first press of a double click was already noted.
         if(kind==PressKind.Double){
             if(steps.LastOrDefault() is {} prior && prior with{Do=JobDo.Open,On=null}==step with{Do=JobDo.Open,On=null}){
@@ -237,7 +237,7 @@ internal sealed class JobRecorder{
         Add(new(JobDo.Key,where.App,where.AppName,typed?where.Role:"",key,typed?where.Id:"",typed?JobRules.Partner(where.Name):"",Site:On(where.App,where.Browser && where.Page),Mark:MarkOf(where.App,where.Browser && where.Page,typed?where.Name:""),Box:where.Box));
     }
 
-    internal sealed record Draft(List<JobStep> Steps,Dictionary<int,string> Words,int LeftOut);
+    internal sealed record Draft(List<ShownStep> Steps,Dictionary<int,string> Words,int LeftOut);
     internal Draft Finish(){
         EndField();
         // Ending in another app, such as a player that was only opened, is a step too.

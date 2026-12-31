@@ -23,7 +23,7 @@ internal sealed partial class ShownRun{
     // It waits only for a box, a window or a page. When that is gone, it can go on without a word.
     internal bool Blocked{get;private set;}
     internal int Woke{get;set;}
-    internal JobStep Step=>job.Steps[At];
+    internal ShownStep Step=>job.Steps[At];
     JobReply Wait(string text){Blocked=true;return new(JobStop.Ready,text);}
 
     // One of Godview's own checks, which come before the input. Windows can use the same kind of error for a press
@@ -52,7 +52,7 @@ internal sealed partial class ShownRun{
     int Earliest(IJobWorld world){int i=At;while(i>0 && !Lasts(world,i-1))i--;return i;}
 
     // A page that was loaded again has lost what was typed. Pressing "Save" there would save nothing.
-    async Task<JobReply?> Emptied(IJobWorld world,JobStep step,CancellationToken token){
+    async Task<JobReply?> Emptied(IJobWorld world,ShownStep step,CancellationToken token){
         if(backs>=MostBack)return null;
         int first=-1;string field="";
         for(int i=At-1,seen=0,from=Earliest(world);i>=from && seen<6;i--){
@@ -68,8 +68,8 @@ internal sealed partial class ShownRun{
         return new(JobStop.Back,Where+field+$" is empty now, so the page may have started again. Should I go back to step {first+1}?");
     }
     // The control isn't there. After a wait the person can have done some steps, or the page can have started again.
-    async Task<JobReply?> Around(IJobWorld world,JobStep step,CancellationToken token){
-        async Task<JobStep?> There(int i){
+    async Task<JobReply?> Around(IJobWorld world,ShownStep step,CancellationToken token){
+        async Task<ShownStep?> There(int i){
             var s=Now(job.Steps[i]);
             return s.Do is JobDo.Press or JobDo.Open or JobDo.Set or JobDo.Fill && s.App==step.App && s.Site==step.Site && s.Name.Length>0 && !JobSlots.Uses(s.Name) &&
                 (s.Role,s.Name)!=(step.Role,step.Name) && (await world.Find(s,token)).Sight==JobSight.One?s:null;

@@ -4,9 +4,9 @@ using DrewOrbit;
 int passed=0,failed=0;
 void Check(bool ok,string name){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+name);}}
 void Is<T>(T got,T want,string name)=>Check(EqualityComparer<T>.Default.Equals(got,want),$"{name}: got “{got}”, not “{want}”");
-JobStep P(string n,string role="Button")=>new(JobDo.Press,"excel","Excel",role,n);
-JobStep F(string n,string? w=null,string slot="")=>new(JobDo.Fill,"excel","Excel","Edit",n,Words:w,Slot:slot);
-ShownJob Job(string name,params JobStep[] s)=>new(Guid.NewGuid(),name,default,s.ToList());
+ShownStep P(string n,string role="Button")=>new(JobDo.Press,"excel","Excel",role,n);
+ShownStep F(string n,string? w=null,string slot="")=>new(JobDo.Fill,"excel","Excel","Edit",n,Words:w,Slot:slot);
+ShownJob Job(string name,params ShownStep[] s)=>new(Guid.NewGuid(),name,default,s.ToList());
 
 { // --- Other words for the same job
     ShownJob[] all=[Job("weekly number report",P("A")),Job("invoices",P("A")),Job("music export",P("A")),Job("week 11",P("A")),Job("Miller backup",P("A")) with{Also=["the nightly thing","safety copy"]},Job("clean up downloads",P("A"))];

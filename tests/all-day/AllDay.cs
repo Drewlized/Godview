@@ -29,7 +29,7 @@ public partial class Popup{
         dayLog=new(new FileStream("all-day.txt",FileMode.Append,FileAccess.Write,FileShare.ReadWrite)){AutoFlush=true};
         AppDomain.CurrentDomain.UnhandledException+=(_,e)=>DayLine("FAIL unhandled in round "+dayRound+" ("+dayStep+"): "+e.ExceptionObject);
         int code=3;
-        try{code=await DayRun();}
+        try{code=await (Day.Part==9?IdleRun():DayRun());}
         catch(Exception e){DayLine("FAIL the test itself: "+e);}
         DayLine("END OF THE DAY");
         // The normal way out, so a close that hangs is seen too. The exit code is set after it.
@@ -225,6 +225,18 @@ public partial class Popup{
             CloseOptions();SetMini(true);
             bool good=open && left && full && !Options.IsVisible && mini;
             DayResult("settings",good,good?null:$"panel opened {open}, closed {left}, full menu {full}, closed {!Options.IsVisible}, small bar {mini}");
+        });
+        yield return ("the PC slept",2,async()=>{
+            // It sleeps after the words and before anything is done. Setting the volume needs no model.
+            long night=0;var real=EngineRest.AsleepMs;EngineRest.AsleepMs=()=>Interlocked.Read(ref night);
+            try{
+                string ask=DayOther("set the volume to 15 percent","set the volume to 25 percent");
+                await DayUntil(DayIdle);dayAsked=ask;Answer.Text="";Run(ask);bool started=session!=null;
+                Interlocked.Add(ref night,3_600_000);
+                bool asks=await DayUntil(()=>session==null && Answer.Text.Contains("Should I still do it?"),4000);
+                int acts=Day.Acts;bool answered=await DayTyped("","no",()=>!Answer.Text.Contains("Should I still"));
+                DayResult("the PC slept",!started || asks && answered && Day.Acts==acts,$"asked {asks}, answered {answered}: «{Answer.Text}»");
+            }finally{EngineRest.AsleepMs=real;}
         });
         yield return ("engine after a rest",2,async()=>{
             StandIn.Behave("resting");Brain.RestAfterMs=0;

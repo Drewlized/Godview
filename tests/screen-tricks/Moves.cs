@@ -4,7 +4,7 @@
 /// </summary>
 static class Moves
 {
-    static readonly string[] Steps = ["scroll up", "scroll down", "page up", "page down", "next tab", "previous tab", "new tab", "find", "zoom in", "zoom out", "back", "forward", "volume up", "volume down", "mute", "unmute", "time", "date"];
+    static readonly string[] Steps = ["scroll up", "scroll down", "page up", "page down", "next tab", "previous tab", "new tab", "find", "zoom in", "zoom out", "back", "forward", "volume up", "volume down", "mute", "unmute", "time", "date", "play", "pause", "next track", "full screen"];
     internal static void Run(App app, string file, bool before, bool list)
     {
         Func<string, string, bool> audio = (text, step) => (bool)app.Call("Intent", "SupportsAudio", text, step)!;
@@ -14,8 +14,8 @@ static class Moves
             string said = line.Split('\t')[0]; string[] want = line.Split('\t')[1].Split('|');
             foreach (string step in Steps)
             {
-                bool sound = Array.IndexOf(Steps, step) >= 12;
-                string kind = sound ? "system" : "navigation", value = step;
+                bool sound = Array.IndexOf(Steps, step) is >= 12 and < 18, shown = Array.IndexOf(Steps, step) >= 18;
+                string kind = sound ? "system" : shown ? "view" : "navigation", value = step;
                 if (!before) { dynamic now = app.Call("MoveWords", "Settle", kind, step, said, audio)!; kind = now.Item1; value = now.Item2; }
                 // The next check of the app, as before: a sound step needs its words.
                 if (kind == "system" && !audio(said, value)) (kind, value) = ("chat", "");
@@ -26,7 +26,7 @@ static class Moves
                 all++;
                 if (good && done) corrected++;
                 else if (done && asked) wrongAsked++;
-                else if (done) { wrongDone++; if (list) Console.WriteLine($"PASSED {said} → {step}{(value != step ? " became " + value : "")}"); }
+                else if (done) { wrongDone++; if (list) Console.WriteLine($"{(value == step ? "PASSED" : "SWAPPED")} {said} → {step}{(value != step ? " became " + value : "")}"); }
                 else if (kind == "control") planner++;
                 else talk++;
             }

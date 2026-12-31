@@ -31,7 +31,7 @@ public partial class Popup
         if(load==null || load.IsFaulted || load.IsCanceled)load=Task.Run(create);
         return load;
     }
-    Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
+    Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion,OneApp=Apps.OneName});
     // Set by Main, unless Godview starts hidden together with Windows.
     static bool hearSoon;
     static bool RoomToHear(){try{return EngineRest.FreeMemoryMiB() is >=4096 && !Edition.MicrophoneTaken;}catch(Exception){return false;}}
@@ -47,6 +47,7 @@ public partial class Popup
             if(Dispatcher.HasShutdownStarted || speechSetupNeeded || !RoomToHear())return;
             await StartRecognizer();
             if(RoomToHear())await Task.Run(voice.LoadCommandModel);
+            if(!OnBattery && RoomToHear())await brain.CheckAhead();
         }catch(Exception){} // The microphone button reports a real problem.
     }
     readonly SemaphoreSlim streamLock=new(1);
@@ -283,14 +284,15 @@ public partial class Popup
     void RefreshPill()
     {
         if(PillTitle==null)return;
-        CaptureLabel.Visibility=VisibleIf(Live);
-        PillTitle.Text=mode switch{1=>"Listening",2=>Status.Text,3=>"Speaking",4=>"Review",_=>Live?"Listening":"Godview"};
+        QuickClock();
+        // Everything is worked out first and set once, so a refresh that changes nothing draws nothing.
+        string title=mode switch{1=>"Listening",2=>Status.Text,3=>"Speaking",4=>"Review",_=>Live?"Listening":"Godview"};
         PillMic.Content=Live||mode!=0?"\uE71A":"\uE720";
         PillMic.Background=Brush(Live?"#E9FAFC":PillColor);
         PillMic.ToolTip=Live?"Stop live voice · Esc":mode!=0?"Stop":"Talk · "+combo;
-        if(brain.Online!=null && mode is 0 or 1)PillTitle.Text+=" · "+(brain.CloudNotice??brain.Online.Provider);
-        PillDot.Fill=Brush(Live?"#5FF5CF":mode==2?"#FFBD7A":"#77DFFA");
-        if(standby){PillTitle.Text="Standby";Status.Text="Mic on · screen paused";PillDot.Fill=Brush("#F9BB71");}
+        if(brain.Online!=null && mode is 0 or 1)title+=" · "+(brain.CloudNotice??brain.Online.Provider);
+        string dot=Live?"#5FF5CF":mode==2?"#FFBD7A":"#77DFFA";
+        if(standby){title="Standby";Status.Text="Mic on · screen paused";dot="#F9BB71";}
         else if(Live){
             Status.Text=pausedTask!=null?"Mic on · Paused":mode switch{2=>Orb.Acting?"Mic on · Acting":"Mic on · Thinking",3=>"Mic on · Speaking",4=>"Mic on · Review",_=>"Listening · "+voice.Language.ToUpperInvariant()};
             var engine=recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result:null;
@@ -299,22 +301,22 @@ public partial class Popup
             string detail=health?.Details(engine!.Dropped)??"Waiting for the first microphone packet";
             if(mode is 0 or 1 && state!="Listening" && pausedTask==null){
                 Status.Text=state;
-                PillTitle.Text=state+(brain.Online!=null?" · "+(brain.CloudNotice??brain.Online.Provider):"");
-                PillDot.Fill=Brush("#FFBD7A");
+                title=state+(brain.Online!=null?" · "+(brain.CloudNotice??brain.Online.Provider):"");
+                dot="#FFBD7A";
             }
             Status.ToolTip=detail+"\n"+CaptureLabel.Text;
             PillMic.ToolTip="End live voice · Esc\n"+detail;
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
         if(!Live)Status.ToolTip="Tap the microphone to talk. Reading and acting do not turn it on.";
-        CaptionPill.Visibility=VisibleIf(mini && (!Live || floatingWords==null || mode==4) && floating?.Visible!=true && (heard!="" || mode!=0 || Now<quietUntil));
+        bool caption=mini && (!Live || floatingWords==null || mode==4) && floating?.Visible!=true && (heard!="" || mode!=0 || Now<quietUntil);
         SyncCard();
-        TellBar();
+        TellBar(title,dot,caption && !CardOpen);
     }
     void Caption(string text)
     {
         FollowWords(text);
-        PillText.Text=text.Length>98?"…"+text[^96..]:text;
+        PillText.Text=text.Length>98?"…"+text[(text.IndexOf(' ',text.Length-96)+1)..]:text;
         PillText.ToolTip=text;
         quietUntil=Now+5300;
         RefreshPill();
@@ -335,7 +337,7 @@ public partial class Popup
     }
     void EndLive()
     {
-        ResetTurns();Desktop.DropPanels();HideGuide();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
+        ResetTurns();Desktop.DropPanels();HideGuide();ClearDrawings();CutReply();DropReplyAsk();floatingWords?.Dispose();floatingWords=null;
         var prior=live;live=null;prior?.Cancel();ClearVideo();liveControls=null;standby=false;ClearNumbers();
         CaptureLabel.Text="";See.ToolTip="Read the active window on your next question";
         heard=earlyDone=lastLive="";phrase++;
@@ -349,7 +351,7 @@ public partial class Popup
         keepTask&=session!=null;
         if(!keepTask){int selection=attach;StopSession();Attach(selection);}
         using var mic=new CancellationTokenSource();
-        live=mic;micMuted=false;
+        live=mic;micMuted=false;HearSoon();
         var token=mic.Token;
         long pressed=Now;
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
@@ -372,12 +374,14 @@ public partial class Popup
             if(!check){_=ObserveWindow(token);_=FollowMouse(token);}
             RefreshPill();CheckNumbers();
             _=Task.Run(voice.LoadCommandModel);
+            Streaming.SetLow=()=>MicrophoneNow().Level<LowLevel;
             if(check)CaptureLive();
             void Ready(long attemptId){
                 if(engineLoad.IsCompletedSuccessfully){
                     engineLoad.Result.Hushed=Hushed;
                     // These run on the reading thread.
                     engineLoad.Result.TooLoud=()=>_=PostCaptureUpdate(attemptId,mic,()=>{Flow(phrase,"microphone too loud");MicrophoneTooLoud();});
+                    engineLoad.Result.TooSoft=device=>_=PostCaptureUpdate(attemptId,mic,()=>MicrophoneTooSoft(device));
                     engineLoad.Result.Lag=(waiting,gone)=>_=PostCaptureUpdate(attemptId,mic,()=>Lagging(waiting,gone));
                     ExactWords.Wanted=()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId &&
                         ExactOn && session==null && !standby;
@@ -438,7 +442,7 @@ public partial class Popup
                     Caption(attempt<MicRetries.Length?"Reconnecting microphone…":MicLine);
                     // The microphone may be fine, and what reads it broken.
                     if(ex is not (IOException or TimeoutException or NAudio.MmException))engineLoad=Task.FromResult(await FreshRecognizer(await engineLoad));
-                    await Task.Delay(MicWait(attempt),token);
+                    if(await MicPause(MicWait(attempt),token))attempt=-1;
                 }
                 }
             }
@@ -643,7 +647,9 @@ public partial class Popup
     void RequireReadyToDispatch(){
         if(checkingEndpoint is { IsCompleted:false } || Volatile.Read(ref possibleStop)!=null || Volatile.Read(ref pausedTask)!=null)
             throw new InvalidOperationException("I stopped before sending input while checking your interruption.");
+        moment.Require();
         Desktop.Typing.RequireReady();
+        moment.Step();
     }
     async Task TaskCheckpoint(CancellationToken ct){
         ct.ThrowIfCancellationRequested();
@@ -665,6 +671,7 @@ public partial class Popup
             await TaskCheckpoint(ct);
         }
         ct.ThrowIfCancellationRequested();
+        moment.Require();
     }
     int speechEpoch,typedId;
     readonly Queue<string> turnLog=new();
@@ -736,8 +743,8 @@ public partial class Popup
             if(phrase!=stoppedAt && !string.IsNullOrWhiteSpace(words)){ResetTurns();stoppedAt=++phrase;roomStopped=Now;Caption("Stopped · still listening");}
             DropDraft();return;
         }
-        if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
-        Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));
+        if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; moment.Hear(phrase+1,!final && heard.Length==0); if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
+        Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
         // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
         if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
@@ -940,7 +947,7 @@ public partial class Popup
             if(final){pausedTask??=new(TaskCreationOptions.RunContinuationsAsynchronously);Caption("Paused · say resume");State(2,"Paused");heard="";DropDraft();}return;
         }
         if(pausedTask!=null && cmd is ("resume" or "resume task" or "continue" or "keep going")){
-            if(final){pausedTask.TrySetResult();pausedTask=null;Caption("Resuming");heard="";DropDraft();}return;
+            if(final){moment.Renew();pausedTask.TrySetResult();pausedTask=null;Caption("Resuming");heard="";DropDraft();}return;
         }
         bool pauseRequest=Regex.IsMatch(cmd,@"^(?:(?:no|actually)[, ]+)?(?:wait|hold on|stop talking|quiet|be quiet|pause|that's wrong|wrong one)$");
         if(pauseRequest && (cmd!="pause" || mode==3 && !Desktop.Name(previous).Contains("YouTube",StringComparison.OrdinalIgnoreCase)) && final){
@@ -968,6 +975,8 @@ public partial class Popup
         }
         if(!check && track==null && (heard.Length==0 || !VisualMemory.Reference(heard) && VisualMemory.Reference(words)))
             spokenPoint=SpokenPoint();
+        // A TV or a video must not wake the AI model all day. With Godview's name in it, a sentence is for Godview.
+        if(!final && (AssistantAddress.SaysName(words) || !OtherSound.Within(1500) && !FarVoice(samples)))ExpectRequest();
         if(!check && heard.Length==0 && !final)ObserveControls(Desktop.Target(previous));
         if(!check && !final && !JobListening){KeepEarlyAnswer(words);ObserveScreen(words);}
         heard=words;seenAt=Now;
@@ -1081,7 +1090,7 @@ public partial class Popup
 
     // True when a close or delete request was not read the same way twice.
     internal static bool UnconfirmedAction(string words,string streaming,string decoded)=>
-        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded);
+        NeedsCompleteSpeech(words) && !StopWords(decoded) && !HeardRequest.Same(streaming,decoded) && !HeardRequest.SameButHesitation(streaming,decoded);
     static bool ConflictingPolarity(string first,string final){
         const string negative=@"(?i)\b(?:never|not|don(?:['’]|\s+)?t|do\s+n['’]?t|without|avoid)\b";
         const string action=@"(?i)\b(?:"+GuardedAction+@"|volume|louder|quieter)\b";
@@ -1172,6 +1181,12 @@ public partial class Popup
                     precomputed==null || precomputed.Matches(LivePlanner.Key(streaming))?null:early=>!NeedsCompleteSpeech(early) && SpeechDraft.Covers(early,streaming));}
                 finally{precomputed?.Release();}
                 if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,refined,id))return;
+                // Somebody else talked on right after the request, much softer. The request alone is read again.
+                if(owner==null && readFull==null && voice.Language=="en" && !AnswerExpected && Beside.Louder(samples) is {} part){
+                    var front=samples[part.From..part.To];string alone=await Refine(front,token);
+                    if(!StillOwned(owner,epoch,token))return;
+                    if(Beside.Own(streaming,refined,alone,part.Far) is {} live){Flow(id,"softer voice left out");samples=front;refined=alone;streaming=words=live;}
+                }
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.
                 var names=Apps.SpokenNames();
                 string named=CloseName.Fix(streaming,names);

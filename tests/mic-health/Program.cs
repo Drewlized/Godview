@@ -33,6 +33,24 @@ Check(Told(_=>1.6,10)==1,"a cut-off voice is noticed within ten seconds");
 Check(Told(_=>1.6,120)==1,"and only once in ten minutes");
 Check(Told(i=>i%200==0?3:.3,60)==0,"a single bang now and then says nothing");
 Check(Told(i=>i is 3 or 4 or 5?3:.3,60)==0,"one slam on the desk says nothing");
+// Words at the level of the slider, over the room and the converter's own noise, as 32 ms packets after the 16 bits.
+static (int Told,int At,string State) Soft(Func<int,double> voice,double set,int seconds,float gain=1){
+    var m=new MicHealth("fixture",16000,0);var r=new Random(4);int told=0,at=-1;long now=0;
+    for(int i=0;i<seconds*31;i++){
+        var block=new float[512];double loud=voice(i);
+        for(int k=0;k<512;k++)block[k]=(float)(Math.Round(((Math.Sin(2*Math.PI*150*(i*512+k)/16000)*loud+(r.NextDouble()*2-1)*.0004)*set+(r.NextDouble()*2-1)*.000026)*32767)/32767)*gain;
+        now=1000+i*32;m.Observe(block,now);if(m.TooSoft(block,gain,now)){told++;if(at<0)at=i*32/1000;}
+    }
+    return (told,at,m.State(now));
+}
+// Two seconds of words, then four of quiet.
+double Talk(int i)=>i%186<62 && i%9<7?.085:0;
+Check(Soft(Talk,.001,20) is {Told:>0,At:<15},"a voice of a few steps is noticed within fifteen seconds");
+Check(Soft(Talk,.001,20,4).Told>0,"GODVIEW's own gain doesn't hide that");
+Check(Soft(Talk,.01,60) is {Told:0,State:"Listening"},"one percent is low, but it can be lifted, and it doesn't show as low input");
+Check(Soft(Talk,1,60).Told==0,"a normal microphone says nothing");
+Check(Soft(_=>0,.001,120).Told==0 && Soft(_=>0,1,120).Told==0,"an empty room says nothing");
+Check(Soft(i=>i%300<6?.085:0,.001,120).Told==0,"a knock now and then says nothing");
 Check(mic.Observe([0],2131),"after a 500 ms gap it first waits for the kept sound");
 Check(mic.Observe([0],2380),"it waits 250 ms");
 Check(!mic.Observe([0],2381),"sound that never came ends the sentence");

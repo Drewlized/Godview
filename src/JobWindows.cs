@@ -150,7 +150,7 @@ internal sealed class JobsWindow:Window{
     static string Lower(string text)=>text.Length==0?text:char.ToLowerInvariant(text[0])+text[1..];
     ShownJob Chosen()=>open??throw new InvalidOperationException("Choose a job first.");
     int Step()=>steps.SelectedIndex>=0?steps.SelectedIndex:throw new InvalidOperationException("Choose a step first.");
-    void Change(int i,JobStep step,string done){var list=Chosen().Steps.ToList();list[i]=step;Save(open! with{Steps=list},done,i);}
+    void Change(int i,ShownStep step,string done){var list=Chosen().Steps.ToList();list[i]=step;Save(open! with{Steps=list},done,i);}
     void Move(int by){
         int i=Step(),to=i+by;var list=Chosen().Steps.ToList();
         if(to<0 || to>=list.Count)return;

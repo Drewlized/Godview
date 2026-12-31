@@ -18,6 +18,8 @@ internal sealed class Streaming : IDisposable
     /// <summary>The microphone is set so high that the tops of the sound are cut off. At most once in ten minutes.</summary>
     internal readonly ExactWords Exact=new(Voice.ReadSoFar);
     internal Action? TooLoud;
+    /// <summary>The microphone is set so low that no words are left in the sound. With its name.</summary>
+    internal Action<string>? TooSoft;
     /// <summary>Reading is more than three seconds behind, had to leave sound out, or has caught up again. Milliseconds waiting and left out. Runs on the reading thread.</summary>
     internal Action<int,int>? Lag;
     internal AutoLevel? Level;
@@ -45,7 +47,7 @@ internal sealed class Streaming : IDisposable
             cfg.ModelConfig.Transducer.Joiner,cfg.ModelConfig.Tokens})
             if(!File.Exists(path))throw new FileNotFoundException("Live speech models are not installed. Open Audio settings and install speech models.",path);
         cfg.ModelConfig.ModelType=ReaderKind.Of(cfg.ModelConfig.Transducer.Encoder);
-        cfg.ModelConfig.NumThreads=3;
+        cfg.ModelConfig.NumThreads=1; // 19 ms for 0.32 s of sound. More threads are no faster, and they take the processor from the careful reader.
         cfg.EnableEndpoint=1;
         cfg.Rule1MinTrailingSilence=2.2f;
         cfg.Rule2MinTrailingSilence=.43f;
@@ -151,6 +153,13 @@ internal sealed class Streaming : IDisposable
             return at>=0 && !heard.Skip(at+1).Any(h=>h.At<=near.CutAfter &&
                 System.Text.RegularExpressions.Regex.IsMatch(h.Words,stop+@" (?!(?:it|now|please|that|this)\b)"));
         }
+        // Asked once for each pause, as soon as the careful reader has read it.
+        float[]? weighed;float likely;
+        bool WholeRequest(float[] sound,float sure){
+            if(Careful is not {} read || !ReferenceEquals(read.Sound,sound))return false;
+            if(!ReferenceEquals(weighed,sound)){weighed=sound;likely=SoonDone.After(read.Text,owner.OneApp);}
+            return sure>=likely;
+        }
         public void Push(float[] buffer)
         {
             pushed=Environment.TickCount64; // Reading takes time of its own.
@@ -171,6 +180,7 @@ internal sealed class Streaming : IDisposable
                 }
                 if(decoder.IsEndpoint(stream) && endpoint<0)endpoint=recorded.Count;
             }
+            owner.Exact.Live=half?"":last;
             if(!half && owner.Exact.Shown!=null && voiced>=2400 && Speech(false))owner.Exact.Hear(recorded,quiet==0,near.Mine);
             // Nothing was read live, but somebody spoke. Let the careful reader have it after a normal pause.
             if(endpoint<0 && pendingText=="" && voiced>=3072 && quiet>=12800 && recorded.Count>=8000)endpoint=recorded.Count;
@@ -179,14 +189,17 @@ internal sealed class Streaming : IDisposable
             // The half sentence is over, and what comes next is whole again.
             bool rested=half && calm>=Rest;
             if(rested && endpoint<0)endpoint=recorded.Count;
+            // The careful reader and Smart Turn have a whole, harmless request, and it has been quiet since.
+            bool soon=!half && !near.Behind && pending && asked!=null && quiet>=SoonDone.Rest && probability is {IsCompletedSuccessfully:true} sure && WholeRequest(asked,sure.Result);
+            if(soon && endpoint<0)endpoint=recorded.Count;
             if(endpoint<0)return;
             // The live reader also calls an end after a stretch without words. One that comes just before or inside
             // a short word must not close it early: without live words, wait as long as the careful reader needs.
             bool unread=pendingText=="" && voiced>=1536;
             int gap=unread?8000:Gap(last);
             // The careful reader has often read this pause by now. The live reader mishears short beginnings, above all over a video.
-            string sure=pending && asked!=null && Careful is {} read && ReferenceEquals(read.Sound,asked)?read.Text:last;
-            gap=Math.Max(gap,StillOpen.Wait(sure));
+            string known=pending && asked!=null && Careful is {} read && ReferenceEquals(read.Sound,asked)?read.Text:last;
+            gap=Math.Max(gap,StillOpen.Wait(known));
             if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
                last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
                 gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);
@@ -194,7 +207,7 @@ internal sealed class Streaming : IDisposable
             if(near.Behind)gap+=2400;
             bool silent=quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:Math.Max(16000,gap));
-            if(!silent && !noiseTimeout && !rested && recorded.Count<24*16000)return;
+            if(!silent && !noiseTimeout && !rested && !soon && recorded.Count<24*16000)return;
             var said=near.Mine(recorded.ToArray());near.Note(said);
             // The end may be cut off, because it was another voice.
             if(near.CutAfter>0)Interlocked.Add(ref soundEnd,-(recorded.Count-near.CutAfter)/16);
@@ -222,9 +235,13 @@ internal sealed class Streaming : IDisposable
             // Nobody spoke yet, but a soft first sound may already be in here. Keep the last 0.3 s for the next sentence.
             // Without live words the wait can also run out in the middle of a word. That word starts the next sentence.
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
+            // It ended soon after the last word. A soft first sound of the next one, as in "stop", may be in the newest 0.2 s.
+            if(soon)keep=Math.Max(keep,Math.Min(3200,recorded.Count));
             recorded.RemoveRange(0,recorded.Count-keep);
             if(keep<=4800)near.End(speech && said.Length>0);
-            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
+            // The live reader may still have the last word before it. It must not begin the next sentence.
+            if(soon){stream.Dispose();stream=decoder.CreateStream();stream.AcceptWaveform(16000,recorded.ToArray());}else decoder.Reset(stream);
+            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
         // Sound was left out, so what comes now may be the end of a sentence whose "don't" is gone. Until somebody
@@ -251,6 +268,10 @@ internal sealed class Streaming : IDisposable
         Listen(Task.FromResult(this),voice,callback,meter,token,pause);
     // The microphone opens while the speech model is still loading. What is said meanwhile waits
     // in the queue and is read as soon as the model is ready.
+    // What the careful reader made of the sound before the current pause.
+    internal static volatile Reading? Careful;internal sealed record Reading(float[] Sound,string Text);
+    // Says whether exactly one app or website has this name.
+    internal Func<string,bool> OneApp=_=>false;
     // How long the sound now being read has waited, in milliseconds.
     internal static volatile int Late;
     /// <summary>When the last sound of the sentence came from the microphone. For use inside the callbacks of Listen.</summary>
@@ -259,11 +280,12 @@ internal sealed class Streaming : IDisposable
     // When the first sample of the words now given out was heard, in TickCount64. Only for the one who takes them.
     internal static long Began;
     // What the careful reader made of the sound before the current pause.
-    internal static volatile Reading? Careful;internal sealed record Reading(float[] Sound,string Text);
     // The words now given out follow a gap in the sound and may be half a sentence. They may only stop something.
     internal static volatile bool Half;
     // The sentence now given out holds the stop that was already heard over the room.
     internal static volatile bool Stopped;
+    // Whether Windows has the microphone turned down. It can change at any moment.
+    internal static Func<bool> SetLow=()=>true;
     internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
     {
         var route=voice.CaptureRoute();
@@ -301,6 +323,7 @@ internal sealed class Streaming : IDisposable
             var order=new PacketOrder(mic.NumberOfBuffers);
             var clean=new MicrophoneFilter(voice.OutputReference);
             var loudness=engine?.Level is {} known && known.Device==deviceName?known:AutoLevel.For(deviceName);
+            loudness.SetLow=SetLow();long nextLevel=Environment.TickCount64+5000;
             // Everything this PC plays is known here, so it can be taken out of the microphone.
             bool removes=voice.RemovePcSound;
             var room=removes?new RoomSound():null;using var speakers=room==null?null:new Loudspeakers(room);
@@ -361,6 +384,7 @@ internal sealed class Streaming : IDisposable
                 if(!health.Observe(block,Environment.TickCount64))
                     throw new IOException("Microphone audio was interrupted.");
                 var current=Volatile.Read(ref engine);
+                if(current!=null && health.TooSoft(block,gain,Environment.TickCount64))current.TooSoft?.Invoke(index<0?"":deviceName);
                 current?.Observe?.Invoke(block);
                 queue.Add(block,voice.OutputReference.Position,removes?RoomSound.Moment:0);
             }
@@ -422,6 +446,7 @@ internal sealed class Streaming : IDisposable
                     if(!behind && waiting>3000){behind=true;reader.Lag?.Invoke(waiting,0);}
                     else if(behind && waiting<1000){behind=false;reader.Lag?.Invoke(waiting,0);}
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
+                    if(now>=nextLevel){nextLevel=now+5000;_=Task.Run(()=>loudness.SetLow=SetLow());}
                     // Before anything looks at the loudness. Without it, the filter removes echo by itself.
                     bool removed=echo?.Process(pcm,new(at,queue.Time))==true;
                     loudness.Apply(pcm,at!=0 || echo?.Playing==true);

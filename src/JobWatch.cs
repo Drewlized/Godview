@@ -158,7 +158,7 @@ internal sealed class JobWatch:IDisposable{
 
     // Decides about a window before anything in it is read. Null: nothing in it may be read.
     (string App,string Name)? Enter(IntPtr h){
-        if(Desktop.JobApp(h) is not {} app)return null;
+        if(Desktop.JobAppOf(h) is not {} app)return null;
         var place=JobPlace.Open;
         if(!Desktop.JobAllowed(h))place=JobPlace.Protected;
         else if(Private(h))place=JobPlace.Private;

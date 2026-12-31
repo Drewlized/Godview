@@ -52,18 +52,18 @@ namespace DrewOrbit{
     }
     sealed class JobsWindow(JobStore store){internal event EventHandler? Closed;internal static Guid Chosen;internal JobStore Store=store;internal void Show(){}internal void Select(Guid g)=>Chosen=g;internal void Activate(){}internal void Shut()=>Closed?.Invoke(this,EventArgs.Empty);}
     sealed class JobHands:IJobWorld{
-        internal static Task<bool> Clear(JobStep s)=>Task.FromResult(false);
+        internal static Task<bool> Clear(ShownStep s)=>Task.FromResult(false);
         internal static readonly List<string> Did=new();
-        internal static Func<JobStep,bool> Risky=_=>false;internal static Func<JobStep,JobFound> See=s=>new(JobSight.One,s.Name,s.On,Fields!.GetValueOrDefault(s.Name,""));
+        internal static Func<ShownStep,bool> Risky=_=>false;internal static Func<ShownStep,JobFound> See=s=>new(JobSight.One,s.Name,s.On,Fields!.GetValueOrDefault(s.Name,""));
         internal static readonly Dictionary<string,string> Fields=new();
         internal static bool Taken;
         internal static Task<JobHands> Start(Popup p,IntPtr last,Func<CancellationToken,Task> a,Action b,CancellationToken t)=>Task.FromResult(new JobHands());
         public bool Sent{get;private set;}public uint Clip=>1;
         public Task Hold(CancellationToken t){t.ThrowIfCancellationRequested();if(Taken){Taken=false;throw new InputTakeoverException("You took over.");}return Task.CompletedTask;}
-        public Task<JobWindow> Bring(JobStep s,CancellationToken t)=>Task.FromResult(JobWindow.Ready);
-        public Task<JobFound> Find(JobStep s,CancellationToken t)=>Task.FromResult(See(s));
-        public bool Asks(JobStep s,string l)=>Risky(s);
-        public Task Act(JobStep s,JobFound f,string? w,CancellationToken t){Did.Add(s.Do+" "+s.Name+(w==null?"":"="+w));if(w!=null)Fields[s.Name]=w;Sent=true;return Task.CompletedTask;}
+        public Task<JobWindow> Bring(ShownStep s,CancellationToken t)=>Task.FromResult(JobWindow.Ready);
+        public Task<JobFound> Find(ShownStep s,CancellationToken t)=>Task.FromResult(See(s));
+        public bool Asks(ShownStep s,string l)=>Risky(s);
+        public Task Act(ShownStep s,JobFound f,string? w,CancellationToken t){Did.Add(s.Do+" "+s.Name+(w==null?"":"="+w));if(w!=null)Fields[s.Name]=w;Sent=true;return Task.CompletedTask;}
         public Task Wait(int ms,CancellationToken t)=>Task.CompletedTask;
         internal static IExplorer? Files;
         public Task<(string? Why,string Path)> File(FileStep f,string path,string? name,CancellationToken t)=>JobFileWork.Do(Files!,f,path,name,()=>t.ThrowIfCancellationRequested());
@@ -82,6 +82,7 @@ namespace DrewOrbit{
         internal static (FoundWindow? Window,string? Missing)? FindNamed(NamedWindow w)=>Apps.Has(w.App)?Open.Contains(w.App)?(new(1),null):(null,"not open"):null;
     }
     public partial class Popup{
+        object? interruptedTask; // A task of the AI model that was interrupted. These tests have none.
         // --- What the rest of the app does with a request. "?" asks, "#" shows a card with a button.
         internal readonly List<string> Did=new();internal Func<string,string> World=Usual;internal Action<string>? During;internal int StepMs=5;string asking="";
         internal static string Usual(string s)=>s.StartsWith("close ")?"?Close "+s[6..]+"?":s.StartsWith("open ")?"Opening "+s[5..]+".":s.StartsWith("set the volume to ")?"System volume is "+s[18..]+"%.":s.StartsWith("put ")?"Moved to display 1.":s.StartsWith("start the ") || s.StartsWith("resume the ")?"Playing in Spotify.":"Here is the answer to “"+s+"”.";

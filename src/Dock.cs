@@ -44,11 +44,11 @@ public partial class Popup{
     readonly DispatcherTimer dockPoll=new(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(60)};
     (DockArea area,double width,double height)? dockLast;
     void SetupDock(){
-        dockPoll.Tick+=(_,_)=>PollDock();
-        IsVisibleChanged+=(_,_)=>{if(IsVisible){dockLast=null;PollDock();dockPoll.Start();}else dockPoll.Stop();};
-        DpiChanged+=(_,_)=>dockLast=null;
+        dockPoll.Tick+=(_,_)=>{PollDock();PaceDock();};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible){dockLast=null;PollDock();DockSoon();}else dockPoll.Stop();};
+        DpiChanged+=(_,_)=>{dockLast=null;DockSoon();};
         Closed+=(_,_)=>dockPoll.Stop();
-        if(IsVisible){PollDock();dockPoll.Start();}
+        if(IsVisible){PollDock();DockSoon();}
         WatchFilms();
     }
     void PollDock(bool initial=false){
@@ -77,7 +77,7 @@ public partial class Popup{
         PanelRoot.LayoutTransform=fit!=1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
         dockLast=(area,designWidth*scale,designHeight*scale);
         // Physical pixels, no activation, preserve z-order and owner.
-        if(DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214)){MakeWay();return true;}
+        if(DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214)){MakeWay();waitBoard?.Corner();return true;}
         dockLast=null;
         return false;
     }

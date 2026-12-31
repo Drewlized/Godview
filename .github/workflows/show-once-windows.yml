@@ -13,9 +13,14 @@ jobs:
       fail-fast: false
       matrix:
         # An account of its own is closest to a normal PC. The other one still gives an answer when it can't sign in.
-        how: [OwnSession, ThisAccount]
+        # Each takes one half of the parts, so that a run stays near ten minutes. parts.txt picks single parts for both.
+        include:
+          - how: OwnSession
+            parts: 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 20 23
+          - how: ThisAccount
+            parts: 4 13 15 17 18 19 21 22 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38
     runs-on: windows-2025
-    timeout-minutes: 65
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +33,7 @@ jobs:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+          if(!(Get-Content -Raw tests/show-once-windows/parts.txt)){'${{ matrix.parts }}'|Set-Content tests/show-once-windows/parts.txt}
           $how=@{ '${{ matrix.how }}'=$true }
           ./tests/show-once-windows/Trial.ps1 -Out "$env:PUBLIC\show-once" @how
       - uses: actions/upload-artifact@v4

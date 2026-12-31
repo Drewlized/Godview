@@ -124,9 +124,9 @@ internal static class JobValue{
             Regex.IsMatch(f,@"\b(?:amount|number|quantity|qty|count|total|hours|pages|copies|percent\w*|price)\b")?JobKind.Number:JobKind.None;
     }
     static bool Takes(JobKind field,JobKind value)=>field==value || field==JobKind.Date && value is JobKind.Day or JobKind.Month;
-    static bool Named(JobStep s)=>s.Do is JobDo.Press or JobDo.Open or JobDo.Set;
-    static string Text(JobStep s)=>s.Do==JobDo.Fill?s.Words??"":Named(s)?s.Name:"";
-    static JobStep Put(JobStep s,string text)=>text==Text(s)?s:s.Do==JobDo.Fill?s with{Words=text}:s with{Name=text,Id=""};
+    static bool Named(ShownStep s)=>s.Do is JobDo.Press or JobDo.Open or JobDo.Set;
+    static string Text(ShownStep s)=>s.Do==JobDo.Fill?s.Words??"":Named(s)?s.Name:"";
+    static ShownStep Put(ShownStep s,string text)=>text==Text(s)?s:s.Do==JobDo.Fill?s with{Words=text}:s with{Name=text,Id=""};
     static string Change(string text,string shape,Func<string,string> to)=>Regex.Replace(text,Alone(shape),m=>to(m.Value),Options);
     // "THU" stays short and in capitals. "Tomorrow" becomes the name of that day where the job shows such a name.
     static string? As(string old,string now,JobKind kind,DateTime today){
@@ -150,7 +150,7 @@ internal static class JobValue{
     internal static JobFit Fit(ShownJob job,string what,DateTime today){
         what=Trim(what);
         var steps=job.Steps;
-        JobFit Done(IEnumerable<JobStep> next){
+        JobFit Done(IEnumerable<ShownStep> next){
             var list=next.ToList();
             for(int i=0;i<list.Count;i++)if(list[i]!=steps[i] && (list[i].Do==JobDo.Fill && JobRules.PrivateNumber(list[i].Words??"") || JobRules.PrivateText(Text(list[i])) && list[i].Do==JobDo.Fill && list[i].Words!.Any(char.IsLetter) || Named(list[i]) && (JobRules.PrivateName(list[i].Name) || JobRules.Pays(list[i].Name))))return new(null,"I don’t put that in a job.");
             var made=job with{Steps=list};
@@ -266,7 +266,7 @@ internal static class JobFixes{
         return null;
     }
     // The step after the change, or why it can't be. At counts from 0.
-    internal static (JobStep? Step,string Why) Mend(ShownJob job,int at,JobFix fix){
+    internal static (ShownStep? Step,string Why) Mend(ShownJob job,int at,JobFix fix){
         var s=job.Steps[at];
         string step="Step "+(at+1),again=" Say “let me show you step "+(at+1)+"” and do it once.";
         switch(fix.How){
@@ -294,7 +294,7 @@ internal static class JobFixes{
         return "Step "+(by+1)+" needs the words of step "+(at+1)+", so I left it.";
     }
     // What was shown takes the place of one step. Why says when it can't.
-    internal static (ShownJob? Job,int Count,string Why) Swap(ShownJob job,int at,IReadOnlyList<JobStep> shown){
+    internal static (ShownJob? Job,int Count,string Why) Swap(ShownJob job,int at,IReadOnlyList<ShownStep> shown){
         var old=job.Steps[at];var list=shown.ToList();
         // Being on the page and ending in the app are how it was shown, not what was shown.
         if(old.Do!=JobDo.Go)while(list.Count>1 && list[0].Do==JobDo.Go)list.RemoveAt(0);

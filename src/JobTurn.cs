@@ -16,7 +16,7 @@ internal enum JobQuestion{Name,Keep,Delete,Run,Save,Change,Mean,Mend}
 // same rules decide who may answer it and for how long. Heard: words that wait for a "yes" before they are used.
 internal sealed record JobOpen(JobQuestion Kind,JobRecorder.Draft? Draft=null,ShownRun? Run=null,JobStop Why=JobStop.Finished,ShownJob? Job=null,bool Again=false,RoutineOpen? Routine=null,string? Heard=null){
     // A change of one step that waits for a yes: the job after it, which step, and what it becomes. Many: how many steps take its place.
-    internal ShownJob? Next{get;init;}internal int Step{get;init;}internal JobStep? Made{get;init;}internal int Many{get;init;}=1;
+    internal ShownJob? Next{get;init;}internal int Step{get;init;}internal ShownStep? Made{get;init;}internal int Many{get;init;}=1;
 }
 
 // Dispatcher-owned. "Watch me do this", "done", a name, and later "do my report job".

@@ -50,7 +50,7 @@ internal sealed class JobStore(string path,Func<byte[],byte[]> protect,Func<byte
     internal ShownJob? Find(string name)=>List().FirstOrDefault(j=>Same(j.Name,name));
     internal ShownJob? Find(Guid id)=>List().FirstOrDefault(j=>j.Id==id);
     // Null when that name is taken. The person decides about replacing.
-    internal ShownJob? Add(string name,List<JobStep> steps,DateTimeOffset now){
+    internal ShownJob? Add(string name,List<ShownStep> steps,DateTimeOffset now){
         using var lease=Lease();
         var jobs=Load();
         if(jobs.Any(j=>Same(j.Name,name)))return null;

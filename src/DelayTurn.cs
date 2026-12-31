@@ -37,6 +37,7 @@ public partial class Popup
         Closed+=(_,_)=>{waitClock?.Stop();waitBoard?.Close();waitBoard=null;};
         try{waiting.Load(waitingFile.Load());}
         catch(Exception ex) when(StorageProblem(ex)){TellWaiting("I couldn’t read the timers and reminders from before the restart. Please set them again.");}
+        LoadWhenever();
         KeepWaiting.IsChecked=waitingFile.Enabled;
         KeepWaiting.Click+=(_,_)=>KeepAfterRestart(KeepWaiting.IsChecked==true);
         WaitingChanged();
@@ -48,6 +49,7 @@ public partial class Popup
             if(keep)waitingFile.TurnOn(waiting.Items);else waitingFile.TurnOff();
             answer=keep?"Timers, reminders and waiting actions now survive a restart of Godview. They are encrypted on this PC. Godview has to be running when the time comes."
                 :"Timers, reminders and waiting actions now end when Godview closes. The saved list is deleted.";
+            SaveWhenever();
         }catch(Exception ex) when(StorageProblem(ex)){answer="I couldn’t change that setting. Nothing was changed.";}
         KeepWaiting.IsChecked=waitingFile.Enabled;
         return answer;
@@ -71,7 +73,7 @@ public partial class Popup
         if(WaitingRows is {Count:0}){waitBoard?.Hide();return;}
         // The list must not lie over a control that a running task looks for.
         if(session!=null && mode==2){waitBoard?.Hide();return;}
-        waitBoard??=new(DropWaiting,ApproveWaiting);
+        waitBoard??=new(DropWaiting,ApproveWaiting){Beside=()=>[OwnPlaces.Read(panel),mini?null:OwnPlaces.Read(this)]};
         waitBoard.Update(WaitingRows,DateTimeOffset.UtcNow);
     }
     void DropWaiting(WaitingItem item)

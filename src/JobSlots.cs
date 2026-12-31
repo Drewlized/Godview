@@ -73,7 +73,7 @@ internal static class JobSlots{
         return name;
     }
     // Called once, when the job was shown. "Show Miller" after typing "Miller" becomes "Show {customer}".
-    internal static List<JobStep> Link(IReadOnlyList<JobStep> steps,IReadOnlyDictionary<int,string> words){
+    internal static List<ShownStep> Link(IReadOnlyList<ShownStep> steps,IReadOnlyDictionary<int,string> words){
         var done=steps.ToList();var taken=new HashSet<string>(StringComparer.Ordinal);
         for(int i=0;i<done.Count;i++){
             if(done[i].Do!=JobDo.Fill || !words.TryGetValue(i,out var said))continue;
@@ -114,7 +114,7 @@ internal static class JobSlots{
         return step.From.Length==0?NameShape.Part.IsMatch(next)?null:next:NameShape.Apply(step.From,next,stem);
     }
 
-    static bool Row(JobStep s)=>s.Do is JobDo.Press or JobDo.Open && s.Role is "ListItem" or "DataItem" or "TreeItem" && !Uses(s.Name);
+    static bool Row(ShownStep s)=>s.Do is JobDo.Press or JobDo.Open && s.Role is "ListItem" or "DataItem" or "TreeItem" && !Uses(s.Name);
     internal static int[] Files(ShownJob job)=>job.Steps.Where(s=>s.File!=null).Select(s=>s.File!.Item).Distinct().Order().ToArray();
     static int[] Texts(ShownJob job){
         var open=Enumerable.Range(0,job.Steps.Count).Where(i=>job.Steps[i] is {Do:JobDo.Fill,Words:null}).ToArray();
@@ -149,7 +149,7 @@ internal static class JobSlots{
     }
     internal static ShownJob WithPath(ShownJob job,int at,string path)=>job with{Steps=job.Steps.Select((s,i)=>i!=at?s:s.Do==JobDo.Fill?s with{Words=path}:
         // The row of the old file isn't there for another folder. The field under it takes any file. 1148 is its number in every Windows language.
-        new JobStep(JobDo.Fill,s.App,s.AppName,"Edit","File name:","1148",Words:path,Box:s.Box)).ToList()};
+        new ShownStep(JobDo.Fill,s.App,s.AppName,"Edit","File name:","1148",Words:path,Box:s.Box)).ToList()};
     // Null asks for the words.
     internal static ShownJob With(ShownJob job,int at,string? value)=>job with{Steps=job.Steps.Select((s,i)=>i!=at?s:s.Do==JobDo.Fill?s with{Words=value}:s with{Name=value!,Id=""}).ToList()};
 }

@@ -30,7 +30,7 @@ public partial class Popup{
                 pausedTask??=new(TaskCreationOptions.RunContinuationsAsynchronously);
                 if(mode==2)State(2,"Paused");
                 Caption("Paused · type or say resume");break;
-            case Steering.Say.Resume:pausedTask?.TrySetResult();pausedTask=null;Caption("Resuming");break;
+            case Steering.Say.Resume:moment.Renew();pausedTask?.TrySetResult();pausedTask=null;Caption("Resuming");break;
             case Steering.Say.Ignore:Caption("Still working");break;
             default:
                 Flow(id,"typed follow-up");

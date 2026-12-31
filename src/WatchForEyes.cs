@@ -93,7 +93,7 @@ public static partial class Desktop{
 
     // Null when this window may be read. The same guards as for everything else that looks at a window.
     static string? WatchRefusal(IntPtr h,CancellationToken token){
-        if(JobApp(h)==null)return "I can’t find that window.";
+        if(JobAppOf(h)==null)return "I can’t find that window.";
         if(!JobAllowed(h))return "I don’t watch that app. It is protected, runs as administrator, or isn’t answering.";
         if(JobPrivateWindow(h,token)==true)return "That is a private browser window, or I can’t tell. I don’t watch those.";
         if(Browser(h) && WatchAddress(h,token) is var address && (address.Length==0 || JobRules.PrivatePage(JobRules.Address(address)) || JobRules.PrivatePage(address)))return "I don’t watch sign-in and payment pages, or a page whose address I can’t read.";
@@ -124,7 +124,7 @@ public static partial class Desktop{
         foreach(var h in tries){
             token.ThrowIfCancellationRequested();
             if(WatchRefusal(h,token) is {} no){why=no;continue;}
-            var place=new WatchPlace(h,WatchOwner(h),JobApp(h)!.Value.App);
+            var place=new WatchPlace(h,WatchOwner(h),JobAppOf(h)!.Value.App);
             // Browsers and apps made like one start to describe a page only after the first question.
             WindowSight sight=default!;
             for(int i=0;i<4;i++){

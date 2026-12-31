@@ -9,6 +9,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.0.0" />
     <Compile Include="../Verdict.cs;../Meter.cs;../StandIn.cs;../../graphics-recovery/Stand.cs" />
-    <Compile Include="../../../src/Brain.cs;../../../src/PictureOrders.cs;../../../src/PictureClaims.cs;../../../src/EngineRest.cs;../../../src/GraphicsPause.cs;../../../src/CardRoom.cs;../../../src/PartHealth.cs;../../../src/WhySlow.cs;../../../src/GraphicsTurn.cs;../../../src/OrbRest.cs" />
+    <Compile Include="../../../src/Brain.cs;../../../src/CheckedModels.cs;../../../src/LateRequest.cs;../../../src/PictureOrders.cs;../../../src/LastExchange.cs;../../../src/PictureClaims.cs;../../../src/EngineRest.cs;../../../src/GraphicsPause.cs;../../../src/CardRoom.cs;../../../src/PartHealth.cs;../../../src/WhySlow.cs;../../../src/GraphicsTurn.cs;../../../src/OrbRest.cs" />
   </ItemGroup>
 </Project>

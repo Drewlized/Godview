@@ -15,7 +15,7 @@ Popup New(){
 async Task<Popup> Made(params string[] said){var p=New();foreach(string s in said){Has(await p.Ask(s),"Should I save it?","asks: "+s);Has(await p.Ask("yes"),"Saved","saved: "+s);}return p;}
 string Did(Popup p)=>string.Join("|",p.Did);
 Task<bool> Asks(Popup p,string what)=>Popup.Until(()=>p.Open==what && !p.CardOpen);
-JobStep Press(string n)=>new(JobDo.Press,"excel","Excel","Button",n);
+ShownStep Press(string n)=>new(JobDo.Press,"excel","Excel","Button",n);
 const string night="When I say night time, close Discord, close Spotify and open OBS",stream="When I say streaming time, open OBS, open Discord and open Spotify";
 
 { // 0. A window by name, also when it is behind another one

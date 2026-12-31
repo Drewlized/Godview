@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The stubs replace Windows types of the same name. -->
+    <NoWarn>CS0436;CS0067;CS0649;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/PersonalMemory.cs" />
+    <Compile Include="../../src/MemoryStore.cs" />
+    <Compile Include="../../src/MemoryTurn.cs" />
+    <Compile Include="../../src/OwnQuestion.cs" />
+  </ItemGroup>
+  <!-- The real code that keeps the open question. The rest of that file needs Windows. -->
+  <Target Name="OpenQuestion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <OpenQuestionFile>$(IntermediateOutputPath)OpenQuestion.cs</OpenQuestionFile>
+      <OpenQuestionCode>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/WindowsTurn.cs')), '(?s)    sealed record WindowsOpen\(.*?(?=    // .Stop. and)'))</OpenQuestionCode>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(OpenQuestionFile)" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit { public partial class Popup {$(OpenQuestionCode)} }'))" />
+    <ItemGroup><Compile Include="$(OpenQuestionFile)" /></ItemGroup>
+  </Target>
+</Project>

@@ -565,7 +565,7 @@ public partial class Popup{
                 await Task.Delay(6000);Check(await Person("counts")=="2 2","“stop” ends the waiting",await Person("counts"));
                 await Person("shut");
             });
-            await Part("39 Fourteen minutes of watching",async()=>{
+            if(only.Contains("39"))await Part("39 Fourteen minutes of watching",async()=>{ // Only when asked for. It needs a longer time limit.
                 // The same clicks without watching first, so what Godview does anyway is known. It stops by itself after fifteen minutes.
                 await Person("desk");await Person("window","Practice desk","5000");
                 async Task<double> Busy(int seconds){

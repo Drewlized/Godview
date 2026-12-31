@@ -20,23 +20,23 @@ internal interface IJobWorld{
     // and InputTakeoverException when the person used the mouse or keyboard.
     Task Hold(CancellationToken token);
     // Brings the step's app, and for a page its address, to the front. Never picks between two windows.
-    Task<JobWindow> Bring(JobStep step,CancellationToken token);
-    Task<JobFound> Find(JobStep step,CancellationToken token);
+    Task<JobWindow> Bring(ShownStep step,CancellationToken token);
+    Task<JobFound> Find(ShownStep step,CancellationToken token);
     // The title of a small window that came up and is in front of the one the step belongs to, or null.
-    Task<string?> InTheWay(JobStep step,CancellationToken token)=>Task.FromResult<string?>(null);
+    Task<string?> InTheWay(ShownStep step,CancellationToken token)=>Task.FromResult<string?>(null);
     // True when the small window that a key was shown in isn't there.
-    Task<bool> Lost(JobStep step,CancellationToken token)=>Task.FromResult(false);
+    Task<bool> Lost(ShownStep step,CancellationToken token)=>Task.FromResult(false);
     // The app's present rule for controls that need a question.
-    bool Asks(JobStep step,string label);
+    bool Asks(ShownStep step,string label);
     // True once input was sent, also when the call throws afterwards.
     bool Sent{get;}
-    Task Act(JobStep step,JobFound found,string? words,CancellationToken token);
+    Task Act(ShownStep step,JobFound found,string? words,CancellationToken token);
     // Where a question is asked about: the window, its title, the page, the control and what is chosen. Kept only in memory.
     Task<string> Here(JobFound? found,CancellationToken token)=>Task.FromResult("");
     // What the last look at the window saw, as a number. "" when that isn't known.
     string Sight=>"";
     // The page or chat in front, in the same form as in the step.
-    string Mark(JobStep step,JobFound? found)=>step.Mark;
+    string Mark(ShownStep step,JobFound? found)=>step.Mark;
     // An open menu is closed without choosing anything.
     Task Close(CancellationToken token)=>Task.CompletedTask;
     // Changes whenever anything is copied. Never what was copied.
@@ -66,7 +66,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
     (string What,string Here)? approved,asked;
     string? words;
     // The press before, when what it does to the page has not been seen yet.
-    (JobStep Step,string Sight)? pressed;
+    (ShownStep Step,string Sight)? pressed;
     int turn;
     bool replace;
     // What was typed in a field, for the later steps that depend on it.
@@ -90,12 +90,12 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
         var next=saved with{Steps=saved.Steps.Select(Now).ToList()};
         return next.Steps.SequenceEqual(saved.Steps)?null:next;
     }
-    JobStep Now(JobStep s)=>s.Do==JobDo.Key?Renamed.TryGetValue(Key(s.App,s.Role,s.Place),out var place)?s with{Place=place}:s:
+    ShownStep Now(ShownStep s)=>s.Do==JobDo.Key?Renamed.TryGetValue(Key(s.App,s.Role,s.Place),out var place)?s with{Place=place}:s:
         s.Do is JobDo.Press or JobDo.Set or JobDo.Fill && Renamed.TryGetValue(Key(s.App,s.Role,s.Name),out var name)?s with{Name=name,Id=""}:s;
     internal int Number{get;set;}=1;internal int Total{get;set;}=1;
     internal ShownJob Job=>job;
     // The person changed a step while this repeat waits. That step is done anew, everything before it stays done.
-    internal bool Put(int at,JobStep step){
+    internal bool Put(int at,ShownStep step){
         if(at<0 || at>=job.Steps.Count)return false;
         job=job with{Steps=job.Steps.Select((s,i)=>i==at?step:s).ToList()};
         given.Remove(at);
@@ -118,7 +118,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
     internal void Reset(){approved=asked=null;words=null;replace=false;}
 
     string Where=>(Total>1?$"{Number} of {Total}, {item}. ":"")+$"Step {At+1} of {job.Steps.Count}: ";
-    static string Field(JobStep s)=>JobRules.Field(s);
+    static string Field(ShownStep s)=>JobRules.Field(s);
     JobReply Stuck(string why)=>new(JobStop.Stuck,Where+why+" Do that step yourself and say “continue”, or say “try again”.");
 
     internal async Task<JobReply> Go(IJobWorld world,Action<int,string> show,CancellationToken token){
@@ -168,7 +168,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
             return await world.InTheWay(last,token) is {} box?$" {last.AppName} now shows "+(box.Trim().Length==0?"a box":"the box “"+box+"”")+", and I left it for you.":"";
         }catch(Exception ex) when(ex is InputTakeoverException or InvalidOperationException){return "";}
     }
-    async Task<JobReply?> One(IJobWorld world,JobStep step,CancellationToken token){
+    async Task<JobReply?> One(IJobWorld world,ShownStep step,CancellationToken token){
         await world.Hold(token);
         bool follows=false;step=Now(step);
         if(step.Do==JobDo.File)return await Files(world,step.File!,token);
@@ -216,10 +216,10 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
         return null;
     }
     // The same name in another part of the window can be about something else.
-    static string Moved(JobStep step,JobFound found)=>found.Box!=null?" in "+(found.Box.Trim().Length==0?"a box without a name":"the box “"+found.Box+"”")+", not in the one you showed me":found.Elsewhere==null?"":
+    static string Moved(ShownStep step,JobFound found)=>found.Box!=null?" in "+(found.Box.Trim().Length==0?"a box without a name":"the box “"+found.Box+"”")+", not in the one you showed me":found.Elsewhere==null?"":
         " in "+(found.Elsewhere.Trim().Length==0?"another part of the window":JobRules.IsHidden(found.Elsewhere)?"another row or group":"“"+found.Elsewhere+"”")+", not in "+(step.Do==JobDo.Key || JobRules.IsHidden(step.Place)?"the one you showed me":"“"+step.Place+"”");
     // The same button on the page of another order, or in another chat.
-    string Other(IJobWorld world,JobStep step,JobFound? found){
+    string Other(IJobWorld world,ShownStep step,JobFound? found){
         if(step.Mark.Length==0)return "";
         string now=world.Mark(step,found);
         return now==step.Mark || Agreed.Contains(now)?"":step.Site.Length>0?", on another page than the one you showed me":", in another chat than the one you showed me";
@@ -239,7 +239,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
         asked=(what,here);approved=null;
         return new(JobStop.Approve,Where+(other?"something changed there, so I ask again. ":"")+(tried.Contains(At)?"I may have done this already. "+(said??what)+" once more?":(said??what)+"?"));
     }
-    JobStep Rename(JobStep step,JobFound found){
+    ShownStep Rename(ShownStep step,JobFound found){
         var shown=job.Steps[At];
         string name=found.Label.Trim();
         // A name that is content, such as a long one, counts only for now.
@@ -247,7 +247,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
         return step with{Name=found.Label,Id=""};
     }
     // Why a control isn't there, in one line: a box in between, or a step that was done already.
-    async Task<JobReply> Gone(IJobWorld world,JobStep step,JobFound found,CancellationToken token){
+    async Task<JobReply> Gone(IJobWorld world,ShownStep step,JobFound found,CancellationToken token){
         if(found.Sight!=JobSight.None)return Missing(step,found);
         if(await world.InTheWay(step,token) is {} box)return InTheWay(world,box);
         return await Around(world,step,token)??Missing(step,found);
@@ -257,7 +257,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
         string text=Where+(box.Trim().Length==0?"a box":"the box “"+box+"”")+" is in the way. Answer it yourself, ";
         return At>0 && Lasts(world,At-1)?new(JobStop.Ready,text+"then say “continue”."):Wait(text+"and I’ll go on. Or say “continue”.");
     }
-    JobReply Missing(JobStep step,JobFound found)=>found.Sight switch{
+    JobReply Missing(ShownStep step,JobFound found)=>found.Sight switch{
         JobSight.Many=>Stuck("I see more than one "+Field(step)+" in "+step.AppName+"."),
         JobSight.Off=>Stuck(Field(step)+" is turned off in "+step.AppName+"."),
         _=>Stuck("I can’t find "+Field(step)+" in "+step.AppName+".")};
@@ -265,7 +265,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
     // The next control is often still loading. Waiting for it also checks the step before.
     // On a slow page the old one is still there for a while, with the same buttons.
     JobReply? Same;
-    async Task<JobFound> Look(IJobWorld world,JobStep step,CancellationToken token){
+    async Task<JobFound> Look(IJobWorld world,ShownStep step,CancellationToken token){
         JobFound found=new(JobSight.None);Same=null;
         var before=pressed;
         bool again=before is {} p && p.Step.Name==step.Name && p.Step.Role==step.Role,
@@ -293,7 +293,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
             await world.Wait(LookMs,token);
         }
     }
-    static async Task<bool> Until(IJobWorld world,JobStep step,Func<JobFound,bool> ok,CancellationToken token){
+    static async Task<bool> Until(IJobWorld world,ShownStep step,Func<JobFound,bool> ok,CancellationToken token){
         for(int spent=0;;spent+=LookMs){
             await world.Hold(token);
             if(await world.Find(step,token) is {Sight:JobSight.One} now && ok(now))return true;
@@ -301,7 +301,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
             await world.Wait(LookMs,token);
         }
     }
-    async Task Do(IJobWorld world,JobStep step,JobFound found,string? text,CancellationToken token){
+    async Task Do(IJobWorld world,ShownStep step,JobFound found,string? text,CancellationToken token){
         await world.Hold(token);
         // From here on it may have happened. A new request can come in while the app is still answering.
         int mine=turn,at=At;bool was=sent;
@@ -310,8 +310,8 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
         finally{if(turn==mine && At==at){sent=was | world.Sent;if(sent)tried.Add(At);}}
     }
 
-    static JobStep Into(JobStep key)=>key with{Do=JobDo.Fill,Name=key.Place,Place=""};
-    async Task<JobReply?> Key(IJobWorld world,JobStep step,CancellationToken token){
+    static ShownStep Into(ShownStep key)=>key with{Do=JobDo.Fill,Name=key.Place,Place=""};
+    async Task<JobReply?> Key(IJobWorld world,ShownStep step,CancellationToken token){
         // Enter in a search field looks something up. Anywhere else it can send or accept.
         bool search=step.Name=="Enter" && JobRules.SearchField(step.Place);
         // Copied text from outside this job can be anything, also a password.
@@ -368,7 +368,7 @@ internal sealed partial class ShownRun(ShownJob job,string[]? files=null,string 
         words=null;sent=false; // It says itself that it wasn't done, so trying again is safe.
         return Stuck(why);
     }
-    async Task<JobReply?> FillIn(IJobWorld world,JobStep step,CancellationToken token){
+    async Task<JobReply?> FillIn(IJobWorld world,ShownStep step,CancellationToken token){
         string? text=words??step.Words??given.GetValueOrDefault(At);
         if(text!=null && step.Slot.Length>0)values[step.Slot]=text;
         if(text==null)return new(JobStop.Fill,Where+"what should I put in "+Field(step)+"?");

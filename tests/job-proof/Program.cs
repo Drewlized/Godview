@@ -8,8 +8,8 @@ using DrewOrbit;
 int passed=0;
 void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);passed++;}
 const string xl="excel",chrome="chrome";
-JobStep P(string n)=>new(JobDo.Press,xl,"Excel","Button",n);JobStep F(string n,string? w=null)=>new(JobDo.Fill,xl,"Excel","Edit",n,Words:w);
-ShownJob J(string n,params JobStep[] s)=>new(Guid.NewGuid(),n,DateTimeOffset.UtcNow,[..s]);
+ShownStep P(string n)=>new(JobDo.Press,xl,"Excel","Button",n);ShownStep F(string n,string? w=null)=>new(JobDo.Fill,xl,"Excel","Edit",n,Words:w);
+ShownJob J(string n,params ShownStep[] s)=>new(Guid.NewGuid(),n,DateTimeOffset.UtcNow,[..s]);
 
 // 1. An ordinary request is never taken for a job, whatever the jobs are called.
 {
@@ -67,7 +67,7 @@ ShownJob J(string n,params JobStep[] s)=>new(Guid.NewGuid(),n,DateTimeOffset.Utc
 }
 // 4. The person takes over, or says stop, at every single moment of a job. Nothing is pressed after it.
 {
-    JobStep[] steps=[P("One"),F("Name","Ann"),P("Send"),new(JobDo.Set,xl,"Excel","CheckBox","Bold",On:true),new(JobDo.Key,xl,"Excel","Edit","Ctrl+A",Place:"Name"),P("Two")];
+    ShownStep[] steps=[P("One"),F("Name","Ann"),P("Send"),new(JobDo.Set,xl,"Excel","CheckBox","Bold",On:true),new(JobDo.Key,xl,"Excel","Edit","Ctrl+A",Place:"Name"),P("Two")];
     foreach(bool stop in new[]{false,true})for(int at=1;;at++){
         var w=new Hands{At=at,Stop=stop};var run=new ShownRun(J("report",steps));JobReply? r=null;
         try{do{r=await run.Go(w,(_,_)=>{},w.Token.Token);if(r.Why==JobStop.Approve)run.Approve();}while(r.Why==JobStop.Approve);}
@@ -101,11 +101,11 @@ sealed class Hands:IJobWorld{
     readonly Dictionary<string,string> text=new();bool bold;public bool Sent{get;private set;}
     void Moment(CancellationToken t){Calls++;if(Calls==At){over=true;if(!Stop)throw new InputTakeoverException("mouse");Token.Cancel();}t.ThrowIfCancellationRequested();}
     public Task Hold(CancellationToken t){Moment(t);return Task.CompletedTask;}public Task Wait(int ms,CancellationToken t){Moment(t);return Task.CompletedTask;}
-    public Task<JobWindow> Bring(JobStep s,CancellationToken t){Moment(t);return Task.FromResult(JobWindow.Ready);}
-    public Task<JobFound> Find(JobStep s,CancellationToken t){Moment(t);return Task.FromResult(new JobFound(JobSight.One,s.Name,s.Do==JobDo.Set?bold:null,s.Do==JobDo.Fill?text.GetValueOrDefault(s.Name,""):null));}
-    public bool Asks(JobStep s,string l)=>l=="Send";public uint Clip=>0;public string? FileId(string p)=>null;public string? FileNow(string i)=>null;
+    public Task<JobWindow> Bring(ShownStep s,CancellationToken t){Moment(t);return Task.FromResult(JobWindow.Ready);}
+    public Task<JobFound> Find(ShownStep s,CancellationToken t){Moment(t);return Task.FromResult(new JobFound(JobSight.One,s.Name,s.Do==JobDo.Set?bold:null,s.Do==JobDo.Fill?text.GetValueOrDefault(s.Name,""):null));}
+    public bool Asks(ShownStep s,string l)=>l=="Send";public uint Clip=>0;public string? FileId(string p)=>null;public string? FileNow(string i)=>null;
     public Task<(string? Why,string Path)> File(FileStep f,string p,string? n,CancellationToken t)=>throw new NotSupportedException();
-    public Task Act(JobStep s,JobFound f,string? words,CancellationToken t){
+    public Task Act(ShownStep s,JobFound f,string? words,CancellationToken t){
         Sent=false;Moment(t);if(over && At>0)After++;Did.Add(s.Name);Sent=true;if(words!=null)text[s.Name]=words;if(s.Do==JobDo.Set)bold=true;Moment(t);return Task.CompletedTask;
     }
 }

@@ -42,7 +42,7 @@ public partial class Popup{
         int at=fix.Step==0?waits?.At??-1:fix.Step<0?job.Steps.Count-1:fix.Step-1;
         if(at<0 || at>=job.Steps.Count)return "“"+job.Name+"” has "+JobSteps(job.Steps.Count)+".\n\n"+JobRules.List(job);
         if(fix.How==JobMend.Show){JobIsLast(job);return JobStart("",(job,at));}
-        ShownJob next;string question;JobStep? made=null;
+        ShownJob next;string question;ShownStep? made=null;
         if(fix.How==JobMend.Remove){
             if(job.Steps.Count==1)return "“"+job.Name+"” has only this step. Say “delete my "+job.Name+" job” to remove all of it.";
             if(JobFixes.Uses(job,at))return JobFixes.Needed(job,at);

@@ -161,7 +161,7 @@ rec=New();for(int i=0;i<200;i++)rec.Press(X("Button","B"+i),PressKind.Left,i);Ch
         Check(!d.Steps.Any(s=>s.ToString().Contains("SECRET") || s.ToString().Contains("4242") || s.ToString().Contains("4111")),"random secrets "+run);
     }
 }
-Check(typeof(JobStep).GetProperties().All(p=>p.PropertyType==typeof(string) || p.PropertyType==typeof(JobDo) || p.PropertyType==typeof(bool?) || p.PropertyType==typeof(bool) || p.PropertyType==typeof(FileStep) || p.Name=="EqualityContract"),"a step has no place for a position or a picture");
+Check(typeof(ShownStep).GetProperties().All(p=>p.PropertyType==typeof(string) || p.PropertyType==typeof(JobDo) || p.PropertyType==typeof(bool?) || p.PropertyType==typeof(bool) || p.PropertyType==typeof(FileStep) || p.Name=="EqualityContract"),"a step has no place for a position or a picture");
 
 // --- Saving
 {
@@ -170,7 +170,7 @@ Check(typeof(JobStep).GetProperties().All(p=>p.PropertyType==typeof(string) || p
     try{
         var store=new JobStore(file,Flip,Flip);
         Is(store.List().Count,0,"nothing at first");
-        var steps=new List<JobStep>{new(JobDo.Press,xl,"Excel","Button","Refresh"),new(JobDo.Fill,xl,"Excel","Edit","File name")};
+        var steps=new List<ShownStep>{new(JobDo.Press,xl,"Excel","Button","Refresh"),new(JobDo.Fill,xl,"Excel","Edit","File name")};
         var job=store.Add("report",steps,DateTimeOffset.UtcNow)!;
         Check(store.Add("Report!",steps,DateTimeOffset.UtcNow)==null,"a taken name");
         Check(JobStore.Equal(new JobStore(file,Flip,Flip).Find("REPORT")!,job),"read back");
@@ -190,8 +190,8 @@ Check(typeof(JobStep).GetProperties().All(p=>p.PropertyType==typeof(string) || p
 
 // --- Finding the control
 {
-    int Pick(JobStep s,params (string,string,string)[] seen)=>JobRules.Pick(s,seen,i=>i==0?"Left":"Right");
-    var b=new JobStep(JobDo.Press,xl,"Excel","Button","Export","ex1","Right");
+    int Pick(ShownStep s,params (string,string,string)[] seen)=>JobRules.Pick(s,seen,i=>i==0?"Left":"Right");
+    var b=new ShownStep(JobDo.Press,xl,"Excel","Button","Export","ex1","Right");
     Is(Pick(b,("Button","Import",""),("Button","Export","")),1,"by name");Is(Pick(b,("Hyperlink","Export","")),-1,"the role counts");
     Is(Pick(b,("Button","Export","ex1"),("Button","Export","ex2")),0,"the id tells two apart");Is(Pick(b,("Button","Export",""),("Button","Export","")),1,"then the group");
     Is(Pick(b with{Place=""},("Button","Export",""),("Button","Export","")),-2,"otherwise it asks");
@@ -204,9 +204,9 @@ Check(typeof(JobStep).GetProperties().All(p=>p.PropertyType==typeof(string) || p
 }
 
 // --- Repeating
-JobStep P(string name,string role="Button",string app=xl)=>new(JobDo.Press,app,app==xl?"Excel":"Chrome",role,name);
-JobStep Fill(string name,string? words=null)=>new(JobDo.Fill,xl,"Excel","Edit",name,Words:words);
-ShownJob Job(params JobStep[] s)=>new(Guid.NewGuid(),"report",DateTimeOffset.UtcNow,[..s]);
+ShownStep P(string name,string role="Button",string app=xl)=>new(JobDo.Press,app,app==xl?"Excel":"Chrome",role,name);
+ShownStep Fill(string name,string? words=null)=>new(JobDo.Fill,xl,"Excel","Edit",name,Words:words);
+ShownJob Job(params ShownStep[] s)=>new(Guid.NewGuid(),"report",DateTimeOffset.UtcNow,[..s]);
 async Task<JobReply> Play(ShownRun run,World w)=>await run.Go(w,(_,_)=>{},w.Stop.Token);
 
 {var w=new World("One","Two","Three");var r=await Play(new(Job(P("One"),P("Two"),P("Three"))),w);
@@ -239,7 +239,7 @@ async Task<JobReply> Play(ShownRun run,World w)=>await run.Go(w,(_,_)=>{},w.Stop
  run.Fill("Week 12");r=await Play(run,w);Check(r.Why==JobStop.Finished && w.Text["Subject"]=="Week 12" && !r.Text.Contains("Check that"),"types and checks them: "+r.Text);}
 {var w=new World("Subject");w.Text["Subject"]="old";var run=new ShownRun(Job(Fill("Subject","new")));var r=await Play(run,w);Check(r.Why==JobStop.Replace && w.Text["Subject"]=="old","words that are there are not lost");run.Replace();r=await Play(run,w);Check(r.Why==JobStop.Finished && w.Text["Subject"]=="new","after yes");}
 {var w=new World("Subject");w.Text["Subject"]="";w.Deaf=true;var run=new ShownRun(Job(Fill("Subject","new")));var r=await Play(run,w);Check(r.Why==JobStop.Stuck && r.Text.Contains("can’t see") && run.Sent,"typing that did not arrive is reported");run.GoOn(true);Check((await Play(run,w)).Why==JobStop.Finished && w.Acts==1,"and not repeated");}
-{var box=new JobStep(JobDo.Set,xl,"Excel","CheckBox","Totals",On:true);var w=new World("Totals");w.On["Totals"]=true;await Play(new(Job(box)),w);Check(w.Did=="","a box that is right is left alone");
+{var box=new ShownStep(JobDo.Set,xl,"Excel","CheckBox","Totals",On:true);var w=new World("Totals");w.On["Totals"]=true;await Play(new(Job(box)),w);Check(w.Did=="","a box that is right is left alone");
  w.On["Totals"]=false;var r=await Play(new(Job(box)),w);Check(w.On["Totals"]==true && r.Why==JobStop.Finished,"otherwise it is set");w.On["Totals"]=false;w.Deaf=true;Check((await Play(new(Job(box)),w)).Why==JobStop.Stuck,"and checked");}
 
 // What changes from one time to the next: the shape of a new name
@@ -252,8 +252,8 @@ foreach(var (old,next,other,want) in new[]{
     if(shape is {} same)Is(NameShape.Apply(same.From,same.New,old),next,$"the same file again: {old}");
 }
 { // Words typed once decide later steps
-    JobStep Row(string n)=>new(JobDo.Press,xl,"Excel","ListItem",n);JobStep FileAs(string from,string name)=>new(JobDo.File,"explorer","File Explorer",File:new("rename",1,"/a","",from,name));
-    string Links(Dictionary<int,string> w,params JobStep[] s)=>string.Join("|",JobSlots.Link(s,w).Select(x=>x.File?.New??x.Name+(x.Starts?"*":"")+(x.Slot==""?"":"="+x.Slot)));
+    ShownStep Row(string n)=>new(JobDo.Press,xl,"Excel","ListItem",n);ShownStep FileAs(string from,string name)=>new(JobDo.File,"explorer","File Explorer",File:new("rename",1,"/a","",from,name));
+    string Links(Dictionary<int,string> w,params ShownStep[] s)=>string.Join("|",JobSlots.Link(s,w).Select(x=>x.File?.New??x.Name+(x.Starts?"*":"")+(x.Slot==""?"":"="+x.Slot)));
     Is(Links(new(){[0]="Miller"},Fill("Customer name"),P("Show Miller"),P("Millers")),"Customer name=customer_name|Show {customer_name}|Millers","a button that holds the words, and one that doesn't");
     Is(Links(new(){[0]="Mil"},Fill("Customer"),Row("Miller, Anna")),"Customer=customer|{customer}*","a row that begins with them");
     Is(Links(new(){[0]="ok"},Fill("Customer"),P("OK")),"Customer|OK","two letters are too few");Is(Links(new(){[0]="12345"},Fill("Number"),P("Order 12345")),"Number|Order 12345","a number alone is not a name");
@@ -265,7 +265,7 @@ foreach(var (old,next,other,want) in new[]{
     w=new World("Customer","Show Miller");w.Text["Customer"]="";run=new(job);await Play(run,w);run.Skip();r=await Play(run,w);Check(r.Why==JobStop.Stuck && w.Did=="","no words, no guess: "+r.Text);
     var starts=Row("Smith") with{Starts=true};string[] rows=["Smith, John","Smithson","Jones"];Is(JobRules.Pick(starts,rows.Select(n=>("ListItem",n,"")).ToArray(),_=>""),0,"whole words come first");
     Is(JobRules.Pick(starts,new[]{"Smith, John","Smith, Anna"}.Select(n=>("ListItem",n,"")).ToArray(),_=>""),-2,"two people stop it");
-    foreach(var bad in new[]{new FileStep("format",1),new("move",1),new("rename",1,New:"a/b"),new("move",0,To:"/x"),new("recycle",1,To:"/x")})Check(!JobRules.Valid(Job(new JobStep(JobDo.File,"explorer","File Explorer",File:bad))),"a made-up file step "+bad);
+    foreach(var bad in new[]{new FileStep("format",1),new("move",1),new("rename",1,New:"a/b"),new("move",0,To:"/x"),new("recycle",1,To:"/x")})Check(!JobRules.Valid(Job(new ShownStep(JobDo.File,"explorer","File Explorer",File:bad))),"a made-up file step "+bad);
 }
 { // What is said about other files and names
     string Said(string q)=>JobWith.Read(q,["invoice","order","older papers"]) is {} w?$"{w.Job}:{(w.Selected?"these":string.Join("+",w.Names))}{(w.Count>0?" "+w.Count:"")}{(w.File?" file":"")}{(w.Unclear?" ?":"")}":"";
@@ -278,15 +278,15 @@ foreach(var (old,next,other,want) in new[]{
         if(q.Contains("other three"))continue; // Either reading is safe: the number is checked against what is selected.
         Is(Said(q),want,"said “"+q+"”");
     }
-    JobStep Did(string how,int n,string to="")=>new(JobDo.File,"explorer","File Explorer",File:new(how,n,"/a",to));JobStep Row(string n)=>new(JobDo.Open,xl,"Excel","ListItem",n);
-    (JobVaries,string) What(bool file,params JobStep[] s){var c=JobSlots.Changing(Job(s),file);return (c.Part,c.Why);}
+    ShownStep Did(string how,int n,string to="")=>new(JobDo.File,"explorer","File Explorer",File:new(how,n,"/a",to));ShownStep Row(string n)=>new(JobDo.Open,xl,"Excel","ListItem",n);
+    (JobVaries,string) What(bool file,params ShownStep[] s){var c=JobSlots.Changing(Job(s),file);return (c.Part,c.Why);}
     Is(What(true,Did("rename",1),Did("move",1,"/b")).Item1,JobVaries.File,"one file");Is(What(true,Did("move",1,"/b"),Did("move",2,"/b")).Item1,JobVaries.None,"two files: no guess");Is(What(true,Did("move",1,"/b"),Fill("Note")).Item1,JobVaries.File,"“the … file” is clear");
     Is(What(false,Did("move",1,"/b"),Fill("Note")).Item1,JobVaries.Several,"without that word it isn't");Is(What(false,Fill("Note"),Fill("Name","kept")).Item1,JobVaries.Text,"the field that is asked");Is(What(false,Fill("Name","kept")).Item1,JobVaries.Text,"or the only one");
     Is(What(false,Fill("A"),Fill("B")).Item1,JobVaries.Several,"two fields");Is(What(false,P("One")).Item1,JobVaries.None,"nothing changes");Is(What(false,Row("Papers"),P("Print")).Item1,JobVaries.Row,"the one row");Is(What(true,P("One")).Item1,JobVaries.None,"no file");
     foreach(var c in new[]{What(false,Fill("A"),Fill("B")),What(true,P("One")),What(false,P("One"))})Check(c.Item2.Length is >0 and <160,"one short reason: "+c.Item2);
 }
 { // A file goes through the whole job
-    JobStep Did(FileStep f)=>new(JobDo.File,"explorer","File Explorer",File:f);
+    ShownStep Did(FileStep f)=>new(JobDo.File,"explorer","File Explorer",File:f);
     var job=Job(Did(new("rename",1,"/a","","scan {1}","{1^} invoice")),Did(new("move",1,"/a","/a/Invoices")));Check(JobRules.Valid(job),"it can be saved");
     var w=new World();var r=await Play(new(job,["/a/scan_jones.pdf"],"“scan_jones.pdf”"),w);
     Is(string.Join("|",w.FileWork),"rename /a/scan_jones.pdf as Jones invoice|move /a/Jones invoice to /a/Invoices","each step uses the file as the one before left it");Check(r.Why==JobStop.Finished && r.Text.Contains("for “scan_jones.pdf”") && !r.Text.Contains("Check that"),r.Text);
@@ -309,8 +309,8 @@ foreach(var (old,next,other,want) in new[]{
 }
 
 // Keys
-{JobStep K(string k,string place="")=>new(JobDo.Key,xl,"Excel",place==""?"":"Edit",k,Place:place);
- async Task<JobStop> One(params JobStep[] s){var w=new World("Search files","Message");return (await Play(new(Job(s)),w)).Why;}
+{ShownStep K(string k,string place="")=>new(JobDo.Key,xl,"Excel",place==""?"":"Edit",k,Place:place);
+ async Task<JobStop> One(params ShownStep[] s){var w=new World("Search files","Message");return (await Play(new(Job(s)),w)).Why;}
  Is(await One(K("Enter","Search files")),JobStop.Finished,"Enter in a search field");Is(await One(K("Enter","Message")),JobStop.Approve,"Enter elsewhere can send");Is(await One(K("Enter")),JobStop.Approve,"Enter somewhere unknown");
  Is(await One(K("Ctrl+V")),JobStop.Approve,"pasting something from outside the job");Is(await One(K("Ctrl+C"),K("Ctrl+V")),JobStop.Finished,"pasting what this job copied");
  {var w=new World();var run=new ShownRun(Job(K("Ctrl+C"),new(JobDo.Yours,"",""),K("Ctrl+V")));await Play(run,w);w.Clip++;run.Skip();Is((await Play(run,w)).Why,JobStop.Approve,"something else was copied meanwhile");
@@ -332,7 +332,7 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
 
 // The person's own mouse, and stop, at every moment of a job with every kind of step.
 {
-    JobStep[] all=[P("One"),Fill("Subject","hi"),new(JobDo.Set,xl,"Excel","CheckBox","Totals",On:true),new(JobDo.Key,xl,"Excel",Name:"Ctrl+C"),P("Two")];
+    ShownStep[] all=[P("One"),Fill("Subject","hi"),new(JobDo.Set,xl,"Excel","CheckBox","Totals",On:true),new(JobDo.Key,xl,"Excel",Name:"Ctrl+C"),P("Two")];
     World Fresh(){var w=new World("One","Two","Subject","Totals");w.Text["Subject"]="";w.On["Totals"]=false;return w;}
     var plain=Fresh();Check((await Play(new(Job(all)),plain)).Why==JobStop.Finished && plain.Acts==5,"the whole job");
     int moments=plain.Calls;
@@ -359,7 +359,7 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     string a=JobRules.Mark("https://shop.example/order?id=17"),b=JobRules.Mark("https://shop.example/order?id=99");
     Check(a.Length==8 && a!=b && a==JobRules.Mark("https://www.shop.example/order/?utm_source=x&id=17"),"a mark tells two orders apart, and not two ways to one");
     Check(JobRules.Mark("file:///x")=="" && !a.Contains("17"),"no mark without a page");
-    JobStep On(JobStep s)=>s with{Site="https://shop.example/",Mark=a};
+    ShownStep On(ShownStep s)=>s with{Site="https://shop.example/",Mark=a};
     w=new("Save","Send"){Which=b};run=new(Job(On(P("Save")),On(P("Send"))));r=await Play(run,w);
     Check(r.Why==JobStop.Approve && w.Did=="Save" && r.Text.Contains("another page than the one you showed me"),"a lasting step on another order says so: "+r.Text);
     w=new("Subject","Note"){Which=b};w.Text["Subject"]=w.Text["Note"]="";run=new(Job(On(Fill("Subject","x")),On(Fill("Note","y"))));r=await Play(run,w);
@@ -367,7 +367,7 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     w=new("Subject"){Which=a};w.Text["Subject"]="";Is((await Play(new(Job(On(Fill("Subject","x")))),w)).Why,JobStop.Finished,"the shown page asks nothing");
 }
 { // 8: slow pages
-    JobStep Web(string n,string mark="")=>P(n,"Button","chrome") with{Site="https://shop.example/",Mark=mark};
+    ShownStep Web(string n,string mark="")=>P(n,"Button","chrome") with{Site="https://shop.example/",Mark=mark};
     var w=new World("Next","Export"){Seen="1",Slow=6};var r=await Play(new(Job(Web("Next"),Web("Next"),Web("Export"))),w);
     Is(string.Join(" ",w.On1),"Next@1 Next@2 Export@3","each press on its own page: "+r.Text);
     w=new("Next","Export"){Seen="1",Slow=-1};r=await Play(new(Job(Web("Next"),Web("Next"),Web("Export"))),w);
@@ -378,7 +378,7 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
 }
 { // 9: the row is part of the place, without the name in it
     string smith=JobRules.Hidden("Smith, John"),jones=JobRules.Hidden("Jones");Check(JobRules.IsHidden(smith) && smith!=jones && !smith.Contains("mith"),"a row is only a number");
-    var open=new JobStep(JobDo.Press,xl,"Excel","Button","Open",Place:smith);
+    var open=new ShownStep(JobDo.Press,xl,"Excel","Button","Open",Place:smith);
     Is(JobRules.Pick(open,[("Button","Open",""),("Button","Open","")],i=>i==0?jones:smith),1,"the right row of two");
     var w=new World("Open"){Elsewhere=jones};var r=await Play(new(Job(open)),w);Check(r.Why==JobStop.Approve && w.Did=="" && r.Text.Contains("another row or group") && !r.Text.Contains('#'),"only Jones is there: "+r.Text);
     var seen=New();seen.Press(X("Button","Open") with{Near="Smith, John: 3 orders open"},PressKind.Left,1);var kept=seen.Finish().Steps[0].Place;Check(JobRules.IsHidden(kept),"what is saved: "+kept);
@@ -395,7 +395,7 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     foreach(string n in new[]{"Print…","Print layout","Creator","Next","Bold","Information"})Check(!JobRules.Lasts("Button",n),"doesn't ask: "+n);
 }
 { // 13: a menu item with a tick
-    var tick=new JobStep(JobDo.Set,xl,"Excel","MenuItem","Word wrap",On:true);var w=new World("Word wrap");w.On["Word wrap"]=true;
+    var tick=new ShownStep(JobDo.Set,xl,"Excel","MenuItem","Word wrap",On:true);var w=new World("Word wrap");w.On["Word wrap"]=true;
     var r=await Play(new(Job(tick)),w);Check(w.Did=="" && r.Why==JobStop.Finished && w.Closed==1,"it is left ticked and the menu closes: "+r.Text);
     r=await Play(new(Job(tick with{Do=JobDo.Press,On=null})),w);Check(w.Did=="","also in a job from before");
     w=new("Word wrap");Is((await Play(new(Job(tick)),w)).Why,JobStop.Finished,"without a tick it is chosen");Is(w.Did,"Word wrap","once");
@@ -453,7 +453,7 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
         Check(!JobRules.Alike(role,was,now),"not alike: "+was+" / "+now);
 }
 { // A button with a slightly different name: it asks, presses only after a yes, and remembers
-    JobStep sort=P("Sort by name"),again=P("Sort by name");
+    ShownStep sort=P("Sort by name"),again=P("Sort by name");
     var w=new World("Sort list by name","Two");w.Like["Sort by name"]="Sort list by name";var run=new ShownRun(Job(sort,P("Two"),again));var r=await Play(run,w);
     Check(r.Why==JobStop.Approve && w.Did=="" && r.Text.EndsWith("I can’t find “Sort by name”. Press “Sort list by name” instead?"),"it asks: "+r.Text);
     run.Approve();int looks=w.Finds;r=await Play(run,w);Check(r.Why==JobStop.Finished && w.Did=="Sort by name Two Sort by name" || w.Did=="Sort list by name Two Sort list by name","one yes counts for the whole job: "+w.Did+" "+r.Text);
@@ -468,7 +468,7 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     w=new("Name","Show Smit");w.Text["Name"]="";w.Like["Show Smith"]="Show Smit";r=await Play(new(Job(Fill("Name","Smith") with{Slot="name"},P("Show {name}"))),w);Check(r.Why==JobStop.Stuck && w.Did=="Name" && r.Text.Contains("I can’t find “Show Smith”"),"never another customer: "+r.Text);
     // Paying stays with the person, also under a new name.
     w=new("Customer name");w.Text["Customer name"]="";w.Like["Customer"]="Customer name";run=new(Job(Fill("Customer","Smith")));r=await Play(run,w);Check(r.Why==JobStop.Approve && r.Text.Contains("Type in “Customer name” instead?"),"a field too: "+r.Text);run.Approve();r=await Play(run,w);Check(r.Why==JobStop.Finished && w.Text["Customer name"]=="Smith","and it is filled in: "+r.Text);
-    var key=new JobStep(JobDo.Key,xl,"Excel","Edit","Enter",Place:"Search");w=new("Search files");w.Like["Search"]="Search files";run=new(Job(key));r=await Play(run,w);Check(r.Why==JobStop.Approve && w.Did=="" && r.Text.Contains("I can’t find “Search”. Press Enter in “Search files” instead?"),"a key: "+r.Text);run.Approve();r=await Play(run,w);Is(w.Did,"Enter","after the yes: "+r.Text);
+    var key=new ShownStep(JobDo.Key,xl,"Excel","Edit","Enter",Place:"Search");w=new("Search files");w.Like["Search"]="Search files";run=new(Job(key));r=await Play(run,w);Check(r.Why==JobStop.Approve && w.Did=="" && r.Text.Contains("I can’t find “Search”. Press Enter in “Search files” instead?"),"a key: "+r.Text);run.Approve();r=await Play(run,w);Is(w.Did,"Enter","after the yes: "+r.Text);
 }
 { // A step that is done already
     var w=new World("Apply");var r=await Play(new(Job(P("Show filters"),P("Apply"))),w);Check(r.Why==JobStop.Stuck && w.Did=="" && r.Text.Contains("I can’t find “Show filters”, but the next one, “Apply”, is already there. Say “continue”"),"the next one is there: "+r.Text);
@@ -485,14 +485,14 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     w.Window=JobWindow.Ready;run.GoOn(false);r=await Play(run,w);Is(w.Did,"Apply","and does the same step then: "+r.Text);
 }
 { // An unexpected box in between
-    JobStep In(JobStep s,string box="main")=>s with{Box=box};string options=JobRules.Box("Options"),error=JobRules.Box("Error");Check(options.Length==8 && options!=error && options==JobRules.Box("Options "),"a box is only a number");
+    ShownStep In(ShownStep s,string box="main")=>s with{Box=box};string options=JobRules.Box("Options"),error=JobRules.Box("Error");Check(options.Length==8 && options!=error && options==JobRules.Box("Options "),"a box is only a number");
     var w=new World("OK","Two"){InFront="Update available"};var run=new ShownRun(Job(In(P("OK")),In(P("Two"))));var r=await Play(run,w);
     Check(r.Why==JobStop.Ready && w.Did=="" && r.Text.EndsWith("the box “Update available” is in the way. Answer it yourself, and I’ll go on. Or say “continue”."),"it leaves the box alone: "+r.Text);
     w.InFront=null;run.Again();r=await Play(run,w);Check(w.Did=="OK Two" && r.Text.Contains("all 2 steps"),"and goes on with the same step: "+r.Text);
     w=new("OK"){InFront="Saving",BoxLooks=5};r=await Play(new(Job(In(P("OK")))),w);Is(w.Did,"OK","one that goes away by itself: "+r.Text);
     w=new("OK"){BoxNow="Error"};run=new(Job(In(P("OK"),options)));r=await Play(run,w);Check(r.Why==JobStop.Approve && w.Did=="" && r.Text.Contains("in the box “Error”, not in the one you showed me?"),"the same button in another box asks: "+r.Text);
     foreach(string k in new[]{"Ctrl+C","Enter","Ctrl+S"}){
-        var key=new JobStep(JobDo.Key,xl,"Excel",Name:k,Box:"main");w=new(){InFront="Error"};r=await Play(new(Job(key)),w);Check(r.Why==JobStop.Ready && w.Did=="","a key never goes to a box: "+k+" "+r.Text);
+        var key=new ShownStep(JobDo.Key,xl,"Excel",Name:k,Box:"main");w=new(){InFront="Error"};r=await Play(new(Job(key)),w);Check(r.Why==JobStop.Ready && w.Did=="","a key never goes to a box: "+k+" "+r.Text);
         w=new(){NoBox=true};r=await Play(new(Job(key with{Box=options})),w);Check(r.Why==JobStop.Stuck && w.Did=="","nor to the window behind it: "+k+" "+r.Text);
     }
     w=new("Two");run=new(Job(In(P("Two"))));w.InFront="Print";w.BoxLooks=0;r=await Play(run,w);Check(!r.Text.Contains("now shows"),"no box at the end: "+r.Text);
@@ -500,7 +500,7 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     Check(!JobRules.Valid(Job(P("A") with{Box="Options"})) && JobRules.Valid(Job(P("A") with{Box=options})) && JobRules.Valid(Job(P("A") with{Box="main"})),"a title is never saved");
 }
 { // A slow page
-    JobStep Web(string n,string mark="")=>P(n,"Button","chrome") with{Site="https://shop.example/",Mark=mark};
+    ShownStep Web(string n,string mark="")=>P(n,"Button","chrome") with{Site="https://shop.example/",Mark=mark};
     var w=new World("Open","Export"){Seen="1",Slow=60};var r=await Play(new(Job(Web("Open","aaaaaaaa"),Web("Export","bbbbbbbb"))),w);Is(string.Join(" ",w.On1),"Open@1 Export@2","fifteen seconds for the next page: "+r.Text);
     w=new("Open"){Seen="1",Slow=60};w.Late["Export"]=61;r=await Play(new(Job(Web("Open","aaaaaaaa"),Web("Export","bbbbbbbb"))),w);Is(string.Join(" ",w.On1),"Open@1 Export@2","and its button comes with it: "+r.Text);
     w=new("Open"){Seen="1",Slow=-1};r=await Play(new(Job(Web("Open","aaaaaaaa"),Web("Export","bbbbbbbb"))),w);Check(r.Why==JobStop.Stuck && w.Did=="Open" && w.Calls<300,"it doesn't wait for ever: "+r.Text+" "+w.Calls);
@@ -517,9 +517,9 @@ foreach(var (state,why) in new[]{(JobWindow.NotOpen,JobStop.Stuck),(JobWindow.Se
     foreach(string q in new[]{"try again with more light","say that again with a smile","now with subtitles","again with the music","play that again","read it again with feeling","now for something completely different","open that again","do it with me","now with her"})Is(JobWith.Read(q,known),null,"not about a file: "+q);
     foreach(string q in new[]{"now with this other file","again with this file","do that again with this other file"})Check(JobPhrases.Maybe(q),"it is looked at: "+q);
     string open=JobRules.Box("Open");
-    JobStep[] byName=[P("File","MenuItem"),new(JobDo.Fill,xl,"Excel","Edit","File name:","1148",Box:open),P("Open") with{Box=open}],byRow=[P("June.xlsx","ListItem") with{Box=open},P("Open") with{Box=open},P("Refresh")];
+    ShownStep[] byName=[P("File","MenuItem"),new(JobDo.Fill,xl,"Excel","Edit","File name:","1148",Box:open),P("Open") with{Box=open}],byRow=[P("June.xlsx","ListItem") with{Box=open},P("Open") with{Box=open},P("Refresh")];
     Check(JobSlots.Changing(Job(byName),true) is {Part:JobVaries.Path,At:1} && JobSlots.Changing(Job(byRow),true) is {Part:JobVaries.Path,At:0},"the file that an app opens");
-    foreach(JobStep[] no in new JobStep[][]{[byName[1],P("Save") with{Box=open}],[byName[1],P("Open")],[byRow[0]],[byRow[0] with{Box=""},byRow[1]],[byName[1],byName[1],byName[2]]})Is(JobSlots.Changing(Job(no),true).Part,JobVaries.None,"never where a file is saved, and only when it is clear");
+    foreach(ShownStep[] no in new ShownStep[][]{[byName[1],P("Save") with{Box=open}],[byName[1],P("Open")],[byRow[0]],[byRow[0] with{Box=""},byRow[1]],[byName[1],byName[1],byName[2]]})Is(JobSlots.Changing(Job(no),true).Part,JobVaries.None,"never where a file is saved, and only when it is clear");
     var there=JobSlots.WithPath(Job(byRow),0,"/x/May.xlsx");Check(there.Steps[0] is {Do:JobDo.Fill,Name:"File name:",Words:"/x/May.xlsx"} && there.Steps[0].Box==open && JobRules.Valid(there),"the row makes way for the field");
     var w=new World("File name:","Open","Refresh");w.Text["File name:"]="*.xlsx";var r=await Play(new(there){Opens="/x/May.xlsx"},w);Check(r.Why==JobStop.Finished && w.Did=="File name: Open Refresh" && w.Text["File name:"]=="/x/May.xlsx","it is opened, without a question about “*.xlsx”: "+r.Text);
 }
@@ -624,12 +624,12 @@ class Page:IJobWorld{
     public readonly Dictionary<string,string> Text=new();public readonly List<string> Did=new();public readonly HashSet<string> Gone=new();
     public Func<string,string?>? Before;public Action<string>? After;public string? Box;public bool Sent{get;private set;}public int Waits;
     public Task Hold(CancellationToken t)=>Task.CompletedTask;public Task Wait(int ms,CancellationToken t){Waits++;return Task.CompletedTask;}
-    public Task<JobWindow> Bring(JobStep s,CancellationToken t)=>Task.FromResult(JobWindow.Ready);
-    public Task<string?> InTheWay(JobStep s,CancellationToken t)=>Task.FromResult(Box);
-    public Task<JobFound> Find(JobStep s,CancellationToken t)=>Task.FromResult(Box!=null || Gone.Contains(s.Name)?new JobFound(JobSight.None):new(JobSight.One,s.Name,Text:s.Do==JobDo.Fill?Text.GetValueOrDefault(s.Name,""):null));
-    public bool Asks(JobStep s,string label)=>label.StartsWith("Send") || label.StartsWith("Delete") || label.StartsWith("Buy");
+    public Task<JobWindow> Bring(ShownStep s,CancellationToken t)=>Task.FromResult(JobWindow.Ready);
+    public Task<string?> InTheWay(ShownStep s,CancellationToken t)=>Task.FromResult(Box);
+    public Task<JobFound> Find(ShownStep s,CancellationToken t)=>Task.FromResult(Box!=null || Gone.Contains(s.Name)?new JobFound(JobSight.None):new(JobSight.One,s.Name,Text:s.Do==JobDo.Fill?Text.GetValueOrDefault(s.Name,""):null));
+    public bool Asks(ShownStep s,string label)=>label.StartsWith("Send") || label.StartsWith("Delete") || label.StartsWith("Buy");
     public uint Clip=>0;public Task<(string? Why,string Path)> File(FileStep f,string p,string? n,CancellationToken t)=>throw new NotSupportedException();public string? FileId(string p)=>null;public string? FileNow(string i)=>null;
-    public Task Act(JobStep s,JobFound f,string? words,CancellationToken t){
+    public Task Act(ShownStep s,JobFound f,string? words,CancellationToken t){
         Sent=false;string? why=Before?.Invoke(s.Name);
         if(why=="moved")throw new InvalidOperationException("That item changed or moved.");
         if(why=="hand")throw new InputTakeoverException("mouse");
@@ -654,7 +654,7 @@ class World(params string[] names):IJobWorld{
     public bool Deaf,NoCopy;public string? Elsewhere;
     // Where a question is asked about, the page or chat in front, and what the window looks like. Slow: looks until a press shows. -1: never.
     public string Spot="",Which="",Seen="";public int Slow,Closed;public Task? Gate;int wait;public readonly List<string> On1=new();
-    public Task<string> Here(JobFound? f,CancellationToken t)=>Task.FromResult(Spot);public string Mark(JobStep s,JobFound? f)=>Which==""?s.Mark:Which;public string Sight=>Seen;
+    public Task<string> Here(JobFound? f,CancellationToken t)=>Task.FromResult(Spot);public string Mark(ShownStep s,JobFound? f)=>Which==""?s.Mark:Which;public string Sight=>Seen;
     public Task Close(CancellationToken t){Closed++;return Task.CompletedTask;}public uint Clip{get;set;}
     bool over;
     public string Did=>string.Join(" ",did);
@@ -668,11 +668,11 @@ class World(params string[] names):IJobWorld{
     }
     public Task Hold(CancellationToken t){Moment();return Task.CompletedTask;}
     public Task Wait(int ms,CancellationToken t){Moment();if(wait>0 && --wait==0)Seen=(int.Parse(Seen)+1).ToString();foreach(var k in Late.Keys.ToArray())if(--Late[k]<=0){there.Add(k);Late.Remove(k);}return Task.CompletedTask;}
-    public Task<JobWindow> Bring(JobStep s,CancellationToken t){Moment();Brought++;return Task.FromResult(Window);}
+    public Task<JobWindow> Bring(ShownStep s,CancellationToken t){Moment();Brought++;return Task.FromResult(Window);}
     // Another name for a control, whether what it opens is open, the small window in front and until which look, and the box a control is in.
     public Dictionary<string,string> Like=new();public Dictionary<string,bool> Opened=new();public string? InFront,BoxNow;public int BoxLooks=int.MaxValue;public bool NoBox;public int Finds;
-    public Task<string?> InTheWay(JobStep s,CancellationToken t)=>Task.FromResult(s.Box!="" && InFront!=null && BoxLooks-->0?InFront:null);public Task<bool> Lost(JobStep s,CancellationToken t)=>Task.FromResult(NoBox && s.Box.Length==8);
-    public Task<JobFound> Find(JobStep s,CancellationToken t){Moment();Finds++;
+    public Task<string?> InTheWay(ShownStep s,CancellationToken t)=>Task.FromResult(s.Box!="" && InFront!=null && BoxLooks-->0?InFront:null);public Task<bool> Lost(ShownStep s,CancellationToken t)=>Task.FromResult(NoBox && s.Box.Length==8);
+    public Task<JobFound> Find(ShownStep s,CancellationToken t){Moment();Finds++;
         if(InFront!=null && s.Box!="" && BoxLooks>0)return Task.FromResult(new JobFound(JobSight.None));
         if(!there.Contains(s.Name) && Like.TryGetValue(s.Name,out var like) && there.Contains(like))return Task.FromResult(new JobFound(JobSight.Near,like,On.TryGetValue(like,out var o)?o:null,Text.GetValueOrDefault(like)));
         if(BoxNow!=null || Opened.ContainsKey(s.Name))return Task.FromResult(new JobFound(JobSight.One,s.Name,Text:Text.GetValueOrDefault(s.Name),Box:BoxNow,Open:Opened.TryGetValue(s.Name,out var open)?open:null));
@@ -684,8 +684,8 @@ class World(params string[] names):IJobWorld{
         return Task.FromResult(OnFile?.Invoke(f,path,name)??(null,f.How switch{"rename"=>path[..(path.LastIndexOf('/')+1)]+name,"move" or "copy"=>f.To+path[path.LastIndexOf('/')..],_=>path}));
     }
     public string? FileId(string path)=>path;public string? FileNow(string id)=>Moved.GetValueOrDefault(id,id);
-    public bool Asks(JobStep s,string label)=>label.StartsWith("Send") || label.StartsWith("Delete");
-    public async Task Act(JobStep s,JobFound f,string? words,CancellationToken t){
+    public bool Asks(ShownStep s,string label)=>label.StartsWith("Send") || label.StartsWith("Delete");
+    public async Task Act(ShownStep s,JobFound f,string? words,CancellationToken t){
         Sent=false;Moment();On1.Add(s.Name+"@"+Seen);if(Slow>0)wait=Slow;
         if(over && StopAt>0)ActsAfter++;
         Acts++;Sent=true;if(s.Name is "Ctrl+C" && !NoCopy)Clip++;did.Add(s.Name);if(Gate is {} g)await g;

@@ -17,7 +17,7 @@ public static partial class Desktop{
     static bool JobShell(string process)=>process is "searchhost" or "searchapp" or "startmenuexperiencehost" or "shellexperiencehost" or "textinputhost" or "lockapp";
     static bool JobBrowser(string process)=>process is "chrome" or "msedge" or "brave" or "firefox" or "vivaldi" or "opera";
     // Several store apps share one process, so their window title tells them apart.
-    internal static (string App,string Name)? JobApp(IntPtr h){
+    internal static (string App,string Name)? JobAppOf(IntPtr h){
         if(!Candidate(h))return null;
         GetWindowThreadProcessId(h,out uint pid);
         try{

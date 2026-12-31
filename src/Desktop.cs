@@ -262,7 +262,7 @@ public static partial class Desktop
         var all=Windows();
         var exact=all.Where(h=>Name(h).Equals(text,StringComparison.OrdinalIgnoreCase)).ToArray();
         var possible=exact.Length>0 ? exact : all.Where(h=>Name(h).Contains(text,StringComparison.OrdinalIgnoreCase)).ToArray();
-        return possible.Length==1 ? possible[0] : throw Error("Choose a single open window by title.");
+        return possible.Length>0 ? ChooseOne(possible) : throw Error("Choose a single open window by title.");
     }
 
     static string ProcessName(uint pid)
@@ -593,20 +593,23 @@ public static partial class Desktop
         Point mouse=Cursor()??throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
         var watch=new PointerGlide.Watch(mouse,InputHeld());
         TripWatch.Begin(Measure());
-        Point start;
+        void Watched(){
+            token.ThrowIfCancellationRequested();
+            TripWatch.Read();
+            if(ownCheck!=null)ownCheck();
+            else if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+        }
+        // It may have set off already, while the place was still being checked. Then the rest of that trip is this one.
+        while(Leading(end)){Watched();token.WaitHandle.WaitOne(8);}
         // Continue from where the arrow was last seen. After a pause it leaves from the real mouse, where the person is
         // looking. "Click this" is already at the mouse, so it has no trip to show.
-        lock(pointerLock)start=Math.Abs((long)mouse.X-end.X)<=3 && Math.Abs((long)mouse.Y-end.Y)<=3?end:
-            lastPointer is Point last && Environment.TickCount64-lastPointerTime<6500 && layout.Any(m=>m.Bounds.Contains(last))?last:Project(layout,mouse);
+        Point start=TripStart(layout,mouse,end);
         var glide=Glide(layout,LabelSurface.ScaleAt,start,end,PointerFeedback==null?PointerPace.Instant:Pace);
         var clock=Stopwatch.StartNew();
         Point? previous=null;
         bool arrived=false;
         while(true){
-            token.ThrowIfCancellationRequested();
-            TripWatch.Read();
-            if(ownCheck!=null)ownCheck();
-            else if(watch.Check(Cursor(),InputHeld()) is string reason)throw new InputTakeoverException(reason);
+            Watched();
             double elapsed=clock.Elapsed.TotalMilliseconds;
             bool done=elapsed>=glide.Duration;
             var point=glide.At(elapsed);

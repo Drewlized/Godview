@@ -4,16 +4,16 @@ int passed=0;
 void Check(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);passed++;}
 void Has(string? got,string want,string name)=>Check(got?.Contains(want)==true,$"{name}: got “{got}”, not “{want}”");
 void Is<T>(T got,T want,string name)=>Check(EqualityComparer<T>.Default.Equals(got,want),$"{name}: got “{got}”, not “{want}”");
-JobStep Press(string n)=>new(JobDo.Press,"excel","Excel","Button",n);
-JobStep Fill(string n)=>new(JobDo.Fill,"excel","Excel","Edit",n);
-JobRecorder.Draft Draft(params JobStep[] s)=>new(s.ToList(),s.Select((x,i)=>(x,i)).Where(p=>p.x.Do==JobDo.Fill).ToDictionary(p=>p.i,_=>"March"),0);
+ShownStep Press(string n)=>new(JobDo.Press,"excel","Excel","Button",n);
+ShownStep Fill(string n)=>new(JobDo.Fill,"excel","Excel","Edit",n);
+JobRecorder.Draft Draft(params ShownStep[] s)=>new(s.ToList(),s.Select((x,i)=>(x,i)).Where(p=>p.x.Do==JobDo.Fill).ToDictionary(p=>p.i,_=>"March"),0);
 string? last=null;
 Popup New(){
     if(last!=null)Directory.Delete(last,true);
     Popup.Folder=last=Directory.CreateTempSubdirectory("show-once").FullName;JobHands.Did.Clear();JobHands.Fields.Clear();JobHands.Risky=_=>false;JobHands.Taken=false;JobWatch.Refuse=false;JobHands.Window=JobWindow.Ready;JobNameWindow.Last=null;
     return new();
 }
-async Task<Popup> Taught(params JobStep[] steps){
+async Task<Popup> Taught(params ShownStep[] steps){
     var p=New();JobWatch.Next=()=>Draft(steps);
     await p.Turn("watch me do this");await p.Turn("done");await p.Turn("report");
     return p;
@@ -68,8 +68,8 @@ async Task<Popup> Taught(params JobStep[] steps){
     string root=Directory.CreateTempSubdirectory("show-once-files").FullName,inbox=Path.Combine(root,"Scans"),to=Path.Combine(root,"Invoices");Directory.CreateDirectory(inbox);Directory.CreateDirectory(to);
     string At(string n)=>Path.Combine(inbox,n);void Put(params string[] all){foreach(string n in all)File.WriteAllText(At(n),n);}
     string There()=>string.Join("|",Directory.GetFiles(to).Select(Path.GetFileName).Order(StringComparer.Ordinal));
-    JobStep Of(FileStep f)=>new(JobDo.File,"explorer","File Explorer",File:f);
-    JobStep[] steps=[Of(new("rename",1,inbox,"","scan {1}","{1^} invoice")),Of(new("move",1,inbox,to))];
+    ShownStep Of(FileStep f)=>new(JobDo.File,"explorer","File Explorer",File:f);
+    ShownStep[] steps=[Of(new("rename",1,inbox,"","scan {1}","{1^} invoice")),Of(new("move",1,inbox,to))];
     var p=New();JobHands.Files=p.explorer;p.previous=7;JobWatch.Next=()=>Draft(steps);
     void Pick(params string[] n)=>p.explorer.Open=[new(7,inbox,"Scans",n.Select(At).ToArray())];
     await p.Turn("watch me do this");await p.Turn("done");Has(await p.Turn("invoice"),"Select another file","says how to use it");
@@ -95,7 +95,7 @@ async Task<Popup> Taught(params JobStep[] steps){
     string root=Directory.CreateTempSubdirectory("show-once-other").FullName,inbox=Path.Combine(root,"Scans"),to=Path.Combine(root,"Invoices");Directory.CreateDirectory(inbox);Directory.CreateDirectory(to);
     string At(string n)=>Path.Combine(inbox,n);foreach(string n in new[]{"scan_ana.pdf","scan_bo.pdf","scan_kim.pdf","scan_lee.pdf"})File.WriteAllText(At(n),n);
     var p=New();JobHands.Files=p.explorer;p.previous=7;void Pick(params string[] full)=>p.explorer.Open=[new(7,inbox,"Scans",full)];
-    JobWatch.Next=()=>Draft(new JobStep(JobDo.File,"explorer","File Explorer",File:new("rename",1,inbox,"","scan {1}","{1^} invoice")));await p.Turn("watch me do this");await p.Turn("done");await p.Turn("invoice");
+    JobWatch.Next=()=>Draft(new ShownStep(JobDo.File,"explorer","File Explorer",File:new("rename",1,inbox,"","scan {1}","{1^} invoice")));await p.Turn("watch me do this");await p.Turn("done");await p.Turn("invoice");
     Pick(At("scan_ana.pdf"));Has(await p.Turn("do that again with this other file"),"for “scan_ana.pdf”","right after it was shown");
     Pick(At("Ana invoice.pdf"));Has(await p.Turn("now with this other file"),"“Ana invoice.pdf” is the file I just did. Select the other one","the last one is still selected");
     Pick(At("scan_bo.pdf"));Has(await p.Turn("now with this other file"),"for “scan_bo.pdf”","after a wrong choice it is still about the same job");
@@ -235,7 +235,7 @@ async Task<Popup> Taught(params JobStep[] steps){
     await p.Turn("watch me");JobSign.Last!.InSight=false;p.Tick();Check(!p.Watching && JobWatch.Last!.Ended && p.Waiting=="","no sign, no watching");
     await p.Turn("watch me");p.Clock+=16*60000;p.Tick();Check(!p.Watching && p.Waiting=="Name","a time limit");await p.Turn("no");
     await p.Turn("watch me");await p.Turn("stop");Check(!p.Watching && JobSign.Last!.Closed,"stop ends it");Check(p.Store.List().Count==1,"only the named job was saved");
-    JobWatch.Next=()=>Draft(new JobStep(JobDo.Yours,"x","X"));await p.Turn("watch me");Has(await p.Turn("done"),"saved nothing","nothing to repeat");
+    JobWatch.Next=()=>Draft(new ShownStep(JobDo.Yours,"x","X"));await p.Turn("watch me");Has(await p.Turn("done"),"saved nothing","nothing to repeat");
     JobWatch.Refuse=true;Is(await p.Turn("watch me"),"no mouse","says why it can't watch");Check(!p.Watching && JobSign.Last!.Closed,"and shows no sign");
 }
 { // A file that can't be read

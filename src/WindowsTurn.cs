@@ -19,7 +19,7 @@ public partial class Popup
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,OwnQuestion? Own=null,JobOpen? Job=null);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,OwnQuestion? Own=null,AttachAsk? Attach=null,ShotAsk? Shot=null,JobOpen? Job=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -40,21 +40,23 @@ public partial class Popup
         if(spokenAt<=heardOpen?.Asked)heardOpen=null;
         DropPick(spokenAt);
     }
-    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();DropOwn(true);}
+    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();DropOwn(true);DropWindowPick(false);}
     // The question about one of the settings, in OwnSettingsTurn.cs. Its card goes too, unless the answer is being read.
     partial void DropOwn(bool card);
     partial void DropWaitingParts();
+    // The numbered question about windows, in WindowPick.cs. Next: a new turn began, and only that turn may answer it.
+    partial void DropWindowPick(bool next);
     /// <summary>"Yes, and close Chrome": keeps the second request until the first is through. False when nothing can keep it.</summary>
     bool KeepRest(string first,string more){bool kept=false;KeepForAfter(first,more,ref kept);return kept;}
     partial void KeepForAfter(string first,string more,ref bool kept);
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     // The request behind the open question, so "yeah, close it" can be told apart from a new request.
     string windowsRequest="",askedAbout="";
-    void Ask(WindowsOpen open,int seconds){windowsOpen=open;askedAbout=windowsRequest;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
+    void Ask(WindowsOpen open,int seconds){DropWindowPick(false);windowsOpen=open;askedAbout=windowsRequest;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
-        DropOwn(open.Own==null);windowsOpen=nothingOpen;windowsPrivate=false;
+        DropOwn(open.Own==null);windowsOpen=nothingOpen;windowsPrivate=false;DropWindowPick(true);
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
@@ -71,6 +73,8 @@ public partial class Popup
         open.Each is {Once:true} once?HeardRequest.OnlyDeclines(cmd)?"no":WindowsControl.YesNo(cmd)!=false && HeardRequest.Agrees(cmd,askedAbout,once.Question,once.Name)?"yes":cmd:
         // "Undo it" is a yes too, because that is all that may be left of "yeah, undo it".
         open.Window==undoQuestion.Window?UndoRequest.Reply(cmd):
+        open.Attach is {} attach && HeardRequest.Agrees(cmd,attach.Question)?"yes":
+        open.Shot is {} shot && HeardRequest.Agrees(cmd,shot.Question)?"yes":
         open.Each is {} each && (HeardRequest.Agrees(cmd,askedAbout) || each.Back!=null && HeardRequest.Keeps(cmd))?"yes":cmd;
 
     partial void HideAsked(); // The arrow of an answered question, in PressAsk.cs.
@@ -133,6 +137,9 @@ public partial class Popup
             }
         }
         if(open.CloseWhat && await CloseReply(q,cmd,target,token,open.Click) is string closing)return closing;
+        if(await ShotTurn(q,cmd,target,open,token) is string shot)return shot;
+        if(await PaperTurn(q,cmd,open.Click,token) is string paper)return paper;
+        if(await AttachTurn(q,cmd,target,open,token) is string attached)return attached;
         if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
         // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
         if(open.Files!=null)DropParts();
@@ -197,6 +204,8 @@ public partial class Popup
     {
         if(open==nothingOpen with{Click=true} || WindowsControl.YesNo(cmd)==false)return null;
         if(open.Direct is {} files)return DirectClick(files,cmd);
+        if(open.Attach is {} attach)return AttachRequest.Yes(cmd) || WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?(attach.Question,"Attach"):null;
+        if(open.Shot is {} shot)return ShotRequest.Yes(cmd)?(shot.Question,"Attach"):null;
         if(open.Files!=null || open.CloseWhat || open.Fix || open.Pages!=null || open.Each is {OnlyWords:true})return null;
         (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):open.Window==undoQuestion.Window?("Undo my last job?","Undo"):null;
         if(known==null)return ("Is this your answer? “"+cmd+"”","Continue");

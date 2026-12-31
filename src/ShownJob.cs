@@ -17,10 +17,10 @@ internal enum JobDo{Press,Open,Set,Fill,Key,Go,Show,Yours,File,Say}
 // and can't be read back.
 // Box: "main" for an app's own window, or eight characters made from the title of the small window that asked something.
 // On, for a press: whether it opened (true) or closed (false) a menu or a part of the page.
-internal sealed record JobStep(JobDo Do,string App,string AppName,string Role="",string Name="",string Id="",
+internal sealed record ShownStep(JobDo Do,string App,string AppName,string Role="",string Name="",string Id="",
     string Place="",string? Words=null,bool? On=null,string Site="",FileStep? File=null,string Slot="",bool Starts=false,string Mark="",string Box="");
 // Also: other words the person starts it with, after they said yes to them once.
-internal sealed record ShownJob(Guid Id,string Name,DateTimeOffset Saved,List<JobStep> Steps,List<string>? Also=null);
+internal sealed record ShownJob(Guid Id,string Name,DateTimeOffset Saved,List<ShownStep> Steps,List<string>? Also=null);
 
 internal static class JobRules{
     internal const int MaxSteps=60,MaxJobs=50,MaxName=60,MaxWords=800;
@@ -123,7 +123,7 @@ internal static class JobRules{
 
     // A control inside a page is only used on the site where it was shown.
     internal static string Origin(string address)=>Uri.TryCreate(address,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https"?uri.GetLeftPart(UriPartial.Authority)+"/":"";
-    internal static bool OnSite(JobStep step,string address)=>step.Site.Length==0 || (step.Do==JobDo.Go?Address(address)==step.Site:Host(address)==Host(step.Site));
+    internal static bool OnSite(ShownStep step,string address)=>step.Site.Length==0 || (step.Do==JobDo.Go?Address(address)==step.Site:Host(address)==Host(step.Site));
 
     // A row that holds what someone wrote, such as a message in a list, or a link named by its address.
     // Its name is content, not a name, and it is another one the next time.
@@ -157,7 +157,7 @@ internal static class JobRules{
     internal static string Exact(string name)=>Regex.Replace(name,@"\s+"," ").Trim(' ','…','.',':').ToLowerInvariant();
     internal static bool SamePlace(string taught,string now)=>Plain(taught)==Plain(now) || Uncounted(taught)==Uncounted(now);
     // The one control that a step means. -1: none. -2: more than one, and nothing tells them apart.
-    internal static int Pick(JobStep step,IReadOnlyList<(string Role,string Name,string Id)> seen,Func<int,string> place){
+    internal static int Pick(ShownStep step,IReadOnlyList<(string Role,string Name,string Id)> seen,Func<int,string> place){
         string name=Exact(step.Name),bare=Uncounted(step.Name);
         var all=Enumerable.Range(0,seen.Count).Where(i=>seen[i].Role==step.Role).ToArray();
         var fit=all.Where(i=>seen[i].Name.Trim()==step.Name.Trim()).ToArray();
@@ -210,7 +210,7 @@ internal static class JobRules{
 
     internal static bool SearchField(string name)=>Regex.IsMatch(Plain(name),@"^(?:(?:type )?(?:here )?(?:to )?(?:search|find|filter)(?: .{1,40})?|.{1,30} search|buscar.*|rechercher.*|suchen?.*|zoeken.*|cerca.*|検索|搜索|搜尋|검색|поиск)$",Options);
     static string Quoted(string name)=>"“"+(name.Length>50?name[..49].TrimEnd()+"…":name)+"”";
-    internal static string Say(JobStep s)=>s.Do switch{
+    internal static string Say(ShownStep s)=>s.Do switch{
         JobDo.Press=>(s.Role is "ListItem" or "DataItem" or "TreeItem" or "RadioButton" or "TabItem"?"Choose ":"Press ")+Quoted(s.Name),
         JobDo.Open=>"Open "+Quoted(s.Name),
         JobDo.Set=>"Turn "+(s.On==true?"on ":"off ")+Quoted(s.Name),
@@ -230,7 +230,7 @@ internal static class JobRules{
             "rename"=>"Rename "+it+(f.New.Length>0?" to "+Quoted(NameShape.Part.Replace(f.New,"…")):", and ask you for the name"),
             "move"=>"Move "+it+" to "+Folder(f.To),"copy"=>"Copy "+it+" to "+Folder(f.To),"recycle"=>"Move "+it+" to the Recycle Bin",_=>"Open "+it};
     }
-    internal static string Field(JobStep s)=>s.Name.Length>0?Quoted(s.Name):"the text field";
+    internal static string Field(ShownStep s)=>s.Name.Length>0?Quoted(s.Name):"the text field";
 
     // Shown before saving and in the list. Numbers are the ones that questions use.
     internal static string List(ShownJob job)=>string.Join("\n",job.Steps.Select((s,i)=>
@@ -239,12 +239,12 @@ internal static class JobRules{
     // A damaged or hand-made file must not bring in a step that recording would never write.
     internal static bool Valid(ShownJob? job)=>job!=null && job.Id!=Guid.Empty && JobPhrases.Name(job.Name)==job.Name &&
         job.Steps is {Count:>0 and <=MaxSteps} && (job.Also==null || job.Also.Count<=JobCall.MaxAlso && job.Also.All(n=>JobPhrases.Name(n)==n)) && job.Steps.All(Valid) && (job.Steps.All(s=>s.Do==JobDo.Say) || job.Steps.All(s=>s.Do!=JobDo.Say));
-    static bool Valid(JobStep? s)=>s!=null && Enum.IsDefined(s.Do) && s.App!=null && s.AppName!=null && s.Role!=null && s.Name!=null && s.Id!=null && s.Place!=null && s.Site!=null &&
+    static bool Valid(ShownStep? s)=>s!=null && Enum.IsDefined(s.Do) && s.App!=null && s.AppName!=null && s.Role!=null && s.Name!=null && s.Id!=null && s.Place!=null && s.Site!=null &&
         s.Name.Length<=300 && s.AppName.Length<=80 && (s.Words==null || s.Do==JobDo.Fill && Typeable(s.Words)) &&
         s.Mark!=null && (s.Mark=="" || Regex.IsMatch(s.Mark,"^[0-9a-f]{8}$")) && s.Box!=null && (s.Box is "" or Main || Regex.IsMatch(s.Box,"^[0-9a-f]{8}$")) && (s.Site=="" || Site(s.Site)) && (s.Do!=JobDo.Go || s.Site!="") && (s.Site=="" || s.Do is not (JobDo.Show or JobDo.Yours)) && (s.Do!=JobDo.Set || s.On!=null) &&
         (s.Do!=JobDo.Key || JobKeys.Names.Contains(s.Name)) && (s.Do is not (JobDo.Press or JobDo.Open or JobDo.Set) || s.Name.Trim().Length>0) &&
         (s.Do==JobDo.File)==(s.File!=null) && (s.File==null || Valid(s.File)) && s.Slot!=null && (s.Slot=="" || s.Do==JobDo.Fill && Regex.IsMatch(s.Slot,"^[a-z][a-z0-9_]{0,23}$")) && (!s.Starts || JobSlots.Uses(s.Name)) &&
-        (s.Do!=JobDo.Say || s==new JobStep(JobDo.Say,"","",Name:s.Name) && s.Name.Length>2 && s.Name.Trim()==s.Name && Typeable(s.Name) && !PrivateText(s.Name)) &&
+        (s.Do!=JobDo.Say || s==new ShownStep(JobDo.Say,"","",Name:s.Name) && s.Name.Length>2 && s.Name.Trim()==s.Name && Typeable(s.Name) && !PrivateText(s.Name)) &&
         (s.Do switch{JobDo.Say or JobDo.Yours or JobDo.Key or JobDo.Show or JobDo.Go or JobDo.File=>true,JobDo.Fill=>!Private(s.Name) && !PrivateName(s.Name),_=>!PrivateName(s.Name)}) && !PrivateName(s.Place);
     // A job that was saved by an older version can hold an address that is shortened more by now.
     static bool Site(string site)=>Uri.TryCreate(site,UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https" && uri.UserInfo=="" && uri.Query=="" && uri.Fragment=="" && site.Length<=600;

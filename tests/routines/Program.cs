@@ -78,8 +78,8 @@ Check(RoutineText.Change(["open OBS"],"remove OBS",RoutineAsk.Change,Known).Resu
 // --- Saving
 var job=new ShownJob(Guid.NewGuid(),"streaming time",DateTimeOffset.UtcNow,RoutineText.Steps(five));
 Check(JobRules.Valid(job) && RoutineText.Is(job),"can be saved");Is(JobRules.List(job).Split('\n')[3],"4. Put OBS on the left screen","list");
-var yours=new JobStep(JobDo.Yours,"","");
-foreach(var (steps,why) in new (List<JobStep>,string)[]{([..job.Steps,yours],"mixed with shown steps"),(RoutineText.Steps(["x"]),"too short"),(RoutineText.Steps(["type my password hunter2"]),"a password"),(RoutineText.Steps(["open OBS\nclose all"]),"two lines"),([job.Steps[0] with{App="chrome"}],"an app")})Check(!JobRules.Valid(job with{Steps=steps}),"refused: "+why);
+var yours=new ShownStep(JobDo.Yours,"","");
+foreach(var (steps,why) in new (List<ShownStep>,string)[]{([..job.Steps,yours],"mixed with shown steps"),(RoutineText.Steps(["x"]),"too short"),(RoutineText.Steps(["type my password hunter2"]),"a password"),(RoutineText.Steps(["open OBS\nclose all"]),"two lines"),([job.Steps[0] with{App="chrome"}],"an app")})Check(!JobRules.Valid(job with{Steps=steps}),"refused: "+why);
 {
     string file=Path.Combine(Directory.CreateTempSubdirectory("routines").FullName,"jobs.bin");
     JobStore Store()=>new(file,b=>b.Select(x=>(byte)(x^7)).ToArray(),b=>b.Select(x=>(byte)(x^7)).ToArray());

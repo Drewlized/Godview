@@ -264,7 +264,7 @@ internal static class RoutineText{
 
     // --- Saved as a job
     internal static bool Is(ShownJob job)=>job.Steps.Count>0 && job.Steps[0].Do==JobDo.Say;
-    internal static List<JobStep> Steps(IEnumerable<string> steps)=>steps.Select(s=>new JobStep(JobDo.Say,"","",Name:s)).ToList();
+    internal static List<ShownStep> Steps(IEnumerable<string> steps)=>steps.Select(s=>new ShownStep(JobDo.Say,"","",Name:s)).ToList();
     internal static string List(IReadOnlyList<string> steps,IReadOnlyList<StepKind>? kinds=null)=>string.Join("\n",steps.Select((s,i)=>$"{i+1}. {char.ToUpperInvariant(s[0])+s[1..]}"+(kinds?[i]==StepKind.Asks?" (asks first)":"")));
 }
 

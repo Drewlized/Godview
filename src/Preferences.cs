@@ -11,7 +11,7 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,ReplyChoice? Floating=null,string? OpenKeys=null,int VoiceLoudness=100,OpeningChoice? Opening=null,bool? LargeAi=null,bool AiChosen=false,string StartNo="",double BarScale=1,bool QuietCalls=true,bool SaveBattery=true);
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,ReplyChoice? Floating=null,string? OpenKeys=null,int VoiceLoudness=100,OpeningChoice? Opening=null,bool? LargeAi=null,bool AiChosen=false,string StartNo="",double BarScale=1,bool QuietCalls=true,bool SaveBattery=true,bool MemoryOff=false);
     private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
@@ -53,6 +53,7 @@ public partial class Popup
         brain.Model=SavedModel(p);
         ApplyProfile(string.IsNullOrEmpty(p.Profile) && (brain.Model is "27B" or "8B" || p.Version==0)?"Balanced":p.Profile,brain.Model);
         ReplyStyle.Text=p.Reply??"";
+        memoryOff=p.MemoryOff || preferencesLoadFailed;if(memoryOff)brain.Preferences=null;
         brain.Use(null);
         ModelInfo();
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,OrbLooks.Last);barScale=SettingWays.BarScale.Contains(p.BarScale)?p.BarScale:1;miniStyle=Math.Clamp(p.MiniStyle,0,2);
@@ -187,7 +188,7 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo),barScale,QuietCalls:quietCalls,SaveBattery:saveBattery);
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo),barScale,QuietCalls:quietCalls,SaveBattery:saveBattery,MemoryOff:memoryOff);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {
@@ -463,7 +464,7 @@ public partial class Popup
     void Modal(Func<Window> create)
     {
         StopSample();StopSession();modal=true;
-        try {var w=create();w.Owner=this;w.ShowDialog();}
+        try {var w=create();w.Owner=this;OwnPlaces.Keep(w);w.ShowDialog();}
         catch(Exception ex){Examples.Text=ex.Message;}
         finally{modal=false;}
     }
@@ -484,7 +485,7 @@ public partial class Popup
         var q=Search.Text.Trim();
         var available=Voice.Voices.Where(Voice.IsVoiceAvailable).ToArray();
         int availableVoices=available.Length;
-        VoiceHint.Text=$"Search {availableVoices} installed voice{(availableVoices==1?"":"s")} by name, region or gender. Install Kokoro in Audio settings for more.";
+        VoiceHint.Text=$"Search {availableVoices} installed voice{(availableVoices==1?"":"s")} by name or region";
         var matches=available.Where(n=>q.Split(' ',StringSplitOptions.RemoveEmptyEntries).All(term=>
            term.Equals("male",StringComparison.OrdinalIgnoreCase)?n.EndsWith(" Male",StringComparison.OrdinalIgnoreCase):n.Contains(term,StringComparison.OrdinalIgnoreCase))).ToArray();
         VoiceHint.Visibility=VisibleIf(q=="");

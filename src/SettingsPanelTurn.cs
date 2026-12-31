@@ -49,6 +49,8 @@ public partial class Popup
         var opened=panel=new SettingsPanel(PanelPages(),PanelTrouble,false,ReducedMotion,page);
         opened.Leaving+=()=>panelLeft=Now;
         opened.Fresh+=()=>panelTrouble="";
+        // Its own size. Windows changes Width and Height when the panel goes to a display of another size.
+        panelSize=new(opened.Width,opened.Height);
         opened.SourceInitialized+=(_,_)=>PlacePanel(opened);
         opened.DpiChanged+=(_,_)=>Dispatcher.BeginInvoke(()=>PlacePanel(opened));
         opened.Deactivated+=(_,_)=>{if(!opened.Dropped)opened.Leave();};
@@ -59,12 +61,15 @@ public partial class Popup
         if(!GraphicsGuard.Paused)Gpu.ReadAll();
         panelWatch.Start();
     }
+    System.Windows.Size panelSize;
     void PlacePanel(Window opened){
         nint h=new WindowInteropHelper(opened).Handle;
         var area=dockLast is {} last && DockArea.Of(last.area.Monitor) is {} here?here:DockArea.GetCursorPos(out var p)?DockArea.At(p):null;
         if(h==0 || area is not {} on)return;
-        var (box,_)=on.Place(opened.Width,opened.Height,true,SettingsPanel.Gap);
+        var (box,fit)=on.Place(panelSize.Width,panelSize.Height,true,SettingsPanel.Gap);
+        if(opened.Content is FrameworkElement all)all.LayoutTransform=fit<1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
         DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214);
+        waitBoard?.Corner();
     }
     // Windows may refuse to give the panel the focus. A press elsewhere then closes it from here.
     void WatchPanel(){
@@ -141,7 +146,9 @@ public partial class Popup
                 new SwitchRow("Act without asking each time",()=>Navigate.IsChecked==true,v=>{Navigate.IsChecked=v;Keep();},"Risky steps still ask"){Words="acting without asking(?: each time)?",
                     AskOn=new("Act without asking each time? I’ll click, type and open things right away when you ask. Risky steps still ask.","Allow",true)},
                 new SwitchRow("Keep timers after a restart",()=>ComingSettings.KeepTimers!.Get(),v=>ComingSettings.KeepTimers!.Set(v)){Show=()=>ComingSettings.KeepTimers!=null,Words="keeping timers(?: after a restart)?"},
-                new ButtonRow("Memory",()=>"Open",()=>OpenMemory(this,new()),"What Godview keeps because you asked",true){Words="memory|memory window"},
+                new SwitchRow("Remember what I ask you to",()=>!memoryOff,UseMemory,"Off: nothing new is kept, and nothing kept is used"){Words="memory",
+                    AskOn=new("Turn on my memory? I keep only what you ask me to remember.","Turn on")},
+                new ButtonRow("Memory and rules",()=>"Open",()=>OpenMemory(this,new()),"See and delete what I keep because you asked",true){Words="memory|memory window|rules"},
                 new ButtonRow("Taught jobs",()=>"Open",()=>OpenJobs(),"See, rename or delete what you showed once",true){Show=()=>NewParts.Jobs,Words="taught jobs? (?:list|window)|list of taught jobs"},
                 new ButtonRow("Hand tracking",()=>"Open",()=>Camera(this,new()),"Uses the camera",true),
                 new SwitchRow("Very large AI for hard questions",()=>brain.LargeAllowed,v=>{AllowLarge(v);ModelInfo();},"27B, its own download. Fills most of a 16 GB graphics card"){Words="very large (?:ai|model)|large (?:ai|model)",
