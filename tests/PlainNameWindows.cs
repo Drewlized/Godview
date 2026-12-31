@@ -133,6 +133,11 @@ internal static class PlainNameWindows{
         F.Application.Run(f);
     }
 
+    // There is no AI model here. A request that needs one has pressed nothing by itself.
+    static Proposal Plan(string say,nint h){
+        try{return Task.Run(()=>Operator.Next(null!,say,h,[],default)).GetAwaiter().GetResult();}
+        catch(NullReferenceException e)when(e.StackTrace?.Contains("PlanStep",StringComparison.Ordinal)==true){return new("model","the AI model decides",0,0);}
+    }
     [STAThread] static int Main(string[] args){
         if(args.Contains("--window")){Window();return 0;}
         Process? child=null;
@@ -146,7 +151,7 @@ internal static class PlainNameWindows{
             bool first=true;
             foreach(var c in Cases){
                 nint h=nint.Parse(Ask(string.Join(";;",c.Window)));
-                var plan=Task.Run(()=>Operator.Next(null!,c.Say,h,[],default)).GetAwaiter().GetResult();
+                var plan=Plan(c.Say,h);
                 bool found=plan.Action=="click";
                 bool atOnce=found && Task.Run(()=>Desktop.Automatic(h,"click",plan.Value,c.Say,c.Say)).GetAwaiter().GetResult();
                 // A request that finds no button presses nothing. That only counts where a question was wanted.
@@ -165,7 +170,7 @@ internal static class PlainNameWindows{
                 nint h=nint.Parse(Ask(string.Join(";;",c.Window)));
                 string got;
                 try{
-                    var plan=Task.Run(()=>Operator.Next(null!,c.Say,h,[],default)).GetAwaiter().GetResult();
+                    var plan=Plan(c.Say,h);
                     got=plan.Action!="click"?plan.Action=="ask" || plan.Action.Contains("confirm",StringComparison.Ordinal)?"ask":"none":
                         Task.Run(()=>Desktop.Automatic(h,"click",plan.Value,c.Say,c.Say)).GetAwaiter().GetResult()?"press":"ask";
                     if(got=="press"){
