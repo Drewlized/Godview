@@ -300,12 +300,15 @@ public static partial class Desktop
             throw Error("Godview cannot control terminals, system prompts or protected apps.",StopReason.Protected);
         return pid;
     }
+    // Programs that keep passwords or codes, by the names of their processes.
+    static readonly Regex Vault=new(@"^(?:keepass\w*|1password\b.*|bitwarden\b.*|lastpass\w*|dashlane\w*|nordpass\w*|enpass\w*|proton ?pass\w*|roboform\w*|keeper ?password ?manager|authy\b.*|pwsafe|passwordsafe|buttercup|icloudpasswords\w*|sticky ?password)$",RegexOptions.CultureInvariant);
     static bool ProtectedApp(string process,string kind,string title)=>
         process is "cmd" or "powershell" or "powershell_ise" or "pwsh" or "windowsterminal"
             or "openconsole" or "conhost" or "mintty" or "wezterm-gui" or "alacritty" or "wsl" or "bash"
             or "regedit" or "mmc" or "taskmgr" or "consent" or "credentialuibroker" or "useraccountcontrolsettings"
             or "runas" or "wt" or "logonui" or "mshta" or "cscript" or "wscript" or "rundll32"
             or "putty" or "keepass" or "1password" or "bitwarden"
+            || Vault.IsMatch(process)
             || kind is "ConsoleWindowClass" or "CASCADIA_HOSTING_WINDOW_CLASS" or "VirtualConsoleClass"
             || TitleGuard.Protected(process,title);
 
