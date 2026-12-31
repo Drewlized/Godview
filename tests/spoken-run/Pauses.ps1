@@ -4,12 +4,13 @@
 # out: no microphone, loudspeaker, program or AI model is used. About 25 minutes.
 #   pwsh tests/spoken-run/Pauses.ps1 -Models <GODVIEW's voice model folder> -Before <src folder of the version before>
 # -List rooms has "um", restarts and a second person. -Places quiet runs only that half. The details are in artifacts/pauses.
-param([Parameter(Mandatory)][string]$Models,[Parameter(Mandatory)][string]$Before,[string]$After,[string]$List='pauses',[string]$Out,[string[]]$Places=@('quiet','video'))
+# Without -Before only the new version runs, which takes half the time.
+param([Parameter(Mandatory)][string]$Models,[string]$Before,[string]$After,[string]$List='pauses',[string]$Out,[string[]]$Places=@('quiet','video'))
 $ErrorActionPreference='Stop'
 if(!$After){$After=(Resolve-Path "$PSScriptRoot/../../src").Path}
 if(!$Out){$Out=Join-Path (Resolve-Path "$PSScriptRoot/../..").Path 'artifacts/pauses'}
 New-Item -ItemType Directory -Force $Out | Out-Null
-$table=foreach($place in $Places){foreach($version in 'before','after'){
+$table=foreach($place in $Places){foreach($version in @(if($Before){'before'})+'after'){
     $more=@{};if($place -eq 'video'){$more.Behind=.18;$more.Learn=$true}
     $rows=@()
     # A failed line is a result here, not a reason to stop.
@@ -26,3 +27,4 @@ $table=foreach($place in $Places){foreach($version in 'before','after'){
     [pscustomobject]$row
 }}
 $table | Format-Table -AutoSize | Out-String -Width 200 | Tee-Object (Join-Path $Out 'result.txt')
+exit 0 # Lost requests are the result.

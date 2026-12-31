@@ -155,7 +155,7 @@ public partial class Popup{
     // Only the words that ask for something, without spaces, so "note pad" is "Notepad". GODVIEW leaves out "okay" and its name itself.
     // A reader may write "ten" or "10".
     static string Digits(string words){string[] n=["one","two","three","four","five","six","seven","eight","nine","ten"];for(int i=0;i<n.Length;i++)words=System.Text.RegularExpressions.Regex.Replace(words,@"\b"+n[i]+@"\b",(i+1).ToString());return words;}
-    static string Plain(string words)=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(Digits(words.ToLowerInvariant()).Replace("(asks)",""),@"^\W*(?:(?:okay|ok|hey|so|um|uh|please|come on|(?:can|could) you|god ?view)\b\W*)+",""),@"\bthe\b|[^a-z0-9]+","");
+    static string Plain(string words)=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(Digits(words.ToLowerInvariant()).Replace("(asks)",""),@"^\W*(?:(?:okay|ok|hey|so|um|uh|please|come on|(?:can|could) you|god ?view)\b\W*)+",""),@"\b(?:the|my|for me|google(?= chrome))\b|[^a-z0-9]+","");
     async Task SpokenPhase(){
         var set=File.ReadAllText("../../settings.txt").Split(' ').Select(x=>float.Parse(x,CultureInfo.InvariantCulture)).ToArray();
         WavMic.Gain=set[0];WavMic.Noise=set[1];WavMic.Behind=set[2];bool learn=set[3]>0;WavMic.WordsOnly=set.Length>4 && set[4]>0;
