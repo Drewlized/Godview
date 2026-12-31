@@ -23,7 +23,8 @@ internal interface IExplorer
     /// <summary>Puts one item in the Recycle Bin and returns its path there ("" when unknown). Throws instead of deleting for good.</summary>
     string Recycle(string path);
     string? Place(string name);
-    void Open(string folder)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true,Verb="open"})?.Dispose();
+    /// <summary>Opens a folder for the person. Null when it worked.</summary>
+    string? OpenFolder(string folder){System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true,Verb="open"})?.Dispose();return null;}
 }
 
 /// <summary>
@@ -81,7 +82,7 @@ internal sealed class ExplorerJobs(IExplorer explorer,nint front)
     {
         if(job.Verb==FileVerb.Create)return Create(job);
         if(job.Verb==FileVerb.Open)return Made=="" || !Directory.Exists(Made)?DirectStep.Say("Which folder do you mean? Say its name."):new(){Summary=$"Open {Label(Made)}?",Button="Open",
-            Run=gate=>One("open "+Label(Made),gate,Label(Made),()=>{try{explorer.Open(Made);return null;}catch(Exception e)when(e is System.ComponentModel.Win32Exception or IOException){return "Windows didn’t open the folder.";}},$"Opened {Label(Made)}.")};
+            Run=gate=>One("open "+Label(Made),gate,Label(Made),()=>{try{return explorer.OpenFolder(Made);}catch(Exception e)when(e is System.ComponentModel.Win32Exception or IOException){return "Windows didn’t open the folder.";}},$"Opened {Label(Made)}.")};
         if(job.Verb==FileVerb.Name && carried.Count>0)return NameAll(carried.ToArray(),job.Names);
         // "Make a folder in Downloads and move the PDFs into it": they are in Downloads too, unless another folder is in front.
         if((job.Dest=="@made" || MadeAs(job.Dest)!=null) && job is {Items:{Which:"all" or "named",Place:"",Order:not ("first" or "last")}} && Made!="" && Path.GetDirectoryName(Made) is {} beside && !explorer.Views().Any(v=>v.Window==front))
