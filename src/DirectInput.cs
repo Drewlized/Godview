@@ -68,7 +68,7 @@ public static partial class Desktop{
         if(el==null || el.Current.IsPassword || !el.Current.IsEnabled || el.Current.IsOffscreen)return false;
         var rect=el.Current.BoundingRectangle;var kind=el.Current.ControlType;
         var title=el.Current.Name??"";
-        if(LastingEffect(title) || UnclearCommand(kind==ControlType.Button?"Button":"",title) || Regex.IsMatch(title,@"(?i)\b(?:discard|erase|destroy|order|revoke|reboot|commit|invite|unsubscribe|withdraw|report|like|mail|drop|grant|dismiss|end task)\b"))return false;
+        if(LastingEffect(title) || UnclearCommand(kind==ControlType.Button?"Button":kind==ControlType.MenuItem?"MenuItem":"",title) || Regex.IsMatch(title,@"(?i)\b(?:discard|erase|destroy|order|revoke|reboot|commit|invite|unsubscribe|withdraw|report|like|mail|drop|grant|dismiss|end task)\b"))return false;
         if(kind!=ControlType.Button && kind!=ControlType.Edit && kind!=ControlType.TabItem && kind!=ControlType.MenuItem && kind!=ControlType.Hyperlink && kind!=ControlType.TreeItem && kind!=ControlType.ListItem && kind!=ControlType.ComboBox && kind!=ControlType.Image)return false;
         if(title.Length==0 && kind!=ControlType.Edit)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
