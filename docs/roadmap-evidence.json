@@ -679,6 +679,17 @@
         "result": "[Inference 58](https://github.com/Drewlized/Godview/actions/runs/52887984294/job/163732792486) passed on Windows. The loopback plan retained target 12. The stream checks preserved a leading negation with a standalone finish and trailing usage and rejected five invalid or incomplete streams.",
         "limitations": "Loopback and synthetic data. No live throughput measurement.",
         "evidence": "docs/verification/stream-and-input-replay.md#streamed-action-fragments"
+      },
+      {
+        "revision": "9cd07ea05a1f745d52a075f4f7a47f167ac2a0a3",
+        "scope": "Linux .NET 10 cross-build",
+        "checks": [
+          "dotnet build tests/memory-window -p:EnableWindowsTargeting=true",
+          "git diff --check"
+        ],
+        "result": "WPF memory fixture compiled without warnings. The fixture gates a synthetic read and supplies 500 notes.",
+        "limitations": "No Windows desktop runtime or PowerShell here. Dispatcher timing, interaction, encrypted storage and overall P0-16 workloads remain open.",
+        "evidence": "tests/memory-window/README.md"
       }
     ]
   },
