@@ -56,12 +56,10 @@ public static partial class Desktop
         AutomationElement? Item()
         {
             try{
-                string start=note.Body.Length>40?note.Body[..40]:note.Body;
                 var fits=Controls(AutomationElement.FromHandle(panel),ControlType.ListItem).Where(i=>{
                     // The list can put a whole program's notifications in one row. The row for this one holds no other row.
                     if(i.Current.IsOffscreen || !i.Current.IsEnabled || i.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem))!=null)return false;
-                    string all=i.Current.Name+"\n"+string.Join("\n",Controls(i,ControlType.Text).Select(t=>t.Current.Name));
-                    return all.Contains(note.Title.Trim(),StringComparison.Ordinal) && all.Contains(start.Trim(),StringComparison.Ordinal);
+                    return NotesSay.Shows(note,Controls(i,ControlType.Text).Select(t=>t.Current.Name).ToArray());
                 }).Take(2).ToArray();
                 return fits.Length==1 && fits[0].TryGetCurrentPattern(InvokePattern.Pattern,out _)?fits[0]:null;
             }catch(Exception e)when(e is ElementNotAvailableException or COMException){return null;}
@@ -99,7 +97,12 @@ public partial class Popup
         // What stands in a notification stays out of the next request to a model.
         windowsPrivate=true;
         // All of them go the way that they always went: Windows' own button.
-        if(ask is {Kind:NotesRequest.Do.Clear,App:""})return await Everyday(q,null,"Clear your notifications?","Continue",ct=>RunSystem(new(SystemJob.Do.Panel,"clear notifications"),q,target,ct),token);
+        if(ask is {Kind:NotesRequest.Do.Clear,App:""}){
+            var job=new SystemJob(SystemJob.Do.Panel,"clear notifications");
+            return await Everyday(q,job.Question,job.Summary,"Continue",ct=>RunSystem(job,q,target,ct),token);
+        }
+        // On a page, "open the notification" is the page's own.
+        if(!recent && (ask.Kind is NotesRequest.Do.Open or NotesRequest.Do.ClearLast) && Desktop.Browser(target))return null;
         State(2,"Looking");
         var all=await WindowsNotes.Read(token);
         if(all==null){
@@ -127,7 +130,9 @@ public partial class Popup
             return $"I couldn’t open the notification itself, so I asked Windows to open {one.App}.";
         },token);
         Note[] gone=ask.Kind==NotesRequest.Do.ClearLast?[one]:notes;
-        return await Everyday(q,null,$"Clear {(gone.Length==1?"the notification":$"{gone.Length} notifications")} from {one.App}?","Continue",async ct=>{
+        // Several at once are asked about, like all of them.
+        string question=$"Clear {(gone.Length==1?"the notification":$"{gone.Length} notifications")} from {one.App}? {(gone.Length==1?"It":"They")} can’t be brought back.";
+        return await Everyday(q,gone.Length>1?question:null,question,"Continue",async ct=>{
             await TaskCheckpoint(ct);RequireReadyToDispatch();
             int n=await WindowsNotes.Remove(gone,ct,RequireReadyToDispatch);notesLast=null;
             return n==0?"That didn’t work. The notifications are still there.":gone.Length==1?$"Cleared the notification from {one.App}.":n==gone.Length?$"Cleared {n} notifications.":$"Cleared {n} of {gone.Length} notifications.";

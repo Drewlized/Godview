@@ -10,12 +10,12 @@ what did I miss > ?3 notifications
 read my notifications > ?Lunch at noon
 any new notifications from slack > ?Lunch at noon
 what does the slack notification say > ?Lunch at noon
-read my notifications > ?3 notifications | clear them > system:Panel:clear notifications
-clear all my notifications please > system:Panel:clear notifications
+read my notifications > ?3 notifications | clear them > ?can’t be brought back | yes > system:Panel:clear notifications
+clear all my notifications please > ?can’t be brought back | yes > system:Panel:clear notifications
 get rid of the notifications from teams > note:clear:Microsoft Teams
-dismiss that notification > note:clear:Discord
+what did I miss > ?3 notifications | dismiss that notification > note:clear:Discord
 what was that notification > ?Discord | open the last one > note:open:Discord
-open that notification > note:open:Discord
+what did I miss > ?3 notifications | open that notification > note:open:Discord
 open the slack notification > note:open:Slack
 don't disturb me until six > system:Quiet:on
 no notifications for the next hour > system:Quiet:on
@@ -25,14 +25,14 @@ can you tell me what the last alert was > ?Discord
 show me what came in while I was gone > ?3 notifications
 how many notifications do I have > ?3 notifications
 anything from anna > ?Lunch
-what did I miss > ?3 notifications | wipe those > system:Panel:clear notifications
-take me to that notification > note:open:Discord
+what did I miss > ?3 notifications | wipe those > ?can’t be brought back | yes > system:Panel:clear notifications
+what did I miss > ?3 notifications | take me to that notification > note:open:Discord
 leave me alone for half an hour > system:Quiet:on
 keep it quiet until noon please > system:Quiet:on
 turn on do not disturb till 5 pm > system:Quiet:on
 what does the slack notification say > ?Anna | open it > note:open:Slack
 what does the slack notification say > ?Anna | dismiss that one > note:clear:Slack
-show my notifications > system:Panel:notifications | clear them > system:Panel:clear notifications
+show my notifications > system:Panel:notifications | clear them > ?can’t be brought back | yes > system:Panel:clear notifications
 don't disturb me for an hour > system:Quiet:on | turn off do not disturb > system:Quiet:off
 turn on do not disturb in ten minutes > ?turn on do not disturb
 open Notepad > app:Notepad | close it > close:Notepad
@@ -42,3 +42,4 @@ read my notifications > ?3 notifications | open Word > app:Word | open Notepad >
 read my notifications > ?3 notifications | open Notepad > app:Notepad | close that one > close:Notepad
 I got a notification from my bank yesterday > -
 don't clear my notifications > -
+clear all my notifications > ?can’t be brought back | no > -

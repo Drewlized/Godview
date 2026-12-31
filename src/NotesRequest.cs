@@ -28,7 +28,7 @@ internal sealed record NotesRequest(NotesRequest.Do Kind,string App="",DateTimeO
         Opens=Form($"(?:open|show|go to|take me to|click(?: on)?|bring up|jump to) {Which}(?:(?<app>[a-z0-9][a-z0-9.+]{{1,20}}) )?{One}{From}{Just}"),
         ClearsLast=Form($"(?:clear|dismiss|close|hide|remove|get rid of|swipe away|delete) (?:that|this|the last|the latest|the newest) {One}{Just}"),
         Clears=Form($"(?:clear|dismiss|close|remove|get rid of|wipe|delete|empty|clean up|swipe away)(?: (?:all|away|out|of|every|my|the|those|these))* (?:(?<app>[a-z0-9][a-z0-9.+]{{1,20}}) )?{Notes}{From}"),
-        Them=Form("(?:clear|dismiss|close|remove|get rid of|wipe|delete|swipe away)(?: (?:all|away))*(?: of)? (?:them|those|these|them all|all|everything)(?: (?:all|away|now))*"),
+        Them=Form("(?:clear|dismiss|close|remove|get rid of|wipe|delete|swipe away)(?: (?:all|away))*(?: of)? (?:them|those|these)(?: (?:all|away|now))*"),
         It=Form("(?:clear|dismiss|close|remove|get rid of|wipe|delete|swipe away) (?:that one|this one|the last one|the first one)(?: away)?"),
         OpenIt=Form("(?:open|show me|go to|take me to|bring up) (?:it|that|that one|this one|the (?:last|latest|newest|first) one)"),
         Hush=Form("(?:do ?n[o']? ?t disturb(?: me)?|do not disturb(?: me)?|no(?: more)? "+Notes+"|dont (?:show|give|send)(?: me)?(?: any)? "+Notes+"|dont let (?:anything|anyone|anybody) (?:disturb|bother|interrupt) me|leave me alone|dont bother me|dont interrupt me"+
@@ -61,6 +61,8 @@ internal sealed record NotesRequest(NotesRequest.Do Kind,string App="",DateTimeO
             if(It.IsMatch(q))return new(Do.ClearLast);
             if(OpenIt.IsMatch(q))return new(Do.Open);
         }
+        // An alert is also a box on a page or in a program.
+        if(!recent && Regex.IsMatch(q,@"\b(?:alert|toast)s?\b") && !q.Contains("notification",StringComparison.Ordinal))return null;
         if(Is(ClearsLast))return new(Do.ClearLast,app!);
         if(Is(Clears))return new(Do.Clear,app!);
         // "Show my notifications" opens the panel, as before.
@@ -75,21 +77,37 @@ internal sealed record NotesRequest(NotesRequest.Do Kind,string App="",DateTimeO
 internal static class NotesSay
 {
     const RegexOptions Loose=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    // Words that stand beside a code or a password, also in a few other languages.
-    static readonly Regex Password=new(@"pass ?(?:word|code|phrase|key)|\bpwd\b|passwor?t|kennwort|contraseña|mot de passe|senha|\bpin\b|\botp\b|\b[2m]fa\b|one.?time|recovery|\bcvv\b|\bcvc\b|security (?:code|key)|network key|secret|\btoken\b",Loose),
-        Code=new(@"\p{L}*(?:code|kode|código|codice)\b|verif|authenticat|log.?in|sign.?in|confirm(?:ation)? (?:number|key)|bestätig|anmeld",Loose),
-        Digits=new(@"(?<![\p{L}\d])(?:[A-Z]{1,3}-)?\d(?:[ -]?\d){3,}(?!\d)"),
-        Harmless=new(@"^(?:(?:19|20)\d\d)$");
+    // Words that stand beside a password, also in a few other languages. With one of them nothing is said, whatever else is there.
+    static readonly Regex Password=new(@"pass ?(?:word|code|phrase|key)|\b(?:pwd?|pin|pins|otp|totp|tan|cvv|cvc)\b|passwor?t|kennwort|contraseña|mot de passe|senha|пароль|парол|密码|パスワード|비밀번호|\b[2m]fa\b|one.?time|recovery|security (?:code|key)|network key|secret|\btokens?\b|"+
+            @"\b(?:wi.?fi|wlan|router|hotspot|log.?in|sign.?in|user ?name|credentials?|access)\b.{0,40}?(?:\bis\b|\bare\b|:|=)",Loose),
+        Code=new(@"\p{L}*(?:code|kode|código|codice)s?\b|\bкод|验证码|認証|인증|verif|authenticat|log.?in|sign.?in|\bget in\b|confirm(?:ation)? (?:number|key)|bestätig|anmeld|unlock|activat",Loose),
+        // One word that somebody made: letters with digits, or five or more capitals in a row.
+        Made=new(@"(?<![\p{L}\p{N}])(?=[\p{L}\p{N}-]*\p{N})(?=[\p{L}\p{N}-]*\p{L})[\p{L}\p{N}-]{4,}|\d(?:[ .-]?\d){2,}|(?<![\p{L}\p{N}])[A-Z][A-Z-]{3,}[A-Z](?![\p{L}\p{N}])"),
+        Is=new(@"code\w*(?:\s+is\b|\s*[:=])|\bis (?:your|the|a)\b.{0,30}code",Loose),
+        Link=new(@"(?:https?://|www\.)\S+|(?<!\S)[\w-]+(?:\.[\w-]+)+/\S+",Loose),
+        // Letters may stand before the digits: "FB482913".
+        Digits=new(@"(?<![\p{L}\d])(?:\p{L}{1,4}-?)?\d(?:[ .-]?\d){3,}(?!\d)"),
+        Harmless=new(@"^(?:19|20)\d\d$");
     /// <summary>The words of a notification without what must stay unspoken, or null when nothing of it may be said.</summary>
     internal static string? Safe(string title,string body)
     {
-        string all=(title+" "+body).Trim();
+        string all=Regex.Replace((title+" "+body).Trim(),@"\s+"," ");
         if(Password.IsMatch(all) || SecretRule.Found(all))return null;
-        bool made=Regex.IsMatch(all,@"\d{3}|(?<!\S)(?=\S*\d)(?=\S*\p{L})\S{5,}");
-        if(Code.IsMatch(all) && (made || Regex.IsMatch(all,@"code(?:\s+is\b|\s*:|\s*=)",Loose)))return null;
+        if(Code.IsMatch(all) && (Is.IsMatch(all) || Made.IsMatch(all) || Link.IsMatch(all) || Regex.IsMatch(title.Trim(),@"\bcode$|\bкод$",Loose)))return null;
         string text=title.Trim()+(body.Trim()==""?"":": "+Regex.Replace(body.Trim(),@"\s+"," "));
-        text=Digits.Replace(text,m=>Harmless.IsMatch(m.Value)?m.Value:"(number left out)");
+        text=Digits.Replace(Link.Replace(text,"(a link)"),m=>Harmless.IsMatch(m.Value)?m.Value:"(number left out)");
         return text.Length>220?text[..text.LastIndexOf(' ',200)]+" …":text;
+    }
+    /// <summary>These pieces of text on the screen are this notification and no longer one that begins the same way.</summary>
+    internal static bool Shows(Note note,IReadOnlyList<string> pieces)
+    {
+        var all=pieces.Select(p=>Regex.Replace(p.Trim(),@"\s+"," ")).Where(p=>p!="").ToArray();
+        string title=Regex.Replace(note.Title.Trim(),@"\s+"," "),body=Regex.Replace(note.Body.Trim(),@"\s+"," ");
+        int at=Array.IndexOf(all,title);if(at<0)return false;
+        if(body=="")return true;
+        // Windows can show one text in several pieces.
+        for(int i=at+1;i<all.Length;i++){string joined="";for(int j=i;j<all.Length && joined.Length<body.Length;j++){joined=joined==""?all[j]:joined+" "+all[j];if(joined==body)return true;}}
+        return false;
     }
     internal static string Ago(TimeSpan t)=>t.TotalSeconds<50?"just now":t.TotalMinutes<1.5?"a minute ago":t.TotalMinutes<60?$"{t.TotalMinutes:0} minutes ago":t.TotalMinutes<90?"an hour ago":t.TotalHours<24?$"{t.TotalHours:0} hours ago":t.TotalHours<48?"yesterday":$"{t.TotalDays:0} days ago";
     static string Of(Note n)=>Safe(n.Title,n.Body) is {} words?words.TrimEnd('.'):"it has a code or a password in it, so I don’t read it out";

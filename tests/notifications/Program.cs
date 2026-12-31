@@ -21,13 +21,21 @@ int talk=0;foreach(string list in new[]{"close-name/lines/tv.txt","meant-for-me/
 Console.WriteLine($"{talk} lines of talk");
 // ---- Codes and passwords ----
 foreach(var (t,b) in new[]{("Google","G-482913 is your Google verification code."),("Bank","Your code is 48 29 13"),("Sign in","Use 9912 to log in"),("Anna","the wifi password is tulip house"),("Steam","Code: K7RT2"),("Network key","bluehorse"),("Anna","my pin is 4417"),
-    ("Ihr Bestätigungscode","773 201"),("Tulip-Regen","is your new password"),("Your password was reset to tulip",""),("Código","tu código es 9917"),("Microsoft","Your one-time passcode is seven seven one"),("Backup","recovery phrase: apple tree sun"),("Card","4111 1111 1111 1111")}){
+    ("Ihr Bestätigungscode","773 201"),("Tulip-Regen","is your new password"),("Your password was reset to tulip",""),("Código","tu código es 9917"),("Microsoft","Your one-time passcode is seven seven one"),("Backup","recovery phrase: apple tree sun"),("Card","4111 1111 1111 1111"),
+    ("Mail","KQXZPT is your code"),("Your code","KQXZPT"),("App","Enter ABCDEF to sign in"),("App","FB482913 is how you get in"),("Anna","wifi is bluehorse"),("Anna","the login for netflix is maria / sunflower"),("Anna","pw: tulip"),("Bank","Your TAN is KQX"),("Почта","Пароль: tulip"),("Почта","код: 9917"),("Shop","Sign in here: https://shop.example/magic/ab12cd34")}){
     string said=NotesSay.Last(new(1,"Mail",t,b,now),now,"");
-    Check(said.Contains("don’t read it out") && !(t+" "+b).Split(' ').Where(w=>w.Any(char.IsDigit) || w is "tulip" or "bluehorse" or "Tulip-Regen").Any(said.Contains),"secret: "+said);
+    Check(said.Contains("don’t read it out") && !(t+" "+b).Split(' ').Where(w=>w.Any(char.IsDigit) || w is "tulip" or "bluehorse" or "KQXZPT" or "ABCDEF" or "sunflower" or "KQX" or "Tulip-Regen").Any(said.Contains),"secret: "+said);
 }
 Check(NotesSay.Safe("Parcel","Your order 48291377 arrives in 2027")=="Parcel: Your order (number left out) arrives in 2027","a long number is left out");
 Check(NotesSay.Safe("Anna","Dinner at 7? Bring 12 plates")=="Anna: Dinner at 7? Bring 12 plates","ordinary words stay");
 Check(NotesSay.Safe("Ben","can you do the code review today")!=null,"a code review is no code");
+Check(NotesSay.Safe("Anna","482.913")=="Anna: (number left out)","digits with a dot");
+Check(NotesSay.Safe("Shop","See https://shop.example/a1b2")=="Shop: See (a link)","an address is a link");
+Check(NotesSay.Safe("Ben","MEETING moved to Friday")!=null && NotesSay.Safe("Slack","Anna is here")!=null,"capitals without a code word stay");
+var ok=new Note(9,"Chat","Anna","ok",now);
+Check(NotesSay.Shows(ok,["Chat","Anna","ok","5m"]) && !NotesSay.Shows(ok,["Chat","Anna","ok see you"]) && !NotesSay.Shows(ok,["Chat","Annabel","ok"]) && NotesSay.Shows(ok with{Body="one two three"},["Anna","one two","three"]),"whole pieces");
+foreach(string q in new[]{"close this alert","dismiss that alert","delete this alert","click the alert","open the alert","what does the alert say","read the alert on the page"})Check(Read(q,false)==null,"an alert on a page: "+q);
+foreach(string q in new[]{"close everything","delete everything","close all","clear all"})Check(Read(q)==null,"everything is not only notifications: "+q);
 // ---- What is said ----
 Note[] notes=[new(1,"Slack","Anna","Lunch?",now.AddMinutes(-9)),new(2,"Discord","Ben","join us",now.AddMinutes(-2)),new(3,"Google Chrome","Shop","Sale",now.AddHours(-3))];
 Check(NotesSay.Last(NotesSay.From(notes,"")[0],now,"")=="Discord, 2 minutes ago: Ben: join us.","the newest one: "+NotesSay.Last(NotesSay.From(notes,"")[0],now,""));
