@@ -7,7 +7,7 @@ int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else failed++; if (!ok || args.Contains("-v")) Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 var things = app.GetType("DrewOrbit.SeveralThings", true)!;
 object? Get(object o, string name) => o.GetType().GetProperty(name, Any)!.GetValue(o);
@@ -46,6 +46,22 @@ void Splits(string q, params string[] expected)
     Check(string.Equals(got, want, StringComparison.OrdinalIgnoreCase), $"“{q}” is {want}" + (got == want ? "" : $"   got {got}"));
 }
 void Whole(string q) { string got = Show(Parts(q)); Check(got == "-", $"“{q}” stays one request" + (got == "-" ? "" : $"   got {got}")); }
+
+// ---- Switches of Windows itself: the verb is often said only once ----
+Splits("turn on night light and dark mode", "turn on night light", "turn on dark mode");
+Splits("turn off night light and dark mode", "turn off night light", "turn off dark mode");
+Splits("turn night light and do not disturb on", "turn on night light", "turn on do not disturb");
+Splits("turn off both night light and do not disturb", "turn off night light", "turn off do not disturb");
+Splits("turn on do not disturb, night light and dark mode", "turn on do not disturb", "turn on night light", "turn on dark mode");
+Splits("turn off night light and turn on dark mode", "turn off night light", "turn on dark mode");
+Splits("turn on do not disturb and mute the sound", "turn on do not disturb", "mute the sound");
+Splits("turn off bluetooth and night light", "turn off bluetooth", "turn off night light");
+Splits("show hidden files and file extensions", "show hidden files", "show file extensions");
+Splits("clear my notifications and turn on do not disturb", "clear my notifications", "turn on do not disturb");
+Splits("mute and turn off the screen", "mute", "turn off the screen");
+Splits("turn on night light and open sound settings", "turn on night light", "open sound settings");
+foreach (string q in new[] { "turn on night light and not dark mode", "don't turn on night light and dark mode", "turn on night light or dark mode", "search for night light and dark mode", "search for dark mode and night light settings", "turn on dark mode and the lights",
+    "type do not disturb and turn on night light", "remind me to turn on do not disturb and night light", "turn off wifi and bluetooth", "open night light and dark mode", "open wifi and bluetooth settings" }) Whole(q);
 
 Splits("open Chrome, go to YouTube and make it louder", "open Chrome", "go to YouTube", "make it louder");
 Splits("open Chrome go to YouTube make it louder", "open Chrome", "go to YouTube", "make it louder");
@@ -214,8 +230,13 @@ foreach(string q in new[]{"open Edge and search for pizza","open Spotify and sea
     "open Chrome and close this window","open Notepad and close this tab","open Word and minimize this","open Word and copy this","open Word and save this","minimize Word and close it","close Notepad and type hello","close Chrome and undo that","close Word and press enter","show the desktop and close this window","close Word, mute the sound and type hello"})Whole(q);
 
 // "Mute" alone would silence the PC.
-foreach(string q in new[]{"pause the video and mute the mic my boss is calling","open Word and mute the microphone my mom is here","play that song um play the game and mute the world i think it was called"})Whole(q);
+foreach(string q in new[]{"play that song um play the game and mute the world i think it was called"})Whole(q);
 Splits("pause the music and mute the sound my boss is calling", "pause the music", "mute the sound");
+Splits("pause the video and mute the mic my boss is calling", "pause the video", "mute the mic");
+Splits("open Word and mute the microphone my mom is here", "open Word", "mute the microphone");
+foreach(string q in new[]{"close Word and snap this window to the left","open Word and center this window","open Word and show my notifications","make a new desktop and type hello","show my clipboard history and press enter"})Whole(q);
+Splits("open Word and turn on night light", "open Word", "turn on night light");
+Splits("make a new desktop and open Word", "make a new desktop", "open Word");
 
 // After a tab closes, the one next to it is in front.
 foreach(string q in new[]{"close this tab and type hello","close this tab and undo that","close this tab and save it","close this tab and close it","close this tab, mute the sound and press enter"})Whole(q);
@@ -308,6 +329,35 @@ Check(listType.GetMethod("Refuse", Any)!.Invoke(list, [(Func<string, bool>)(p =>
 text1 = After(list, "Opening Google Chrome.");
 Check(!Flag(list, "Ready") && text1 == "Opening Google Chrome. I left out the rest, as you said.", "and what follows it: " + text1);
 Check(listType.GetMethod("Refuse", Any)!.Invoke(Three(), [(Func<string, bool>)(p => p.Contains("Chrome"))]) is false, "A part that already runs is not taken off here");
+
+// "Yes, and close Word", when the yes led to another question: the second request waits for that answer.
+list = New(Part("delete these files", "Control"), Part("close Word", "Control"));
+text1 = After(list, "2 files can’t go to the Recycle Bin. Delete them for good?", question: true);
+Check(Flag(list, "Waiting") && text1.EndsWith("After that comes “close Word”."), "The rest waits for the open question: " + text1);
+After(list, "Deleted 2 files.");
+Check(Flag(list, "Ready"), "and goes on after its yes");
+list = New(Part("delete these files", "Control"), Part("close Word", "Control"));
+After(list, "Delete them for good?", question: true); listType.GetField("Declined", Any)!.SetValue(list, true);
+Check(After(list, "Okay. Nothing was changed.").Contains("didn’t do “close Word”") && !Flag(list, "Ready"), "but not after its no");
+
+// "Close it" after a page of Settings looks for the one window of Settings, which doesn't have the page's name.
+var memory = app.GetType("DrewOrbit.Conversation", true)!;
+var thingType = memory.GetNestedType("Thing", Any)!; var pcType = memory.GetNestedType("Pc", Any)!;
+var make = pcType.GetConstructors(Any).First(c => c.GetParameters().Length > 1); string looked = "";
+foreach (var (called, want) in new[] { ("sound settings", "sound settings, Settings"), ("Settings", "Settings"), ("Word", "Word") })
+{
+    var thing = Activator.CreateInstance(thingType, true)!; thingType.GetField("Name", Any)!.SetValue(thing, called); looked = "";
+    var pc = make.Invoke([.. make.GetParameters().Select(p => p.Name == "Find" ? Looks(p.ParameterType, s => looked += looked == "" ? s : ", " + s) : p.ParameterType == typeof(long) ? 1L : p.ParameterType == typeof(int) ? 1 : (object?)null)]);
+    memory.GetMethod("Seek", Any)!.Invoke(null, [thing, pc]);
+    Check(looked == want, $"“{called}” is looked for as “{want}”: {looked}");
+}
+static Delegate Looks(Type kind, Action<string> seen)
+{
+    var x = System.Linq.Expressions.Expression.Parameter(typeof(string));
+    var result = kind.GetGenericArguments()[1];
+    return System.Linq.Expressions.Expression.Lambda(kind, System.Linq.Expressions.Expression.Block(
+        System.Linq.Expressions.Expression.Invoke(System.Linq.Expressions.Expression.Constant(seen), x), System.Linq.Expressions.Expression.Default(result)), x).Compile();
+}
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

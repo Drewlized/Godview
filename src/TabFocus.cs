@@ -17,6 +17,51 @@ public static partial class Desktop{
     // tab stays the same. Only a complete ending counts, never words in a title.
     [GeneratedRegex(@"(?i)(?: - (?:audio playing|playing audio|audio muted|muted|inactive tab|crashed|network error|(?:camera and microphone |microphone |camera )recording|(?:tab|desktop) content shared|(?:bluetooth|usb|hid) device connected|bluetooth scan active|serial port connected|video playing in picture-in-picture mode|(?:high )?memory usage(?: - .*)?|[\d.,]+ ?[KMG]B freed up))+$")]
     private static partial Regex TabState();
+    // "Go to the audio tab" in the settings of the program in front. Many programs show these tabs as
+    // a list at the side. Null when nothing there has exactly that name, so open documents come next.
+    internal static string? TabInProgram(IntPtr h,string title,string request,CancellationToken ct,Action before){
+        if(h==0 || GetForegroundWindow()!=h || Regex.IsMatch(request,@"\b(?:browser|folder|explorer|notepad) tab\b"))return null;
+        try{
+            // A program that can't be operated has no tabs for this. The title can still be an open page.
+            try{if(Browser(h) || ProcessName(Check(h)) is "explorer" or "notepad")return null;}
+            catch(InvalidOperationException){return null;}
+            string wanted=Words(title);
+            var root=AutomationElement.FromHandle(h);
+            foreach(var kind in new[]{ControlType.TabItem,ControlType.ListItem,ControlType.TreeItem}){
+                var hits=Controls(root,kind).Where(t=>!t.Current.IsOffscreen && t.Current.IsEnabled && Words(t.Current.Name)==wanted &&
+                    t.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _)).Take(2).ToArray();
+                if(hits.Length>1)return "I see more than one “"+ShortTitle(hits[0].Current.Name)+"” here. Say “show numbers” to choose.";
+                if(hits.Length==0)continue;
+                var selection=(SelectionItemPattern)hits[0].GetCurrentPattern(SelectionItemPattern.Pattern);
+                string name=ShortTitle(hits[0].Current.Name);
+                if(selection.Current.IsSelected)return name+" is already open.";
+                ct.ThrowIfCancellationRequested();before();RequireFocus(h);
+                // Qt programs mark the row as selected and keep showing the old page. The arrow keys turn the page.
+                if(hits[0].Current.FrameworkId!="Qt" || !StepTo(h,hits[0],ct,before))selection.Select();
+                return SpinWait.SpinUntil(()=>ct.IsCancellationRequested || selection.Current.IsSelected,1200) && !ct.IsCancellationRequested?"Showing "+name+".":"I couldn’t verify the tab.";
+            }
+        }catch(ElementNotAvailableException){}catch(System.ComponentModel.Win32Exception){}
+        return null;
+    }
+    static bool StepTo(IntPtr h,AutomationElement row,CancellationToken ct,Action before){
+        var walker=TreeWalker.ControlViewWalker;
+        var list=walker.GetParent(row);if(list==null)return false;
+        var rows=Controls(list,row.Current.ControlType).Take(60).ToArray();
+        int At(){var f=AutomationElement.FocusedElement;return f==null?-1:Array.FindIndex(rows,r=>Automation.Compare(r,f));}
+        int to=Array.FindIndex(rows,r=>Automation.Compare(r,row)),from=At();
+        if(to<0)return false;
+        if(from<0){
+            // From another part of the window the row itself takes the cursor first.
+            try{row.SetFocus();}catch(InvalidOperationException){return false;}
+            if(ct.WaitHandle.WaitOne(80))ct.ThrowIfCancellationRequested();
+            if((from=At())<0)return false;
+        }
+        if(from==to)return false;
+        ct.ThrowIfCancellationRequested();before();RequireFocus(h);
+        ushort key=(ushort)(to>from?40:38);
+        Send(Enumerable.Range(0,Math.Abs(to-from)).SelectMany(_=>new[]{Key(key),Key(key,2)}).ToArray());
+        return SpinWait.SpinUntil(()=>ct.IsCancellationRequested || At()==to,800) && !ct.IsCancellationRequested;
+    }
     internal static string FocusNamedTab(string goal,CancellationToken ct,string request="",Action? before=null){
         var found=new List<(IntPtr h,AutomationElement tab,string name,int score)>();
         var idle=Measure();

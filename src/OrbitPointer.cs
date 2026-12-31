@@ -8,6 +8,8 @@ namespace DrewOrbit;
 internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> render,Func<long>? clock=null)
 {
     const int MaxFrameAgeMs=100;
+    // Where something was pressed stays true after a busy moment. Dropped, a press would show no mark at all.
+    const int MaxArrivalAgeMs=700;
     long Now=>clock?.Invoke()??Environment.TickCount64;
     readonly object gate=new();
     bool closed,queued;
@@ -31,7 +33,7 @@ internal sealed class PointerFrames(Action<Action> post,Action<Point,bool> rende
             latest=default;
             queued=false;
         }
-        if(!frame.Token.IsCancellationRequested && Now-frame.At<=MaxFrameAgeMs)
+        if(!frame.Token.IsCancellationRequested && Now-frame.At<=(frame.Arrived?MaxArrivalAgeMs:MaxFrameAgeMs))
             render(frame.Position,frame.Arrived);
     }
     internal void Close(){
@@ -44,10 +46,19 @@ internal sealed class OrbitPointer : LabelSurface {
     Bitmap? sprite;
     double size;
     public OrbitPointer(){
-        refresh.Tick+=(_,_)=>{refresh.Stop();Hide();};
+        refresh.Tick+=(_,_)=>Fade();
+    }
+    // It leaves softly, unless Windows is set to show no movement.
+    const int Steps=9;
+    int fading;Point last;
+    void Fade(){
+        if(LabelSurface.Reduced || ++fading>=Steps || sprite==null){refresh.Stop();Hide();return;}
+        refresh.Interval=15;
+        double left=1-fading/(double)Steps;
+        if(!ShowGlyph(sprite,last,(byte)(255*left*left*(3-2*left))))refresh.Stop();
     }
     internal void Track(Point p,bool atTarget){
-        refresh.Stop();
+        refresh.Stop();fading=0;
         // Same visible size on every display.
         double scale=ScaleAt(new Rectangle(p,new Size(1,1)));
         if(sprite==null || scale!=size){
@@ -56,7 +67,8 @@ internal sealed class OrbitPointer : LabelSurface {
             sprite=Sprite(scale);size=scale;
         }
         int tip=(int)Math.Round(2*scale);
-        if(!ShowGlyph(sprite,new Point(p.X-tip,p.Y-tip)))return;
+        last=new Point(p.X-tip,p.Y-tip);
+        if(!ShowGlyph(sprite,last))return;
         // Stay long enough on the target to show what was pressed.
         refresh.Interval=atTarget?900:250;
         refresh.Start();

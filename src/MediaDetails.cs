@@ -127,7 +127,7 @@ public static partial class Desktop
             return new("I couldn't verify a unique options button for that video.");
         if(MenuVisible())return new("A menu is already open. I left it alone.");
         var p=ActionPoint(button);
-        AnnounceIndependent(p,ct);
+        AnnounceIndependent(p,ct,area:button.Current.BoundingRectangle);
         checkpoint?.Invoke();check();
         var now=Find();
         if(now==null || !Automation.Compare(now,button) || !Receives(now,p) || TopAt(p)!=h)

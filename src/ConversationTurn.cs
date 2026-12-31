@@ -61,7 +61,7 @@ public partial class Popup
     {
         bool screen=false;ScreenOwns(q,ref screen);
         // Other sound only means that a "yes" needs a click. The words still belong to the conversation.
-        if(screen || asked with{Click=false}!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null)return null;
+        if(screen || AnswersWindowPick(q) || asked with{Click=false}!=nothingOpen || WindowsQuestionOpen || heardOpen!=null || numberBoard!=null)return null;
         if(await PointTurn(q,target,turn,token) is {} pointed)return pointed;
         if(!conversation.Worth(q) && !conversation.Asks(q))return null;
         // "The first one" can be a link that was just offered.
@@ -183,6 +183,8 @@ public partial class Popup
     {
         if(Failed(answer))return null;
         var told=Regex.Match(answer,@"^Searching (?<at>YouTube|Google)(?: for (?<x>.+))?\.$");
+        // A search in a folder: "on Google" afterwards is about the same words.
+        if(Regex.Match(answer,"^Searched “.+?” for “(?<x>.+?)”") is {Success:true} folder)return ("",folder.Groups["x"].Value);
         var m=Regex.Match(cmd,@"^(?:search (?:the web|google|(?<yt>you ?tube)|(?:this|the) (?:site|page|website)) for|search for|search|google|look up) (?<x>.+?)(?: on (?:google|(?<yt>you ?tube)))?$");
         if(told.Groups["x"].Success)return (told.Groups["at"].Value,told.Groups["x"].Value);
         if(!m.Success)return null;

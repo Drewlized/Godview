@@ -11,7 +11,7 @@
     <Grid Background="Transparent" Margin="3,3,0,3">
      <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
       <Track.DecreaseRepeatButton><RepeatButton Opacity="0" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
-      <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#365269" CornerRadius="4"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+      <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#3A4145" CornerRadius="4"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
       <Track.IncreaseRepeatButton><RepeatButton Opacity="0" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
      </Track>
     </Grid>
@@ -22,7 +22,7 @@
    <Setter Property="IsMoveToPointEnabled" Value="True"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
     <Grid>
-     <Border Background="#253C51" Height="4" CornerRadius="2"/>
+     <Border Background="#2A2F32" Height="4" CornerRadius="2"/>
      <Track x:Name="PART_Track">
       <Track.DecreaseRepeatButton><RepeatButton IsTabStop="False" Command="Slider.DecreaseLarge"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="4" Background="#68DCEB" CornerRadius="2"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
       <Track.Thumb><Thumb Width="16" Height="16" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="#B6F5FF"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
@@ -33,7 +33,7 @@
   </Style>
   <Style TargetType="Button">
    <Setter Property="Background" Value="Transparent"/>
-   <Setter Property="Foreground" Value="#A4B8CD"/>
+   <Setter Property="Foreground" Value="#A4ADB1"/>
    <Setter Property="BorderBrush" Value="Transparent"/>
    <Setter Property="BorderThickness" Value="1"/>
    <Setter Property="Cursor" Value="Hand"/>
@@ -58,8 +58,8 @@
    <Setter Property="FontSize" Value="16"/><Setter Property="Height" Value="34"/><Setter Property="Width" Value="34"/>
   </Style>
   <Style TargetType="ToolTip">
-   <Setter Property="Background" Value="#182534"/><Setter Property="Foreground" Value="White"/>
-   <Setter Property="BorderBrush" Value="#324958"/><Setter Property="Padding" Value="9,5"/>
+   <Setter Property="Background" Value="#16191B"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="BorderBrush" Value="#33393C"/><Setter Property="Padding" Value="9,5"/>
   </Style>
   <Style TargetType="CheckBox">
    <Setter Property="Foreground" Value="#E4ECF4"/><Setter Property="FontSize" Value="15"/>
@@ -68,18 +68,18 @@
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
     <Grid Background="Transparent">
      <ContentPresenter VerticalAlignment="Center"/>
-     <Border x:Name="rail" CornerRadius="12" Background="#2B394C" Width="40" Height="22" HorizontalAlignment="Right">
+     <Border x:Name="rail" CornerRadius="12" Background="#2A2F32" Width="40" Height="22" HorizontalAlignment="Right">
       <Ellipse x:Name="toggle" Width="16" Height="16" Fill="#B1BFCE" Margin="3" HorizontalAlignment="Left"/>
      </Border>
     </Grid>
     <ControlTemplate.Triggers>
-     <Trigger Property="IsChecked" Value="True"><Setter TargetName="rail" Property="Background" Value="#5FE5F4"/><Setter TargetName="toggle" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="toggle" Property="Fill" Value="#102336"/></Trigger>
+     <Trigger Property="IsChecked" Value="True"><Setter TargetName="rail" Property="Background" Value="#5FE5F4"/><Setter TargetName="toggle" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="toggle" Property="Fill" Value="#000000"/></Trigger>
      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="rail" Property="BorderThickness" Value="1"/><Setter TargetName="rail" Property="BorderBrush" Value="White"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  </Window.Resources>
- <Border x:Name="PanelRoot" Background="#080D15" CornerRadius="26" BorderThickness="1.4" BorderBrush="#344859">
+ <Border x:Name="PanelRoot" Background="#000000" CornerRadius="26" BorderThickness="1.4" BorderBrush="#33393C">
   <Grid>
    <Grid.RowDefinitions><RowDefinition Height="62"/><RowDefinition/><RowDefinition Height="134" x:Name="BottomRow"/></Grid.RowDefinitions>
    <Grid x:Name="Header" Background="Transparent" MouseLeftButtonDown="Drag" Margin="15,3,11,0">
@@ -124,9 +124,9 @@
     <StackPanel Grid.Row="1" x:Name="Welcome" VerticalAlignment="Center">
      <TextBlock x:Name="Headline" FontFamily="Segoe UI Variable Display, Segoe UI" Text="How can I help?" FontSize="27" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
      <StackPanel x:Name="HintRow" Orientation="Horizontal" HorizontalAlignment="Center">
-      <TextBlock x:Name="Hint" Text="Tap the orb or press" Foreground="#98AFC2" FontSize="14" VerticalAlignment="Center"/>
-      <Border x:Name="KeyChip" CornerRadius="6" Background="#111D2B" BorderBrush="#283B4D" BorderThickness="1" Margin="8,0,0,0" Padding="8,3">
-       <TextBlock Text="Ctrl + Alt + O" x:Name="HotHint" FontSize="12" FontWeight="SemiBold" Foreground="#C0D5E7"/>
+      <TextBlock x:Name="Hint" Text="Tap the orb or press" Foreground="#98A1A5" FontSize="14" VerticalAlignment="Center"/>
+      <Border x:Name="KeyChip" CornerRadius="6" Background="#16191B" BorderBrush="#16191B" BorderThickness="1" Margin="8,0,0,0" Padding="8,3">
+       <TextBlock Text="Ctrl + Alt + O" x:Name="HotHint" FontSize="12" FontWeight="SemiBold" Foreground="#DFE5E7"/>
       </Border>
      </StackPanel>
     </StackPanel>
@@ -134,7 +134,7 @@
      <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <TextBlock x:Name="Question" Foreground="#8DAAC0" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
      <TextBox x:Name="Answer" Grid.Row="1" FontSize="17" Foreground="#E7F3FB" BorderThickness="0" Background="Transparent" SelectionBrush="#30689C" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
-     <Button x:Name="ReferenceLink" Visibility="Collapsed" Grid.Row="2" HorizontalAlignment="Left" Foreground="#78F4EA" Background="#112734" Click="OpenCitation" Padding="10,5" Margin="0,4,0,0" MaxWidth="352"/>
+     <Button x:Name="ReferenceLink" Visibility="Collapsed" Grid.Row="2" HorizontalAlignment="Left" Foreground="#78F4EA" Background="#16191B" Click="OpenCitation" Padding="10,5" Margin="0,4,0,0" MaxWidth="352"/>
      <StackPanel x:Name="ConfirmRow" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0" Visibility="Collapsed">
       <TextBlock x:Name="CodeHint" VerticalAlignment="Center" FontSize="12" Foreground="#FEC484" Margin="0,0,9,0"/>
       <Button Content="Cancel" Click="Cancel" Margin="0,0,10,0"/>
@@ -144,10 +144,10 @@
    </Grid>
    <Grid Grid.Row="2" Margin="19,15,19,12" x:Name="Controls">
     <Grid.RowDefinitions><RowDefinition Height="60"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <Border x:Name="Composer" Background="#101B29" BorderBrush="#2A4256" BorderThickness="1.2" CornerRadius="21">
+    <Border x:Name="Composer" Background="#121516" BorderBrush="#121516" BorderThickness="1.2" CornerRadius="21">
      <Grid Margin="15,0,7,0">
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="46"/></Grid.ColumnDefinitions>
-      <TextBlock Text="Ask Godview anything" x:Name="Placeholder" IsHitTestVisible="False" FontSize="15" Foreground="#8299AE" VerticalAlignment="Center" Margin="3,0,0,0"/>
+      <TextBlock Text="Ask Godview anything" x:Name="Placeholder" IsHitTestVisible="False" FontSize="15" Foreground="#8B9498" VerticalAlignment="Center" Margin="3,0,0,0"/>
       <TextBox x:Name="Input" VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="#52E2EF" FontSize="15" TextChanged="Typing" MaxLength="2000"/>
       <Button Grid.Column="1" Style="{StaticResource Symbol}" x:Name="Stop" Visibility="Collapsed" Content="&#xE71A;" Foreground="#FFBD75" ToolTip="Cancel · Esc" Click="Cancel" Margin="0,0,6,0"/>
       <Button Grid.Column="2" x:Name="Talk" Width="44" Height="44" Padding="0" Click="TalkClick" ToolTip="Start talking" AutomationProperties.Name="Talk or send">
@@ -155,7 +155,7 @@
         <Ellipse x:Name="halo" Fill="{TemplateBinding Background}"/>
         <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
        </Grid><ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="halo" Property="Fill" Value="#BCFBFF"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="halo" Property="Fill" Value="#FFFFFF"/></Trigger>
         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="halo" Property="Stroke" Value="White"/></Trigger>
         <Trigger Property="IsPressed" Value="True"><Setter TargetName="halo" Property="Opacity" Value=".68"/></Trigger>
        </ControlTemplate.Triggers></ControlTemplate></Button.Template>
@@ -176,11 +176,11 @@
      </StackPanel>
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,5,0">
       <Ellipse Width="6" Height="6" Fill="#FFBC73" x:Name="Dot" Margin="0,2,8,0"/>
-      <TextBlock Text="Local AI" x:Name="Status" FontSize="13" Foreground="#B3C4D5"/>
+      <TextBlock Text="Local AI" x:Name="Status" FontSize="13" Foreground="#C4CBCE"/>
      </StackPanel>
     </Grid>
    </Grid>
-   <Border Grid.Row="1" Grid.RowSpan="2" Background="#080D15" Margin="10,0,10,14" x:Name="Options" Visibility="Collapsed">
+   <Border Grid.Row="1" Grid.RowSpan="2" Background="#000000" Margin="10,0,10,14" x:Name="Options" Visibility="Collapsed">
     <Grid Margin="16,0">
      <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition/><RowDefinition Height="48"/></Grid.RowDefinitions>
      <StackPanel Orientation="Horizontal">
@@ -195,17 +195,21 @@
       <CheckBox x:Name="Pin" Content="Keep Godview on top"/>
       <CheckBox x:Name="Navigate" Content="Automatic desktop navigation" ToolTip="Execute verified actions without prompts. Stop if the target is uncertain or the action is sensitive."/>
       <CheckBox x:Name="KeepWaiting" Content="Keep timers and reminders after a restart" ToolTip="Off: they end when Godview closes. On: they are saved encrypted on this PC."/>
+      <CheckBox x:Name="QuietCalls" Content="Stay quiet during calls" ToolTip="In a call Godview answers in text and plays no sounds. You can still talk to it."/>
+      <CheckBox x:Name="SaveBattery" Content="Do less on battery" ToolTip="Slower orb, still edge lights and fewer pictures on battery. With battery saver or a low charge, Godview also stops preparing answers early."/>
       <CheckBox x:Name="WatchForSwitch" Content="Watch for something: “tell me when the download is done”" ToolTip="Off: nothing is watched. On: only what you name, with a sign, for an hour at most unless you say longer. Nothing it sees is kept."/>
       <CheckBox x:Name="EditTextSwitch" Content="Edit text by talking: “make the last sentence bold”" ToolTip="Off: Godview types and presses keys as before. On: it selects, replaces, moves and formats the words you name. “Undo that” takes it back."/>
       <CheckBox x:Name="BeforeAfterSwitch" Content="Show before and after when much text changes" ToolTip="Works with “Edit text by talking”. Off: only a short answer. On: a short look at the old and the new text, and an answer to “what changed?”"/>
       <CheckBox x:Name="LongerJobsSwitch" Content="Drag, double-click, draw and longer jobs" ToolTip="Off: jobs of up to eight steps, without your mouse. On: up to 40 steps, and your mouse is used for a moment where nothing else works. Moving it stops the job."/>
+      <CheckBox x:Name="LibreSwitch" Content="LibreOffice: “sort by Price”, “add a slide called Goals”" ToolTip="Off: Godview clicks and types there as before. On: it works directly in the document, sheet or presentation that is open."/>
+      <CheckBox x:Name="OfficeSwitch" Content="Microsoft Word and PowerPoint: “add a slide called Goals”" ToolTip="Off: Godview clicks and types there as before. On: it works directly in the open document or presentation. Not tried in the real programs yet."/>
       <CheckBox x:Name="OnlineReference" IsEnabled="False" Content="Saved references only" ToolTip="Local build. No automatic online lookup."/>
       <Button x:Name="SpeechSetupLink" Click="OpenSpeechSetup" Height="36" Margin="0,8,0,0" Foreground="#9DEFFF" AutomationProperties.LiveSetting="Polite" Content="Set up speech models"/>
-      <Button Content="Microphone, speakers and calibration" BorderBrush="#2B435A" HorizontalContentAlignment="Left" Click="Devices" Foreground="#94EFFF" Margin="0,9,0,8" Height="38" AutomationProperties.Name="Open microphone and speaker device settings" ToolTip="Select persistent audio endpoints, check microphone signal, test speakers and configure recognition."/>
-      <Button Content="Check Godview updates" BorderBrush="#2B435A" Click="CheckGodviewUpdates" Foreground="#94EFFF" Height="34" Margin="0,0,0,8" AutomationProperties.Name="Check Godview application updates" ToolTip="Check the official Godview application releases; does not install Windows updates."/>
+      <Button Content="Microphone, speakers and calibration" BorderBrush="#25292B" HorizontalContentAlignment="Left" Click="Devices" Foreground="#94EFFF" Margin="0,9,0,8" Height="38" AutomationProperties.Name="Open microphone and speaker device settings" ToolTip="Select persistent audio endpoints, check microphone signal, test speakers and configure recognition."/>
+      <Button Content="Check Godview updates" BorderBrush="#25292B" Click="CheckGodviewUpdates" Foreground="#94EFFF" Height="34" Margin="0,0,0,8" AutomationProperties.Name="Check Godview application updates" ToolTip="Check the official Godview application releases; does not install Windows updates."/>
       <UniformGrid Columns="2">
-       <Button Content="Hand tracking and camera" BorderBrush="#2B435A" Click="Camera" Foreground="#94EFFF" Height="38" FontSize="12" Padding="3,4" Margin="0,0,4,0"/>
-       <Button Content="Local memory" BorderBrush="#2B435A" Click="OpenMemory" Foreground="#94EFFF" Height="38" Margin="4,0,0,0" ToolTip="Private notes and opt-in preferences for local replies"/>
+       <Button Content="Hand tracking and camera" BorderBrush="#25292B" Click="Camera" Foreground="#94EFFF" Height="38" FontSize="12" Padding="3,4" Margin="0,0,4,0"/>
+       <Button Content="Memory and rules" BorderBrush="#25292B" Click="OpenMemory" Foreground="#94EFFF" Height="38" Margin="4,0,0,0" ToolTip="What Godview remembers because you asked: facts, rules, reply preferences and private notes"/>
       </UniformGrid>
       <StackPanel Margin="1,14,0,10"><TextBlock x:Name="PointerLabel" Text="Pointer speed" FontSize="13" Foreground="#B8CDDF" Margin="0,0,0,5" ToolTip="How fast Godview’s own pointer glides to a target. Your mouse speed is a Windows setting."/>
        <UniformGrid x:Name="PaceGrid" Columns="4">
@@ -222,7 +226,7 @@
        <DockPanel Margin="0,7,0,0"><TextBlock x:Name="FloatSpeedLabel" Width="154" FontSize="13" Foreground="#B8CDDF" VerticalAlignment="Center"/>
         <Slider x:Name="FloatSpeed" Minimum=".25" Maximum="2" TickFrequency=".05" IsSnapToTickEnabled="True" SmallChange=".05" LargeChange=".25" Value="1" ValueChanged="FloatSpeedChanged" VerticalAlignment="Center" AutomationProperties.Name="Floating answer speed" ToolTip="How fast the circle moves and writes"/></DockPanel>
       </StackPanel>
-      <Border Background="#111E2E" CornerRadius="10" Padding="10,7">
+      <Border Background="#121516" CornerRadius="10" Padding="10,7">
        <Grid><TextBlock x:Name="StyleHint" Text="Reply style, e.g. Keep answers brief" IsHitTestVisible="False" FontSize="13" Foreground="#93AABC" VerticalAlignment="Center"/>
         <TextBox x:Name="ReplyStyle" ToolTip="Saved locally. Used only for chat and screen answers." Foreground="White" FontSize="13" MaxLength="160" BorderThickness="0" CaretBrush="#83F6FF" TextChanged="ReplyChanged" Background="Transparent"/>
        </Grid>
@@ -232,7 +236,7 @@
      </StackPanel></ScrollViewer>
      <Grid Grid.Row="1" x:Name="VoicesPane" Visibility="Collapsed" Margin="0,12,0,4">
       <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/><RowDefinition Height="30"/><RowDefinition Height="36"/><RowDefinition Height="38"/></Grid.RowDefinitions>
-      <Border Background="#111E2E" CornerRadius="11" Padding="12,0">
+      <Border Background="#121516" CornerRadius="11" Padding="12,0">
        <Grid>
         <TextBlock Text="Search by name, US, UK or gender" Foreground="#96AEC5" x:Name="VoiceHint" VerticalAlignment="Center"/>
         <TextBox Background="Transparent" CaretBrush="White" BorderThickness="0" VerticalContentAlignment="Center" Foreground="White" TextChanged="FilterVoices" x:Name="Search" AutomationProperties.Name="Filter available voices"/>
@@ -244,8 +248,8 @@
          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
           <Border x:Name="row" CornerRadius="8" Background="Transparent" Padding="12,8"><ContentPresenter/></Border>
           <ControlTemplate.Triggers>
-           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="#132237"/></Trigger>
-           <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="#173748"/><Setter Property="Foreground" Value="#8FF9FF"/></Trigger>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="#16191B"/></Trigger>
+           <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="#1F2527"/><Setter Property="Foreground" Value="#8FF9FF"/></Trigger>
           </ControlTemplate.Triggers>
          </ControlTemplate></Setter.Value></Setter>
         </Style>
@@ -254,7 +258,7 @@
       <TextBlock Grid.Row="2" x:Name="VoiceStatus" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#F0C98A" FontSize="11" AutomationProperties.LiveSetting="Polite"/>
        <DockPanel Grid.Row="3"><TextBlock x:Name="SpeedText" Width="100" VerticalAlignment="Center"/><Slider x:Name="Speed" Minimum="0.85" Maximum="1.25" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="SpeedChange" VerticalAlignment="Center"/></DockPanel>
        <DockPanel Grid.Row="4"><Button DockPanel.Dock="Right" Margin="6,0,0,0" Click="OpenSpeechSetup" Content="Voice packs" Foreground="#9DEFFF" Padding="9,4"/>
-       <Button x:Name="Sample" Click="PreviewVoice" Content="Preview" Background="#202D49" Foreground="#AEEFFF" AutomationProperties.Name="Preview or stop the selected voice"/></DockPanel>
+       <Button x:Name="Sample" Click="PreviewVoice" Content="Preview" Background="#1C2022" Foreground="#AEEFFF" AutomationProperties.Name="Preview or stop the selected voice"/></DockPanel>
      </Grid>
      <ScrollViewer Grid.Row="1" x:Name="ModelsPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <UniformGrid Columns="3" Margin="0,6,0,2" Name="ProfileGrid">
@@ -263,16 +267,16 @@
        <Button Content="Maximum" Tag="Maximum" Click="ChooseProfile" ToolTip="Optional. Qwen3.8 27B for every AI request, a 14 GB download" Padding="3,6"/>
       </UniformGrid>
       <TextBlock Name="ProfileHint" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,3"/>
-      <Border Padding="10" Background="#0E2537" BorderBrush="#275368" BorderThickness="1" CornerRadius="8" Margin="2,4,2,6">
+      <Border Padding="10" Background="#0E1011" BorderBrush="#2A2F32" BorderThickness="1" CornerRadius="8" Margin="2,4,2,6">
        <StackPanel>
         <TextBlock Text="Local chat and screen vision" FontSize="15" FontWeight="SemiBold" Foreground="#CFE9F1"/>
         <TextBlock x:Name="LocalPlan" TextWrapping="Wrap" Foreground="#ACCFDB" FontSize="12" Margin="0,4,0,7"/>
-        <Button x:Name="SetUpLocal" Click="InstallLocalAssetsClick" Height="34" Background="#124359" Foreground="#92F5FF" FontWeight="SemiBold"/>
+        <Button x:Name="SetUpLocal" Click="InstallLocalAssetsClick" Height="34" Background="#1C2628" Foreground="#92F5FF" FontWeight="SemiBold"/>
         <TextBlock x:Name="LocalProgress" TextWrapping="Wrap" Foreground="#D0EBF6" FontSize="12" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
        </StackPanel>
       </Border>
       <Grid Margin="2,6,0,6"><TextBlock Text="Manual selection" FontSize="17" VerticalAlignment="Center" FontWeight="SemiBold"/>
-      <Button Content="Local only" IsEnabled="False" Foreground="#8BE9FA" Background="#14283C" HorizontalAlignment="Right" Click="OnlineSettings"/></Grid>
+      <Button Content="Local only" IsEnabled="False" Foreground="#8BE9FA" Background="#16191B" HorizontalAlignment="Right" Click="OnlineSettings"/></Grid>
       <Button Tag="Qwen4" Click="ChooseModel" Padding="4,3" Height="54" Margin="0,0,0,5" x:Name="M4Q"
               ToolTip="Qwen4-35B-A3B · Local vision and chat · Unsloth UD-Q4_K_M with F16 vision. All three files are checked before loading.">
        <Grid Width="310"><StackPanel>
@@ -288,11 +292,11 @@
        </StackPanel><TextBlock Text="No GPU" HorizontalAlignment="Right" FontSize="12" Foreground="#80EEEF"/></Grid>
       </Button>
       <TextBlock Name="ModelHint" Foreground="#8CB5C8" FontSize="12" TextWrapping="Wrap" Margin="3,0,2,6"/>
-      <Button x:Name="InstallEngineRuntime" Click="InstallLocalAssetsClick" Content="Install Windows AI runtime" Height="34" Margin="2,2,2,2" Background="#10374A" Foreground="#92F5FF" FontWeight="SemiBold"/>
+      <Button x:Name="InstallEngineRuntime" Click="InstallLocalAssetsClick" Content="Install Windows AI runtime" Height="34" Margin="2,2,2,2" Background="#1C2628" Foreground="#92F5FF" FontWeight="SemiBold"/>
       <TextBlock x:Name="EngineRuntimeStatus" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,1,2,4"/>
-      <Button x:Name="InstallLocalModel" Click="InstallLocalAssetsClick" Content="Install or verify selected model" Height="36" Margin="2,2,2,2" Background="#10374A" Foreground="#92F5FF" FontWeight="SemiBold"/>
+      <Button x:Name="InstallLocalModel" Click="InstallLocalAssetsClick" Content="Install or verify selected model" Height="36" Margin="2,2,2,2" Background="#1C2628" Foreground="#92F5FF" FontWeight="SemiBold"/>
       <TextBlock x:Name="ModelInstallStatus" Foreground="#ACCFDB" FontSize="12" TextWrapping="Wrap" Margin="3,2,2,6"/>
-      <Button x:Name="OpenModelsFolder" Click="OpenModelsFolderClick" Content="Open local model folder" Height="30" Margin="2,0,2,6" Background="#14283C" Foreground="#B8D7E6"/>
+      <Button x:Name="OpenModelsFolder" Click="OpenModelsFolderClick" Content="Open local model folder" Height="30" Margin="2,0,2,6" Background="#16191B" Foreground="#B8D7E6"/>
       <Button Tag="2B" Click="ChooseModel" Padding="4,3" Height="49" Margin="0,0,0,5" x:Name="M2B">
        <Grid Width="310"><StackPanel>
         <TextBlock Text="Qwen3-VL  ·  2B" FontSize="15" FontWeight="SemiBold"/>
@@ -334,12 +338,12 @@
         <Grid>
          <ToggleButton Background="Transparent" BorderThickness="0" IsChecked="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}">
           <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
-           <Border Background="#152537" BorderBrush="#304E65" BorderThickness="1" CornerRadius="8"><TextBlock Text="⌄" Foreground="#81EDFF" FontSize="17" HorizontalAlignment="Right" Margin="0,-2,10,0" VerticalAlignment="Center"/></Border>
+           <Border Background="#121516" BorderBrush="#2A2F32" BorderThickness="1" CornerRadius="8"><TextBlock Text="⌄" Foreground="#81EDFF" FontSize="17" HorizontalAlignment="Right" Margin="0,-2,10,0" VerticalAlignment="Center"/></Border>
           </ControlTemplate></ToggleButton.Template>
          </ToggleButton>
          <TextBlock Margin="11,0,28,0" TextTrimming="CharacterEllipsis" Text="{TemplateBinding Text}" Foreground="#D0F4FC" VerticalAlignment="Center" IsHitTestVisible="False"/>
          <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
-          <Border Background="#112335" BorderBrush="#40617B" BorderThickness="1" CornerRadius="9" Padding="4" Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+          <Border Background="#121516" BorderBrush="#33393C" BorderThickness="1" CornerRadius="9" Padding="4" Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
            <ScrollViewer MaxHeight="215" VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
           </Border>
          </Popup>
@@ -349,27 +353,27 @@
         <Setter Property="Foreground" Value="#DBF3FA"/><Setter Property="Template"><Setter.Value>
          <ControlTemplate TargetType="ComboBoxItem"><Border x:Name="item" Padding="8,7" Background="Transparent" CornerRadius="6"><ContentPresenter/></Border>
           <ControlTemplate.Triggers>
-           <Trigger Property="IsSelected" Value="True"><Setter TargetName="item" Property="Background" Value="#22465A"/></Trigger>
-           <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="item" Property="Background" Value="#32607B"/></Trigger>
+           <Trigger Property="IsSelected" Value="True"><Setter TargetName="item" Property="Background" Value="#1F2527"/></Trigger>
+           <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="item" Property="Background" Value="#2B3336"/></Trigger>
           </ControlTemplate.Triggers>
          </ControlTemplate>
         </Setter.Value></Setter>
        </Style></ComboBox.ItemContainerStyle>
       </ComboBox>
-      <TextBox Name="CustomModel" Visibility="Collapsed" Margin="0,0,0,4" Height="26" Padding="7,3" Foreground="#D0F4FC" Background="#152334" BorderBrush="#314661" ToolTip="Optional model ID matching this provider. Verify vision and JSON support with the provider."/>
+      <TextBox Name="CustomModel" Visibility="Collapsed" Margin="0,0,0,4" Height="26" Padding="7,3" Foreground="#D0F4FC" Background="#121516" BorderBrush="#2A2F32" ToolTip="Optional model ID matching this provider. Verify vision and JSON support with the provider."/>
       <Grid><TextBlock Text="API key" VerticalAlignment="Center" Foreground="#BDD2E6"/>
        <Button Click="GetKey" HorizontalAlignment="Right" Foreground="#78EAF8" Content="Get a key  ↗" Padding="5,2"/></Grid>
-      <Border Background="#152334" Padding="10,6" CornerRadius="8" Margin="0,5,0,3">
+      <Border Background="#121516" Padding="10,6" CornerRadius="8" Margin="0,5,0,3">
        <PasswordBox x:Name="CloudKey" Foreground="#DBF7FF" Background="Transparent" CaretBrush="White" BorderThickness="0" MaxLength="450"/></Border>
       <CheckBox x:Name="BillingOff" Margin="1,5" FontSize="13" Content="My Gemini project has billing disabled"/>
       <CheckBox x:Name="ShareScreen" Margin="1,5" FontSize="13" Content="Share window and desktop planning"/>
       <TextBlock x:Name="Disclosure" FontSize="12" Foreground="#A7BFD5" LineHeight="16" TextWrapping="Wrap" Margin="0,1,0,5"/>
-      <Button x:Name="ConnectCloud" Click="TryConnection" Foreground="#92F5FF" Background="#10374A" FontWeight="SemiBold" Content="Test and use" Height="34"/>
+      <Button x:Name="ConnectCloud" Click="TryConnection" Foreground="#92F5FF" Background="#1C2628" FontWeight="SemiBold" Content="Test and use" Height="34"/>
       <TextBlock x:Name="CloudStatus" Margin="1,6,0,0" FontSize="12" Foreground="#FFCC94" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"/>
      </StackPanel>
      <DockPanel Grid.Row="1" x:Name="Looks" Visibility="Collapsed">
-      <Border DockPanel.Dock="Top" Margin="0,6,0,5" CornerRadius="14" BorderBrush="#263D54" BorderThickness="1" Height="80">
-       <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.8"><GradientStop Color="#0D1D30" Offset="0"/><GradientStop Color="#111225" Offset="1"/></LinearGradientBrush></Border.Background>
+      <Border DockPanel.Dock="Top" Margin="0,6,0,5" CornerRadius="14" BorderBrush="#25292B" BorderThickness="1" Height="80">
+       <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.8"><GradientStop Color="#000000" Offset="0"/><GradientStop Color="#000000" Offset="1"/></LinearGradientBrush></Border.Background>
        <Grid><local:OrbitField x:Name="PreviewCore" Showcase="True" Height="78" Width="122" Margin="8,0,0,0" HorizontalAlignment="Left"/>
         <StackPanel VerticalAlignment="Center" Margin="145,0,0,0">
          <TextBlock x:Name="DesignTitle" FontSize="18" FontWeight="SemiBold" Foreground="#EEF9FF"/>
@@ -380,7 +384,12 @@
       <ScrollViewer x:Name="LooksScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
       <StackPanel Margin="0,0,5,10">
       <TextBlock Text="Orb design" Margin="2,4,0,4" Foreground="#AFC5DB" FontSize="12"/>
-      <UniformGrid Columns="4" Height="96">
+      <UniformGrid Columns="4" Height="160">
+       <Button x:Name="Shape12" Content="The eye" Click="ChooseDesign" Tag="12" Padding="3" Margin="1" FontSize="13"/>
+       <Button x:Name="Shape13" Content="Jellyfish" Click="ChooseDesign" Tag="13" Padding="3" Margin="1" FontSize="13"/>
+       <Button x:Name="Shape14" Content="Star cloud" Click="ChooseDesign" Tag="14" Padding="3" Margin="1" FontSize="13"/>
+       <Button x:Name="Shape15" Content="Swarm" Click="ChooseDesign" Tag="15" Padding="3" Margin="1" FontSize="13"/>
+       <Button x:Name="Shape16" Content="Storm" Click="ChooseDesign" Tag="16" Padding="3" Margin="1" FontSize="13"/>
        <Button x:Name="OriginalStyle" Content="Original" Click="ChooseDesign" Tag="0" Padding="3" Margin="1" FontSize="13"/>
        <Button x:Name="HaloStyle" Content="Vortex" Click="ChooseDesign" Tag="1" Padding="3" Margin="1" FontSize="13"/>
        <Button x:Name="KnotStyle" Content="Knot" Click="ChooseDesign" Tag="2" Padding="3" Margin="1" FontSize="13"/>
@@ -396,7 +405,7 @@
       </UniformGrid>
       <TextBlock Text="Window theme" Margin="2,6,0,3" Foreground="#AFC5DB" FontSize="12"/>
       <UniformGrid x:Name="SkinGrid" Columns="4" Height="32">
-       <Button Content="Ink" Tag="0" Click="ChooseSkin" FontSize="13" Margin="1" Padding="3"/>
+       <Button Content="Black" Tag="0" Click="ChooseSkin" FontSize="13" Margin="1" Padding="3"/>
        <Button Content="Nebula" Tag="1" Click="ChooseSkin" FontSize="13" Margin="1" Padding="3"/>
        <Button Content="Lagoon" Tag="2" Click="ChooseSkin" FontSize="13" Margin="1" Padding="3"/>
        <Button Content="Copper" Tag="3" Click="ChooseSkin" FontSize="13" Margin="1" Padding="3"/>
@@ -438,28 +447,34 @@
      <Grid Grid.Row="2" VerticalAlignment="Bottom">
       <Button Content="Quit Godview" HorizontalAlignment="Left" Click="Quit"/>
       <Button Content="Recent activity" HorizontalAlignment="Center" Click="RecentActivity" ToolTip="Show recent local processing steps without transcripts"/>
-      <Button Content="Done" Background="#173746" Foreground="#80F4FF" FontWeight="SemiBold" Padding="24,7" HorizontalAlignment="Right" Click="Settings"/>
+      <Button Content="Done" Background="#1C2628" Foreground="#80F4FF" FontWeight="SemiBold" Padding="24,7" HorizontalAlignment="Right" Click="Settings"/>
      </Grid>
     </Grid>
    </Border>
    <Grid x:Name="Pill" Grid.RowSpan="3" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,0,0,0">
     <Grid.RowDefinitions><RowDefinition Height="153"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <Grid x:Name="MiniArt" Width="238" Height="153" Cursor="Hand" MouseLeftButtonDown="OrbDown" MouseLeftButtonUp="OrbUp" MouseMove="OrbMove" ToolTip="Click to talk · Drag to move · Right-click for options">
+    <Grid x:Name="MiniArt" Width="238" Height="153" Cursor="Hand" MouseLeftButtonDown="OrbDown" MouseLeftButtonUp="OrbUp" MouseMove="OrbMove" ToolTip="Click to talk · Drag to move · Right-click for settings">
      <local:OrbitField x:Name="SmallOrb" Width="238" Height="153" />
     </Grid>
-    <Border x:Name="MiniBar" Grid.Row="1" CornerRadius="18" Background="#F10C1422" BorderThickness="1" BorderBrush="#5053697E" Padding="6,0,3,0" Height="36" Margin="0,-8,0,0" HorizontalAlignment="Center">
+    <Border x:Name="MiniBar" Grid.Row="1" CornerRadius="18" Background="#000000" BorderThickness="1" BorderBrush="#1C2022" Padding="6,0,3,0" Height="36" Margin="0,-8,0,0" HorizontalAlignment="Center">
      <StackPanel Orientation="Horizontal">
       <Ellipse x:Name="PillDot" Fill="#72E8F5" Width="6" Height="6" Margin="5,0,6,0"/>
-      <TextBlock x:Name="PillTitle" MaxWidth="155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="Godview" FontSize="13" Foreground="#ECF6FF" FontWeight="SemiBold" Margin="0,0,5,0"/>
+      <TextBlock x:Name="PillTitle" MaxWidth="155" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="Godview" FontSize="13" Foreground="#ECF6FF" FontWeight="SemiBold" Margin="0,0,5,0" AutomationProperties.LiveSetting="Polite"/>
+      <StackPanel x:Name="HearLevel" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center" Margin="2,0,8,0" IsHitTestVisible="False">
+       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" Margin="0,0,2,0" RenderTransformOrigin="0.5,0.5"/>
+       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" Margin="0,0,2,0" RenderTransformOrigin="0.5,0.5"/>
+       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" Margin="0,0,2,0" RenderTransformOrigin="0.5,0.5"/>
+       <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" RenderTransformOrigin="0.5,0.5"/>
+      </StackPanel>
       <Button Name="GlowMini" Click="ToggleGlow" FontSize="11" Height="24" Width="63" Padding="2,0" Margin="0,0,4,0"/>
       <TextBlock x:Name="CaptureLabel" MaxWidth="96" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Margin="1,0,8,0" Foreground="#8BCCE1" FontSize="12" VerticalAlignment="Center"/><Button x:Name="PillMic" Content="&#xE720;" Style="{StaticResource Symbol}" FontSize="14" Background="#79EDF6" Foreground="#082334" Width="25" Height="25" Padding="0" Click="TalkClick" ToolTip="Start live voice"/>
-      <Button Style="{StaticResource Symbol}" Content="&#xE70D;" FontSize="11" Width="23" Height="26" Padding="0" ToolTip="Open menu" AutomationProperties.Name="Open menu" Click="Mini"/>
+      <Button Style="{StaticResource Symbol}" Content="&#xE713;" FontSize="13" Width="26" Height="26" Padding="0" ToolTip="Settings" AutomationProperties.Name="Settings" Click="TogglePanel"/>
      </StackPanel>
     </Border>
-    <Border Grid.Row="2" CornerRadius="14" Margin="0,5,0,0" Padding="13,6" HorizontalAlignment="Center" Background="#ED101A29" x:Name="CaptionPill" Visibility="Collapsed">
+    <Border Grid.Row="2" CornerRadius="14" Margin="0,5,0,0" Padding="13,6" HorizontalAlignment="Center" Background="#000000" x:Name="CaptionPill" Visibility="Collapsed">
      <TextBlock x:Name="PillText" FontSize="14" MaxWidth="374" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" Foreground="#E2EBFA" Cursor="Hand" MouseLeftButtonDown="CaptionClick"/>
     </Border>
-    <Border Grid.Row="3" x:Name="SmallCard" Visibility="Collapsed" Width="372" Margin="0,6,0,0" Padding="14,8,10,12" CornerRadius="16" Background="#F80C1422" BorderBrush="#5053697E" BorderThickness="1" HorizontalAlignment="Center">
+    <Border Grid.Row="3" x:Name="SmallCard" Visibility="Collapsed" Width="372" Margin="0,6,0,0" Padding="14,8,10,12" CornerRadius="16" Background="#000000" BorderBrush="#25292B" BorderThickness="1" HorizontalAlignment="Center">
      <StackPanel x:Name="CardStack">
       <DockPanel MinHeight="26">
        <Button x:Name="CardClose" DockPanel.Dock="Right" Style="{StaticResource Symbol}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Padding="0" Focusable="False" ToolTip="Close" AutomationProperties.Name="Close" Click="CloseCard"/>
@@ -468,7 +483,7 @@
       <ScrollViewer x:Name="CardScroll" MaxHeight="128" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
        <TextBlock x:Name="CardText" FontSize="15" Foreground="#E7F3FB" TextWrapping="Wrap" Margin="0,2,6,2" AutomationProperties.LiveSetting="Assertive"/>
       </ScrollViewer>
-      <Button x:Name="CardAction" Visibility="Collapsed" HorizontalAlignment="Right" Background="#124359" Foreground="#92F5FF" Padding="12,6" Margin="0,8,4,0" Focusable="False" Click="CardActionClick"/>
+      <Button x:Name="CardAction" Visibility="Collapsed" HorizontalAlignment="Right" Background="#1C2628" Foreground="#92F5FF" Padding="12,6" Margin="0,8,4,0" Focusable="False" Click="CardActionClick"/>
      </StackPanel>
     </Border>
    </Grid>

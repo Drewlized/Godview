@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
+using ScreenResult=DrewOrbit.WindowAnswer.Result;
 
 namespace DrewOrbit;
 
@@ -64,7 +65,6 @@ public partial class Popup
         internal void Write(string text,Rectangle area,string label){soFar=(text,area,label);show?.Invoke(text,area,label);}
         internal void Release(Action<string,Rectangle,string> to){show=to;if(soFar is var (text,area,label))to(text,area,label);}
     }
-    sealed record ScreenResult(string Text,Rectangle Area,string Label,bool Unseen,bool Other,IntPtr Window);
     EarlyAnswer? earlyAnswer;
     void DropEarlyAnswer(){var old=earlyAnswer;earlyAnswer=null;if(old!=null){old.Cancel.Cancel();old.Cancel.Dispose();}}
     // Words that go on after a pause make the early answer worthless.
@@ -129,8 +129,9 @@ public partial class Popup
         token.ThrowIfCancellationRequested();
         if(result==null || result.Other)return null;
         if(pointed==null)PointAnswer(result.Area,window,result.Label);
-        screenTopic=new(q,result.Text,window,Now,result.Area,result.Label);
-        brain.RememberScreen(q,result.Text);
+        string own=PictureClaims.Own(result.Text);
+        screenTopic=new(q,own,window,Now,result.Area,result.Label);
+        brain.RememberScreen(q,own);
         return result.Text;
     }
     async Task<ScreenResult?> AnswerFrom(string q,IntPtr window,Desktop.Pointing? point,Action<string,Rectangle,string> show,CancellationToken token){
@@ -139,37 +140,7 @@ public partial class Popup
         if(reading==null)return new("",default,"",false,true,window);
         var notes=reading.Notes;
         var mouse=point is {} p && p.Window==window?p.Cursor:Desktop.PointNow() is {} now && now.Window==window?now.Cursor:(Point?)null;
-        var step=ScreenQuestion.First(notes,q,mouse,before);
-        while(true){
-            token.ThrowIfCancellationRequested();
-            if(step is ScreenQuestion.Say say){show(say.Text,say.About,say.Label);return new(say.Text,say.About,say.Label,false,false,window);}
-            var ask=(ScreenQuestion.Ask)step;bool picture=ask.Crop!=null;
-            string? image=ask.Crop is {} part?await Task.Run(()=>reading.Picture(part),token):null;
-            Rectangle area=default;string label="";bool placed=false;
-            var raw=await brain.Screen(ask.System,ask.Prompt,image,ask.Grammar,text=>{
-                // Hold the first words until one is whole and it is known where they belong.
-                if(token.IsCancellationRequested || ScreenQuestion.Read(text,picture) is not {End:ScreenQuestion.End.Answer} part || part.Text.IndexOf(' ')<1)return;
-                if(!part.Unseen && !placed){
-                    if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);
-                    else if(picture){}
-                    // Wait for a few words. They tell which part of the row is meant.
-                    else if(notes.Place(part.Text) is {Sure:true} place)(area,label)=(place.Box,place.Label);
-                    else if(part.Text.Length<24)return;
-                }
-                // A picture has no text of its own to check, so what it can't show may still be in the rows.
-                if(part.Unseen && !picture && ScreenQuestion.Second(notes,q,part)!=null || ScreenQuestion.Leaves(q,part,before!=null))return;
-                placed=true;show(part.Text,area,label);
-            },token);
-            var reply=ScreenQuestion.Read(raw,picture);
-            if(reply==null || reply.End==ScreenQuestion.End.Other)return new("",default,"",false,true,window);
-            if(!picture && ScreenQuestion.Second(notes,q,reply,before) is {} look){step=look;continue;}
-            if(ScreenQuestion.Leaves(q,reply,before!=null))return new("",default,"",false,true,window);
-            if(!placed && !reply.Unseen){
-                if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);else if(!picture && notes.Place(reply.Text) is {} place)(area,label)=(place.Box,place.Label);
-            }
-            if(reply.Unseen){area=default;label="";}
-            return new(reply.Text.Trim(),area,label,reply.Unseen,false,window);
-        }
+        return await WindowAnswer.From(brain,q,notes,reading.Picture,window,mouse,before,show,token);
     }
     // Shows what the answer is about. Empty when it is about nothing in particular or can't be seen.
     void PointAnswer(Rectangle area,IntPtr window,string label){

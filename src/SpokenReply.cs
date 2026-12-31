@@ -110,11 +110,12 @@ public partial class Popup{
     }
     void ForgetReplies()=>lastReply=cutReply=null;
     string? ReplyAgain(string request)=>SpokenReply.Answer(SpokenReply.Read(request),lastReply,cutReply,Now);
-    async Task ReadAloud(string text,CancellationToken token){
+    async Task ReadAloud(string text,CancellationToken token,string? still=null){
         State(3,"Speaking");FollowWords(text);
         echo=text;echoEnd=Now+1300;
-        var reply=StartReply(text,true);bool done=false;
-        try{await voice.SpeakAsync(text,v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token,told:reply);done=true;}
-        finally{reply.Over(done,Now);if(echo==text)echoEnd=Now+1200;}
+        still??=text;if(still=="")return; // A line about a slow job already said it.
+        var reply=StartReply(still,true);bool done=false;
+        try{done=await SayAloud(still,v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token,told:reply);}
+        finally{reply.Over(done,Now);if(echo==text)echoEnd=Quiet?0:Now+1200;}
     }
 }

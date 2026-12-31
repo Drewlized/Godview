@@ -16,7 +16,7 @@ internal sealed class StepLog
     readonly Task writer;
     internal StepLog(string file){this.file=file;writer=Task.Run(Write);}
     // Only steps that start with a known word are kept, so a new one that carries a title or a site stays out.
-    static readonly System.Collections.Generic.HashSet<string> known=[..("Back Orbit app appearance asked browser cancelled can click collapsed copy correction dictated disabled "+
+    static readonly System.Collections.Generic.HashSet<string> known=[..("Back Godview app appearance asked browser cancelled can click collapsed copy correction dictated disabled "+
         "dispatch earlier early echo end endpoint error feed floating focus follow-up fresh full heard ignored: independent installed intent interim interruption "+
         "language launch link live local matched microphone negation negative noise observation offline overlay page paint pointer question queued refined repeat "+
         "request response revised route screen self-repair settings speaker speech stopped streaming tab target task thumbnail toolbar uncertain unconfirmed "+
