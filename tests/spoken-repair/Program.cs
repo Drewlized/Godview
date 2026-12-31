@@ -32,6 +32,29 @@ Check("close this tab, I don't need it anymore", Kind.Rewritten, "close this tab
 Check("search for close friends, I don't need them", Kind.Same);
 Check("type close this tab, I don't need it", Kind.Same);
 
+// A beginning that breaks off and starts over is said once. Two whole requests stay two.
+Check("Set A, set an alarm for seven.", Kind.Rewritten, "set an alarm for seven.");
+Check("Set 8. Set an alarm for 7.", Kind.Rewritten, "set an alarm for 7.");
+Check("Open the open the calculator.", Kind.Rewritten, "open the calculator.");
+Check("Can you? Can you scroll down?", Kind.Rewritten, "can you scroll down?");
+Check("Search. Search YouTube for cat videos.", Kind.Rewritten, "search YouTube for cat videos.");
+Check("Search search YouTube for cat videos.", Kind.Rewritten, "search YouTube for cat videos.");
+Check("Turn the turn the volume down.", Kind.Rewritten, "turn the volume down.");
+Check("Close the close this window.", Kind.Rewritten, "close this window.");
+Check("Open my, uh, open my email.", Kind.Rewritten, "open my email.");
+Check("Go to go back.", Kind.Rewritten, "go back.");
+Check("Go to, go back.", Kind.Rewritten, "go back.");
+Check("Scroll, scroll down.", Kind.Rewritten, "scroll down.");
+Check("I want to, I want to open Chrome.", Kind.Rewritten, "I want to open Chrome.");
+Check("What's the what's the weather tomorrow?", Kind.Rewritten, "what's the weather tomorrow?");
+Check("Send a send a message to Maria.", Kind.Rewritten, "send a message to Maria.");
+Check("Remind me to remind me to call Maria.", Kind.Rewritten, "remind me to call Maria.");
+Check("Set a timer for set a timer for ten minutes.", Kind.Rewritten, "set a timer for ten minutes.");
+Check("Can you open my, um, open my email?", Kind.Rewritten, "can you open my email?");
+Check("Go to the, go to the next tab.", Kind.Rewritten, "go to the next tab.");
+foreach (string s in new[]{"Scroll down, scroll down.", "Open Word, open WordPad.", "Search for search engines", "Open the calculator, open the browser.", "Open the open office document", "Type the, type the best one", "Write write hello", "Go to Google, go to YouTube", "Close the tab, close the window", "Turn it on, turn it up", "Undo, undo that", "Click next, click next", "Next, next tab", "Delete this, delete that.", "Write to Maria, write to John", "Search for to be or not to be", "Close the tab with the close button"})
+    Check(s, Kind.Same);
+
 // Units and names are not hesitations.
 foreach (string s in new[]{"google 9 mm socket size", "search for ER season 2", "play ER on youtube", "set the margin to 5 mm please",
     "set the margin to five mm please", "search for mm to inches"})

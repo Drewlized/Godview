@@ -184,7 +184,7 @@ public partial class Popup{
             await Until(()=>session==null,4000);
         }
         for(int i=from;i<Math.Min(lines.Length,from+(WavMic.Behind>0?10:14));i++){
-            var part=lines[i].Split('|');string said=System.Text.RegularExpressions.Regex.Replace(part[0].Trim(),@"\s*\[\d+\]\s*"," "),want=part.Length>1?part[1].Trim():"";
+            var part=lines[i].Split('|');string said=System.Text.RegularExpressions.Regex.Replace(part[0].Trim(),@"\s*(?:\[\d+\]|\{[^}]*\})\s*"," ").Trim(),want=part.Length>1?part[1].Trim():"";
             float[] sound=Recording(i);
             if(!Live){Note("live voice had ended; starting it again");BeginLive();await Until(()=>recognizer!.Result.Health!=null,20000);await Task.Delay(900);}
             FakeWindow.Reset();await Task.Delay(150);
@@ -203,7 +203,7 @@ public partial class Popup{
             bool ok=WavMic.WordsOnly || want.Length==0?WavMic.WordsOnly || acts!="" || Answer.Text!="" || !Live || captions.Count>2:want.Split(" or ").Any(w=>acts.Contains(w,StringComparison.OrdinalIgnoreCase));
             // A stop closes the microphone before its words are noted. A request with words missing or added is not heard.
             var taken=WavMic.TakeAll();if(taken.Length==0 && !Live)taken=["(microphone off)"];
-            bool stop=!Live && Plain(said)=="stop",whole=stop || Plain(string.Join(" ",taken))==Plain(said);
+            bool stop=!Live && Plain(said)=="stop",whole=stop || Plain(string.Join(" ",taken))==Plain(WavMic.WordsOnly && want.Length>0?want:said) && (!WavMic.WordsOnly || taken.Length==1); // In two pieces it is no whole request.
             if(ok && !whole)Note($"heard only in part: «{said}» as «{string.Join(" | ",taken)}»");
             ok&=whole;
             Expect(ok,$"«{said}»",$"[{acts}] after {first} ms · answer «{Answer.Text}» · live={Live} late={WavMic.Late-late}");
