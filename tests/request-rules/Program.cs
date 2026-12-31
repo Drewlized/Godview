@@ -583,19 +583,19 @@ string Stands(object[] buttons, System.Drawing.Rectangle[] films, System.Drawing
     buttons.CopyTo(list, 0);
     return Call("PlayerNames", "Shown", list, films, mouse, last) switch { int and < 0 => "", int i => (string)foundType.GetProperty("Says", Any | BindingFlags.Instance)!.GetValue(buttons[i])!, var other => other + "" };
 }
-var whole = Rect(0, 100, 1900, 900); var big = Rect(20, 150, 800, 450); var small = Rect(900, 150, 320, 180);
-object bigPlay = Button("play", Rect(20, 610, 40, 30), whole), bigPause = Button("pause", Rect(20, 560, 40, 30), big), smallPlay = Button("play", Rect(900, 335, 40, 30), whole), smallPause = Button("pause", Rect(1000, 200, 40, 30), small);
+var whole = Rect(0, 100, 1900, 900); var bigFilm = Rect(20, 150, 800, 450); var smallFilm = Rect(900, 150, 320, 180);
+object bigPlay = Button("play", Rect(20, 610, 40, 30), whole), bigPause = Button("pause", Rect(20, 560, 40, 30), bigFilm), smallPlay = Button("play", Rect(900, 335, 40, 30), whole), smallPause = Button("pause", Rect(1000, 200, 40, 30), smallFilm);
 foreach (var (got, want, name) in new[] {
-    (Stands([bigPlay], [big]), "play", "A button under the video tells how it stands"),
+    (Stands([bigPlay], [bigFilm]), "play", "A button under the video tells how it stands"),
     (Stands([bigPlay], []), "play", "One button on the page tells it without a known picture"),
-    (Stands([bigPlay, smallPause], [big, small]), "play", "Of two videos the large one is meant"),
-    (Stands([bigPlay, smallPause], [big, small], new System.Drawing.Point(1000, 250)), "pause", "The video under the mouse is meant"),
-    (Stands([bigPause, smallPlay], [big, small], null, small), "play", "The video used last is meant"),
-    (Stands([smallPlay], [big, small]), "", "A small clip's button says nothing about a large video without one"),
-    (Stands([bigPlay, bigPause], [big]), "", "Two buttons that disagree show nothing"),
-    (Stands([Button("both", Rect(20, 610, 40, 30), big)], [big]), "", "A button that says both shows nothing"),
-    (Stands([Button("play", Rect(20, 1610, 40, 30), big, false)], []), "", "A button out of view shows nothing"),
-    (Stands([], [big]), "", "No button shows nothing") })
+    (Stands([bigPlay, smallPause], [bigFilm, smallFilm]), "play", "Of two videos the large one is meant"),
+    (Stands([bigPlay, smallPause], [bigFilm, smallFilm], new System.Drawing.Point(1000, 250)), "pause", "The video under the mouse is meant"),
+    (Stands([bigPause, smallPlay], [bigFilm, smallFilm], null, smallFilm), "play", "The video used last is meant"),
+    (Stands([smallPlay], [bigFilm, smallFilm]), "", "A small clip's button says nothing about a large video without one"),
+    (Stands([bigPlay, bigPause], [bigFilm]), "", "Two buttons that disagree show nothing"),
+    (Stands([Button("both", Rect(20, 610, 40, 30), bigFilm)], [bigFilm]), "", "A button that says both shows nothing"),
+    (Stands([Button("play", Rect(20, 1610, 40, 30), bigFilm, false)], []), "", "A button out of view shows nothing"),
+    (Stands([], [bigFilm]), "", "No button shows nothing") })
     Check(got == want, name + $" (got “{got}”)");
 
 // Windows lists an older tab with the same title. The page in front decides.
