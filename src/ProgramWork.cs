@@ -431,6 +431,21 @@ public static partial class Desktop
         guard();ct.ThrowIfCancellationRequested();Focus(window);RequireFocus(window);
         if(!box.Current.HasKeyboardFocus)box.SetFocus();
         if(!Until(()=>box.Current.HasKeyboardFocus,600,ct))return new("The Save as window is open, but the cursor didn’t go into the name box. You can type the name there.");
+        if(way.Command.Place.Length>0){
+            // A whole folder path in the name box, and Enter, goes to that folder. It saves nothing.
+            if(FolderPath(way.Command.Place) is not {} place)return new($"I couldn’t find your {way.Command.Place} folder, so I saved nothing. The Save as window is open.");
+            if(SaveFolder(window)!=place){
+                guard();RequireFocus(window);TypeOver(place);
+                if(!Until(()=>Shows(box,place),1200,ct))return new($"I couldn’t go to {way.Command.Place} in the Save as window, so I saved nothing.");
+                guard();ct.ThrowIfCancellationRequested();RequireFocus(window);
+                if(!box.Current.HasKeyboardFocus || !Directory.Exists(place))return new("The Save as window changed. Nothing is saved.");
+                Send(Key(13),Key(13,2));
+                if(!Until(()=>SaveFolder(window)==place,3000,ct))return new($"I couldn’t see the Save as window go to {way.Command.Place}, so I saved nothing.");
+                box=SaveBox(window) ?? throw Error("The Save as window changed. Nothing is saved.");
+                if(!box.Current.HasKeyboardFocus)box.SetFocus();
+                if(!Until(()=>box.Current.HasKeyboardFocus,600,ct))return new($"The Save as window is at {way.Command.Place}, but the cursor didn’t go into the name box. You can type the name there.");
+            }
+        }
         guard();RequireFocus(window);
         TypeOver(way.Command.Text);
         if(!Until(()=>Shows(box,way.Command.Text),1200,ct))return new($"I typed “{way.Command.Text}” in the Save as window, but couldn’t check it, so I didn’t press Save.");

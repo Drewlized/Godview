@@ -35,7 +35,7 @@ internal sealed record Chord(string Name,int Key,bool Ctrl=false,bool Shift=fals
 }
 
 /// <summary>A command that nearly every program has: zoom, find, new, save as, bold, print. The words decide only what is wanted. The program decides how.</summary>
-internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=false)
+internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=false,string Place="")
 {
     const string It=@"(?:it|this|that|them|these|those|(?:the |this |that |my |these |those )?(?:selected |whole )?(?:text|words?|line|sentence|paragraph|title|heading|selection))";
     const string Paper=@"(?:document|doc|file|text|note|letter|page)";
@@ -48,6 +48,15 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         bool Is(string p)=>Regex.IsMatch(w,"^(?:"+p+")$");
         if(Regex.Match(w,$"^(?:save|export) (?:it|this|that|(?:the|this|that|my) (?:picture|image|photo|drawing)) (?:as|to|in) (?:a |an )?(?<kind>jpe?g|png|gif|bmp|tiff?)(?: file| image| picture)?$") is {Success:true} kind)return new(ProgramAct.SaveKind,kind.Groups["kind"].Value.Replace("jpg","jpeg").ToUpperInvariant());
         // Words with their own capitals, for a name or something to find.
+        // "Save this on my desktop as groceries" and "save this as groceries on my desktop".
+        const string Places="(?<place>desktop|documents|downloads|pictures|music|videos)(?: folder)?",Saved="(?:it|this|that|(?:this|the|my) (?:document|doc|file|note|letter|text|picture|drawing|image|photo|work))";
+        var put=Regex.Match(cmd,$"^(?:save|store|put) (?:{Saved} )?(?:on|in|to|into) (?:the |my )?{Places} (?:as|under the name|with the name|called|named) (?<name>.+)$",i);
+        if(!put.Success)put=Regex.Match(cmd,$"^(?:save|store) (?:{Saved} )?as (?<name>.+?) (?:on|in|to|into) (?:the |my )?{Places}$",i);
+        if(put.Success){
+            string named=SpokenRepair.Unquote(put.Groups["name"].Value.Trim());
+            string there=char.ToUpperInvariant(put.Groups["place"].Value[0])+put.Groups["place"].Value[1..].ToLowerInvariant();
+            return FileName(named,named!=put.Groups["name"].Value.Trim())?new(ProgramAct.SaveAs,named,Place:there):null;
+        }
         if(Regex.Match(cmd,@"^(?:save|store) (?:(?:it|this|that|(?:this|the|my) (?:document|doc|file|note|letter|text|picture|drawing|image|photo|work)) )?(?:as|under the name|with the name)(?: a (?:new )?file)?(?: (?:called|named))? (?<name>.+)$",i) is {Success:true} save)
         {
             string name=SpokenRepair.Unquote(save.Groups["name"].Value.Trim());
