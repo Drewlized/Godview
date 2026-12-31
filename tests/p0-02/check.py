@@ -20,7 +20,7 @@ with TemporaryDirectory() as directory:
 <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><NuGetAudit>false</NuGetAudit></PropertyGroup>
 <ItemGroup><PackageReference Include="NAudio.WinMM" Version="2.2.1"/></ItemGroup>
 </Project>""", encoding="utf-8")
-    for name in ("Input48.cs", "MicHealth.cs", "SpeechBacklog.cs", "PacketOrder.cs", "AutoLevel.cs"):
+    for name in ("Input48.cs", "MicHealth.cs", "SpeechBacklog.cs", "PacketOrder.cs", "AutoLevel.cs", "AppPaths.cs", "OldName.cs"):
         (root / name).write_bytes((src / name).read_bytes())
     capture = Path(__file__).with_name("CaptureFixture.cs").read_text(encoding="utf-8")
     (root / "CaptureFixture.cs").write_text(capture.replace(
@@ -28,7 +28,7 @@ with TemporaryDirectory() as directory:
         encoding="utf-8")
     playback = Path(__file__).with_name("PlaybackFixture.cs").read_text(encoding="utf-8")
     (root / "PlaybackFixture.cs").write_text(playback.replace("// PLAYBACK", "\n".join([
-        section(voice, "static readonly string[] SpeakerNames", "public double Speed"),
+        section(voice, "static readonly string[] SpeakerNames", "public bool SystemVoice"),
         section(voice, "sealed class Metered", "static OfflineTts LoadKokoro"),
         section(voice, "internal Func<IWaveProvider", "// Send only plain text")
     ])), encoding="utf-8")
@@ -50,7 +50,7 @@ with TemporaryDirectory() as directory:
         "\n    internal static Task<string> Read(WhisperFactory factory, float[] audio, bool contrast, CancellationToken ct) => throw new InvalidOperationException();\n}",
         section(setup, "internal static string MicFailure(", "void Level("),
         section(voice, "internal static bool SupportsWhisperModel", "internal static readonly string[] Languages"),
-        section(setup, "sealed record Config", "static readonly string SettingsFile"),
+        section(setup, "sealed record Config", "static readonly object SettingsWriteGate"),
         section(setup, "static int Resolve(", "static List<Endpoint> ListEndpoints"),
         section(setup, "static Config ReadConfig()", "public static void Restore"),
         section(setup, "void Refresh(", "void Notice("),

@@ -416,9 +416,9 @@ internal static class Program
     static string AudioSettingsFile(Assembly assembly)
     {
         var type=assembly.GetType("DrewOrbit.AudioSetup",throwOnError:true)!;
-        var field=type.GetProperty("SettingsFile",BindingFlags.Static|BindingFlags.NonPublic)
-            ??throw new MissingFieldException("AudioSetup.SettingsFile");
-        return (string)(field.GetValue(null)??throw new InvalidOperationException("Audio settings path missing."));
+        var property=type.GetProperty("SettingsFile",BindingFlags.Static|BindingFlags.NonPublic)
+            ??throw new MissingMemberException("AudioSetup.SettingsFile");
+        return (string)(property.GetValue(null)??throw new InvalidOperationException("Audio settings path missing."));
     }
 
     static void ConfigureIsolatedLocalDataRoot(Assembly assembly,string root)
@@ -438,9 +438,9 @@ internal static class Program
 
     static string PreferenceFile()
     {
-        var field = popupType.GetField("PrefFile", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
-            ?? throw new MissingFieldException("Popup.PrefFile");
-        return (string)(field.GetValue(null) ?? throw new InvalidOperationException("Preference path missing."));
+        var property = popupType.GetProperty("PrefFile", BindingFlags.Static | BindingFlags.NonPublic)
+            ?? throw new MissingMemberException("Popup.PrefFile");
+        return (string)(property.GetValue(null) ?? throw new InvalidOperationException("Preference path missing."));
     }
 
     static string ReadSpeaker(string path)

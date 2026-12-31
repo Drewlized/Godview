@@ -4,9 +4,6 @@ using Streaming=StreamingFixture;
 using NAudio.Wave;
 using DrewOrbit;
 
-// Redirect AutoLevel persistence to the temporary project directory.
-static class AppPaths { internal static string LocalDataRoot=>Directory.GetCurrentDirectory(); }
-
 internal sealed class StreamingFixture
 {
     internal Action<float[]>? Observe;

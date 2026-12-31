@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Text.Json;
+using AppPaths=DrewOrbit.AppPaths;
 // check.py inserts the production methods. Only the platform and unrelated services are faked.
 
 static class ListeningCue { public static bool Enabled; }
@@ -15,7 +16,6 @@ class Voice
         internal static bool VerifyWhisper(string id)=>WhisperPresent(id);
     }
     // METHODS
-    static readonly string SettingsFile=Path.Combine(Directory.GetCurrentDirectory(),"audio.json");
     static string[] ids = ["A", "B"];
     static int waveInGetNumDevs() => ids.Length;
     static string[] outputs=["X","Y"];
@@ -83,8 +83,12 @@ class Voice
 
     static async Task<int> Main()
     {
+        AppPaths.UseIsolatedLocalDataRoot(Dir);
         var v=new Voice();
-        Directory.CreateDirectory(Dir);
+        if(SettingsFile!=Path.Combine(Dir,"Godview","audio.json") ||
+           AppPaths.Data("microphones")!=Path.Combine(Dir,"Godview","microphones"))
+            throw new IOException("Audio fixture escaped the expected isolated profile.");
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
         foreach(var id in new[]{"tiny.en","small.en"}) File.WriteAllText(Path.Combine(Dir,"ggml-"+id+".bin"),"fixture");
         int failures=0;
         void Check(bool ok,string name)

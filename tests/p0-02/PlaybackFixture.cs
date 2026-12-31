@@ -13,7 +13,6 @@ class PlaybackFixture
     readonly SemaphoreSlim audio=new(1,1);
     readonly CancellationTokenSource shutdown=new();
     readonly PlaybackReference OutputReference=new();
-    double Speed=1;
     static string PrepareSpeech(string s)=>s;
     static float Meter(ReadOnlySpan<short> pcm)=>0;
     class PlaybackReference
@@ -231,6 +230,19 @@ class PlaybackFixture
     public static async Task Run(Action<bool,string> check)
     {
         var v=new PlaybackFixture();
+        var samples=CreatePlaybackBuffer(24000);
+        var reader=new Metered(samples,_=>{},v.OutputReference,()=>true,loudness:()=>v.Loudness);
+        var block=new byte[4];
+        BitConverter.TryWriteBytes(block.AsSpan(),(short)12000);
+        BitConverter.TryWriteBytes(block.AsSpan(2),(short)-12000);
+        samples.AddSamples(block,0,4);
+        var sample=new byte[2];
+        check(v.Loudness==100 && reader.Read(sample,0,2)==2 && BitConverter.ToInt16(sample,0)==12000,
+            "default playback level preserves the first sample");
+        v.Loudness=50;
+        check(reader.Read(sample,0,2)==2 && BitConverter.ToInt16(sample,0)==-6000,
+            "a loudness change applies to audio already queued");
+        v.Loudness=100;
         var classic=PiperSettings(Classic.Name,1).ArgumentList;
         check(classic.Contains(Path.Combine(Dir,Classic.File)) && !classic.Contains("--speaker"),"single speaker model path");
         foreach(int id in new[]{0,2,903})

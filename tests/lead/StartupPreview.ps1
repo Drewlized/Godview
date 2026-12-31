@@ -9,8 +9,11 @@ if (!$DisposableWindowsAccount -and $env:GITHUB_ACTIONS -ne 'true') {
     throw 'Run only in a disposable Windows test account or isolated VM. Do not use a live Godview installation.'
 }
 $app = (Resolve-Path -LiteralPath $AppDirectory).Path
-$exe = Join-Path $app 'Godview.exe'
-if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing published executable' }
+$revision = (Get-Content -LiteralPath (Join-Path $app 'source-revision.txt') -Raw).Trim()
+# Only the pinned baseline predates the assembly rename. Never fall back to an old candidate binary.
+$binary = if ($revision -eq 'a20618e17af29a633843891186ec13dbfaa568f2') { 'DrewOrbit.exe' } else { 'Godview.exe' }
+$exe = Join-Path $app $binary
+if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Missing published executable $binary for $revision" }
 function Assert-NoGodview {
     if (@(Get-Process -Name Godview,DrewOrbit -ErrorAction SilentlyContinue).Count -gt 0) {
         throw 'Another Godview process is running. No command was dispatched.'
@@ -81,7 +84,8 @@ foreach ($iteration in 1..3) {
     $observations += Start-Observed $iteration
 }
 $report = [ordered]@{
-    sourceRevision = (Get-Content (Join-Path $app 'source-revision.txt') -Raw).Trim()
+    sourceRevision = $revision
+    executable = $binary
     environment = 'disposable hosted Windows x64'
     logicalProcessors = [Environment]::ProcessorCount
     sampleCount = $observations.Count
