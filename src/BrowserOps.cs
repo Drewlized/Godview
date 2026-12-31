@@ -238,7 +238,7 @@ public static partial class Desktop{
         if(ix<0||ix>=visible.Count)return "That link isn’t visible on this page.";
         var a=visible[ix];var name=a.Cached.Name;
         var cachedUrl=a.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string;
-        if(LastingEffect(name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
+        if(LastingEffect(name) || Binds("Hyperlink",name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
         var r=a.Cached.BoundingRectangle;
         if(!test){
             ct.ThrowIfCancellationRequested();BrowserFocus(h,ct);

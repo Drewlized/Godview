@@ -91,7 +91,7 @@ jobs:
           retention-days: 14
   search-words:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,8 +107,11 @@ jobs:
           if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
           dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
           if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Fetch the engine and the 4B model, as the app keeps them
+        shell: pwsh
+        run: ./tests/windows-trial/Models.ps1 -Data $env:LOCALAPPDATA
       - name: Two searches and one sentence that is none
         shell: pwsh
-        run: python tests/windows-trial/search_words.py program
+        run: python tests/windows-trial/search_words.py program 4B
 
 

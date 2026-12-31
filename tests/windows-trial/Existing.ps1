@@ -66,7 +66,7 @@ if($groups.ContainsKey($Group)){
   foreach($p in Get-ChildItem tests -Recurse -Filter *.csproj | Where-Object FullName -notmatch '\\(bin|obj)\\' | Sort-Object FullName){
     $n=$p.Directory.Name
     if($Group -match '^projects-(\d)-of-(\d)$' -and ($script:at++ % [int]$Matches[2]) -ne [int]$Matches[1]){continue}
-    if($Group -eq 'projects-words' -and $n -notin 'voice-trust','spoken-repair','stop-phrases','truncated-replies','speech-completion','task-history','task-recall','in-front-again','pointer-glide','risky-names','speech-turns','steering','fixed-phrases','main-voice','room-stop','meant-for-me','near-voice','mic-health','ways-to-begin','close-name','echo-guard','echo-correlation','everyday-requests','request-rules'){continue}
+    if($Group -eq 'projects-words' -and $n -notin 'voice-trust','spoken-repair','stop-phrases','truncated-replies','speech-completion','task-history','task-recall','in-front-again','pointer-glide','risky-names','speech-turns','steering','fixed-phrases','main-voice','room-stop','meant-for-me','near-voice','mic-health','ways-to-begin','close-name','echo-guard','echo-correlation','everyday-requests','request-rules','second-check','second-check-turn'){continue}
     if($skip -contains $n){$rows+="$n`tSKIPPED`t0`tneeds models, recordings or a second account";continue}
     $a=@('run','-c','Release','--project',"`"$($p.FullName)`"")
     if($folderArg -contains $n){$a+='--',"`"$appDir`""}elseif($dllArg -contains $n){$a+='--',"`"$dll`""}elseif($n -eq 'hidden-cover'){$a+='--','src'}
