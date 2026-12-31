@@ -1235,8 +1235,8 @@ public partial class Popup : Window
                         await TaskCheckpoint(token);
                         answer=await Task.Run(()=>Desktop.FindOnPage(target,term,token,RequireReadyToDispatch),token);
                     }
-                    else if(!PrivateText.Details(q) && LocalAction(q,target) is {Button:"Search",Confirm:not null} web){
-                        await TaskCheckpoint(token);RequireReadyToDispatch();web.Confirm();answer=web.Text.StartsWith("Search",StringComparison.Ordinal)?"This page has no search field, so I searched the web.":web.Text;
+                    else if(!PrivateText.Details(q) && (LocalAction(q,target)??LocalAction("search for "+term,target)) is {Button:"Search",Confirm:not null} web){
+                        await TaskCheckpoint(token);RequireReadyToDispatch();web.Confirm();answer="This page has no search field, so I searched the web.";
                     }
                 }
             }
