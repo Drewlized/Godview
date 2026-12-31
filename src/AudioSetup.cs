@@ -425,7 +425,7 @@ public sealed partial class AudioSetup : Window
         StyleDropdown(language);
         Title="Audio · Godview";
         AutomationProperties.SetName(this,"Audio · Godview");
-        Width=424; SizeToContent=SizeToContent.Height; MaxHeight=SystemParameters.WorkArea.Height;
+        Width=424; SizeToContent=SizeToContent.Height;
         FontFamily=new FontFamily("Segoe UI Variable Text, Segoe UI"); Foreground=white; FontSize=14;
         WindowStyle=WindowStyle.None; AllowsTransparency=true; ResizeMode=ResizeMode.NoResize;
         Background=Brushes.Transparent; ShowInTaskbar=false; Topmost=true; UseLayoutRounding=true;
