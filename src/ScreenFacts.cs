@@ -124,6 +124,21 @@ internal static class ScreenFacts
         }
         return said.Count==0?"":string.Join(" ",said)+"\n";
     }
+    static readonly Regex Used=new(@"\bused:? (?<u>\d[\d.,]*)\s?(?<unit>[KMGT]?B|min(?:utes)?|h(?:ours)?)? (?:of|out of|/) (?<all>\d[\d.,]*)\s?(?<unit2>[KMGT]?B|min(?:utes)?|h(?:ours)?)?|(?<u>\d[\d.,]*)\s?(?<unit>[KMGT]?B|min(?:utes)?|h(?:ours)?)? (?:of|out of) (?<all>\d[\d.,]*)\s?(?<unit2>[KMGT]?B|min(?:utes)?|h(?:ours)?)? used\b",I);
+    // "How much have I got left" where the window says how much of it is used.
+    static string Left(ScreenNotes notes,string q){
+        if(!Regex.IsMatch(q,@"\b(?:left|still|remain\w*)\b",I))return "";
+        var said=new List<string>();
+        foreach(var row in notes.Rows)foreach(var p in row){
+            if(Used.Match(p.Text) is not {Success:true} m)continue;
+            string unit=m.Groups["unit2"].Value,first=m.Groups["unit"].Value;
+            if(first.Length>0 && !first.Equals(unit,StringComparison.OrdinalIgnoreCase))continue;
+            double left=Number(m.Groups["all"].Value)-Number(m.Groups["u"].Value);
+            if(left>=0)said.Add($"{(row[0]!=p && Of(row[0].Text)?row[0].Text+": ":"")}{p.Text}, so {left.ToString("#,0.##",CultureInfo.InvariantCulture)} {unit} left.");
+        }
+        static bool Of(string name)=>name.Length is >0 and <40;
+        return said.Count is 0 or >6?"":"Compared exactly for you:\n"+string.Join("\n",said)+"\n";
+    }
     static readonly Regex Open=new(@"^(?<t>\d{1,2}:\d\d)(?: ?[ap]m)?\W{0,3}\b(?<state>free|available|open|taken|booked|full|unavailable)\b",I);
     // Times to book, below the day they belong to.
     static string Slots(ScreenNotes notes,string q){
@@ -159,6 +174,7 @@ internal static class ScreenFacts
     internal static string For(ScreenNotes notes,string question,DateTime? today=null){
         bool many=Regex.IsMatch(question,@"\bhow many\b",I),sum=Total.IsMatch(question),compare=Asks.IsMatch(question) || Regex.IsMatch(question,@"\bcheapest\b",I);
         if(Upcoming(notes,question,today??DateTime.Now) is {Length:>0} next)return next;
+        if(Left(notes,question) is {Length:>0} left)return left;
         if(Slots(notes,question) is {Length:>0} slots)return slots;
         bool beyond=Regex.IsMatch(question,@"\b(?:over|above|exceed\w*|more than|beyond|under|below|less than|within)\b",I);
         if(!many && !sum && !compare && !beyond)return "";

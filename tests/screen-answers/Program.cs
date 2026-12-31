@@ -68,7 +68,7 @@ foreach(var q in new[]{"do these come in black?","have they answered this messag
 // Amounts that stand nowhere are made up. A difference that was asked for is not.
 foreach(var (rows,text,q,invented) in new[]{("Rent | $900.00\nFood | $210.50","That is $1,234 in all.","what is the total?",true),("Rent | $900.00\nFood | $210.50","Rent is $900.","how much is rent?",false),
     ("A | $48.00\nB | $61.50","B is $13.50 more.","how much more is B?",false),("A | $48.00\nB | $61.50","B is $15.50 more.","how much more is B?",true),("A | $48.00\nB | $61.50","It was $13.50.","what did it cost?",true),
-    ("Goods 1,200.00 £","They come to £1,200.","how much?",false),("Rate","The rate is 4.35%.","what rate?",true)})
+    ("Goods £61.15\nTo pay £66.10\nBasket £9.95\nFree from £75","You need £65.05 more to reach £75. Now it is £66.10.","how much more do i need?",true),("Goods 1,200.00 £","They come to £1,200.","how much?",false),("Rate","The rate is 4.35%.","what rate?",true)})
     Is(ScreenQuestion.Invented(rows,text,q)==invented,"made up "+invented+": "+text);
 Is(ScreenQuestion.Read("wanted: a\nnearest: b | c")==null && ScreenQuestion.Read("wanted: a\nnearest: b | c\nstated: no\nnone|I can’t see it")! is {Unseen:true,Text:"I can’t see it"} && ScreenQuestion.Read("wanted: a\nnearest: b | c\nstated: yes\nanswer|Yes.")! is {Unseen:false,Text:"Yes."},"the proof is never shown");
 foreach(var (q,yes) in new[]{("am i muted",true),("can they hear me",true),("can you hear me",false),("is my camera on?",true),("read me the second paragraph",true),("what changed?",true),("what's new here",true),("what's new in version 9?",false),("what changed in version 9?",false),("what changed in the last minute",true),("did anything change",true),("mute my mic",false),("read the last two paragraphs out loud",true),("read me the last two paragraphs",true)})
@@ -94,6 +94,7 @@ void Exact(){
     Is(ScreenFacts.For(bank,"how much have i spent at green this month",tue).Contains("£80.15") && ScreenFacts.For(bank,"how much did i spend at green altogether",tue).Contains("£132.25"),"this month leaves out April");
     var vans=Grid(["Van","Driver","Jan-Apr","Budget"],["K1","Ann","1,248","1,300"],["K2","Bo","1,090","1,050"],["K3","Cy","1,593","1,600"]);
     Is(ScreenFacts.For(vans,"did any of them go over their budget",tue).Contains("over Budget: only K2 (Bo, 1,090 against 1,050)."),"over a budget: "+ScreenFacts.For(vans,"did any of them go over their budget",tue));
+    Is(ScreenFacts.For(Grid(["Data","used 27.4 GB of 40 GB"]),"how much data have i still got",tue).Contains("so 12.6 GB left"),"what is left: "+ScreenFacts.For(Grid(["Data","used 27.4 GB of 40 GB"]),"how much data have i still got",tue));
     var slots=Grid(["Wednesday 13 May"],["[11:00 free]","[14:20 taken]"],["Thursday 14 May"],["[15:10 taken]","[15:40 free]"]);
     Is(ScreenFacts.For(slots,"whats the first one free after three in the afternoon",tue).Contains("in order: Thursday 14 May 15:40."),"free times: "+ScreenFacts.For(slots,"whats the first one free after three in the afternoon",tue));
     Is(ScreenFacts.Dates("what have i got on monday next week",tue).Contains("Monday, 18 May 2026") && ScreenFacts.Dates("what have i got on monday next week",tue,Grid(["11 - 17 May 2026"])).Contains("not in it") && ScreenFacts.Dates("what is this",tue)=="","days as dates");

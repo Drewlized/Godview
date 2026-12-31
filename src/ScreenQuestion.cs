@@ -92,7 +92,7 @@ Then go on with answer| after yes, or with none| after no.
     static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|weather|forecast|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|(?:after|before) (?:\d|one\b|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|then)|by then|(?:after|next after) this (?:one|song|track)|next(?! (?:week|month|year))|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work)|most|least|best|better|worst|worse|first|free|same|(?:cheap|fast|quick|short|long|new|old|late|near|close|big|small|large|high|low|early|earli|heavi|light|strong|dear)(?:er|r|est|st))\b",I);
     // What was compared or added up exactly has its proof already.
     static readonly Regex Exact=new(@"\b(?:total|altogether|sum|spent|spend|how many .{2,40} (?:here|in here|are there|in this)|how many (?:are|have|were) (?:still )?\w+|all of (?:these|them)|over|under|above|below|exceed\w*|more|less|fewer|fewest|longer|shorter|\w{3,}est|my next)\b",I);
-    internal static bool NeedsProof(string q,string facts)=>!(facts.Length>0 && (Exact.IsMatch(q) || facts.Contains(" are from "))) && !Whole.IsMatch(q) && !Look.IsMatch(q);
+    internal static bool NeedsProof(string q,string facts)=>!(facts.Length>0 && (Exact.IsMatch(q) || Regex.IsMatch(facts,@" are from | left\.\s*$|^Free times",RegexOptions.Multiline))) && !Whole.IsMatch(q) && !Look.IsMatch(q);
     internal sealed record Before(string Question,string Answer);
 
     internal static Step First(ScreenNotes notes,string q,Point? mouse,Before? before=null,DateTime? today=null,ScreenDirect.Seen? earlier=null){
@@ -109,15 +109,17 @@ Then go on with answer| after yes, or with none| after no.
         string facts=ScreenFacts.For(notes,q,today);
         // In a chat the last word on a matter is somewhere below the first one.
         bool chat=Regex.IsMatch(q,@"\bwho(?:s|[’']s|se)?\b",I) && Writers(notes,q).Length>0;
+        // Part of a list says nothing about all of it, and no model needs to try.
+        if(facts.StartsWith("Only ",StringComparison.Ordinal))return new Say("I can’t see that. "+facts.Trim(),default,"",true);
         bool proof=!points && !chat && NeedsProof(q,facts);
         if(proof)grammar=Proven(grammar);
-        return new Ask(Rules,notes.Text(q)+Earlier(before)+Writers(notes,q)+facts+(points?$"The person points at: {under!.Line()}\n":"")+ScreenFacts.Dates(q,today??DateTime.Now,notes)+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}, and it is {today??DateTime.Now:HH:mm} now.\n"+(proof?Proof:"")+"Question: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
+        return new Ask(Rules,notes.Text(q)+Earlier(before)+Writers(notes,q)+facts+(points?$"The person points at: {under!.Line()}\n":"")+ScreenFacts.Dates(q,today??DateTime.Now,notes)+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}, and it is {today??DateTime.Now:HH:mm} now.\n"+(proof?(Regex.IsMatch(q,@"\b(?:my|mine|i)\b",I)?"I, me and my mean the person at this PC. Something that stands under the name of somebody else is not theirs.\n":"")+Proof:"")+"Question: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
     }
     // "How long till Emberfall is done" with Emberfall on the screen asks about the screen, also when the answer isn't there.
     static bool Names(ScreenNotes notes,string q)=>Mine.IsMatch(q) || Owned(q).Any(w=>notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\b"+Regex.Escape(char.ToUpperInvariant(w[0])+w[1..].ToLowerInvariant())+@"\b"))) || Subject(q) is {Length:>0} words && words.Count(w=>notes.Title.Contains(w,StringComparison.OrdinalIgnoreCase) || notes.Pieces.Any(p=>p.Text.Contains(w,StringComparison.OrdinalIgnoreCase)))*2>=words.Length;
     // "Tomas's number" and, as it is often heard, "Dorrits number".
     static IEnumerable<string> Owned(string q)=>Regex.Matches(q,@"\b(\p{L}{3,}?)(?:[’']s|s[’']?|[’'])(?= \p{L})",I).Select(m=>m.Groups[1].Value).Where(w=>!Plainly.IsMatch(w));
-    static readonly Regex Mine=new(@"\b(?:this|these|those|they|them|their|it|its|she|he|him|his|her|we|our)\b|\b(?:delivery|shipping|the (?:\w+ ){0,2}(?:number|password|price|address|e-?mail|size|file|folder|message|order|total|code|shop|store|meeting|reply|sender|subject|deadline|driver|appointment|parcel|package|ticket|bill|event|file))\b|\bwhat did \p{L}+ (?:reply|answer|say|write|send)\b|\bmy (?!name\b)|(?<!\b(?:how|what|where|when|why) (?:do|can|could|should|would|did) )\b(?:i|me|ive|i[’']ve)\b(?! (?:mean|think|guess|wonder)\b)(?<!\b(?:tell|show|give|teach) me)",I);
+    static readonly Regex Mine=new(@"\b(?:this|these|those|they|them|their|it|its|she|he|him|his|her|we|us|our)\b|\b(?:delivery|shipping|the (?:\w+ ){0,2}(?:number|password|price|address|e-?mail|size|file|folder|message|order|total|code|shop|store|meeting|reply|sender|subject|deadline|driver|appointment|parcel|package|ticket|bill|event|file))\b|\bwhat did \p{L}+ (?:reply|answer|say|write|send)\b|\bmy (?!name\b)|(?<!\b(?:how|what|where|when|why) (?:do|can|could|should|would|did) )\b(?:i|me|ive|i[’']ve)\b(?! (?:mean|think|guess|wonder)\b)(?<!\b(?:tell|show|give|teach) me)",I);
     static readonly Regex Plainly=new(@"^(?:what|whats|which|who|whos|whose|when|where|why|how|does|will|would|could|can|have|has|had|been|were|with|from|into|about|that|there|here|than|then|much|many|long|till|until|left|last|next|time|year|date|number|open|opens|close|closes|done|come|came|goes|going|tell|give|show|find|look|says?|said|make|made|take|takes?|need|want|know|please|again|just|some|more|most|only|also|right|now|today)$",I);
     // The words that say what a question is about. "Drivers" is on the screen when "driver" is.
     static string[] Subject(string q)=>Regex.Matches(Regex.Replace(q,@"[’']s\b","",I),@"[\p{L}\p{N}]{4,}").Select(m=>m.Value).Where(w=>!Plainly.IsMatch(w)).Select(w=>w.Length>5 && w[^1] is 's' or 'S'?w[..^1]:w).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -168,6 +170,9 @@ Then go on with answer| after yes, or with none| after no.
         if(!Regex.IsMatch(q,@"\b(?:more|less|cheaper|dearer|difference|save|saving|left|still|over|under|short|remain\w*)\b",I))return true;
         static decimal? Number(string s)=>decimal.TryParse(s.Replace(",",""),System.Globalization.NumberStyles.Number,System.Globalization.CultureInfo.InvariantCulture,out var d)?d:null;
         var amounts=Amount.Matches(prompt).Select(m=>Number(m.Groups["n"].Value)).Concat(Regex.Matches(prompt,@"\b\d[\d,]*\.\d\d\b").Select(m=>Number(m.Value))).OfType<decimal>().Distinct().Take(80).ToArray();
+        // An answer that names both amounts means the difference between those two.
+        var named=Amount.Matches(text).Select(m=>Number(m.Groups["n"].Value)).OfType<decimal>().Where(amounts.Contains).Distinct().ToArray();
+        if(named.Length>1)amounts=named;
         return unknown.Any(n=>Number(n) is not {} d || !amounts.Any(a=>amounts.Contains(a+d)));
     }
     // The first sentence is whole, or its first amount is.
