@@ -146,6 +146,8 @@ public partial class Popup{
         }
     }
     bool SelectsEveryday(){brain.SetProfile("Balanced","8B");return brain.SelectSize("compare these in detail",false,true,true)=="4B";}
+    // Only the words that ask for something, without spaces, so "note pad" is "Notepad". GODVIEW leaves out "okay" and its name itself.
+    static string Plain(string words)=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(words.ToLowerInvariant().Replace("(asks)",""),@"^\W*(?:(?:okay|ok|hey|so|um|uh|please|come on|god ?view)\b\W*)+",""),"[^a-z0-9]+","");
     async Task SpokenPhase(){
         var set=File.ReadAllText("../../settings.txt").Split(' ').Select(x=>float.Parse(x,CultureInfo.InvariantCulture)).ToArray();
         WavMic.Gain=set[0];WavMic.Noise=set[1];WavMic.Behind=set[2];bool learn=set[3]>0;
@@ -194,10 +196,15 @@ public partial class Popup{
             if(!Live)Feature.Act("mic off");
             string acts=Acts();
             bool ok=want.Length==0?acts!="" || Answer.Text!="" || !Live || captions.Count>2:want.Split(" or ").Any(w=>acts.Contains(w,StringComparison.OrdinalIgnoreCase));
+            // A stop closes the microphone before its words are noted. A request with words missing or added is not heard.
+            var taken=WavMic.TakeAll();if(taken.Length==0 && !Live)taken=["(microphone off)"];
+            bool stop=!Live && Plain(said)=="stop",whole=stop || Plain(string.Join(" ",taken))==Plain(said);
+            if(ok && !whole)Note($"heard only in part: «{said}» as «{string.Join(" | ",taken)}»");
+            ok&=whole;
             Expect(ok,$"«{said}»",$"[{acts}] after {first} ms · answer «{Answer.Text}» · live={Live} late={WavMic.Late-late}");
             Note((ok?"ok   ":"LOST ")+said);
             Sides();
-            Note($"SAID|{(ok?1:0)}|{said}|{string.Join("|",WavMic.TakeAll())}");
+            Note($"SAID|{(ok?1:0)}|{said}|{string.Join("|",taken)}");
             Note("    shown: "+string.Join(" | ",captions.TakeLast(7)));
             lock(turnLog)foreach(var line in turnLog.Where(x=>!x.Contains("interim") && !x.Contains("capture") && !x.Contains("window sample")))Note("    "+line);
         }

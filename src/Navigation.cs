@@ -40,7 +40,7 @@ public static partial class Desktop {
         if(GetForegroundWindow()!=h){
             var foreground=GetForegroundWindow();
             GetWindowThreadProcessId(foreground,out uint owner);
-            log?.Invoke("focus wait "+(owner==Environment.ProcessId?"Orbit":foreground==0?"transition":"other window"));
+            log?.Invoke("focus wait "+(owner==Environment.ProcessId?"Godview":foreground==0?"transition":"other window"));
             if(owner==Environment.ProcessId && !IsIconic(h))SetForegroundWindow(h);
             named=DisplayTarget.Value is {Used:false} request && request.Window==h?request:null;
             for(int i=0;i<24&&GetForegroundWindow()!=h;i++){

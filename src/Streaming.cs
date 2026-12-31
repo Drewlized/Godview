@@ -61,6 +61,9 @@ internal sealed class Streaming : IDisposable
         readonly Action<float[]?>? pause;
         /// <summary>Reading is catching up. The early second reading waits, because it needs the same processor.</summary>
         internal bool Behind;
+        // Stops that were heard beside the usual reading. The sentence they are in can stay open for long, over music.
+        int beside;int Stops=>(owner.OverRoom?.Heard??0)+beside;
+        internal void StoppedBeside()=>beside++;
         /// <summary>This PC's own sound was just taken out of the microphone.</summary>
         internal bool Removing{set=>near.Removing=value;}
         int quiet, endpoint=-1, voiced;bool pending;
@@ -187,7 +190,7 @@ internal sealed class Streaming : IDisposable
             bool silent=quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
             if(!silent && !noiseTimeout && !rested && recorded.Count<24*16000)return;
-            var said=near.Mine(recorded.ToArray());
+            var said=near.Mine(recorded.ToArray());near.Note(said);
             if(LoudStop())pendingText="STOP";
             else if(near.CutBefore>=8000)pendingText=After(near.CutBefore,pendingText);
             if(said.Length==0){Suppressed++;pause?.Invoke(null);Ignored?.Invoke("feed softer voice only");}
@@ -214,7 +217,7 @@ internal sealed class Streaming : IDisposable
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
             recorded.RemoveRange(0,recorded.Count-keep);
             if(keep<=4800)near.End(speech && said.Length>0);
-            speech=false;checkedAt=0;heard.Clear();stops=owner.OverRoom?.Heard??0;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
+            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
         // Sound was left out, so what comes now may be the end of a sentence whose "don't" is gone. Until somebody
@@ -224,7 +227,7 @@ internal sealed class Streaming : IDisposable
         int stops; // Stops heard over the room before this sentence.
         long pushed;
         void Tell(string words,bool final,float[] samples){
-            Half=half;Stopped=final && (owner.OverRoom?.Heard??0)!=stops;Began=pushed-Late-(recorded.Count-(samples.Length>0 && final?near.CutBefore:0))/16;
+            Half=half;Stopped=final && Stops!=stops;Began=pushed-Late-(recorded.Count-(samples.Length>0 && final?near.CutBefore:0))/16;
             try{update(words,final,samples);}finally{Half=Stopped=false;}
         }
         /// <summary>Sound is missing from here. The unfinished sentence goes, so two halves never become one.</summary>
@@ -233,7 +236,7 @@ internal sealed class Streaming : IDisposable
             pause?.Invoke(null);owner.Exact.End();owner.OverRoom?.Forget();recorded.Clear();
             // A new stream, because the old one still holds sound from before the gap.
             stream.Dispose();stream=decoder.CreateStream();half=true;calm=0;
-            speech=false;checkedAt=0;heard.Clear();stops=owner.OverRoom?.Heard??0;pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
+            speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }
@@ -403,8 +406,9 @@ internal sealed class Streaming : IDisposable
                     feed.Removing=removed && echo!.Playing;feed.Behind=queue.Behind;
                     feed.Push(pcm);
                     // A second listener knows only "stop", from sound in which nothing was turned down.
-                    if(ear!=null && !queue.Behind && ear.Push(echo!.Open,echo.Played,echo.Playing && !echo.Useless) is {} stop && once.Ear(Environment.TickCount64))
-                        callback(stop.Words,true,stop.Sound);
+                    if(ear!=null && !queue.Behind && ear.Push(echo!.Open,echo.Played,echo.Playing) is {} && once.Ear(Environment.TickCount64)){
+                        feed.StoppedBeside();StopEar.Said?.Invoke();
+                    }
                 },ct).ConfigureAwait(false);
                 RequireCurrent();
                 throw new IOException("Microphone disconnected. Check Audio devices.");

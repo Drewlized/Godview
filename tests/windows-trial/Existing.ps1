@@ -18,6 +18,7 @@ $scripts=@{
 1..5 | ForEach-Object {$scripts["SpokenIntent-$_"]=$scripts.SpokenIntent}
 $groups=@{
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
+  moved=@('Grounding','Takeover','Obstruction','FeatureTrial')
   grounding=@('Grounding')
   trial=@('FeatureTrial')
   'history-parts'=@('HistoryParts')
@@ -25,10 +26,10 @@ $groups=@{
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }
 # Projects that need the built app. Everything else runs without arguments.
-$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things'
+$folderArg='everyday-requests','heard-replies','private-text','request-rules','what-can-you-do','audio-hardware-cli','preferences-ui-acceptance','skydive-behaviors','fixed-phrases','no-numbers','two-things','risky-names'
 $dllArg='explorer-tabs','spoken-apps','display-sheet-integration','window-placement','clipboard-mark','desktop'
 # Need models, recordings or a second account. Listed as skipped, never as passed.
-$skip='explorer-tabs','busy-listening','spoken-path','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen'
+$skip='explorer-tabs','busy-listening','spoken-path','personal-apps','reply-pictures','stream-compare','paced','wasapi','tab-identity','inference-load','two-things-unseen','real-session','engine-rest','windows-intent','near-voice-alone','bookmark-page','unsaved-tab'
 $rows=@()
 function Invoke-Test($name,$file,$argList,$minutes=12){
   $log="out/logs/$name.log";$watch=[Diagnostics.Stopwatch]::StartNew()
@@ -56,6 +57,7 @@ if($groups.ContainsKey($Group)){
   if($Group -notmatch '^projects'){throw "No group $Group"}
   $script:at=0
   $env:P010_RUNNER='github-hosted'
+  $env:WINDOWS_DESKTOP_DLLS=(Get-ChildItem "$env:ProgramFiles\dotnet\shared\Microsoft.WindowsDesktop.App\10.*" -Directory | Sort-Object Name | Select-Object -Last 1).FullName
   foreach($p in Get-ChildItem tests -Recurse -Filter *.csproj | Where-Object FullName -notmatch '\\(bin|obj)\\' | Sort-Object FullName){
     $n=$p.Directory.Name
     if($Group -match '^projects-(\d)-of-(\d)$' -and ($script:at++ % [int]$Matches[2]) -ne [int]$Matches[1]){continue}

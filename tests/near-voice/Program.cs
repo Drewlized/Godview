@@ -80,5 +80,17 @@ foreach(bool bits in new[]{false,true}){
     var kept=n.Mine(x);int end=kept.Length==x.Length?x.Length/512:n.CutAfter/512;
     Check(end>=218 && Level(kept[^((end-180)*512)..^((end-210)*512)])>.015,"a softer end stays whole behind echo removal"+(bits?", and bits of a video before it don't":"")+" ("+end+")");
 }
+// A video talks before the first request, with an app playing and the loudness not known. It isn't the person's earlier loudness.
+{
+    var n=new NearVoice{Usual=()=>0,Playing=()=>true};void Feed(float[] x){for(int i=0;i+512<=x.Length;i+=512){var b=x[i..(i+512)];n.Hear(b,Level(b));}}
+    Feed(Talk(120,.026f,8,6));n.End(true);Feed(Add(Talk(130,.026f,8,6),Room(60).Concat(Talk(50,.145f,5)).Concat(Room(20)).ToArray()));n.End(true);
+    var on=Talk(150,.026f,9,6);Feed(on);Check(n.Mine(on).Length==0,"the video that talked before the first request isn't the person afterwards");
+}
+// Echo removal leaves clicks of one block that are as loud as a voice, all the time.
+{
+    var x=Room(100).Concat(Talk(14,.12f,6)).Concat(Room(60)).ToArray();var click=Talk(1,.08f,1);for(int at=6;at<170;at+=9)if(at is <98 or >118)for(int i=0;i<512;i++)x[at*512+i]+=click[i];
+    var n=new NearVoice{Usual=()=>.12f,Playing=()=>true,Removing=true};int awake=0;for(int i=0;i+512<=x.Length;i+=512){var b=x[i..(i+512)];bool own=n.Hear(b,Level(b));if(own && i>=124*512)awake++;}
+    int kept=n.Mine(x).Length/512;Check(awake==0 && kept<45,$"clicks that echo removal leaves aren't words and don't keep a sentence open ({awake}, {kept} blocks)");
+}
 var block=tv[..512];Check(Level(alone.N.Quieted(block,false))<Level(block)*.05,"the live reader gets it turned down");
 Console.WriteLine(bad==0?"ALL PASSED":bad+" FAILED");return bad;

@@ -358,8 +358,9 @@ public partial class Popup
                     engineLoad.Result.TooLoud=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic){Flow(phrase,"microphone too loud");MicrophoneTooLoud();}});
                     engineLoad.Result.Lag=(waiting,gone)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)Lagging(waiting,gone);});
                     ExactWords.Wanted=()=>ExactOn && session==null && !standby;
-                    // A task, a spoken answer, a question, or something that waits, such as a timer.
-                    StopEar.Wanted=()=>!standby && (session!=null || mode is 2 or 3 or 4 || AnswerExpected || waiting.Any);
+                    // While a task runs, an answer is spoken or a step waits for approval.
+                    StopEar.Wanted=()=>!standby && session!=null && mode is 2 or 3 or 4;
+                    StopEar.Said=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)StopOverRoom(true);});
                     if(voice.Language=="en"){
                         engineLoad.Result.OverRoom??=Voice.MakeRoomStop();
                         RoomStop.Wanted=()=>!standby && session!=null && mode is 2 or 3;
@@ -665,9 +666,10 @@ public partial class Popup
     bool JustStopped=>session==null && !AnswerExpected && Now-roomStopped<2500;
     // A stop that was heard over a TV or another voice. It ends the task or the spoken answer and the requests
     // that wait behind it. Listening, timers and reminders go on, in case it was the TV after all.
-    void StopOverRoom()
+    // beside: heard beside this PC's own sound, which was compared with it already. It also takes back a step that waits for approval.
+    void StopOverRoom(bool beside=false)
     {
-        if(standby || session==null || mode is not (2 or 3) || IsEcho("stop"))return;
+        if(standby || session==null || !(mode is 2 or 3 || beside && mode==4) || !beside && IsEcho("stop"))return;
         roomStopped=Now;Flow(phrase,"stopped over another voice");
         CutReply();DropReplyAsk();ReleaseStopHold();ResetTurns();DropDraft();heard="";phrase++;EndTurn();
         State(1,"Listening");Caption("Stopped · still listening");

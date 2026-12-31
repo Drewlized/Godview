@@ -381,7 +381,7 @@ public sealed partial class AudioSetup : Window
         recognizer.Items.Clear();
         foreach(string id in RecognitionIds){
             string why=ModelStatus(id,lang);
-            string title=id=="default"?"Automatic · Orbit defaults":
+            string title=id=="default"?"Automatic · Godview picks":
                 (id=="large-v3-turbo"?"Turbo (large v3)":char.ToUpperInvariant(id[0])+id[1..].Replace(".en","").Replace("-"," "))+
                 (id.EndsWith(".en")?" · English only":" · Multilingual");
             bool downloadable=why.StartsWith("Not installed",StringComparison.Ordinal);
