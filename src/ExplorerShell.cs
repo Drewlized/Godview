@@ -178,8 +178,8 @@ internal sealed class ExplorerShell:IExplorer
         dynamic? item;
         // Results have no folder of their own, so the item is asked from the folder where it really is.
         if((path==null?view.Folder!="" && Searched(view)==view.Folder:view.Folder=="") && (path??view.Folder) is var real && (File.Exists(real) || Directory.Exists(real))){
-            _=Find(view with{Folder=""});
-            dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application",true)!)!;
+            // Through the window itself, so that File Explorer opens the box and it stays when GODVIEW closes.
+            dynamic shell=Find(view with{Folder=""}).Document.Application;
             item=path==null?shell.NameSpace(real)?.Self:shell.NameSpace(Path.GetDirectoryName(real))?.ParseName(Path.GetFileName(real));
         }
         else{
