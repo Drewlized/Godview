@@ -146,13 +146,22 @@ try{
     Set-Stub 'FineControl.cs' 'internal static string SetSlider(' 'return SpokenProbe.Act("slider:"+label+":"+percent,"Moved.");'
     Set-Stub 'CommentDraft.cs' 'internal static string DraftComment(' 'return SpokenProbe.Act("comment:"+text,"Drafted.");'
     Set-Stub 'ExplorerRename.cs' 'async Task<string> RenameFolder(' 'await Task.CompletedTask;return SpokenProbe.Act("rename:"+name,"Renamed.");'
-    if(Test-Path "$work/SystemTurn.cs"){Set-Stub 'SystemTurn.cs' 'async Task<string> RunSystem(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();return SpokenProbe.Act("system:"+job.Kind+":"+job.Action,"Done.");'}
+    if(Test-Path "$work/SystemTurn.cs"){Set-Stub 'SystemTurn.cs' 'async Task<string> RunSystem(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();return SpokenProbe.Act("system:"+job.Kind+":"+job.Action,job is {Kind:SystemJob.Do.Quiet,Action:"on"}?"Do Not Disturb is on.":"Done.");'}
     # A taskbar with four programs and three icons beside the clock. Two more are hidden until somebody opens them.
     if(Test-Path "$work/BarTurn.cs"){
         Set-Stub 'BarTurn.cs' 'internal static List<BarButton> ReadBars(BarRequest.At place)' 'return SpokenProbe.Bar(place==BarRequest.At.Tray).Select(n=>new BarButton(null!,1,new(n,"",place==BarRequest.At.Tray),new(0,0,40,40),!BarRequest.OfWindows(new(n)))).ToList();'
         Set-Stub 'BarTurn.cs' 'internal static bool HiddenOpen()' 'return SpokenProbe.HiddenOpen;'
         Set-Stub 'BarTurn.cs' 'internal static bool ShowHidden(bool show,CancellationToken token,Action ready)' 'token.ThrowIfCancellationRequested();ready();SpokenProbe.HiddenOpen=show;return true;'
         Set-Stub 'BarTurn.cs' 'internal static string PressInBar(' 'token.ThrowIfCancellationRequested();ready();return SpokenProbe.Act((b.Named.Tray?"tray:":"taskbar:")+act+":"+b.Named.Short,"Pressed.");'
+    }
+    if(Test-Path "$work/NotesTurn.cs"){
+        $code['SystemTurn.cs']=(Get-Code 'SystemTurn.cs').Replace('return SpokenProbe.Act("system:"+','if(job.Action=="notifications"){notesAsked=Environment.TickCount64;notesJust=true;}return SpokenProbe.Act("system:"+')
+        # The probe runs as a trial, and a trial leaves the notifications alone.
+        Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && await NotesTurn' '!conversationOnly && !discussingName && request!=1 && due==null && await NotesTurn'
+        # Three made-up notifications. None of Windows' own is read, cleared or opened.
+        Set-Stub 'NotesTurn.cs' 'internal static async Task<Note[]?> Read(' 'await Task.CompletedTask;var now=DateTimeOffset.UtcNow;return [new(1,"Slack","Anna","Lunch at noon?",now.AddMinutes(-9)),new(2,"Discord","Ben","come online",now.AddMinutes(-2)),new(3,"Microsoft Teams","Weekly plan","Moved to Friday",now.AddHours(-3))];'
+        Set-Stub 'NotesTurn.cs' 'internal static async Task<int> Remove(' 'await Task.CompletedTask;foreach(var n in notes)SpokenProbe.Act("note:clear:"+n.App);return notes.Count;'
+        Set-Stub 'NotesTurn.cs' 'internal static bool OpenNote(' 'return SpokenProbe.Act("note:open:"+note.App,true);'
     }
     Set-Stub 'WindowControl.cs' 'async Task<string> RunWindowGoal(' 'await Task.CompletedTask;return SpokenProbe.Act("window:"+request.Kind,"Done.");'
     Set-Stub 'CopyText.cs' 'internal static string Commit(string text,string message)' 'return SpokenProbe.Act("copy:"+text,message);'

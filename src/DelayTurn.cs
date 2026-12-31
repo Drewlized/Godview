@@ -192,6 +192,8 @@ public partial class Popup
     async Task<DelayedAct?> ReadDelayed(string text,CancellationToken token)
     {
         string q=SpokenSites.Normalize(Desktop.FluentAction(text)),cmd=Actions.CommandText(q).TrimEnd('.','?','!');
+        // The "not" in "do not disturb" is part of its name.
+        if(SystemJob.Read(cmd) is {Kind:SystemJob.Do.Quiet,Reads:false} quiet)return new(null,(said,target,ct)=>RunSystem(quiet,said,target,ct));
         if(Intent.IsDiscussion(q) || Sensitive(q) || WindowsControl.OnlyAsks(q))return null;
         if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,ct)=>windows.ShowDesktop(show,ct));
         if(VolumeRequest.Read(q) is {} volume){

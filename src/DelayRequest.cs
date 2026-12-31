@@ -5,8 +5,9 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
+// QuietBack is the end of "don't disturb me until six".
 // SoundBack is the end of "mute for an hour". "Unmute at five", asked for by itself, is an Action.
-internal enum DelayKind{Timer,Reminder,Action,SoundBack}
+internal enum DelayKind{Timer,Reminder,Action,SoundBack,QuietBack}
 
 /// <summary>
 /// "Set a timer for ten minutes", "remind me at five to call Sam", "pause the music in ten minutes".
@@ -154,6 +155,16 @@ internal sealed record DelayRequest(DelayKind Kind,string Text,DateTimeOffset Du
         if(q.Length>90 || Negative.IsMatch(q) || During.Match(q) is not {Success:true} m)return null;
         var due=m.Groups["span"].Success?now+SpanOf(m.Groups["span"].Value):ClockOf(m.Groups["clock"].Value,now,zone);
         return due is {} at && at>now+TimeSpan.FromSeconds(1) && at<=now+Longest?(m.Groups["what"].Value.Trim(' ',','),at):null;
+    }
+    static readonly Regex QuietTime=Form("^(?:for (?:the next )?(?<span>"+Span+")|until (?<clock>"+Clock+"(?: "+Part+")?|"+Part+"(?: at)? "+Clock+"))$");
+    /// <summary>The time behind "don't disturb me": "until six", "for an hour".</summary>
+    internal static DateTimeOffset? QuietUntil(string when,DateTimeOffset now,TimeZoneInfo zone)
+    {
+        string q=Regex.Replace(SpokenClock(when.Trim()),"\\bfor the next (?=(?:hour|minute)$)","for one ",Options);
+        q=Regex.Replace(q,"^until tomorrow at ","until tomorrow ",Options);
+        if(QuietTime.Match(q) is not {Success:true} m)return null;
+        var due=m.Groups["span"].Success?now+SpanOf(m.Groups["span"].Value):ClockOf(m.Groups["clock"].Value,now,zone);
+        return due>now+TimeSpan.FromSeconds(1) && due<=now+Longest?due:null;
     }
     static string What(Match m){
         string what=m.Groups["what"].Captures.Select(c=>c.Value.Trim()).LastOrDefault()??"";

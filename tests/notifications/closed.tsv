@@ -1,0 +1,10 @@
+hey what was that ping just now	last
+can you tell me what the last alert was	last
+show me what came in while I was gone	list
+how many notifications do I have	list
+anything from whatsapp	list:whatsapp
+wipe those	clear
+take me to that notification	open
+leave me alone for half an hour	quiet
+keep it quiet until noon please	quiet
+turn on do not disturb till 5 pm	quiet

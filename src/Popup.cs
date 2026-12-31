@@ -354,6 +354,7 @@ public partial class Popup : Window
     void Thread(string question,string answer)
     {
         if(inSpanish)answer=SpokenSpanish.Say(answer,!ReferenceEquals(windowsOpen,nothingOpen) && answer.Contains('?'));
+        NotesMoveOn();
         question=asSaid.Show(question);
         CardFor(question,answer);
         Caption(answer.Replace("\n"," "));
@@ -833,7 +834,7 @@ public partial class Popup : Window
                     if(opened!="")SayBeside(q,opened);
                     return;
                 }
-                if(!conversationOnly && request!=1 && ReplyChangeTurn(q,turn) is string changed){
+                if(!conversationOnly && request!=1 && !NotesMeant(q) && ReplyChangeTurn(q,turn) is string changed){
                     predictions.Reset();TraceStep("floating answer changed");
                     if(changed!="")SayBeside(q,changed);
                     return;
@@ -930,6 +931,12 @@ public partial class Popup : Window
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && WatchTurn(q) is string watchReply){
                 predictions.Reset();TraceStep("screen watch");
                 Thread(q,watchReply);if(Live)Caption(watchReply);return;
+            }
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && await NotesTurn(q,target,token) is string notesReply){
+                token.ThrowIfCancellationRequested();
+                predictions.Reset();TraceStep("notifications");
+                if(mine){bool ignored=true;notesReply=PartAnswered(notesReply,false,ref ignored);}
+                Thread(q,notesReply);if(Live)Caption(notesReply);return;
             }
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn(q,target,windowsAsked,token,due) is string delayReply){
                 token.ThrowIfCancellationRequested();

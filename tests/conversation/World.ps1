@@ -62,7 +62,7 @@ if((Get-Code 'ReplyChangeTurn.cs').Contains('bool FloatsNow=>')){
     Set-Stub 'ReplyChangeTurn.cs' 'string Restyle(' 'SpokenProbe.Act("answer:"+change.Kind+(change.Value==""?"":":"+change.Value));World.Floats=true;return note;'
     Set-Stub 'ReplySettings.cs' 'bool SaveReply(ReplyChoice choice)' 'return true;'
     # The probe runs as a trial, and a trial has no floating answer.
-    $gate=[regex]'!fieldMode(\)\{(?:(?!!fieldMode)[\s\S]){0,900}?if\(!conversationOnly && request!=1 && ReplyChangeTurn\()'
+    $gate=[regex]'!fieldMode(\)\{(?:(?!!fieldMode)[\s\S]){0,900}?if\(!conversationOnly && request!=1 && (?:!NotesMeant\(q\) && )?ReplyChangeTurn\()'
     if($gate.Matches((Get-Code 'Popup.cs')).Count -ne 1){throw 'Update the probe: the floating answer in Popup.cs'}
     $code['Popup.cs']=$gate.Replace($code['Popup.cs'],'true$1')
 }

@@ -1,0 +1,20 @@
+what was that notification	last
+what did that notification say	last
+read me my last notification	last
+what just popped up in the corner	last
+who just messaged me	last
+do I have any notifications	list
+what did I miss	list
+read my notifications	list
+any new notifications from slack	list:slack
+what does the discord notification say	last:discord
+clear them	clear
+clear all my notifications please	clear
+get rid of the notifications from teams	clear:teams
+dismiss that notification	clearlast
+open the last one	open
+open that notification	open
+open the slack notification	open:slack
+don't disturb me until six	quiet
+no notifications for the next hour	quiet
+silence my notifications until tomorrow morning at eight	quiet

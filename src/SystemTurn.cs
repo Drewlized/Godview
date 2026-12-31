@@ -43,7 +43,10 @@ public partial class Popup
         switch(job.Kind){
             case SystemJob.Do.Sound or SystemJob.Do.Mic:return await Do(()=>SystemJobs.Sound(job,token));
             case SystemJob.Do.Night:return await Do(()=>SystemJobs.Night(job.Action,token));
-            case SystemJob.Do.Quiet:return await Do(()=>SystemJobs.Quiet(job.Action,token));
+            case SystemJob.Do.Quiet:
+                // A new word about it replaces "until six".
+                if(!job.Reads && waiting.DropQuietBack())WaitingChanged();
+                return await Do(()=>SystemJobs.Quiet(job.Action,token));
             case SystemJob.Do.Look:return await Do(()=>SystemJobs.Look(job.Action,token));
             case SystemJob.Do.Files:return await Do(()=>SystemJobs.Files(job.Action,token));
             case SystemJob.Do.Taskbar:return await Do(()=>SystemJobs.Taskbar(job.Action,token));
@@ -59,7 +62,7 @@ public partial class Popup
             case SystemJob.Do.Desktops:return await Do(()=>Desktop.DesktopJob(job,token,RequireReadyToDispatch));
             case SystemJob.Do.Scale:string screen=Desktop.ScreenOf(target);return await Do(()=>SystemJobs.Scale(job,screen,token));
             case SystemJob.Do.Power:return await Do(()=>SystemJobs.ScreenOff(token));
-            case SystemJob.Do.Panel:return await Do(()=>Desktop.Panel(job.Action,token,RequireReadyToDispatch));
+            case SystemJob.Do.Panel:if(job.Action=="notifications"){notesAsked=Environment.TickCount64;notesJust=true;notesLast=null;}return await Do(()=>Desktop.Panel(job.Action,token,RequireReadyToDispatch));
             case SystemJob.Do.Clipboard:return await ClipboardJob(job,q,target,token);
             default:return await ShotJob(job,target,token);
         }
