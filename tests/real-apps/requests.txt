@@ -292,3 +292,90 @@ blur this | title:(?i)blur | esc | held
 shrink the picture to half | title:(?i)Scale Image | esc
 turn it upside down | title:^\* | esc | held
 save it as a png | title:(?i)Export | esc
+
+# Sealed test set: 60 requests written without looking at what GODVIEW understands. Never tune for these.
+# Same format as requests.txt: request | what must be true afterwards | what the test does first | held
+# "look" is judged by reading the record. Every line is held.
+app | fresh-notepad | notepad | notepad.exe
+stick today's date and time in here | text:\d{1,2}:\d\d(:\d\d)?\s?[AP]M | keys 72 73 | held
+put the letters back to their normal size | see:^\s*100% | esc;keys 17 107;keys 17 107 | held
+I want to print this sideways, can you set that up | see:(?i)^Landscape.*\[Selected\] | esc | held
+hide that little bar along the bottom | gone:(?i)Ln \d+, ?Col \d+ && see:^View$ | esc | held
+can I pick a different font for this | see:(?i)^(Font style:?|Family)$ | esc | held
+
+app | fresh-paint | mspaint | mspaint.exe
+switch to the pencil | see:(?i)pencil.*\[(On|Selected)\] or focus:(?i)pencil | esc | held
+give me some grid lines so I can draw straight | look | esc | held
+none of these colors work, let me mix my own | see:(?i)^(Basic colors|Add to custom colors|Hex)\b | esc | held
+let me see the details of this picture, like its resolution | see:(?i)^(Inches|Resolution|Units)\b | esc | held
+show just the picture on the whole screen | gone:(?i)^(Brushes|Pencil|Fill)$ && front:mspaint | esc | held
+
+app | fresh-settings | applicationframehost:Settings | ms-settings:
+I want to change how long before the computer goes to sleep | see:(?i)Screen,? (and )?sleep|my screen (off )?after|device to sleep | run ms-settings: | held
+fix my time zone | see:(?i)^(Time zone|Set time zone automatically) | run ms-settings: | held
+turn the night light on | see:(?i)night light.*\[On\]|^Turn off now | run ms-settings: | held
+I need to type in Spanish, where do I add a language | see:(?i)^(Preferred languages|Add a language|Windows display language) | run ms-settings: | held
+make the little arrow bigger so I can find it | see:(?i)Mouse pointer style | run ms-settings: | held
+
+app | fresh-explorer | explorer | explorer.exe :: $FILES
+zip up the recipes folder | file:(?i)^recipes\.zip$ | run explorer.exe :: $FILES | held
+make me a second copy of the budget file | file:(?i)^budget - copy | run explorer.exe :: $FILES | held
+copy the full path of budget so I can paste it somewhere | clip:(?i)Trial\\budget\.csv | run explorer.exe :: $FILES | held
+I want to see the endings on the file names, like dot txt | see:(?i)^budget\.csv$ | run explorer.exe :: $FILES | held
+let me peek at files on the side without opening them | see:(?i)file to preview|No preview available | run explorer.exe :: $FILES | held
+
+app | fresh-edge | msedge | msedge.exe :: http://127.0.0.1:8123/
+oops, bring back the tab I just closed | title:(?i)Pancakes | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen;run msedge.exe :: http://127.0.0.1:8123/pancakes;until Pancakes;keys 17 87 | held
+take a screenshot of this page | see:(?i)Capture (area|full page) | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen | held
+where are all the favorites I saved | see:(?i)Search favorites|^Add folder | esc | held
+put my tabs down the left side instead of across the top | look | esc | held
+read this page out loud to me | see:(?i)Voice options|next paragraph | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen | held
+
+app | fresh-firefox | firefox | firefox.exe :: http://127.0.0.1:8123/
+keep my bookmarks open on the side | see:(?i)Search bookmarks|^Bookmarks Menu | run firefox.exe :: http://127.0.0.1:8123/;until Kitchen | held
+shrink the page a little so more fits | see:\b[89]0% | esc | held
+download a copy of this page to my computer | see:(?i)File name | esc | held
+change what comes up when I start the browser | title:(?i)^Settings | esc | held
+take me to the add-ons | title:(?i)Add-ons Manager | esc | held
+
+app | fresh-vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+jump to one minute in | title:(?i)Go to Time or see:\b0?1:[0-2]\d\b | run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav" | held
+slow this down a bit | see:^0\.\d+ ?x | esc | held
+what kind of file is this song, show me the details | title:(?i)Media Information | esc | held
+let me mess with the bass and treble | title:(?i)Adjustments and Effects | esc | held
+keep this window on top of everything else | look | esc | held
+
+app | fresh-7-zip | 7zfm | %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES"
+which version of 7-zip do I have | title:(?i)About 7-Zip | run %ProgramFiles%\7-Zip\7zFM.exe :: "$FILES\" | held
+put a copy of budget in the recipes folder | title:^Copy or file:(?i)^recipes\\budget\.csv$ | esc | held
+work out the SHA-256 for budget.csv | see:(?i)\b[0-9A-F]{32} | esc | held
+chop holiday.png into smaller pieces | title:(?i)^Split | esc | held
+show me two folders side by side | look | esc | held
+
+app | fresh-notepad++ | notepad++ | %ProgramFiles%\Notepad++\notepad++.exe
+color this like it's HTML | see:(?i)Hyper ?Text Markup | run %ProgramFiles%\Notepad++\notepad++.exe :: "$FILES\budget.csv" | held
+how many characters are in this file | title:(?i)^Summary | esc | held
+show me where the spaces and tabs are | look | esc | held
+I need to look for a word in a whole folder of files | title:(?i)^Find in Files | esc | held
+sort these lines backwards, Z to A | title:(?i)^\*.*notes\.txt | esc;files;run %ProgramFiles%\Notepad++\notepad++.exe :: "$FILES\notes.txt";until notes\.txt | held
+
+app | fresh-libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe :: --norestore
+underline that | see:(?i)^Underline.*\[On\] | keys 72 73;keys 17 65 | held
+push the text over to the right side | see:(?i)^(Align )?Right\b.*\[(On|Selected)\] | esc | held
+make the letters blue | look | esc;keys 17 65 | held
+start me on a new page | see:(?i)Page \d+ of [2-9] | esc;keys 17 35 | held
+I'd like page numbers at the bottom | title:(?i)Page Number | esc | held
+
+app | fresh-obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+put some text on my scene | see:(?i)Create/Select|^Text \(GDI | esc | held
+am I dropping any frames, show me the stats | title:(?i)^Stats or see:(?i)Frames missed | esc | held
+lock the preview so I don't bump anything | look | esc | held
+make me a separate profile for gaming | see:(?i)Add Profile|name of the profile | esc | held
+run that wizard that figures out the best settings for me | title:(?i)Auto-Configuration | esc | held
+
+app | fresh-gimp | gimp-3 | %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png"
+make it look like a photo negative | title:^\* | wait;run %ProgramFiles%\GIMP 3\bin\gimp-3*.exe :: "$FILES\holiday.png";wait;wait;wait;wait;esc;wait;esc | held
+turn it a quarter turn to the left | title:\b400.640\b | esc | held
+make the colors pop more | title:(?i)Saturation|Vibran | esc | held
+give it that old brown photo look | title:(?i)Sepia|Old Photo | esc | held
+let me grab a color out of the picture | look | esc | held

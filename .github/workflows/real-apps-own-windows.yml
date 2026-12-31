@@ -1,18 +1,18 @@
-name: real-apps-six
+name: real-apps-own
 on:
   push:
-    branches: [windows-tests/real-apps-six]
+    branches: [windows-tests/real-apps-own]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-real-apps-six
+  group: windows-tests-real-apps-own
   cancel-in-progress: true
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        apps: ['notepad,paint,settings,edge,firefox,vlc,7-zip,new-notepad,new-paint,new-settings,new-edge,new-firefox,new-vlc,new-7-zip','explorer,vscode,notepad++,libreoffice,obs,gimp,new-explorer,new-vscode,new-notepad++,new-libreoffice,new-obs,new-gimp']
+        apps: ['notepad,paint,settings,edge,firefox,vlc,7-zip,new-notepad,new-paint,new-settings,new-edge,new-firefox,new-vlc,new-7-zip,fresh-notepad,fresh-paint,fresh-settings,fresh-edge,fresh-firefox,fresh-vlc,fresh-7-zip','explorer,vscode,notepad++,libreoffice,obs,gimp,new-explorer,new-vscode,new-notepad++,new-libreoffice,new-obs,new-gimp,fresh-explorer,fresh-vscode,fresh-notepad++,fresh-libreoffice,fresh-obs,fresh-gimp']
     runs-on: windows-2025
     timeout-minutes: 130
     env:
