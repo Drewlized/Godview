@@ -42,7 +42,28 @@ internal sealed unsafe class Pc:IDisposable{
     // How fast the card runs now, as a part of its highest speed. At rest that is little, so a small load looks large.
     internal double? Speed=>card!=0 && nvmlDeviceGetClockInfo(card,0,out uint now)==0 && nvmlDeviceGetMaxClockInfo(card,0,out uint most)==0 && most>0?now/(double)most:null;
     // 2 is a full-screen program, 3 a full-screen game.
-    internal static bool FullScreen=>SHQueryUserNotificationState(out int s)==0 && s is 2 or 3;
+    // In its quiet hour after a new account Windows answers something else, so the window in front is looked at as well.
+    internal static bool FullScreen=>SHQueryUserNotificationState(out int s)==0 && s is 2 or 3 || FrontFillsDisplay();
+    [DllImport("user32.dll")] static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool GetWindowRect(nint window,out Box box);
+    [DllImport("user32.dll")] static extern bool IsZoomed(nint window);
+    [DllImport("user32.dll")] static extern int GetWindowLongW(nint window,int what);
+    [DllImport("user32.dll")] static extern nint MonitorFromWindow(nint window,int how);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfoW(nint display,ref Screen screen);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassNameW(nint window,char[] name,int size);
+    [StructLayout(LayoutKind.Sequential)] struct Box{public int L,T,R,B;}
+    [StructLayout(LayoutKind.Sequential)] struct Screen{public int Size;public Box All,Work;public int Flags;}
+    static string ClassOf(nint window,char[] name){int n=GetClassNameW(window,name,name.Length);return new(name,0,n);}
+    static bool FrontFillsDisplay(){
+        nint front=GetForegroundWindow();var name=new char[64];
+        if(front==0 || !GetWindowRect(front,out var w))return false;
+        // An ordinary maximized window fills a display that has no taskbar. It has a title bar, a game hasn't.
+        if(IsZoomed(front) && (GetWindowLongW(front,-16)&0xC00000)==0xC00000)return false;
+        // The desktop itself fills the display too.
+        if(ClassOf(front,name) is "Progman" or "WorkerW" or "Shell_TrayWnd" or "XamlExplorerHostIslandWindow")return false;
+        var s=new Screen{Size=sizeof(Screen)};if(!GetMonitorInfoW(MonitorFromWindow(front,2),ref s))return false;
+        return w.L<=s.All.L && w.T<=s.All.T && w.R>=s.All.R && w.B>=s.All.B;
+    }
     internal static bool OnBattery=>GetSystemPowerStatus(out var p) && p.Line==0;
 
     List<(string Name,double Value)> Read(nint counter){

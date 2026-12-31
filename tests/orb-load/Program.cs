@@ -8,12 +8,12 @@ using System.Windows.Threading;
 using DrewOrbit;
 using OrbLoad;
 
-// Measures what GODVIEW's window and its five new orbs ask of the graphics card. Silent, about two minutes.
+// Measures what GODVIEW's window and its five new orbs ask of the graphics card. Silent, about four minutes with three displays.
 // Everything is drawn on a desktop that nobody sees. It opens no microphone, presses nothing and changes no setting.
 //   OrbLoad.exe                    runs, and writes result.txt beside itself
 //   OrbLoad.exe --rules            only checks the rules for beginning and stopping
 //   OrbLoad.exe --no-card          also runs without a card whose heat can be read, for a computer in a data center
-//   ... --seconds 3  --out <file>  --stop-after 10 (a trial of stopping)
+//   ... --seconds 3  --out <file>  --stop-after 10 (a trial of stopping)  --three (one display counts as three)
 [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern nint CreateDesktopW(string name,nint device,nint mode,int flags,uint access,nint security);
 [DllImport("user32.dll")] static extern bool CloseDesktop(nint desktop);
 [DllImport("user32.dll")] static extern nint GetThreadDesktop(uint thread);
@@ -23,14 +23,14 @@ using OrbLoad;
 [DllImport("kernel32.dll")] static extern bool CloseHandle(nint h);
 const string Hidden="GodviewOrbLoad";
 
-Pc card=null!;var lastUse=new Dictionary<string,double>();double lastMb=0;long useAt=0;object useGate=new();bool lost=false;
+Pc card=null!;var lastUse=new Dictionary<string,double>();double lastMb=0;long useAt=0;object useGate=new();bool lost=false;Displays.Place? main=null;var heavy=new Dictionary<string,double>();
 string? After(string name)=>args.SkipWhile(a=>a!=name).Skip(1).FirstOrDefault();
 double Number(string name,double other)=>double.TryParse(After(name),System.Globalization.CultureInfo.InvariantCulture,out double v)?v:other;
 string file=After("--out")??Path.Combine(AppContext.BaseDirectory,"result.txt");
 void Say(string line)=>File.AppendAllText(file,line+Environment.NewLine);
 System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
 if(args.Contains("--rules")){File.Delete(file);return RuleChecks.Run(Say);}
-bool noCard=args.Contains("--no-card");double length=Math.Clamp(Number("--seconds",5),2,8),stopAfter=Number("--stop-after",double.PositiveInfinity);
+bool noCard=args.Contains("--no-card");double length=Math.Clamp(Number("--seconds",3.5),2,6),stopAfter=Number("--stop-after",double.PositiveInfinity);
 if(args.Contains("--draw"))return Draw();
 
 using var once=new Mutex(true,@"Local\GodviewOrbLoad",out bool first);
@@ -39,7 +39,7 @@ File.Delete(file);
 // This program watches from the person's desktop, where a game would open. A second copy of it draws on the hidden one.
 nint hidden=CreateDesktopW(Hidden,0,0,0,0x10000000,0);
 if(hidden==0){Say("NOT STARTED: Windows gave no hidden desktop, error "+Marshal.GetLastWin32Error());return 2;}
-Say("GODVIEW orb load, version 1");
+Say("GODVIEW orb load, version 2");
 try{using var factory=Vortice.DXGI.DXGI.CreateDXGIFactory1<Vortice.DXGI.IDXGIFactory1>();
     for(uint i=0;factory.EnumAdapters1(i,out var a).Success;i++){using(a)Say((i==0?"Draws on: ":"Also there: ")+a.Description1.Description);}
 }catch(Exception e){Say("Cards: "+e.GetType().Name);}
@@ -51,7 +51,7 @@ using(var pc=new Pc(Environment.ProcessId)){
     if(Rules.MayBegin(Look(pc,others),noCard) is string why){Say("NOT STARTED: "+why);return 2;}
 }
 var startup=new Startup{Size=Marshal.SizeOf<Startup>(),Desktop=Hidden};
-var command=new System.Text.StringBuilder($"\"{Environment.ProcessPath}\" --draw {Environment.ProcessId} --out \"{file}\" --seconds {length}{(noCard?" --no-card":"")}");
+var command=new System.Text.StringBuilder($"\"{Environment.ProcessPath}\" --draw {Environment.ProcessId} --out \"{file}\" --seconds {length}{(noCard?" --no-card":"")}{(args.Contains("--three")?" --three":"")}");
 // Below normal, so everything the person does comes first.
 if(!CreateProcessW(Environment.ProcessPath!,command,0,0,false,0x4000,0,AppContext.BaseDirectory,ref startup,out var started)){Say("NOT STARTED: error "+Marshal.GetLastWin32Error());return 2;}
 CloseHandle(started.Thread);
@@ -83,7 +83,7 @@ int Draw(){
     if(new string(name).TrimEnd('\0')!=Hidden)return 5;
     // It never outlives the program that watches it.
     int watcher=(int)Number("--draw",0);
-    new Thread(()=>{try{using var p=Process.GetProcessById(watcher);p.WaitForExit(200000);}catch(Exception){}Environment.Exit(6);}){IsBackground=true}.Start();
+    new Thread(()=>{try{using var p=Process.GetProcessById(watcher);p.WaitForExit((int)Rules.Longest*1000);}catch(Exception){}Environment.Exit(6);}){IsBackground=true}.Start();
     card=new Pc(Environment.ProcessId);
     new Thread(()=>{while(true){Thread.Sleep(500);var (own,_,mb)=card.Use();lock(useGate){lastUse=own;lastMb=mb;useAt++;}}}){IsBackground=true}.Start();
     int code=0;
@@ -96,37 +96,72 @@ int Draw(){
     return code;
 }
 async Task Measure(){
+    var places=Displays.All();if(args.Contains("--three") && places.Count==1)places=[places[0],places[0],places[0]];
+    for(int i=0;i<places.Count;i++)Say($"Display {i+1}: {places[i].Name}");
     Say("");Say("Each line: this test's part of the card's drawing engine, and the same if the card ran at full speed. Then copying, the card's speed and power, this test's graphics memory, the processor (100 % is one core) and pictures a second.");
     await Line("nothing drawn",null,null,false);
-    await Case("big window, Original, at rest",0,true,0);
-    foreach(var look in OrbLooks.All.Where(l=>OrbLooks.Own(l.Design)))foreach(bool big in new[]{true,false})
-        await Case($"{(big?"big window":"small bar")}, {look.Name}, speaking",look.Design,big,3);
-    await Case("small bar, Original, speaking",0,false,3);
+    var five=OrbLooks.All.Where(l=>OrbLooks.Own(l.Design)).ToArray();var normal=OrbLooks.Of(0);
+    for(int i=0;i<places.Count && !lost;i++){
+        Say("");Say($"Display {i+1}");
+        // The window alone, and with something small in it that changes with every picture of the display. That is what the window costs without an orb.
+        await Black(places[i],i==0);
+        foreach(var look in five)await Case(look,places[i],true,i==0);
+        if(i>0)continue;
+        await Case(normal,places[0],true,true);
+        foreach(var look in five.Append(normal))await Case(look,places[0],false,false);
+        // The same picture with fewer sums. If it is clearly lower than Star cloud above, GODVIEW should get it.
+        Gpu.StarTable=true;
+        try{await Case(OrbLooks.Of(OrbLooks.StarCloud),places[0],true,false,", lighter version");}finally{Gpu.StarTable=false;}
+        await Case(OrbLooks.Of(OrbLooks.StarCloud),places[0],true,false,", again");
+    }
+    if(!lost){Say("");Say("Most of the drawing engine, as at full speed, big window, moving, display 1: "+string.Join(", ",heavy.OrderByDescending(h=>h.Value).Select(h=>$"{h.Key} {h.Value:0.0} %")));}
 }
-async Task Case(string name,int design,bool big,int mode){
-    if(lost)return;
-    var orb=new OrbitField{Design=design,Mode=mode,Halo=true,Floating=!big};
-    // The same kind of window, size and see-through corners as GODVIEW's own.
-    FrameworkElement face;
+// The same kind of window, size and see-through corners as GODVIEW's own, in the middle of that display.
+Window Face(FrameworkElement inside,Displays.Place at,bool big){
+    FrameworkElement face=inside;
     if(big){
         var rows=new Grid();rows.RowDefinitions.Add(new(){Height=new(63)});rows.RowDefinitions.Add(new());rows.RowDefinitions.Add(new(){Height=new(227)});
-        Grid.SetRow(orb,1);rows.Children.Add(orb);
+        Grid.SetRow(inside,1);rows.Children.Add(inside);
         face=new Border{Background=Brushes.Black,CornerRadius=new(26),BorderThickness=new(1),BorderBrush=Brushes.DimGray,Child=rows};
-    }else{orb.Width=238;orb.Height=153;face=orb;}
+    }
     var window=new Window{WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=null,ResizeMode=ResizeMode.NoResize,ShowActivated=false,ShowInTaskbar=false,
-        Width=big?424:238,Height=big?552:190,Left=40,Top=40,Content=face};
-    var voice=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(40)};var time=Stopwatch.StartNew();
-    voice.Tick+=(_,_)=>{double t=time.Elapsed.TotalMilliseconds;if(mode==3)orb.Input=(float)(.35+.3*Math.Sin(t/90)*Math.Sin(t/510));};
-    try{window.Show();voice.Start();await Task.Delay(mode==0?5000:1500);await Line(name,orb,()=>orb.Driver!="D3D11",mode!=0);}
-    finally{voice.Stop();window.Close();}
-    if(!lost)await Task.Delay(3000); // The card rests between two orbs.
+        Width=big?424:238,Height=big?552:190,Content=face};
+    window.SourceInitialized+=(_,_)=>Displays.Move(new System.Windows.Interop.WindowInteropHelper(window).Handle,at);
+    return window;
 }
-async Task Line(string name,OrbitField? orb,Func<bool>? broken,bool moves){
-    using var me=Process.GetCurrentProcess();long frames=orb?.Frames??0,seen;var cpu=me.TotalProcessorTime;var time=Stopwatch.StartNew();
+async Task Black(Displays.Place at,bool still){
+    if(lost)return;
+    var dot=new Border{Width=8,Height=8,Background=Brushes.DimGray};var window=Face(dot,at,true);
+    long turns=0;EventHandler move=(_,_)=>dot.Opacity=.5+.4*Math.Sin(turns++*.1);bool on=false;
+    try{
+        window.Show();await Task.Delay(1000);
+        if(still)await Line("black window, still",null,null,false);
+        CompositionTarget.Rendering+=move;on=true;await Task.Delay(500);
+        await Line("black window, redrawn, no orb",null,null,false,()=>turns);
+    }finally{if(on)CompositionTarget.Rendering-=move;window.Close();}
+    await Task.Delay(1500);
+}
+async Task Case(OrbLook look,Displays.Place at,bool big,bool rest,string more=""){
+    if(lost)return;
+    var orb=new OrbitField{Design=look.Design,Mode=3,Halo=true,Floating=!big};if(!big){orb.Width=238;orb.Height=153;}
+    var window=Face(orb,at,big);string name=$"{(big?"big window":"small bar")}, {look.Name}{more}";
+    var voice=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(40)};var time=Stopwatch.StartNew();
+    voice.Tick+=(_,_)=>{double t=time.Elapsed.TotalMilliseconds;orb.Input=(float)(.35+.3*Math.Sin(t/90)*Math.Sin(t/510));};
+    try{
+        window.Show();voice.Start();await Task.Delay(1200);
+        double draws=await Line(name+", moving",orb,()=>orb.Driver!="D3D11",true);
+        if(big && more=="" && ReferenceEquals(at,main??=at))heavy.TryAdd(look.Name,draws);
+        if(rest && !lost){voice.Stop();orb.Input=0;orb.Mode=0;await Task.Delay(4000);await Line(name+", at rest",orb,()=>orb.Driver!="D3D11",false);}
+    }finally{voice.Stop();window.Close();}
+    if(!lost)await Task.Delay(1500); // The card rests between two orbs.
+}
+async Task<double> Line(string name,OrbitField? orb,Func<bool>? broken,bool moves,Func<long>? count=null){
+    long Drawn()=>orb?.Frames??count?.Invoke()??0;
+    using var me=Process.GetCurrentProcess();long frames=Drawn(),seen;var cpu=me.TotalProcessorTime;var time=Stopwatch.StartNew();
     double draws=0,copies=0,other=0,mb=0,speed=0,watts=0;int n=0,cards=0;lock(useGate)seen=useAt+1;
     while(time.Elapsed.TotalSeconds<length){
         await Task.Delay(100);
-        if(broken?.Invoke()==true){if(noCard)broken=null;else{lost=true;return;}}
+        if(broken?.Invoke()==true){if(noCard)broken=null;else{lost=true;return 0;}}
         lock(useGate){
             if(useAt<=seen)continue;
             seen=useAt;n++;mb=Math.Max(mb,lastMb);
@@ -135,7 +170,8 @@ async Task Line(string name,OrbitField? orb,Func<bool>? broken,bool moves){
         if(card.Speed is double s && card.Watts is double w){speed+=s;watts+=w;cards++;}
     }
     double secs=time.Elapsed.TotalSeconds;me.Refresh();n=Math.Max(1,n);bool known=cards>0;cards=Math.Max(1,cards);
-    Say($"{name,-36} draws {draws/n,5:0.0} %, at full speed {(known?$"{draws/n*speed/cards,4:0.0} %":"   ?  ")}, copies {copies/n,4:0.0} %, other {other/n,4:0.0} % | card at {(known?$"{speed/cards*100,3:0} % speed, {watts/cards,3:0} W, {card.Heat} °C":"?")} | {mb,4:0} MB | processor {(me.TotalProcessorTime-cpu).TotalSeconds/secs*100,4:0} % | {((orb?.Frames??0)-frames)/secs,4:0.0} pictures/s{(moves && orb?.Frames==frames?"  NOTHING DRAWN":"")}{(orb?.Driver=="software"?"  without the card":"")}");
+    Say($"{name,-46} draws {draws/n,5:0.0} %, at full speed {(known?$"{draws/n*speed/cards,4:0.0} %":"   ?  ")}, copies {copies/n,4:0.0} %, other {other/n,4:0.0} % | card at {(known?$"{speed/cards*100,3:0} % speed, {watts/cards,3:0} W, {card.Heat} °C":"?")} | {mb,4:0} MB | processor {(me.TotalProcessorTime-cpu).TotalSeconds/secs*100,4:0} % | {(Drawn()-frames)/secs,4:0.0} pictures/s{(moves && orb?.Frames==frames?"  NOTHING DRAWN":"")}{(orb?.Driver=="software"?"  without the card":"")}");
+    return known?draws/n*speed/cards:draws/n; // The card changes its speed, so only the second number can be compared.
 }
 [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Startup{
     public int Size;public string? A;public string Desktop;public string? Title;public int X,Y,W,H,Wc,Hc,Fill,Flags;public short Show,More;public nint B,In,Out,Error;
@@ -155,7 +191,7 @@ static class RuleChecks{
         Check(Late(fine with{FullScreen=true},1)!=null,"a game stops at once");Check(Late(fine with{OrbLost=true},1)!=null,"a driver problem stops at once");
         Check(Late(fine with{Heat=null},2)==null && Late(fine with{Heat=null},3)!=null,"unread heat stops within a second");
         Check(Late(fine with{OthersOnCard=.6},3)==null && Late(fine with{OthersOnCard=.6},4)!=null,"another busy program stops within a second");
-        Check(Late(fine with{RoomGb=1.5},1)!=null,"full memory stops");Check(Late(fine with{OnBattery=true},1)!=null,"battery stops");Check(Late(fine,1,201)!=null,"never longer than the limit");
+        Check(Late(fine with{RoomGb=1.5},1)!=null,"full memory stops");Check(Late(fine with{OnBattery=true},1)!=null,"battery stops");Check(Late(fine,1,Rules.Longest+1)!=null,"never longer than the limit");
         say(bad==0?$"PASS {good} rules":$"{bad} failed, {good} passed");return bad;
     }
 }

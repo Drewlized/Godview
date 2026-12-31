@@ -79,6 +79,14 @@ sealed partial class Gpu : IDisposable {
             var buffer=Keep(Device.CreateBuffer(new BufferDescription(count*size,BindFlags.ShaderResource|BindFlags.UnorderedAccess,ResourceUsage.Default,CpuAccessFlags.None,ResourceOptionFlags.BufferStructured,size)));
             return prepared[file+name]=new(program,Keep(Device.CreateUnorderedAccessView(buffer)),Keep(Device.CreateShaderResourceView(buffer)));
         }
+        ID3D11ShaderResourceView? noise;
+        internal unsafe ID3D11ShaderResourceView Noise{get{
+            if(noise!=null)return noise;
+            fixed(ushort* p=Gpu.Noise()){
+                var table=Keep(Device.CreateTexture3D(new Texture3DDescription(Format.R16_UNorm,34,34,34,1,BindFlags.ShaderResource,ResourceUsage.Immutable),new SubresourceData((IntPtr)p,34*2,34*34*2)));
+                return noise=Keep(Device.CreateShaderResourceView(table));
+            }
+        }}
         internal static Card Take(bool soft){
             var card=now[soft?1:0]??=new Card(soft);
             card.users++;return card;
