@@ -19,6 +19,11 @@ internal static class MeantForMe
         string said=Plain(words);
         // Another language or a sound without letters: this file knows only English, so it doesn't judge.
         if(said.Length==0 || words.Count(c=>char.IsLetter(c) && c>0x7f)>words.Count(char.IsLetter)/4)return true;
+        // "Stop. That's not what I told you to do." is a stop, and "Lock the computer. We are going out now." a request,
+        // whatever the reason sounds like. After "write a reply" comes the person's own text.
+        string first=Sentences(words) is {Length:>1} several?several[0]:"";
+        if(first!="" && (Ends.IsMatch(first) || taskRunning && Halt.IsMatch(first) || Known(first) && Here.IsMatch(first)))return true;
+        if(first!="" && Text.IsMatch(first))said=first;
         if(!ownLoudness && Story(words,taskRunning))return false;
         if(Known(said) || taskRunning && Halt.IsMatch(said) || soonAfter && Again.IsMatch(said))return true;
         double least=otherAppPlays && softerThanUsual?-.6:-1.4;
@@ -36,11 +41,15 @@ internal static class MeantForMe
     // the phone." and a "stop" with its reason do no harm when a film says them, and are missed badly when a person does.
     static bool Story(string words,bool taskRunning)
     {
-        var parts=Regex.Split(words.Trim(),@"(?<=[.!?])\s+(?=\p{Lu})").Select(Plain).Where(s=>s.Length>0).ToArray();
+        var parts=Sentences(words);
         if(parts.Length<2 || Text.IsMatch(parts[0]) || Quiet.IsMatch(parts[0]) || taskRunning && Halt.IsMatch(parts[0]))return false;
         return parts.Skip(1).Any(s=>s.Split(' ').Length>3 && !Known(s) && Score(s)<-4);
     }
-    static readonly Regex Text=new(Start+@"(?:type|dictate|reply|respond|text|write|send|e ?mail|message|post|tweet|translate|search for|google|note|remind me|add|put|make a note|take a note|explain|what does (?:this|that|it) mean|who is (?:this|that))\b",Options);
+    static string[] Sentences(string words)=>Regex.Split(words.Trim(),@"(?<=[.!?])\s+(?=\p{Lu})").Select(Plain).Where(s=>s.Length>0).ToArray();
+    // Only on a PC. A film also opens a window and turns the music up.
+    static readonly Regex Here=new(@"\b(?:computer|pc|laptop|browser|chrome|tab|tabs|app|apps|file|files|folder|desktop|taskbar|calculator|notepad|settings|website|web page|download|downloads|screenshot|wifi|bluetooth)\b",Options);
+    static readonly Regex Ends=new(Start+@"(?:stop|cancel)(?: (?:it|this|that|now|right there))?(?: now)?"+Polite,Options);
+    static readonly Regex Text=new(Start+@"(?:type|dictate|tell|say|reply|respond|text|write|send|e ?mail|message|post|tweet|translate|search for|google|note|remind me|add|put|make a note|take a note|explain|what does (?:this|that|it) mean|who is (?:this|that))\b",Options);
     static readonly Regex Quiet=new(Start+@"(?:mute|pause|stop|(?:mute|pause|stop) (?:it|this|that|(?:the |my )?(?:music|video|movie|song|sound|audio))|quieter|(?:turn|volume)(?: (?:it|this|that|the (?:music|video|sound|volume)))? down)"+Polite,Options);
     static readonly Regex Exclaimed=new(@"^(?:what an? \w+|nice \w+|good (?:morning|evening|night|afternoon)(?: \w+)?|look at (?:that|this|him|her|them)|come (?:here|back here)|go away|lets go|forget it|not now|up there|right now|yes really|of course|breaking news|full time|(?:close|open|shut|lock|answer|get) the (?:door|gate|window|curtains)|search the (?:house|building|room|car)|(?:hit |click )?subscribe.*|(?:click|check|tap) the link .*(?:below|description|bio))$",Options);
     internal static string Plain(string words)=>Regex.Replace(words.ToLowerInvariant().Replace("'","").Replace("’",""),"[^a-z0-9]+"," ").Trim();
