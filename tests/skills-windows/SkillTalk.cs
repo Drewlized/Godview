@@ -15,6 +15,8 @@ internal static class TalkProbe
 {
     internal static IntPtr Window;
     internal static string Skill="";
+    internal static readonly List<string> Marks=new();
+    internal static void Mark(string what){lock(Marks)Marks.Add(Environment.TickCount64%1000000+" "+what);}
     internal static Process NoStart(object info)=>throw new InvalidOperationException("The trial never starts another program: "+info);
     [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] internal static extern bool ShowWindow(IntPtr h,int how);
@@ -63,12 +65,14 @@ public partial class Popup
                 StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();
                 mic.Cancel();mic=new();live=mic;previous=TalkProbe.Window;Answer.Text="";question="";asked=0;TalkProbe.Skill="";
                 recent=lastLive=earlyDone=echo="";issuedAt=echoEnd=0;negativeUntil=0;pendingChoice=null;lastSpoken=null;standby=false;Navigate.IsChecked=true;
-                lock(turnLog)turnLog.Clear();var clock=Stopwatch.StartNew();Say(words);await Idle();double took=clock.Elapsed.TotalSeconds;
+                lock(turnLog)turnLog.Clear();lock(TalkProbe.Marks)TalkProbe.Marks.Clear();var clock=Stopwatch.StartNew();Say(words);await Idle();double took=clock.Elapsed.TotalSeconds;
                 bool ok=false;for(int i=0;i<12 && !(ok=await right());i++)await Task.Delay(400);
                 ok&=skill=="*" || TalkProbe.Skill==skill;
                 log.WriteLine((ok?"PASS ":"FAIL ")+$"“{words}” in {took:0.0} s, skill {(TalkProbe.Skill==""?"none":TalkProbe.Skill)}, questions {asked}{(asked>0?" “"+question+"”":"")}, title “{Title()}” · “{Answer.Text}”");
+                if(!ok && pages<0)log.WriteLine("    page says "+string.Join(" / ",(await Seen()).Where(n=>n.StartsWith("caught") || n=="nothing yet"))+", front "+Title());
                 // Where the time went, without words from the screen.
                 if(took>2)lock(turnLog)foreach(string line in turnLog.TakeLast(14))log.WriteLine("    "+line);
+                if(took>1)lock(TalkProbe.Marks)log.WriteLine("    marks "+string.Join(", ",TalkProbe.Marks.Take(40)));
                 if(ok)passed++;else failed++;
             }catch(Exception e){failed++;log.WriteLine($"FAIL “{words}” {e.GetType().Name} {e.Message}");}
         }

@@ -1,0 +1,277 @@
+{
+  "format": 1,
+  "apps": [
+    "mediaplayer"
+  ],
+  "version": "Windows 11 Media Player 11.26",
+  "language": "en-US",
+  "sources": {
+    "names": {
+      "url": "https://github.com/Drewlized/Godview/actions/runs/52875345131",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "mediaplayer.open-file",
+      "do": "Open a video or song",
+      "say": [
+        "(open|play|load|pick|choose) [me] (a|an|another|my) (video|movie|film|clip|song|track|file|music file) [from] [my|the] [computer|pc|disk]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"title": ["Open"]}}
+      ],
+      "how": "Press Ctrl+O, or choose Home, Open files.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "mediaplayer.open-folder",
+      "do": "Play a whole folder",
+      "say": [
+        "(open|play|load) (a|an|the|my|this) [whole|entire|complete] folder",
+        "(play|open) everything in (a|the|this|my) folder"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "ListItem", "then": {"see": ["More options for opening media"]}, "unless": {"see": ["More options for opening media"]}},
+        {"do": "press", "name": ["More options for opening media"], "role": "Button", "then": {"see": ["Open folder"]}},
+        {"do": "press", "name": ["Open folder"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Home, the arrow next to Open files, Open folder.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "mediaplayer.open-url",
+      "do": "Play something from a link",
+      "say": [
+        "(open|play|load) (a|the|this|my) (stream|link|url|web address|internet stream|video link)",
+        "(open|play|watch) (a|the|this) (video|stream|song) from (a|the|this) (link|url|address|internet)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Home"], "role": "ListItem", "then": {"see": ["More options for opening media"]}, "unless": {"see": ["More options for opening media"]}},
+        {"do": "press", "name": ["More options for opening media"], "role": "Button", "then": {"see": ["Open folder"]}},
+        {"do": "press", "name": ["Open URL"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Home, the arrow next to Open files, Open URL.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "mediaplayer.music",
+      "do": "Open the music library",
+      "say": [
+        "+open((music library|music|songs|my music|albums|artists))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Music library"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Music library on the left.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "mediaplayer.videos",
+      "do": "Open the video library",
+      "say": [
+        "+open((video library|videos|my videos|movies|films))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Video library"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Video library on the left.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "mediaplayer.queue",
+      "do": "See what plays next",
+      "say": [
+        "+open((play queue|queue|up next|next songs))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Play queue"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Play queue on the left.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "mediaplayer.playlists",
+      "do": "Open the playlists",
+      "say": [
+        "+open((playlists|my playlists|play lists))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Playlists"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Playlists on the left.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "mediaplayer.settings",
+      "do": "Open the settings of Media Player",
+      "say": [
+        "+open((media player settings|media player options|media player preferences))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Settings on the left.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "mediaplayer.equalizer",
+      "do": "Open the equalizer",
+      "say": [
+        "+open((equalizer|equaliser|eq|sound settings|audio settings))",
+        "(change|adjust|boost|turn up) [the|my] (bass|treble|eq|equalizer|equaliser)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More options"], "role": "Button", "then": {"see": ["Equalizer", "Speed"]}},
+        {"do": "press", "name": ["Equalizer"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots at the bottom right, Equalizer.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "mediaplayer.speed",
+      "do": "Change the speed",
+      "say": [
+        "(change|set|adjust) [the] [playback|play|video] speed",
+        "(play|make) [it|this|the video|the song] (faster|slower)",
+        "speed (it|this|the video) up",
+        "slow (it|this|the video) down"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More options"], "role": "Button", "then": {"see": ["Equalizer", "Speed"]}},
+        {"do": "press", "name": ["Speed"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots at the bottom right, Speed, and pick one.",
+      "source": "names",
+      "checked": "other",
+      "needs": "something that plays"
+    },
+    {
+      "id": "mediaplayer.properties",
+      "do": "See the details of what plays",
+      "say": [
+        "+open((properties|file details|file info|details of this song|details of this video))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More options"], "role": "Button", "then": {"see": ["Equalizer", "Speed"]}},
+        {"do": "press", "name": ["Properties"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots at the bottom right, Properties.",
+      "source": "names",
+      "checked": "other",
+      "needs": "something that plays"
+    },
+    {
+      "id": "mediaplayer.cast",
+      "do": "Play it on a TV or speaker",
+      "say": [
+        "(cast|send|stream|play) (it|this|the video|the song|the music) (to|on) (a|the|my|another) (tv|speaker|device|other device)",
+        "+open((cast menu|cast to device))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More options"], "role": "Button", "then": {"see": ["Equalizer", "Speed"]}},
+        {"do": "press", "name": ["Cast to device"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots at the bottom right, Cast to device.",
+      "source": "names",
+      "checked": "other",
+      "needs": "something that plays"
+    },
+    {
+      "id": "mediaplayer.video-settings",
+      "do": "Change how the video looks",
+      "say": [
+        "+open((video settings|picture settings|video enhancement))",
+        "(rotate|turn|zoom) (the|this|my) (video|picture|movie)",
+        "(change|adjust) [the] [video] (brightness|picture|zoom|rotation)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["More options"], "role": "Button", "then": {"see": ["Equalizer", "Speed"]}},
+        {"do": "press", "name": ["Video settings"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots at the bottom right, Video settings.",
+      "source": "names",
+      "checked": "other",
+      "needs": "an open video"
+    },
+    {
+      "id": "mediaplayer.mini",
+      "do": "Use the small player",
+      "say": [
+        "+open((mini player|small player|miniplayer))",
+        "(make|keep) the player (small|smaller|on top)",
+        "(use|switch to) [the] (mini player|small player)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Mini player"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Mini player at the bottom right, or press Ctrl+M.",
+      "source": "names",
+      "checked": "other",
+      "needs": "something that plays"
+    },
+    {
+      "id": "mediaplayer.shuffle-on",
+      "do": "Play in any order",
+      "say": [
+        "+on((shuffle|shuffle mode|random order))",
+        "(shuffle|mix) [the|my] (songs|music|queue|playlist)",
+        "play [the|my] (songs|music) in (random|any) order"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Shuffle: Off"], "role": "Button", "then": {"see": ["Shuffle: On"]}}
+      ],
+      "how": "Choose Shuffle at the bottom.",
+      "source": "names",
+      "checked": "other",
+      "needs": "something in the play queue"
+    },
+    {
+      "id": "mediaplayer.shuffle-off",
+      "do": "Play in order again",
+      "say": [
+        "+off((shuffle|shuffle mode|random order))",
+        "play [the|my] (songs|music) in order"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Shuffle: On"], "role": "Button", "then": {"see": ["Shuffle: Off"]}}
+      ],
+      "how": "Choose Shuffle at the bottom.",
+      "source": "names",
+      "checked": "other",
+      "needs": "something in the play queue"
+    },
+    {
+      "id": "mediaplayer.repeat",
+      "do": "Play it again and again",
+      "say": [
+        "(repeat|loop) (this|it|this song|this video|the song|the video|the queue|all|everything)",
+        "+on((repeat|repeat mode|loop))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Repeat: Off"], "role": "Button", "then": {"see": ["Repeat: All", "Repeat: One"]}}
+      ],
+      "how": "Choose Repeat at the bottom. Once more repeats only this one.",
+      "source": "names",
+      "checked": "other",
+      "needs": "something that plays",
+      "tested": "github"
+    }
+  ]
+}

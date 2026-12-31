@@ -18,9 +18,18 @@ function Set-Once($file,$old,$new){
 }
 Set-Once 'Popup.cs' 'await TypedPaint();' 'await TalkFlow();'
 Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=words;'
-Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio)=>' 'static bool SoundWithin(float[] audio)=>false;static bool RealSoundWithin(float[] audio)=>'
+Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' 'static bool SoundWithin(float[] audio,int late=0)=>false;static bool RealSoundWithin(float[] audio,int late=0)=>'
 Set-Once 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'public static IntPtr Target(IntPtr previous)=>TalkProbe.Window; static IntPtr RealTarget(IntPtr previous)'
 Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Task.CompletedTask;Task RealPrepare()=>'
+# Only writes down when each part of a press began.
+Set-Once 'FastDesk.cs' 'bool key=step.Do==KnownDo.Key;' 'TalkProbe.Mark("may");bool key=step.Do==KnownDo.Key;'
+Set-Once 'FastDesk.cs' 'await host.Checkpoint(token).ConfigureAwait(false);' 'TalkProbe.Mark("uncovered");await host.Checkpoint(token).ConfigureAwait(false);TalkProbe.Mark("checkpoint");'
+Set-Once 'FastDesk.cs' 'host.Did?.Invoke(Looking' 'TalkProbe.Mark("sent");host.Did?.Invoke(Looking'
+Set-Once 'FastDesk.cs' 'var (page,bar)=BrowserParts(h);' 'TalkProbe.Mark("parts");var (page,bar)=BrowserParts(h);TalkProbe.Mark("parts "+(bar!=null));'
+Set-Once 'FastDesk.cs' 'bar.SetFocus();' 'bar.SetFocus();TalkProbe.Mark("focus set");'
+Set-Once 'FastLoop.cs' 'using var ears=world.Listen(inbox.Add);' 'TalkProbe.Mark("listen");using var ears=world.Listen(inbox.Add);TalkProbe.Mark("listening");'
+Set-Once 'FastLoop.cs' 'bool already=proof.Any && await Holds(proof)!=false;' 'TalkProbe.Mark("judged");bool already=proof.Any && await Holds(proof)!=false;'
+Set-Once 'KnownTurn.cs' 'job?.Ready?.Invoke();' 'TalkProbe.Mark("ready?");job?.Ready?.Invoke();TalkProbe.Mark("ready");'
 Set-Once 'SkillTurn.cs' 'Flow(traceId,"skill "+skill.Id);' 'Flow(traceId,"skill "+skill.Id);TalkProbe.Skill=skill.Id;'
 foreach($f in $code.Keys){[IO.File]::WriteAllText("$work/$f",$code[$f])}
 foreach($f in Get-ChildItem $work -File -Filter '*.cs'){
@@ -45,7 +54,7 @@ Set-Content -Encoding utf8 "$files/catch.html" '<!doctype html><meta charset=utf
 $env:TALK_FILES=$files;$env:TALK_BROWSER=$Browser
 Push-Location $work
 try{
-    $p=Start-Process ./app/DrewOrbit.exe '--verify-typed-paint' -WorkingDirectory $work -PassThru
+    $p=Start-Process $(if(Test-Path "$work/app/Godview.exe"){"$work/app/Godview.exe"}else{"$work/app/DrewOrbit.exe"}) '--verify-typed-paint' -WorkingDirectory $work -PassThru
     if(!$p.WaitForExit(1200000)){$p.Kill($true);'FAIL the trial took more than 20 minutes'}
     $log=@(Get-Content ./verification.txt -Encoding utf8 -ErrorAction Ignore);$log
     if(!$log -or $log[-1] -ne 'END OF TALK TRIAL' -or $log -match '^FAIL'){throw 'The talk trial has failures'}

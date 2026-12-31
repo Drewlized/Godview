@@ -1,0 +1,378 @@
+{
+  "format": 1,
+  "apps": [
+    "paint"
+  ],
+  "version": "Windows 11 Paint 11.26",
+  "language": "en-US",
+  "sources": {
+    "names": {
+      "url": "https://github.com/Drewlized/Godview/actions/runs/52876168204",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "paint.new",
+      "do": "Start a new picture",
+      "say": [
+        "(start|make|create|open) [me] (a|another) (new|blank|empty) (picture|image|drawing|photo|canvas)",
+        "new (picture|image|drawing|canvas)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["New"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose File, New. Paint asks first when something isn't saved.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.open",
+      "do": "Open a picture",
+      "say": [
+        "(open|load) (a|another|my) (picture|image|drawing|photo|canvas) [from] [my|the] [computer|pc]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Open"], "role": "MenuItem", "then": {"title": ["Open"]}}
+      ],
+      "how": "Choose File, Open, or press Ctrl+O.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.import",
+      "do": "Put a picture on this one",
+      "say": [
+        "(insert|import|add|put|place) (a|another|my) (picture|image|drawing|photo|canvas) [on|onto|into|in|to] [this|the|my] [canvas|picture|drawing]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Import to canvas"], "role": "MenuItem", "then": {"see": ["From a file"]}},
+        {"do": "press", "name": ["From a file"], "role": "MenuItem", "then": {"title": ["Paste From", "Open"]}}
+      ],
+      "how": "Choose File, Import to canvas.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "paint.properties",
+      "do": "Change the size in the settings of the picture",
+      "say": [
+        "+open((image properties|picture properties|canvas properties|canvas size))",
+        "+change((canvas size|size of the canvas))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Image properties"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose File, Image properties, or press Ctrl+E.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.resize",
+      "do": "Make the picture bigger or smaller",
+      "say": [
+        "(resize|scale|shrink|enlarge) (the|this|my) (picture|image|drawing|photo|canvas)",
+        "(change|set) the size of (the|this|my) (picture|image|drawing|photo)",
+        "make (the|this|my) (picture|image|drawing|photo) (bigger|smaller|larger)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Resize and skew", "Resize"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Resize in the Image part, or press Ctrl+W.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.crop",
+      "do": "Keep only the selected part",
+      "say": [
+        "crop (the|this|my) (picture|image|drawing|photo) [to the selection]",
+        "crop it",
+        "keep only the (selection|selected part)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Crop"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Select the part first, then choose Crop.",
+      "source": "names",
+      "checked": "other",
+      "needs": "a selected part",
+      "undo": "Ctrl+Z."
+    },
+    {
+      "id": "paint.background",
+      "do": "Take the background away",
+      "say": [
+        "(remove|erase|take away|get rid of|cut out) [the] background [of|from] [this|the|my] [picture|image|photo]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "Button", "maybe": true, "then": {"see": ["Remove background"]}},
+        {"do": "yours", "text": "Choose Remove background."}
+      ],
+      "how": "Choose Remove background in the Image part.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Ctrl+Z.",
+      "tested": "github"
+    },
+    {
+      "id": "paint.rotate",
+      "do": "Turn the picture",
+      "say": [
+        "(rotate|turn) (the|this|my) (picture|image|drawing|photo|canvas) [to the right|right|clockwise]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Rotate"], "role": "Button", "then": {"see": ["Rotate right 90º", "Rotate right 90°"]}},
+        {"do": "press", "name": ["Rotate right 90º", "Rotate right 90°"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Rotate in the Image part, Rotate right 90°.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Ctrl+Z.",
+      "tested": "github"
+    },
+    {
+      "id": "paint.rotate-left",
+      "do": "Turn the picture to the left",
+      "say": [
+        "(rotate|turn) (the|this|my) (picture|image|drawing|photo|canvas) (to the left|left|counterclockwise|anticlockwise)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Rotate"], "role": "Button", "then": {"see": ["Rotate right 90º", "Rotate right 90°"]}},
+        {"do": "press", "name": ["Rotate left 90º", "Rotate left 90°"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Rotate in the Image part, Rotate left 90°.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Ctrl+Z.",
+      "tested": "github"
+    },
+    {
+      "id": "paint.flip",
+      "do": "Mirror the picture",
+      "say": [
+        "(flip|mirror) (the|this|my) (picture|image|drawing|photo|canvas) [horizontally|sideways|left to right]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Flip"], "role": "Button", "then": {"see": ["Flip horizontal"]}},
+        {"do": "press", "name": ["Flip horizontal"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Flip in the Image part, Flip horizontal.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Ctrl+Z.",
+      "tested": "github"
+    },
+    {
+      "id": "paint.flip-down",
+      "do": "Turn the picture upside down",
+      "say": [
+        "(flip|mirror) (the|this|my) (picture|image|drawing|photo|canvas) (vertically|upside down|top to bottom)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Flip"], "role": "Button", "then": {"see": ["Flip vertical"]}},
+        {"do": "press", "name": ["Flip vertical"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Flip in the Image part, Flip vertical.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Ctrl+Z.",
+      "tested": "github"
+    },
+    {
+      "id": "paint.tool-pencil",
+      "do": "Draw with the pencil",
+      "say": [
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (pencil)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Pencil"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Pencil in the Tools part.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.tool-fill",
+      "do": "Fill with a color",
+      "say": [
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (fill tool|paint bucket|bucket|fill|fill bucket)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Fill"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Fill in the Tools part.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.tool-text",
+      "do": "Write on the picture",
+      "say": [
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (text tool|text|text box)",
+        "(write|type|add|put) [some] (text|words) on (the|this|my) (picture|image|drawing|photo)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Text"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Text in the Tools part.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.tool-eraser",
+      "do": "Use the eraser",
+      "say": [
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (eraser|rubber)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Eraser"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Eraser in the Tools part.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.tool-picker",
+      "do": "Take a color from the picture",
+      "say": [
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (color picker|colour picker|eyedropper|pipette)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Color picker"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Color picker in the Tools part.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.tool-magnifier",
+      "do": "Use the magnifier",
+      "say": [
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (magnifier|magnifying glass|zoom tool)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
+        {"do": "press", "name": ["Magnifier"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Magnifier in the Tools part.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.layers",
+      "do": "Show the layers",
+      "say": [
+        "+show((layers|layers panel|layer list))",
+        "+hide((layers|layers panel|layer list))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layers"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Layers at the top.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "paint.gridlines",
+      "do": "Show or hide the grid",
+      "say": [
+        "+show((gridlines|grid lines|grid))",
+        "+hide((gridlines|grid lines|grid))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Gridlines"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Gridlines.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "paint.rulers",
+      "do": "Show or hide the rulers",
+      "say": [
+        "+show((rulers|ruler))",
+        "+hide((rulers|ruler))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rulers"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Rulers.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    },
+    {
+      "id": "paint.fullscreen",
+      "do": "Show the picture full screen",
+      "say": [
+        "(show|view|put|see) (the|this|my) (picture|image|drawing|photo|canvas) [in|on|to] [the] (full screen|fullscreen|whole screen)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Full screen"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Full screen, or press F11.",
+      "source": "names",
+      "checked": "other",
+      "undo": "Press Esc.",
+      "tested": "github"
+    },
+    {
+      "id": "paint.fit",
+      "do": "Show the whole picture",
+      "say": [
+        "(zoom to fit|fit [the|this|my] (picture|image|drawing|photo|canvas) [to|in] [the] [window|screen])",
+        "show [me] the (whole|entire|full) (picture|image|drawing|photo|canvas)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Fit to window"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Fit to window at the bottom.",
+      "source": "names",
+      "checked": "other"
+    },
+    {
+      "id": "paint.settings",
+      "do": "Open the settings",
+      "say": [
+        "+open((paint settings|paint options|paint preferences))",
+        "+change((paint settings|[paint] theme))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open settings"], "role": "Button", "then": {"see": ["App theme"]}}
+      ],
+      "how": "Choose the gear at the top right.",
+      "source": "names",
+      "checked": "other",
+      "tested": "github"
+    }
+  ]
+}

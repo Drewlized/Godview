@@ -1,0 +1,541 @@
+{
+  "format": 1,
+  "apps": [
+    "handbrake"
+  ],
+  "version": "HandBrake 1.12 for Windows",
+  "language": "en-US",
+  "sources": {
+    "names": {
+      "url": "https://raw.githubusercontent.com/HandBrake/HandBrake/1.12.0/win/CS/HandBrakeWPF/Properties/Resources.resx",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "handbrake.dimensions",
+      "do": "Change the size of the video",
+      "say": [
+        "(resize|crop|rotate|flip) [the|this|my] (video|movie|clip|file)",
+        "(change|set|pick) [the] (size|dimensions|resolution|crop|cropping) [of [the|this|my] (video|movie|clip|file)]",
+        "+open((dimensions|size settings|crop settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Dimensions"], "role": "TabItem", "then": {"see": ["Cropping:", "Rotation:", "Resolution Limit:"]}}
+      ],
+      "how": "Choose the Dimensions tab.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.filters",
+      "do": "Open the video filters",
+      "say": [
+        "+open([video] filters)",
+        "(denoise|sharpen|deinterlace) [the|this|my] (video|movie|clip|file)",
+        "(add|use|put) a filter [on [the|this|my] (video|movie|clip|file)]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filters"], "role": "TabItem", "then": {"see": ["Add Filter"]}}
+      ],
+      "how": "Choose the Filters tab.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.video",
+      "do": "Change the quality of the video",
+      "say": [
+        "+open(video (settings|tab|options))",
+        "(change|set|pick) [the] (video quality|quality|bitrate|frame rate|framerate|encoder|video encoder|codec|video codec) [of [the|this|my] (video|movie|clip|file)]",
+        "make [the|this|my] (video|movie|clip|file) smaller",
+        "(use|try|pick) (a|another|a different) (video codec|codec|encoder)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Video"], "role": "TabItem", "then": {"see": ["Video Encoder:", "Constant Quality:"]}}
+      ],
+      "how": "Choose the Video tab.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.audio",
+      "do": "Choose the sound tracks",
+      "say": [
+        "+open(audio (settings|tab|tracks|options))",
+        "(change|pick|choose|set) [the] (audio|sound) (track|tracks|codec|quality)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Audio"], "role": "TabItem", "then": {"see": ["Selection Behavior ...", "Source"]}}
+      ],
+      "how": "Choose the Audio tab.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.subtitles",
+      "do": "Choose the subtitles",
+      "say": [
+        "+open(subtitle[s] (settings|tab|tracks|options))",
+        "+open(subtitles)",
+        "(add|burn in|pick|choose) [the|some] subtitles",
+        "put [the|some] subtitles (on|in) [the video]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Subtitles"], "role": "TabItem", "then": {"see": ["Selection Behavior ..."]}}
+      ],
+      "how": "Choose the Subtitles tab.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.chapters",
+      "do": "See the chapters",
+      "say": [
+        "+open(chapter[s] (settings|tab|list|names|markers))",
+        "+open(chapters)",
+        "(rename|name) [the] chapters"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chapters"], "role": "TabItem", "then": {"see": ["Create chapter markers"]}}
+      ],
+      "how": "Choose the Chapters tab.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.metadata",
+      "do": "Change the title and other details of the video",
+      "say": [
+        "+open(metadata [tab])",
+        "(change|set|edit|add) [the] (metadata|tags|movie title|director|actors) [of [the|this|my] (video|movie|clip|file)]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Metadata"], "role": "TabItem", "then": {"see": ["Title:", "Actors:", "Director:", "Genre:"]}}
+      ],
+      "how": "Choose the Metadata tab.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.summary",
+      "do": "See the summary",
+      "say": [
+        "+open(summary [tab])",
+        "(change|pick|set) [the] (output|file) format"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Summary"], "role": "TabItem", "then": {"see": ["Format:", "Web Optimized"]}}
+      ],
+      "how": "Choose the Summary tab.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.mkv",
+      "do": "Save the video as MKV",
+      "say": [
+        "(save|make|convert|export|turn) [the|this|my] (video|movie|clip|file) (as|to|into|in) [an] mkv [file]",
+        "(use|pick|set|choose) [the] mkv [format]",
+        "convert to mkv"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Summary"], "role": "TabItem", "then": {"see": ["Web Optimized"]}},
+        {"do": "press", "name": ["Format:"], "role": "ComboBox", "then": {"see": ["MKV"]}},
+        {"do": "set", "name": ["MKV"], "role": "ListItem", "on": true}
+      ],
+      "how": "On the Summary tab, set Format to MKV.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.mp4",
+      "do": "Save the video as MP4",
+      "say": [
+        "(save|make|convert|export|turn) [the|this|my] (video|movie|clip|file) (as|to|into|in) [an] (mp4|m p 4) [file]",
+        "(use|pick|set|choose) [the] mp4 [format]",
+        "convert to mp4"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Summary"], "role": "TabItem", "then": {"see": ["Web Optimized"]}},
+        {"do": "press", "name": ["Format:"], "role": "ComboBox", "then": {"see": ["MP4"]}},
+        {"do": "set", "name": ["MP4"], "role": "ListItem", "on": true}
+      ],
+      "how": "On the Summary tab, set Format to MP4.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.web",
+      "do": "Make the video start quickly on the web",
+      "say": [
+        "(optimize|make|prepare) [the|this|my] (video|movie|clip|file) for (the web|the internet|streaming)",
+        "+on(web optimized)",
+        "make [the|this|my] (video|movie|clip|file) (web|streaming) friendly"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Summary"], "role": "TabItem", "then": {"see": ["Align A/V Start"]}},
+        {"do": "set", "name": ["Web Optimized"], "role": "CheckBox", "on": true}
+      ],
+      "how": "On the Summary tab, tick Web Optimized.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.web-off",
+      "do": "Stop preparing the video for the web",
+      "say": [
+        "+off(web optimized)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Summary"], "role": "TabItem", "then": {"see": ["Align A/V Start"]}},
+        {"do": "set", "name": ["Web Optimized"], "role": "CheckBox", "on": false}
+      ],
+      "how": "On the Summary tab, untick Web Optimized.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.chapters-off",
+      "do": "Leave out the chapter markers",
+      "say": [
+        "+off((chapters|chapter markers))",
+        "(leave out|remove|drop) [the] (chapters|chapter markers)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chapters"], "role": "TabItem", "then": {"see": ["Import", "Export"]}},
+        {"do": "set", "name": ["Create chapter markers"], "role": "CheckBox", "on": false}
+      ],
+      "how": "On the Chapters tab, untick Create chapter markers.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.chapters-on",
+      "do": "Keep the chapter markers",
+      "say": [
+        "+on((chapters|chapter markers))",
+        "(keep|add|create|make) [the] (chapters|chapter markers)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chapters"], "role": "TabItem", "then": {"see": ["Import", "Export"]}},
+        {"do": "set", "name": ["Create chapter markers"], "role": "CheckBox", "on": true}
+      ],
+      "how": "On the Chapters tab, tick Create chapter markers.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.flip",
+      "do": "Mirror the video",
+      "say": [
+        "(mirror|flip) [the|this|my] (video|movie|clip|file) (horizontally|left to right|sideways)",
+        "mirror [the|this|my] (video|movie|clip|file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Dimensions"], "role": "TabItem", "then": {"see": ["Cropping:"]}},
+        {"do": "set", "name": ["Horizontal"], "role": "CheckBox", "on": true}
+      ],
+      "how": "On the Dimensions tab, tick Horizontal.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.fast-1080",
+      "do": "Use the preset Fast 1080p30",
+      "say": [
+        "(use|pick|choose|select|set|switch to) [the] (fast 1080p|fast 1080p30|normal|standard|default|1080p|full hd) preset",
+        "(convert|save|make|export) [the|this|my] (video|movie|clip|file) (in|to|as) (1080p|full hd)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["General"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fast 1080p30"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Presets, General, Fast 1080p30.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.hq-1080",
+      "do": "Use the preset HQ 1080p30",
+      "say": [
+        "(use|pick|choose|select|set|switch to) [the] (high quality|hq|hq 1080p|best quality) preset"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["General"], "role": "MenuItem"},
+        {"do": "press", "name": ["HQ 1080p30 Surround"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Presets, General, HQ 1080p30 Surround.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.fast-720",
+      "do": "Use the preset Fast 720p30",
+      "say": [
+        "(use|pick|choose|select|set|switch to) [the] (720p|fast 720p|fast 720p30) preset",
+        "(convert|save|make|export) [the|this|my] (video|movie|clip|file) (in|to|as) 720p"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["General"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fast 720p30"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Presets, General, Fast 720p30.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.fast-480",
+      "do": "Use the preset Fast 480p30",
+      "say": [
+        "(use|pick|choose|select|set|switch to) [the] (480p|fast 480p|smallest|small) preset",
+        "(convert|save|make|export) [the|this|my] (video|movie|clip|file) (in|to|as) 480p"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["General"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fast 480p30"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Presets, General, Fast 480p30.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.discord",
+      "do": "Make a video small enough for social apps",
+      "say": [
+        "(use|pick|choose|select|set|switch to) [the] (discord|social|social media|small upload) preset",
+        "make [the|this|my] (video|movie|clip|file) small enough for (discord|social media|email)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["Web"], "role": "MenuItem"},
+        {"do": "press", "name": ["Social 25 MB 1 Minute 720p60"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Presets, Web, Social 25 MB 1 Minute 720p60.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.open",
+      "do": "Choose a video to convert",
+      "say": [
+        "(open|pick|choose|load|add|select) [a|the|my] (video|movie|source|clip|file) [to convert]",
+        "+open((source|a source))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Open Source"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose File, Open Source.",
+      "source": "names",
+      "checked": "page"
+    },
+    {
+      "id": "handbrake.preferences",
+      "do": "Open HandBrake's settings",
+      "say": [
+        "+open((settings|preferences|options))",
+        "(change|edit) [the] (settings|preferences|options)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"see": ["Output Files", "General"]}}
+      ],
+      "how": "Choose Tools, Preferences.",
+      "source": "names",
+      "checked": "page"
+    },
+    {
+      "id": "handbrake.queue",
+      "do": "Show the queue",
+      "say": [
+        "+open([the|my] (queue|list of jobs|jobs))",
+        "(what|which videos) (is|are) in [the|my] queue"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show Queue"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tools, Show Queue.",
+      "source": "names",
+      "checked": "page"
+    },
+    {
+      "id": "handbrake.log",
+      "do": "Show what HandBrake did",
+      "say": [
+        "+open([the] (activity log|log|activity window|logs))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Activity Log"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tools, Activity Log.",
+      "source": "names",
+      "checked": "page"
+    },
+    {
+      "id": "handbrake.add",
+      "do": "Put the video in the queue",
+      "say": [
+        "(add|put|send) [this|it|this video|the video|my video] (to|in|into) [the|my] queue",
+        "queue [the|this|my] (video|movie|clip|file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Queue"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add to Queue"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Queue, Add to Queue.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.preview",
+      "do": "See a preview",
+      "say": [
+        "+open([a|the] preview)",
+        "preview [the|this|my] (video|movie|clip|file)",
+        "show [me] (what it will look like|how it will look)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Preview"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Preview.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.where",
+      "do": "Choose where the video is saved",
+      "say": [
+        "(change|pick|choose|set) (where|the folder where) [the|my] (video|file|it) (is|gets) saved",
+        "(change|pick|choose|set) [the] (destination|output folder|save location|output file|file name)",
+        "save [the|this|my] (video|movie|clip|file) somewhere else"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Browse"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Next to Save As, choose Browse.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.start",
+      "do": "Convert the video",
+      "say": [
+        "(start|begin) [the] (encode|encoding|conversion|converting|job)",
+        "(convert|encode) [the|this|my] (video|movie|clip|file) [now]",
+        "start converting [it]"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Choose Start Encode."}
+      ],
+      "how": "Choose Start Encode.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.save-preset",
+      "do": "Save these settings as your own preset",
+      "say": [
+        "(save|keep|make|create) [these|the|my] settings as [a|my own] [new] preset",
+        "(save|make|create|add) a [new] preset"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Save New Preset"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Save New Preset.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.default-preset",
+      "do": "Use this preset every time",
+      "say": [
+        "(make|set) this [preset] [as] [the|my] default [preset]",
+        "always use this preset"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Presets"], "role": "MenuItem"},
+        {"do": "press", "name": ["Set Current as Default"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Presets, Set Current as Default.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.reload-preset",
+      "do": "Go back to the settings of the preset",
+      "say": [
+        "(reset|reload|undo) [all] [the|my] (preset|changes|settings) [to the preset]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Reload"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Reload next to the preset.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.subtitle-import",
+      "do": "Add a subtitle file",
+      "say": [
+        "(add|import|load|use) [a|my|the] (subtitle file|srt|srt file|subtitles from a file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Subtitles"], "role": "TabItem", "then": {"see": ["Selection Behavior ..."]}},
+        {"do": "yours", "text": "Choose Tracks, then Import Subtitle."}
+      ],
+      "how": "On the Subtitles tab, choose Tracks, then Import Subtitle.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a video that is open in HandBrake"
+    },
+    {
+      "id": "handbrake.updates",
+      "do": "Look for a newer HandBrake",
+      "say": [
+        "(check|look) for [a] [new] (updates|update|version)",
+        "(is there|do i have) (an update|a new version|the newest version|the latest version)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Help"], "role": "MenuItem"},
+        {"do": "press", "name": ["Check for Updates"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Help, Check for Updates.",
+      "source": "names",
+      "checked": "page"
+    }
+  ]
+}
