@@ -31,10 +31,13 @@ public partial class Popup{
     // its shapes, shaders and sounds are made on its own thread.
     void PlayOpeningSoon(){
         if(!openingWaits)return;
-        openingWaits=false;Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,OpenWithOpening);
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,OpenWithOpening);
     }
-    void OpenWithOpening(){
+    async void OpenWithOpening(){
         try{
+            // Whether the graphics driver failed today is known a moment after the start, and the first picture waits for it.
+            await GraphicsGuard.Started;
+            if(!openingWaits)return;openingWaits=false; // A request came first.
             // Something was asked in the meantime.
             if(Dispatcher.HasShutdownStarted || opening!=null || !IsVisible || !mini || modal || Live || session!=null || mode!=0)return;
             if(Openings.Next(openingChoice.Start,openingChoice.Last,Random.Shared.Next()) is not {} next)return;
