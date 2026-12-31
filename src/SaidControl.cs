@@ -61,6 +61,12 @@ internal static class SaidControl
     internal static PickControl.Thing? Find(string goal,IReadOnlyList<PickControl.Thing> things,out bool sure)
     {
         sure=false;
+        if(HereFirst.Part(goal) is {} part){
+            var named=things.Where(t=>HereFirst.Exactly(part,t.Kind,t.Name)).ToArray();
+            if(named.Length==0 || named.Select(t=>Name(t.Name)).Distinct().Count()>1)return null;
+            sure=Plain(named[0].Name);
+            return named[0];
+        }
         if(Rows(goal) is not {} rows)return null;
         var fits=things.Where(t=>t.Kind is "Button" or "SplitButton" or "MenuItem" or "TabItem" or "Hyperlink" or "CheckBox" or "RadioButton" or "ComboBox" && rows.Any(r=>Fits(r,t.Name))).ToArray();
         // "The three lines" beside both "Menu" and "List": not for a table to decide.
@@ -68,7 +74,9 @@ internal static class SaidControl
         sure=!rows.Any(r=>r.Asks && Fits(r,fits[0].Name));
         return fits[0];
     }
+    // A step through pages and a zoom can be put back. Every other button named as a tool goes the ordinary way, with its question.
+    static bool Plain(string label)=>Regex.IsMatch(Name(label),"^(?:(?:go to )?(?:next|previous|prev)(?: page)?|zoom (?:in|out))$",RegexOptions.CultureInvariant);
     /// <summary>These words ask for just what this control does, and it can be put back: "make it bold" for "Bold".</summary>
-    internal static bool Says(string goal,string label)=>Rows(goal) is {} rows &&
+    internal static bool Says(string goal,string label)=>HereFirst.Part(goal) is {} part?HereFirst.Exactly(part,"Button",label) && Plain(label):Rows(goal) is {} rows &&
         rows.Where(r=>Fits(r,label)).ToArray() is {Length:>0} fits && !fits.Any(r=>r.Asks);
 }

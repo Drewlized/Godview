@@ -17,16 +17,38 @@ internal static class HereFirst
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     /// <param name="Name">What was named, without the verb and without "tab" or "section".</param>
     /// <param name="Turn">"next" or "previous" for a step through pages, otherwise "".</param>
-    internal sealed record Wish(string Name,string Turn="");
+    /// <param name="Does">What the named tool should do, when another control name says the same: "zoom in".</param>
+    internal sealed record Wish(string Name,string Turn="",string Does="");
 
     // Steps through what a page shows. Songs, videos, browser tabs, windows and desktops have their own routes.
     static readonly Regex Turning=new(@"^(?:(?:please|now|just|okay|ok|and) )*(?:(?:go|jump|skip|move|turn|flip|take me|get me|bring me)(?: (?:on|over))? to |(?:open|show(?: me)?|see|click(?: on)?|press) )?(?:the )?(?<t>next|previous|prev) (?<w>(?:\w+ )?(?:page|topic|chapter|section|article|lesson|post|story|result|results|image|picture|photo|slide|step|unit|part|entry|question|item|product|week|month|day|year))(?: (?:please|now|here|for me))*$",Options);
+
+    // "Zoom in on the map with the plus button", "go back one page of books with the previous button": the control is named as the tool.
+    static readonly Regex Tool=new(@"^(?<act>.+?) (?:with|using|via|by (?:using|pressing|clicking|tapping|hitting)) (?:the |a |an |that |this )?(?<tool>(?:[\w+\-]+ ){1,4}?)(?:button|icon|link|control|sign|symbol)(?: (?:please|now|for me|on (?:this|the) (?:page|map|site)|here))*$",Options);
+    static readonly Regex Zoom=new(@"^(?:(?:please|now|just|okay|ok|and|can you|could you) )*zoom (?<way>in|out)(?: (?:a bit|a little|more|further))? (?:on|of|in) (?:the|this|that) (?!(?:page|screen|text|window|browser|site|website|whole|tab|font)\b)[\w ]{2,30}?(?: (?:a bit|a little|more|please|now|for me))*$",Options);
+    static readonly Regex Paging=new(@"^(?:(?:please|now|just|okay|ok|and|can you|could you) )*(?:go|move|flip|turn) (?<t>back|forward|forwards|ahead) (?:one |a |1 )?page (?:of|in|on) (?:the |these |those |my )?(?!(?:browser|tab|window|history)\b)[\w ]{2,30}?(?: (?:please|now|for me))*$",Options);
+
+    /// <summary>A control of the page named as the tool, or a zoom or a step through something on the page. The browser's own zoom and "back" are for the words without that.</summary>
+    internal static Wish? Part(string q)
+    {
+        if(q.Length>120 || q.Contains('?') || Intent.IsDiscussion(q) || Operator.Sequence(q) || Asked.Of(q)==Asked.Kind.Told)return null;
+        string said=Regex.Replace(Actions.CommandText(q),@"[^\p{L}\p{N}]+"," ").Trim();
+        if(Tool.Match(said) is {Success:true} t && !Regex.IsMatch(t.Groups["tool"].Value,@"\b(?:mouse|keyboard|power|volume|side|key|left|right|middle|browser|not|don|without)\b",Options)){
+            string tool=t.Groups["tool"].Value.Trim().ToLowerInvariant(),act=t.Groups["act"].Value;
+            return new(tool,"",Regex.Match(act,@"\bzoom (in|out)\b",Options) is {Success:true} z?"zoom "+z.Groups[1].Value.ToLowerInvariant():"");
+        }
+        if(Zoom.Match(said) is {Success:true} m)return new("zoom "+m.Groups["way"].Value.ToLowerInvariant());
+        return Paging.Match(said) is {Success:true} p?new("page",p.Groups["t"].Value.StartsWith("b",StringComparison.OrdinalIgnoreCase)?"previous":"next"):null;
+    }
+    /// <summary>The control has just the name that was said, or the name of what it was said to do.</summary>
+    internal static bool Exactly(Wish wish,string kind,string label)=>Fits(wish,kind,label)==2 || wish.Does!="" && Fits(new(wish.Does),kind,label)==2;
 
     /// <summary>What these words could name in the window. Null for talk, for several steps and for everything else.</summary>
     internal static Wish? Read(string q)
     {
         if(q.Length>120 || q.Contains('?') || Intent.IsDiscussion(q) || Operator.Sequence(q) || Asked.Of(q)==Asked.Kind.Told)return null;
         string said=Regex.Replace(Actions.CommandText(q),@"[^\p{L}\p{N}]+"," ").Trim();
+        if(Part(q) is {} part)return part;
         if(Turning.Match(said) is {Success:true} m)return new(m.Groups["w"].Value.ToLowerInvariant(),m.Groups["t"].Value.StartsWith("n",StringComparison.OrdinalIgnoreCase)?"next":"previous");
         return Desktop.NamedView(q) is {Length:>=3} name?new(name):null;
     }
@@ -52,7 +74,7 @@ internal static class HereFirst
     /// <summary>Whether the window has what was named. For a tab, one of the browser's own with exactly that title is what was meant, unless the page shows a real tab with it.</summary>
     internal static bool Here(Wish wish,bool tab,IEnumerable<(string Kind,string Label)> page,IEnumerable<string> strip)
     {
-        var hits=page.Select(c=>(c.Kind,Fit:Fits(wish,c.Kind,c.Label))).Where(c=>c.Fit>0).ToArray();
+        var hits=page.Select(c=>(c.Kind,Fit:Exactly(wish,c.Kind,c.Label)?2:Fits(wish,c.Kind,c.Label))).Where(c=>c.Fit>0).ToArray();
         if(!tab)return hits.Length>0;
         return hits.Any(c=>c.Fit==2 && c.Kind=="TabItem") || hits.Any(c=>c.Fit==2) && !strip.Any(t=>Desktop.PlaceNamed(Desktop.TabName(t),wish.Name));
     }
@@ -85,6 +107,7 @@ public static partial class Desktop
 public partial class Popup
 {
     /// <summary>The answer when the window in front has what was named. Null: the request goes on as before.</summary>
+    string partShown=""; // The request that names a part of the page in front, while it is carried out. No skill of the browser takes it.
     async Task<string?> HereTurn(string q,HereFirst.Wish? wish,bool tab,IntPtr target,CancellationToken token,int traceId)
     {
         if(wish==null || target==0 || Navigate.IsChecked!=true || Desktop.Destination(q)!=null)return null;
@@ -93,9 +116,12 @@ public partial class Popup
         try{here=await looking.WaitAsync(TimeSpan.FromMilliseconds(1500),token);}
         catch(TimeoutException){return null;}
         // A page is turned at its end, which can be out of view. That is still no small talk.
-        if(!here && !(wish.Turn!="" && await Task.Run(()=>Desktop.Browser(target),token)))return null;
+        bool part=HereFirst.Part(q)!=null;
+        if(!here && !(wish.Turn!="" && !part && await Task.Run(()=>Desktop.Browser(target),token)))return null;
         Flow(traceId,"the window in front has it");
         Attach(2);
-        return await Operate(q,target,token,traceId);
+        if(here && part)partShown=q;
+        try{return await Operate(q,target,token,traceId);}
+        finally{partShown="";}
     }
 }

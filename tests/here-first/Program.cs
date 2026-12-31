@@ -20,10 +20,22 @@ foreach (var (words, page) in new[] { ("next page", shop), ("next topic", guide)
 foreach (var (words, page) in new[] { ("take me to the airport", list), ("take me to the train station", shop), ("next song", guide), ("next video", guide), ("next tab", shop), ("next time I will cook", shop), ("the next page is boring", shop),
     ("next day", shop), ("show me pictures of cats", shop), ("I read the next page yesterday", shop), ("don't go to the next page", shop), ("what is on the next page?", shop), ("previous page", shop), ("take me to history", shop), ("how are you", code), ("open spotify", code) })
     Check(!Here(Read(words), false, page, []), $"“{words}” is not in the window");
-object Tab(string name) => Activator.CreateInstance(wish, name, "")!;
+object Tab(string name) => Activator.CreateInstance(wish, name, "", "")!;
 Check(Here(Tab("wiki"), true, code, ["Inbox"]), "a tab of the page when no browser tab has the title");
 Check(!Here(Tab("wiki"), true, code, ["Wiki"]), "a browser tab with exactly that title was meant");
 Check(Here(Tab("reviews"), true, shop, ["Reviews"]), "a real tab on the page comes before a browser tab");
 Check(!Here(Tab("price"), true, shop, []), "a part of a name is no tab");
+// A control named as the tool, and a zoom or a step through something on the page. Plain "zoom in" and "go back" stay the browser's.
+string[] map = ["Hyperlink:Zoom In", "Hyperlink:Zoom Out", "Button:Layers"], books = ["Hyperlink:previous", "Hyperlink:next", "Hyperlink:Travel"];
+foreach (var (words, page) in new[] { ("zoom in on the map with the plus button", map), ("zoom out on the map", map), ("zoom in on the map please", map), ("go back one page of books with the previous button", books), ("go back one page of books", books), ("go forward one page of books", books), ("change the map using the layers button", map) })
+    Check(Here(Read(words), false, page, []), $"“{words}” means the page's own button");
+foreach (var words in new[] { "zoom in", "zoom out a bit", "zoom in on this page", "zoom in on the page", "zoom in on the text", "go back", "go back one page", "go back a page please", "scroll with the left mouse button", "I zoomed in on the map with the plus button", "don't zoom in on the map with the plus button" })
+    Check(!Here(Read(words), false, [.. map, .. books], []), $"“{words}” stays as it was");
+Check(!Here(Read("zoom in on the map"), false, books, []), "no zoom button on the page, so the browser zooms");
+var said = app.GetType("DrewOrbit.SaidControl", true)!;
+bool Says(string goal, string label) => (bool)said.GetMethod("Says", Any)!.Invoke(null, [goal, label])!;
+Check(Says("zoom in on the map with the plus button", "Zoom In") && !Says("zoom in on the map with the plus button", "Zoom Out"), "the plus button is Zoom in");
+Check(Says("go back one page of books with the previous button", "previous") && !Says("go back one page of books", "next"), "back is previous");
+Check(!Says("finish it with the pay button", "Pay") && !Says("clear it with the delete button", "Delete") && !Says("answer with the send button", "Send"), "a button that pays, deletes or sends keeps its question");
 Console.WriteLine(failed == 0 ? $"All {ran} checks passed." : $"{failed} of {ran} failed.");
 return failed == 0 ? 0 : 1;

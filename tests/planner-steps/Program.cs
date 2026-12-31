@@ -89,6 +89,7 @@ namespace DrewOrbit{
         internal static Choice? NextNamed(string goal,IReadOnlyCollection<Choice> shown,IEnumerable<string> pressed)=>null;
         internal static string WithoutFrame(string tree,string goal,bool browser)=>tree;internal static string ListLines(string goal,string text)=>text;
     }
+    static class SaidControl{internal static PickControl.Thing? Find(string goal,PickControl.Thing[] things,out bool sure){sure=false;return null;}}
     static class PickControl{
         internal const int TellMs=1500;internal sealed record Thing(int Id,string Name);internal sealed record Found(Thing Thing,bool More,bool Sure);
         internal static bool Possible(string goal)=>false;
