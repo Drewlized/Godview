@@ -307,7 +307,8 @@
       "how": "Choose Tools, Preferences, Subtitles / OSD.",
       "source": "prefs",
       "checked": "part",
-      "wrong": "Nothing changes until you choose Save."
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
     },
     {
       "id": "vlc.hotkeys",
@@ -376,7 +377,8 @@
       "how": "Choose Tools, Preferences, Input / Codecs.",
       "source": "prefs",
       "checked": "part",
-      "wrong": "Nothing changes until you choose Save."
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
     },
     {
       "id": "vlc.playlist",
@@ -597,7 +599,8 @@
       "how": "Choose Playback, Stop.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.subtitle-file",
@@ -613,7 +616,8 @@
       "how": "Choose Subtitle, Add Subtitle File.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open video"
+      "needs": "an open video",
+      "tested": "github"
     },
     {
       "id": "vlc.snapshot",
@@ -799,7 +803,8 @@
       "source": "menus",
       "checked": "page",
       "needs": "an open video",
-      "undo": "Press Esc."
+      "undo": "Press Esc.",
+      "tested": "github"
     },
     {
       "id": "vlc.updates",

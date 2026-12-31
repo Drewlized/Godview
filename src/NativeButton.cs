@@ -39,6 +39,12 @@ public static partial class Desktop {
             throw Error("Windows did not acknowledge the button. It may have activated. I did not retry.");
         return true;
     }
+    // A button that opens a dialog can hold the answer until that dialog closes. A window that takes no input any more has that dialog.
+    static void InvokeOnce(InvokePattern press,nint host){
+        bool before=IsWindowEnabled(host);
+        try{press.Invoke();}
+        catch(Exception e) when(e is COMException or TimeoutException or InvalidOperationException && (e.HResult==unchecked((int)0x80131505) || e is TimeoutException) && before && !IsWindowEnabled(host)){}
+    }
     // Titled windows of one thread. Tooltips and menus have no title bar.
     static HashSet<IntPtr> Dialogs(uint thread){
         var found=new HashSet<IntPtr>();
