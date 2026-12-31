@@ -178,7 +178,7 @@ internal static class PlainNameWindows{
                 nint h=nint.Parse(Ask(string.Join(";;",c.Window)));
                 var plan=Task.Run(()=>Operator.Next(null!,c.Say,h,[],default)).GetAwaiter().GetResult();
                 bool found=plan.Action=="click";
-                bool atOnce=found && Task.Run(()=>Desktop.Automatic(h,"click",plan.Value,c.Say)).GetAwaiter().GetResult();
+                bool atOnce=found && Task.Run(()=>Desktop.Automatic(h,"click",plan.Value,c.Say,c.Say)).GetAwaiter().GetResult();
                 // A request that finds no button presses nothing. That only counts where a question was wanted.
                 Check(atOnce==c.AtOnce,$"{c.What} - \u201c{c.Say}\u201d {(atOnce?"is pressed at once":found?"asks first":"finds no button to press: "+plan.Action+" "+plan.Value)}");
                 if(first && atOnce){
@@ -197,7 +197,7 @@ internal static class PlainNameWindows{
                 try{
                     var plan=Task.Run(()=>Operator.Next(null!,c.Say,h,[],default)).GetAwaiter().GetResult();
                     got=plan.Action!="click"?plan.Action=="ask" || plan.Action.Contains("confirm",StringComparison.Ordinal)?"ask":"none":
-                        Task.Run(()=>Desktop.Automatic(h,"click",plan.Value,c.Say)).GetAwaiter().GetResult()?"press":"ask";
+                        Task.Run(()=>Desktop.Automatic(h,"click",plan.Value,c.Say,c.Say)).GetAwaiter().GetResult()?"press":"ask";
                     if(got=="press"){
                         Task.Run(()=>Desktop.Describe(h,"click",plan.Value,0,0)).GetAwaiter().GetResult();
                         Task.Run(()=>Desktop.Execute(h,"click",plan.Value,0,0,default,true,checkInput:_=>{},expectedView:plan.View)).GetAwaiter().GetResult();

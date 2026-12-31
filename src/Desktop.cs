@@ -435,9 +435,9 @@ public static partial class Desktop
         view.DraftOwner=evidence;
         return null;
     }
-    /// <summary>Said: the person's own sentence, where goal was made up from a label ("" when there is none).
+    /// <summary>Said: the person's own sentence, which is not the goal when that was made up from a label ("" when there is none).
     /// Only a name that the person said can be pressed by the rule in PlainNames.cs.</summary>
-    public static bool Automatic(IntPtr h,string action,string value,string goal,string? said=null)
+    public static bool Automatic(IntPtr h,string action,string value,string goal,string said)
     {
         try
         {
@@ -482,7 +482,7 @@ public static partial class Desktop
                 // A programmer's word is good enough to find an icon, never to press it unasked. And the id can say more than the help text does.
                 if(item.Source==BorrowedName.From.Id || BorrowedRisk(item))return false;
                 // "Add friend" on a plus is what it does to a thing, not its name. Only the whole text, said by the person, is.
-                if(!SaidWholeName(said??goal,item.Label))return false;
+                if(!SaidWholeName(said,item.Label))return false;
             }
             if(item.Cell && item.Selectable)
                 return bounded && OrdinaryClick("ListItem",Shown(item),"click "+Shown(item));
@@ -494,7 +494,7 @@ public static partial class Desktop
             bool toggle=item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out _);
             if(!OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
-               !(bounded && !pointed && (!toggle || item.Kind is "MenuItem" or "CheckBox") && PlainNamePress(view,item,said??goal)))return false;
+               !(bounded && !pointed && (!toggle || item.Kind is "MenuItem" or "CheckBox") && PlainNamePress(view,item,said)))return false;
             if(!pointed && (PlainStepAsks(view,item,goal) || OlderMenuAsks(view,item)))return false;
             if(pointed)
             {
