@@ -20,6 +20,7 @@ partial class Popup{
     void StopSaid(string words)=>Cancel(this,new());
     // Added since: a list with parts still to come, the job's own words, the reply, and the first sound of the voice.
     static readonly string workingText="";static void DropWaitingParts(){}static void CutReply(){}readonly VoiceOnset onset=new();static void NotePhrase(int id,float[] audio){}static void DropParts(){}static readonly bool PickOpen=false,ExactOn=false;static void WordDuringOpening(string words){}static string Tidy(string words)=>words;static bool AnswersSecondLook(string words,float[] audio,CancellationToken token)=>false;static void KeepEarlyAnswer(string words){}static void ObserveScreen(string words){}static bool ScreenHides(string words)=>false;static void DropReplyAsk(){}
+    static void HearCalm(bool final,float[] samples){}static void BindCalm(float[] samples){}static string Soon(TimeSpan wait)=>"";readonly PartHealth readerPart=new(TimeProvider.System,3,5,30,120,600);
     // The window in front of the test for lists of presses. As in KnownTurn, without reading a real one.
     static readonly string[] screen=["File","Music","Library","View","List view","Grid view","Home","Downloads","Settings","Display","Sound","Photos","Calendar","Recent","Family photos","Bluetooth & devices","Personalization","Documents","Pictures","Videos","Edit"];
     bool listed;partial void MoreOfList(ref string words){if(listed)words=FastAsked.More(words);}

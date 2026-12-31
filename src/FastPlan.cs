@@ -116,10 +116,12 @@ internal static class FastAsked{
     // The name together with a "page", "tab" or "menu" that was said after it. Null when nothing like that was said.
     internal static string? Longer(string request,string label)=>
         Regex.Match(FastScope.Words(request),@"\b"+Regex.Escape(FastScope.Words(label))+@" (?:button|tab|link|page|menu|section|option|icon|item)\b",Plain) is {Success:true} m?m.Value:null;
-    // At least two presses, and the last name is whole: a control has exactly this name, or it has a "click" of its own.
+    // Only presses, and the last name is whole: a control has exactly this name and none has a longer one that starts with it, or it has a "click" of its own in a list.
     internal static bool Whole(string request,IEnumerable<string> labels){
         var names=labels.ToArray();
-        return Read(request,names,out var said) is {Length:>1} parts && parts.Length<=FastScope.MaxSteps && (said[^1] || names.Any(n=>FastScope.Words(n)==parts[^1]));
+        return Read(request,names,out var said) is {Length:>0} parts && parts.Length<=FastScope.MaxSteps &&
+            (parts.Length>1 && said[^1] || names.Count(n=>FastScope.Words(n)==parts[^1])==1 && !names.Any(n=>FastScope.Words(n).StartsWith(parts[^1]+" ",StringComparison.Ordinal)) &&
+             Regex.IsMatch(FastScope.Words(request),@"\b"+Regex.Escape(parts[^1])+"(?: button)?$",Plain));
     }
     // What is said after a list: "and then Print" is "click print". Anything that isn't more of the same stays as it is.
     internal static string More(string words){

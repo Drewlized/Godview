@@ -50,10 +50,10 @@ foreach(var (say,away,go) in new[]{("click the photos page, then library","photo
     Check((await p.Next(say,[],default)!=null)==go && (looked>0)==say.Contains("page"),$"“{say}” with “{away}” out of view: {(go?"pressed":"left to the ordinary way")}");
 }
 // A sentence that ends sooner: a whole list, and nothing that is still open.
-string[] here=["File","Library","Photos","Family photos","List view","Settings","Sound"];
-foreach(string say in new[]{"Click file, then click print.","click library then photos","Click Settings, then sound","please click photos, click library and then click family photos","press file and then press print"})
+string[] here=["File","Family","Library","Photos","Family photos","List view","Settings","Sound"];
+foreach(string say in new[]{"Click file, then click print.","click library then photos","Click Settings, then sound","click library","press the settings button","please click photos, click library and then click family photos","press file and then press print"})
     Check(FastAsked.Whole(say,here),$"“{say}” is a whole list");
-foreach(string say in new[]{"click library","click file, then","click file, then click","click file and","click library and tell me what the first album is called","click file, then click save, no, click edit","click photos, then don’t click library","click library, then recent songs","click file, then family","click file, then type hello","what is file, then library","click file, then click save?"})
+foreach(string say in new[]{"click recent songs","click family","click list","click the photos page","click file, then","click file, then click","click file and","click library and tell me what the first album is called","click file, then click save, no, click edit","click photos, then don’t click library","click library, then recent songs","click file, then family","click file, then type hello","what is file, then library","click file, then click save?"})
     Check(!FastAsked.Whole(say,here),$"“{say}” may go on, or is no list");
 foreach(var (say,want) in new[]{("then click print","click print"),("And then print.","click print."),("and then click print, then zoom","click print, then zoom"),("then, library","click library"),
     ("then tell me what is on the screen","then tell me what is on the screen"),("no, click edit","no, click edit"),("and","and"),("then don’t click library","then don’t click library"),("open the door","open the door"),("but not videos","but not videos"),("then stop","then stop"),("and then wait","and then wait")})
