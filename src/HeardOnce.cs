@@ -78,7 +78,9 @@ public partial class Popup
         // But a sentence with a "stop" in it that already counted is loud because of that stop. Its other words can be the video's.
         if(playing && own && NearVoice.Freed(samples) && Now-roomStopped>=2500)playing=false;
         // A sentence with a stop that already counted is no proof here either.
-        bool apart=playing && Now-roomStopped>=2500 && NearVoice.StoodOut(samples),person=own && (apart || playing && NearVoice.Unheard(samples)),likely=apart && !KnowsVoice;
+        bool apart=playing && Now-roomStopped>=2500 && NearVoice.StoodOut(samples),person=own && apart,
+            // Headphones look the same as a loud film with quiet between its sentences, so that is only likely.
+            likely=apart && !KnowsVoice || playing && own && NearVoice.Unheard(samples);
         bool answers=AnswerExpected,named=AssistantAddress.SaysName(words);
         if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null,ownLoudness:own,person:person,likely:likely)){meantAt=Now;return true;}
         // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
