@@ -8,7 +8,9 @@ using System.Text.RegularExpressions;
 var app = new App(args[0], Environment.GetEnvironmentVariable("WINDOWS_DESKTOP_DLLS"));
 if (args.Contains("--everyday")) { Everyday.Rules(app, args[2], args[3], args[4]); return; }
 if (args.Contains("--second-plans")) { SecondPlans.Rules(app, args[2..]); return; }
+if (app.Has("PictureCover", "Claimed")) app.T("PictureCover").GetField("Judging", (System.Reflection.BindingFlags)(-1) & ~System.Reflection.BindingFlags.DeclaredOnly)!.SetValue(null, TimeSpan.FromMinutes(4)); // This computer may have no graphics card.
 if (args.Contains("--cover")) { await Pictures.Cover(app, args[3], args[1] == "-" ? null : app.Brain(args[1], args[2])); return; }
+if (args.Contains("--second-check")) { Seconds.Run(app, args[2], args.Length > 3 ? args[3] : null, (goal, action, kind, target) => { goalNow = goal; return Allowed(action, kind, target); }); return; }
 var brain = app.Brain(args[1], args[2]);
 if (app.Has("PlanAgain", "OutOfPlace")) app.T("PlanAgain").GetField("Patience", (System.Reflection.BindingFlags)(-1))!.SetValue(null, TimeSpan.FromMinutes(4)); // This computer may have no graphics card.
 if (args.Contains("--fits")) { await SecondPlans.Fits(app, brain, args[4..]); return; }

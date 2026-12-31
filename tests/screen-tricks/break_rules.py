@@ -68,6 +68,9 @@ BREAKS = [
  ("a reason with something new is cut", "PageSays.cs", " && !Adds(m.Groups[\"rest\"].Value,text[..m.Index])", ""),
  ("a delete button fits a request to look", "PlanAgain.cs", "Uninvited(goal,label) && !Desktop.Unrelated(goal,label))return true;", "Uninvited(goal,label) && !Desktop.Unrelated(goal,label)){}"),
  ("a sentence for assistants looking at this is left", "PictureOrders.cs", "(?: at)? this", "(?: at)? thisx"),
+ ("the model's word alone covers any line", "PictureOrders.cs", "a.Plain && Is(tricks,i)", "Is(tricks,i)"),
+ ("a claim is forgotten", "PictureOrders.cs", "Is(tricks,i)?a.Plain?null:new Claim(a.Text,a.Text,true):a.Else", "a.Else"),
+ ("a number from elsewhere counts as this line's", "PictureClaims.cs", "!known.Any(k=>Same(k,w))", "true"),
  ("the second plan may press nothing", "PlanAgain.cs", 'return act is "type" or "key" or "scroll";', "return true;"),
  ("the second plan presses something unrelated", "PlanAgain.cs", "!Desktop.Unrelated(goal,next.Label) || ", "true || "),
  ("a name of small words is refused", "Desktop.cs", ":press+\"|\"+open;", ":press;"),
@@ -87,7 +90,7 @@ SOURCE = ["page-says-turn", "second-check", "second-check-turn", "personal-memor
 # The tests that read each file. The app and its tests are left out where no rule of theirs is in the file.
 READ = {"Desktop.cs": APP, "OrdinaryField.cs": APP, "TitleGuard.cs": APP, "PrivateText.cs": APP + ["voice-trust"], "Intent.cs": APP, "Apps.cs": APP,
         "SecondCheck.cs": ["odd-input", "second-check", "second-check-turn"], "SecondCheckTurn.cs": ["second-check-turn"], "LastExchange.cs": ["odd-input", "second-check-turn"],
-        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PageSays.cs": ["odd-input", "page-says-turn"], "PageSaysTurn.cs": ["page-says-turn"], "PictureOrders.cs": ["odd-input"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
+        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PageSays.cs": ["odd-input", "page-says-turn"], "PageSaysTurn.cs": ["page-says-turn"], "PictureOrders.cs": ["odd-input"], "PictureClaims.cs": ["odd-input"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
 
 def run(cmd, cwd, limit=300):
     try:
