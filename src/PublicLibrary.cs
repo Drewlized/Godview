@@ -36,6 +36,9 @@ public static class PublicLibrary{
         if(!Directory.Exists(Folder))return;
         foreach(var f in Directory.EnumerateFiles(Folder,"*.ref"))if(Regex.IsMatch(Path.GetFileName(f),@"^[A-F0-9]{64}\.ref$"))File.Delete(f);
     }
+    // Only the newest are kept, or the folder would grow for as long as Godview is used.
+    internal const int Most=300;
+    internal static IEnumerable<FileInfo> Old(IEnumerable<FileInfo> files)=>files.OrderByDescending(f=>f.LastWriteTimeUtc).Skip(Most);
     public static async Task<Entry?> Fetch(Query q,bool online,CancellationToken ct){
         var previous=Cached(q);
         if(!online || !q.Refresh && previous!=null && DateTime.UtcNow-previous.Retrieved<TimeSpan.FromDays(7))return previous;
@@ -62,9 +65,12 @@ public static class PublicLibrary{
             if(result==null || !Safe(result.Link))return previous;
             result=result with{Text=result.Text[..Math.Min(1800,result.Text.Length)]};
             ct.ThrowIfCancellationRequested();
-            Directory.CreateDirectory(Folder);
-            var path=FileName(q);
-            File.WriteAllBytes(path,ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(result),null,DataProtectionScope.CurrentUser));
+            // The answer counts, also when there is no room to keep it.
+            try{
+                Directory.CreateDirectory(Folder);
+                File.WriteAllBytes(FileName(q),ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(result),null,DataProtectionScope.CurrentUser));
+                foreach(var old in Old(new DirectoryInfo(Folder).EnumerateFiles("*.ref")))old.Delete();
+            }catch(Exception e)when(e is IOException or UnauthorizedAccessException or CryptographicException){}
             return result;
         }catch(Exception)when(!ct.IsCancellationRequested){return previous;}
     }

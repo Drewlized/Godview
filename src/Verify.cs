@@ -388,6 +388,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 using(var g=System.Drawing.Graphics.FromImage(caption)){g.Clear(System.Drawing.Color.FromArgb(10,13,24));FollowCaption.Draw(g,510,3,"I found the video in your other tab. I’ll bring it over now.");}
                 caption.Save("caption.png",System.Drawing.Imaging.ImageFormat.Png);
             }
+            Assert(PublicLibrary.Old(Enumerable.Range(0,PublicLibrary.Most+2).Select(i=>new System.IO.FileInfo($"none-{i}.ref"))).Count()==2,"Only the newest looked-up pages are kept.");
             Assert(PublicLibrary.Parse("Search GitHub for microsoft/PowerToys") is {Github:true,Explicit:true} && PublicLibrary.Parse("What is photosynthesis?")?.Topic=="photosynthesis","Public reference routing for GitHub and Wikipedia");
             Assert(PublicLibrary.Parse("What is on my screen?")==null && PublicLibrary.Parse("What is my password?")==null && PublicLibrary.Parse("Click this button")==null,"Screen context, private phrasing and actions excluded from public lookup");
             Assert(SoundRequest.Resolve("Could you make this a little quieter?")=="volume down" && SoundRequest.Resolve("Please turn it down a bit.")=="volume down" && SoundRequest.Resolve("Set the system volume to thirty five percent")=="set volume to 35%","Conversational volume route without playback changes");

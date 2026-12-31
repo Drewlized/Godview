@@ -13,6 +13,8 @@ public partial class Popup{
         data=>ProtectedData.Protect(data,null,DataProtectionScope.CurrentUser),
         data=>ProtectedData.Unprotect(data,null,DataProtectionScope.CurrentUser));
     readonly Dictionary<int,Guid> recordedTurns=new();
+    // Windows says it in two ways: the handle is full, and the disk is full.
+    static bool DiskFull(Exception ex)=>ex is IOException && (ex.HResult&0xFFFF) is (39 or 112);
     static bool StorageProblem(Exception ex)=>ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidDataException;
 
     // Returns a reply, or null to continue. Resuming replaces the request, which

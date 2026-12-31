@@ -36,7 +36,7 @@ public partial class Popup
             Task<string> Run(CancellationToken ct){ct.ThrowIfCancellationRequested();windowsPrivate=true;return Task.Run(()=>lists.Do(ask),ct);}
             string? sure=await Task.Run(()=>lists.Question(ask),token);
             return sure==null?await Run(token):await Everyday(q,sure,sure,ask.Kind==ListAsk.Do.Clear?"Delete":"Start",Run,token);
-        }catch(Exception e) when(e is IOException or UnauthorizedAccessException or CryptographicException or InvalidDataException or System.Text.Json.JsonException){return "I couldn’t read your lists, so I changed nothing.";}
+        }catch(Exception e) when(e is IOException or UnauthorizedAccessException or CryptographicException or InvalidDataException or System.Text.Json.JsonException){return DiskFull(e)?"Your disk is full, so I couldn’t save that. Your lists are as they were.":"I couldn’t read your lists, so I changed nothing.";}
     }
     async Task<string> PcTurn(string q,QuickPc pc,IntPtr target,CancellationToken token)
     {
