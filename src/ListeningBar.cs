@@ -129,7 +129,8 @@ public partial class Popup
     // The last step of RefreshPill.
     void TellBar(){
         bool loud=story.ShowsLoud(Now);
-        var view=story.Show(new(Now,mode,Live,standby,Live?MicState():"",waitsForAi && brain is {Online:null,Ready:false,Failed:false}),setupTitle);
+        // A request that was taken shows at once. The mode follows when its first step begins.
+        var view=story.Show(new(Now,mode is 0 or 1 && session!=null && story.Working?2:mode,Live,standby,Live?MicState():"",waitsForAi && brain is {Online:null,Ready:false,Failed:false}),setupTitle);
         if(!loud && story.ShowsLoud(Now))_=Dispatcher.InvokeAsync(()=>{if(mode is 0 or 1 && story.ShowsLoud(Now))Caption("Lower its volume in Windows Sound settings");});
         bool wide=view!=null && view.Value is not {Kind:BarKind.Listening,Tail:false};
         double room=wide?miniStyle==2?DockWords-(view!.Value.Level?DockLevel:0):BarWords:BarText;
