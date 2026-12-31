@@ -1,0 +1,74 @@
+name: P0-09 browser scope
+on:
+  push:
+    branches: [work/P0-09/web-2ebabb2b16f5]
+    paths: ['src/Wiki.cs', 'src/BrowserOps.cs', 'tests/browser/p009-browser-scope/**', '.github/workflows/p0-09-windows.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish unmodified Release
+        run: dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+      - name: Private desktop baseline
+        run: pwsh -NoProfile -File tests/browser/p009-browser-scope/verify-offline.ps1
+  scope:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile harness with production sources
+        run: |
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected checkout' }
+          Write-Host "Test revision $env:GITHUB_SHA"
+          Get-FileHash src/Wiki.cs,src/BrowserOps.cs,tests/browser/p009-browser-scope/*.cs,tests/browser/p009-browser-scope/wiki-probe.ps1 | ForEach-Object { Write-Host "$($_.Hash) $($_.Path)" }
+          Select-String -Path src/*.cs -Pattern 'static .* (PageQuery|InPage|PickLink|CurrentTabKey)\('
+          New-Item -ItemType Directory artifacts | Out-Null
+          Copy-Item src artifacts/browser -Recurse
+          Copy-Item tests/browser/p009-browser-scope/*.cs artifacts/browser/
+          $tokens = $null
+          $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path tests/browser/p009-browser-scope/candidate-overlay.ps1).Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { $errors | Format-List; throw 'Candidate overlay syntax invalid' }
+          Write-Host 'Candidate overlay syntax validated'
+          ./tests/browser/p009-browser-scope/candidate-overlay.ps1
+          Get-FileHash artifacts/browser/Wiki.cs | ForEach-Object { Write-Host "Candidate $($_.Hash) $($_.Path)" }
+          ./tests/browser/p009-browser-scope/wiki-probe.ps1
+          dotnet publish artifacts/browser/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.BrowserScopeChecks -p:OutputType=Exe -o artifacts/browser-app
+      - name: Exercise actual Chrome and routing predicates
+        env:
+          GV_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: pwsh -NoProfile -File tests/browser/p009-browser-scope/run.ps1
+  effects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chromium for isolated observer controls
+        run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Check bounded readiness observer model
+        run: python -B tests/browser/p009-browser-scope/readiness.py
+      - name: Check synthetic card outcome controls
+        run: python -B tests/browser/p009-browser-scope/card_evidence.py
+      - name: Exercise independent browser effects and paired readiness timings
+        run: python -B tests/browser/p009-browser-scope/effects.py --browser
