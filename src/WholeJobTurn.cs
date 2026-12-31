@@ -111,7 +111,7 @@ public partial class Popup
         using var view=await ClearView.Begin(this,h,token);
         return await Task.Run(()=>Desktop.SaveNow(h,saving.Name,saving.Place,()=>{RequireReadyToDispatch();sending?.Invoke();},token),token);
     }
-    const string LaterJob="That is for later, so I did nothing now. I can’t do a whole job by myself at another time yet. Ask me again when it’s time.";
+    const string LaterJob="That is for later, so I did nothing now. I can only start a whole job while you’re here.";
     /// <summary>Does what needs no planning first: the Settings page, the app to open, and reading what the request points at.</summary>
     async Task<string> WholeTurn(string q,IntPtr target,CancellationToken token,int traceId){
         if(WholeJob.ForLater(q))return LaterJob;

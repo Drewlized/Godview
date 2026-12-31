@@ -213,7 +213,7 @@ public partial class Popup{
         JobSignText();
         if(patch is {} one)return $"I’m watching. Do only step {one.At+1}, then say “done”.\n\nNow it is: {JobRules.Say(one.Job.Steps[one.At])}.";
         // Only the first sentence is spoken. Words in it can't be told apart from an answer for a moment.
-        return "I’m watching. Say “done” at the end.\n\nI skip passwords, payments and private windows. For anything else that’s private, say “look away” or press the button on the sign.";
+        return "I’m watching. Say “done” at the end.\n\nI skip passwords, payments and private windows. For other private things, say “look away”.";
     }
     void JobSignText(){if(jobWatch!=null)jobSign?.Say(jobWatch.State,jobWatch.Count,jobWatch.Looking);}
     void JobTick(object? sender,EventArgs e){
@@ -248,7 +248,7 @@ public partial class Popup{
         string missed=draft.LeftOut==0?"":draft.LeftOut==1?" One click wasn’t on anything I could name, so it isn’t in the job.":$" {draft.LeftOut} clicks weren’t on anything I could name, so they aren’t in the job.";
         if(jobPatch is {} patch){jobPatch=null;return before+JobPatched(patch,draft,missed);}
         if(JobSlots.Files(new(Guid.Empty,"",default,draft.Steps)).Length>1)
-            return before+"You used different files for different steps, and I can repeat a job for only one file at a time. I saved nothing. Show me again with one file."+missed;
+            return before+"I can repeat a job for only one file at a time, so I saved nothing. Show me with one file."+missed;
         if(draft.Steps.All(s=>s.Do==JobDo.Yours))return before+"I didn’t see a step that I could repeat, so I saved nothing."+missed;
         string list="\n\n"+JobRules.List(new(Guid.Empty,"",default,draft.Steps));
         jobDraft=draft;

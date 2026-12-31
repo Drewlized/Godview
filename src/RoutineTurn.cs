@@ -183,7 +183,7 @@ public partial class Popup{
     // Says the whole routine back. Nothing is saved before the yes.
     async Task<string> RoutineOffer(RoutineOpen now,CancellationToken token){
         var steps=now.Steps;
-        if(steps.Count==0)return "I didn’t catch what it should do. Nothing was saved.";
+        if(steps.Count==0)return "You didn’t say what it should do, so I saved nothing.";
         if(steps.Count>RoutineText.Most)return $"A routine can have up to {RoutineText.Most} steps. That is {steps.Count}. Nothing was saved.";
         var kinds=new List<StepKind>();
         string[] names=[..RoutineNames(),now.Name];

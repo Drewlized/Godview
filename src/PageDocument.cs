@@ -34,7 +34,7 @@ internal static class PageRule
 
 public static partial class Desktop
 {
-    static readonly Condition visibleDocument=new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),
+    static Condition visibleDocument=>new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),
         new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
     static string AddressOf(AutomationElement document){try{return Val(document);}catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException){return "";}}
     /// <summary>The page that a browser window shows. The elements carry what the active cache asks for.</summary>

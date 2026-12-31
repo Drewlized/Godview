@@ -21,7 +21,7 @@ string Step(string goal,params string[] controls){
     var list=Array.CreateInstance(seen,controls.Length);
     for(int i=0;i<controls.Length;i++){
         var c=controls[i].Split(':',2);
-        list.SetValue(Activator.CreateInstance(seen,i+1,c[0].TrimEnd('*'),c[1],c[0].EndsWith('*')),i);
+        list.SetValue(Activator.CreateInstance(seen,i+1,c[0].TrimEnd('*'),c[1],c[0].EndsWith('*'),false),i);
     }
     var step=Call("Operator","NamedStep",goal,list);
     return step is null?"":step as string??controls[int.Parse((string)step.GetType().GetProperty("Value")!.GetValue(step)!)-1].Split(':',2)[1];
@@ -102,7 +102,7 @@ foreach(var (label,goal,want) in new[]{("Equalizer","set the equalizer to rock",
 string Left(string goal,string[] did,params string[] controls)=>By("NamedLeft",goal,did,controls);
 string By(string rule,string goal,string[] did,params string[] controls){
     var list=Array.CreateInstance(seen,controls.Length);
-    for(int i=0;i<controls.Length;i++){var c=controls[i].Split(':',2);list.SetValue(Activator.CreateInstance(seen,i+1,c[0].TrimEnd('*'),c[1],c[0].EndsWith('*')),i);}
+    for(int i=0;i<controls.Length;i++){var c=controls[i].Split(':',2);list.SetValue(Activator.CreateInstance(seen,i+1,c[0].TrimEnd('*'),c[1],c[0].EndsWith('*'),false),i);}
     var step=Call("Operator",rule,goal,list,did.ToList());
     return step is null?"":step as string??controls[int.Parse((string)step.GetType().GetProperty("Value")!.GetValue(step)!)-1].Split(':',2)[1];
 }

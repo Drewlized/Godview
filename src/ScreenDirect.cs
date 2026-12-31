@@ -145,7 +145,7 @@ internal static class ScreenDirect
 
     static string Row(ScreenNotes.Piece[] r)=>string.Join(", ",r.Where(p=>p.Kind!="Image" || p.Named).Select(p=>p.Kind is "Button"?p.Text:p.Line()));
     static ScreenQuestion.Say Difference(ScreenNotes notes,string q,Seen? before){
-        if(before==null)return new("I haven’t looked at this window before, so I can’t tell what changed. I’ll keep in mind how it looks now. Ask me again in a while.",default,"",true);
+        if(before==null)return new("I haven’t looked at this window before, so I can’t tell what changed. I’ll remember how it looks now for next time.",default,"",true);
         string ago=before.Ago.TotalSeconds<50?"a moment ago":before.Ago.TotalSeconds<100?"about a minute ago":$"about {Math.Round(before.Ago.TotalMinutes)} minutes ago";
         if(before.Notes.Title!=notes.Title && before.Notes.Rows.Select(Row).Intersect(notes.Rows.Select(Row)).Count()<Math.Min(before.Notes.Rows.Length,notes.Rows.Length)*.5)
             return new($"This is a different page now. When I last looked, {ago}, it was “{before.Notes.Title}”.",default,"");

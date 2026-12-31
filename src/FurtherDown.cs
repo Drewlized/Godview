@@ -17,7 +17,7 @@ public static partial class Desktop
 {
     /// <summary>What fits the words and is out of view. Best: how well the best one fits, 9 for exactly the name that was said.</summary>
     internal sealed record Further(PickControl.Thing[] Things,AutomationElement[] At,bool[] Several,int Best);
-    static readonly ControlType[] furtherKinds=[ControlType.Hyperlink,ControlType.Button,ControlType.CheckBox,ControlType.RadioButton,ControlType.TabItem,ControlType.ComboBox];
+    static ControlType[] furtherKinds=>[ControlType.Hyperlink,ControlType.Button,ControlType.CheckBox,ControlType.RadioButton,ControlType.TabItem,ControlType.ComboBox];
 
     /// <summary>How well a name fits what was said: 9 for the name itself, otherwise the number of telling words in both.</summary>
     internal static int NameFits(string goal,string name)
