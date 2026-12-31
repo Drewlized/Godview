@@ -1636,7 +1636,8 @@ public partial class Popup : Window
         using var words=new Desktop.WordsForOneRequest();
         if(intended==null && !SkillHint.Has){
             // A skill does one thing. A sentence that asks for several keeps its own steps, with the skills as hints.
-            var picked=anchor==null && !(LongerJobs.On && WholeJob.Several(goal))?await PickSkill(goal,h,token,traceId):null;
+            // After a yes the task goes on with the press that was approved. Nothing is picked anew then.
+            var picked=anchor==null && done==null && !(LongerJobs.On && WholeJob.Several(goal))?await PickSkill(goal,h,token,traceId):null;
             if(picked is {Asks:true})return await OfferSkill(goal,picked,h,token,traceId);
             SkillHint.Near(SkillPick.Hints(picked,await NearSkills(goal,h,token)));
         }
