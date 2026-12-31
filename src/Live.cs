@@ -1240,7 +1240,7 @@ public partial class Popup
         {
             var questionAtDecode=heardOpen;
             string streaming=words,decoded="";
-            bool ownRequest=false,misheardClose=false;
+            bool ownRequest=false,misheardAsk=false;
             if(samples.Length>=4800)
             {
                 if(NeedsCompleteSpeech(streaming))DropDraft();
@@ -1285,7 +1285,7 @@ public partial class Popup
                     string full=refined,live=streaming;
                     var near=await Task.Run(()=>Mishearing.Read(full,live,Desktop.OpenAppNames(),here.Where(Apps.OpensFreely).ToArray(),Intent.Sites.Keys,names),token);
                     if(!StillOwned(owner,epoch,token))return;
-                    if(near!=null){Flow(id,"request by its sound");refined=streaming=words=near.Request;misheardClose=near.Risky && !near.Exact;}
+                    if(near!=null){Flow(id,"request by its sound");refined=streaming=words=near.Request;misheardAsk=near.Risky && !near.Exact;}
                 }
                 decoded=refined;
                 if(!AnswerExpected && !StopWords(streaming) && HeardRequest.OnlyAPart(streaming,refined)){
@@ -1402,7 +1402,7 @@ public partial class Popup
                 HoldNegatedSpeech(words,true,streaming);
                 predictions.Reset();Flow(id,"negative instruction held");Caption("Okay, I did nothing.");return;
             }
-            if(misheardClose || UnconfirmedAction(words,streaming,decoded)){AskHeard(words,reference,id);return;}
+            if(misheardAsk || UnconfirmedAction(words,streaming,decoded)){AskHeard(words,reference,id);return;}
             if(SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
             if(Steering.MicrophoneOff(Actions.CommandText(words))){if(!MuteMic(true))Cancel(this,new());return;}
             if(!Waited(samples) && SuppressRepeat(lastLive,words,Now-issuedAt,streaming,decoded,

@@ -34,7 +34,7 @@ if(files.Length==0 || show){
     }
 }
 (string Said,string Want)[] fixedOnes=[("Close window settings.","Close Settings"),("open know pad","Open Notepad"),("close no tepad","Close Notepad?"),("minimites chrome","Minimize Chrome"),
-    ("restart chrome",""),("unmute discord",""),("close this",""),("go to sleep",""),("switch to OBS",""),("skip this one",""),("next slide",""),("repeat that",""),("don't close note pat",""),("open the door",""),("delete the note pat",""),("open Notepad",""),("close Notepad","")];
+    ("restart chrome",""),("unmute discord",""),("close this",""),("go to sleep",""),("switch to OBS",""),("skip this one",""),("open a new chat",""),("play the radio",""),("close this app",""),("close the app",""),("close notes",""),("open a new note",""),("open the new project",""),("play the news",""),("close the box",""),("next match",""),("skroll down","Scroll down?"),("next slide",""),("repeat that",""),("don't close note pat",""),("open the door",""),("delete the note pat",""),("open Notepad",""),("close Notepad","")];
 foreach(var (said,want) in fixedOnes){
     var f=Read(said,said);string got=f==null?"":f.Request+(f.Risky && !f.Exact?"?":"");
     if(got!=want){failed++;Console.WriteLine($"FAIL {said} -> \"{got}\", not \"{want}\"");}

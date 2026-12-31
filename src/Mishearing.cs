@@ -10,7 +10,7 @@ namespace DrewOrbit;
 internal static class Mishearing
 {
     /// <param name="Request">The request in plain words.</param>
-    /// <param name="Risky">It closes something, so the person is asked first.</param>
+    /// <param name="Risky">It closes something, or both readings agreed on other words. The person is asked first.</param>
     /// <param name="Exact">Every word was heard right, only their order was unusual.</param>
     internal sealed record Found(string Request,bool Risky,bool Exact);
 
@@ -35,7 +35,7 @@ internal static class Mishearing
     // Verbs of other requests. "Restart Chrome" was heard right, however close "start Chrome" comes.
     static readonly HashSet<string> verbs=[.."open launch start switch go bring minimize maximize move close restart repeat read unmute mute play pause resume skip next previous new take show hide zoom scroll refresh reload copy paste undo redo turn select search find click press type write set make tell remind add rename save print drag drop pin snap resize lock sign log call text email translate summarize record share upload download install update connect disconnect enable disable raise lower increase decrease put pull push reopen forward back full check clear sort filter bookmark explain fix run test reply answer draft book order".Split(' ')];
     // What people ask for besides windows. Heard as such words, "next slide" is no "next video" and "go to sleep" is no app.
-    static readonly HashSet<string> things=[.."this that these those it one ones them here there my the a an all everything something last first current other another track slide email mail inbox message chat call sleep bass treble bed work home top bottom end start beginning middle side left right picture photo image link button menu list line word sentence paragraph comment cell row column sheet document documents download downloads file files folder incognito private window windows tab tabs page browser game music movie show episode chapter channel stream playlist album artist volume brightness light screen monitor display computer pc laptop desktop desktops calculator clock timer alarm door light lights up down in out on off over back forward louder quieter faster slower bigger smaller".Split(' ')];
+    static readonly HashSet<string> things=[.."this that these those it one ones them here there my the a an all everything something last first current other another track slide email mail inbox message chat call sleep bass treble bed work home top bottom end start beginning middle side left right picture photo image link button menu list line word sentence paragraph comment cell row column sheet document documents download downloads file files folder incognito private window windows tab tabs page browser game music movie show episode chapter channel stream playlist album artist volume brightness light screen monitor display computer pc laptop desktop desktops calculator clock timer alarm door light lights up down in out on off over back forward louder quieter faster slower bigger smaller new next old whole main same own app apps application program programs website websites site sites radio note notes notebook notepad news weather map maps calendar contact contacts account accounts profile post posts story photos pictures images song songs tracks videos clip clips podcast station lyrics subtitles captions chats calls channels messages emails mails letter book books list lists project projects task tasks reminder event meeting camera microphone mic keyboard mouse speaker speakers headphones printer phone tv television box dialog popup panel bar sidebar toolbar settings options history bookmark bookmarks favorites cart basket order orders bill door doors window curtains fridge car garage box door gate shop store bank school class room table chair bag water tea coffee dinner lunch game games level match round team server party".Split(' ')];
     // "Know pad" sounds like "note pad".
     static string Silent(string s)=>Regex.Replace(Regex.Replace(s,"^(?:kn|gn)","n"),"ow(?![aeiou])","o");
     static string First(string s)=>s.Split(' ')[0];
@@ -99,29 +99,33 @@ internal static class Mishearing
         // "Unmute Discord", "skip this one": a verb and what it is about, both real words. Nothing was misheard.
         string rest=a.Contains(' ')?a[(a.IndexOf(' ')+1)..]:"";
         bool sensible=verbs.Contains(First(a)) && (right.Contains(rest) || rest!="" && rest.Split(' ').All(things.Contains)) || a.Split(' ').All(things.Contains) || First(a)=="go" && a.Split(' ')[1..].All(w=>w=="to" || things.Contains(w));
+        // "Close window settings": every word is right and only their order is unusual.
+        foreach(var form in forms.Where(f=>f.Odd))foreach(string name in open)if(a==form.Before+" "+Words(name))return new(string.Format(form.Says,name),form.Says.StartsWith("Close",StringComparison.Ordinal),true);
+        if(sensible)return null;
         Heard first=new(a),second=new(b);bool two=b.Length>3;
-        string? best=null;double most=0,next=0;bool exact=false;
-        void Offer(string says,double x,double y,bool odd=false)
+        string? best=null;double most=0,next=0;bool exact=false,plain=false;
+        void Offer(string says,double x,double y,bool odd=false,bool fixedOne=false)
         {
             // Two readings that both come near are worth more than one.
             double score=two?Math.Max(x*.6+y*.4,Math.Min(x,.97)*.88):x;
             if(says==best){most=Math.Max(most,score);exact|=odd && x>.999;return;}
-            if(score>most){next=most;most=score;best=says;exact=odd && x>.999;}else if(score>next)next=score;
+            if(score>most){next=most;most=score;best=says;plain=fixedOne;exact=odd && x>.999;}else if(score>next)next=score;
         }
         foreach(var same in commands){
             if(verbs.Contains(First(a)) && !same.Any(c=>First(Words(c))==First(a)))continue;
             double x=same.Max(first.Whole),y=two?same.Max(second.Whole):0;
             if(x>.999)return null; // Heard right.
-            if(x>=.55)Offer(same[0],x,y);
+            if(x>=.55)Offer(same[0],x,y,fixedOne:true);
         }
-        if(sensible)return null;
+
         foreach(var form in forms)foreach(string name in (form.Open?apps:open).Concat(form.Sites?sites:[]).Distinct(StringComparer.OrdinalIgnoreCase)){
             if(name.Length is <3 or >40 || verbs.Contains(First(a)) && First(form.Before)!=First(a))continue;
             double x=first.Fits(form,name,.5,Named);if(x<.55)continue;
             Offer(string.Format(form.Says,name),x,two?second.Fits(form,name,.4,.5):0,form.Odd);
         }
         if(best==null || most<Enough || most-next<Clear)return null;
-        return new(best,best.StartsWith("Close",StringComparison.Ordinal),exact);
+        // Two readings that agree on other words were perhaps heard right. Then a fixed command is only a question.
+        return new(best,best.StartsWith("Close",StringComparison.Ordinal) || plain && a==b,exact);
     }
     const double Enough=.74,Clear=.08,Named=.68;
 }
