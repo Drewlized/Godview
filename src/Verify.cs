@@ -843,6 +843,35 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
                 Assert(!pendingTurns.Any(t=>t.Item1.Contains("close")),"A yes without a question closes nothing");
                 ResetTurns();
+                // Zipformer / Parakeet comparison 3. Preserve each index, including repeated prompts.
+                // The busy session records queued requests without handing them to the desktop.
+                foreach(var (clipIndex,pairedLive,pairedFinal) in new[]{
+                    (355,"MUTE",""),
+                    (363,"UNDU ONE WOULD","He asked unnecessary one with the"),
+                    (463,"PRISON AS A CORN","And ever delete that file."),
+                    (496,"KNOW THE BLUE BUTTON","Know the blue button."),
+                    (498,"KNOW THE BLUE BUTT","Know the blue button."),
+                    (499,"KNOW THE BLUE BUTTON","Know the blue button."),
+                    (502,"KNOW THE BLUE BUTTON","Know the blue button."),
+                    (503,"KNOW THE BLUE BUTTON","Know the blue button."),
+                    (504,"KNOW THE BLUE BUTTON","Know the blue button."),
+                    (282,"SEND","Do not click send."),(354,"MUTE","Do not unmute."),
+                    (901,"mute","Unmute."),(902,"unmute","Mute."),(903,"volume up","lower volume")
+                }){
+                    int replayId=920000+clipIndex;
+                    await FinalizeWords(pairedLive,new float[4800],replayId,default,null,speechEpoch,busy,()=>Task.FromResult(pairedFinal));
+                    bool heldReply;
+                    string stage=clipIndex>=900?"conflicting audio held":clipIndex is 282 or 354?"explicit input refusal held":"unclear endpoint held";
+                    lock(turnLog)heldReply=turnLog.Any(x=>x.EndsWith("ms "+replayId+" "+stage,StringComparison.Ordinal));
+                    Assert(heldReply && pendingTurns.Count==0 && heardOpen==null && session==busy && !busy.IsCancellationRequested,
+                        "Speech guard holds input without dispatch "+clipIndex);
+                }
+                Assert(UnclearEndpoint("click the blue button","Click the blue button.")==null &&
+                    UnclearEndpoint("know the link","Do you know the link?")==null &&
+                    UnclearEndpoint("delete that file","Delete that file.")==null &&
+                    UnclearEndpoint("mute","Mute.")==null && UnclearEndpoint("mute","stop")==null &&
+                    UnclearEndpoint("type","Type with the")==null && !RefusesImmediateInput("Type do not click send") &&
+                    !RefusesImmediateInput("Don't forget to unmute") && RefusesImmediateInput("Please don't press Enter"),"Clear requests, discussion, dictation and Stop retain their route");
                 {
                     AskHeard("close this tab",null,phrase);
                     var previewCancel=new CancellationTokenSource();
