@@ -599,6 +599,8 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             Assert(Desktop.AtPointer("Open here") && Desktop.AtPointer("Could you click on that button?") && !Desktop.AtPointer("Don't click here"),"Direct pointer phrases");
             Assert(Desktop.OrdinaryClick("Button","Watch trailer","open this",true) && !Desktop.OrdinaryClick("Button","Delete","click here",true) && !Desktop.OrdinaryClick("Button","Subscribe","click here",true),"Explicit harmless pointer targets and protected actions");
             Assert(NumberRequest("show numbers") && ChoiceIndex("select number twelve")==11 && ChoiceIndex("24")==23 && ChoiceIndex("25")==null && ChoiceIndex("I have 3")==null,"Numbered voice selection");
+            Assert(BoardCommand("previous page") && BoardCommand("click three") && !BoardCommand("go back") && !BoardCommand("show numbers") &&
+                Desktop.NavigationGoal("previous page","Example - Google Chrome")=="back","With numbers shown, “previous page” turns their page, not the browser’s");
             Assert(CodeMatches("approve this step",42,301,350) && !CodeMatches("approve this step",42,352,350) && !CodeMatches("confirm 43",42,301,350) && !CodeMatches("yes",42,301,350),"Only exact unexpired voice review");
             Assert(await turnSense.Value!=null,"Local Smart Turn v3.2 loaded and checksum verified");
             var yt=VideoGoal.Read("Oh, play that one with the title of Me at the zoo.",true);

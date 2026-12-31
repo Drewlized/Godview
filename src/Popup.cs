@@ -897,6 +897,7 @@ public partial class Popup : Window
             var priorPage=recentPage;
             var windowPicked=TakeWindowPick();
             var choices=pendingChoice;pendingChoice=null;
+            if(numberBoard!=null && BoardCommand(Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant()))choices=null;
             var contextLinks=restoredLinks;restoredLinks=null;
             recentPage=null;undoPage=priorPage;
             bool recover=Desktop.RecoveryRequest(q) || (priorPage!=null && priorPage.Window==target &&
@@ -1091,8 +1092,10 @@ public partial class Popup : Window
             if(direct && pageRequest==null && point!=null && Desktop.AtPointer(q) && Desktop.Browser(target) &&
                 await Task.Run(()=>Desktop.PageAnchor(target,point,token),token))
                 pageRequest=new("open","link","",0,true);
-            if(numberBoard!=null && ChoiceIndex(cmd)==null && cmd is not ("more numbers" or "next numbers" or "previous numbers" or "previous page" or "next page" or "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"))ClearNumbers();
-            if(Live && fromMic && !conversationOnly && !check && request==0 && VisualMemory.AskAboutPoint(q) && !Desktop.DisplayQuestion(q) && !Desktop.AllViews(q)){
+            if(numberBoard!=null && !BoardCommand(cmd))ClearNumbers();
+            // With numbers on the screen, "three" and "previous page" belong to them, not to the web page.
+            if(numberBoard!=null && !conversationOnly){answer=await Numbers(cmd,target,token);read=false;}
+            else if(Live && fromMic && !conversationOnly && !check && request==0 && VisualMemory.AskAboutPoint(q) && !Desktop.DisplayQuestion(q) && !Desktop.AllViews(q)){
                 var provider=brain.Online;
                 long pointGeneration=liveCapture.Generation;
                 var frame=point==null?null:moments.PointFrame(point,Now,provider!=null,brain.OnlineVision);

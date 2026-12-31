@@ -89,6 +89,9 @@ public partial class Popup
         int? n=Actions.SpokenNumber(q);
         return n is >=1 and <=24?n-1:null;
     }
+    /// <summary>Words that belong to the numbers on the screen while they are shown.</summary>
+    internal static bool BoardCommand(string cmd)=>ChoiceIndex(cmd)!=null || cmd is "more numbers" or "next numbers" or "previous numbers" or "previous page" or "next page" or
+        "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers";
     internal static bool NumberRequest(string q)=>Regex.IsMatch(q,@"^(?:(?:show|display|put up|give me|show me|turn on|bring up) (?:the |some |all )?)?(?:numbers|number labels|numbered controls|numbered buttons)(?: on (?:the |my )?screen)?$|^number (?:the |all |these )?(?:buttons|controls|options|links|everything|screen)$");
     async Task<string> Numbers(string cmd,IntPtr target,CancellationToken token){
         if(NumberRequest(cmd)){
