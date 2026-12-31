@@ -37,7 +37,7 @@ internal static class NumberWords
     /// <summary>The number that was picked and what to do with it: "click", "double" or "right". The whole sentence must say only that.</summary>
     internal static (int Number,string Act)? Pick(string text)
     {
-        if(text.Length>60 || text.IndexOfAny(['%',':','/','+','='])>=0 || Regex.IsMatch(text,@"\d[.,]\d|[-−]\d"))return null;
+        if(text.Length>60 || text.IndexOfAny(['%',':','/','+','=','$','€','£'])>=0 || Regex.IsMatch(text,@"(?i)\bper ?cent\b") || Regex.IsMatch(text,@"\d[.,]\d|[-−]\d"))return null;
         var m=Regex.Match(Plain(text),"^"+Polite+@"(?:(?<double>double ?(?:click|tap))|(?<right>(?:right|write) ?click)|click|select|tap|choose|pick|press|hit|push|go to|go for|use|open|check|tick|activate|focus)?(?: on)?(?: ?(?<the>the )?(?<word>number|option|button|link|item|label|#) ?| ?(?<the>the )| )?(?<n>.+?)(?: (?:button|link))?"+After+"$",RegexOptions.CultureInvariant);
         if(!m.Success)return null;
         string words=m.Groups["n"].Value.Trim(),act=m.Groups["double"].Success?"double":m.Groups["right"].Success?"right":"click";

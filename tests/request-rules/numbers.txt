@@ -62,3 +62,9 @@ the one |
 click the one |
 the seven | 7
 bring numbers up | show
+# An amount is no number on the screen.
+thirty percent |
+30 per cent |
+$30 |
+click 5 percent |
+€7 |
