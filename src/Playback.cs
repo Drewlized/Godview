@@ -12,6 +12,7 @@ public partial class Popup
     IntPtr videoWindow;
     Desktop.VideoQueue? videoQueue;
 
+    const int YouTubeWaitMs=25000;
     long videoAt,videoTitleUntil;
     void ClearVideo(){
         videoTitleUntil=0;videoQueue=null;videoAt=0;videoWindow=0;
@@ -39,18 +40,23 @@ public partial class Popup
             if(visibleOnly && !asksSite)return "I need the video page in view. I did not start a search.";
             if(goal.Mode is "index" or "listed" or "point" or "pause" or "resume" or "previous" or "other" or "next")
                 return "I lost the YouTube window. I didn’t open another tab.";
-            if(videoAt>0 && Now-videoAt<11000)return "YouTube is still opening. I won’t open another tab.";
+            if(videoAt>0 && Now-videoAt<YouTubeWaitMs)return "YouTube is still opening. I won’t open another tab.";
             if(goal.Terms.Length>220 || goal.Terms.Any(char.IsControl))return "Please use a shorter video title.";
             var url=goal.Mode=="home" || visibleOnly?"https://www.youtube.com/":Desktop.TubeUrl(goal.Terms);
             videoAt=Now;
+            bool slow=false;
             using(Process.Start(new ProcessStartInfo(url){UseShellExecute=true})){}
-            for(int i=0;i<50;i++){
-                await Task.Delay(220,token);
+            // A browser that wasn't running can need far longer than one that was.
+            Update("Opening YouTube…");
+            while(Now-videoAt<YouTubeWaitMs){
+                await Task.Delay(100,token);
                 h=Desktop.FindVideoWindow();
                 if(h!=0)break;
+                if(!slow && Now-videoAt>4000){slow=true;Update("Your browser is still starting…");}
             }
-            if(h==0)return "I couldn’t verify the YouTube tab. I stopped.";
-            await Task.Delay(450,token);
+            if(h==0)return "I asked your browser to open YouTube, but no YouTube window has appeared yet. I stopped waiting.";
+            // Windows brings a new window to the front by itself, mostly at once.
+            for(int i=0;i<9 && Desktop.Target(0)!=h;i++)await Task.Delay(50,token);
         }
         token.ThrowIfCancellationRequested();
         if(Desktop.Target(h)!=h || !Live)Desktop.Focus(h);

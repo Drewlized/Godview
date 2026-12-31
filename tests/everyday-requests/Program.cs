@@ -56,6 +56,13 @@ foreach (string q in new[] { "google how to boil an egg", "search the web for ho
 foreach (string q in new[] { "don't google that", "how do I google something", "don't play music", "search for cats, but don't open anything", "google it if I say so", "should I google it", "don't search the web for how to boil an egg", "how to play guitar", "play it, no, don't play it" })
     Check(Talk(q), $"“{q}” is not a request");
 
+// A plain question goes to the answer without being sorted by the AI model first. Whatever could be about this computer, the screen or the web is still sorted.
+bool Straight(string q) => Call("Intent", "OnlyTalk", q) is true;
+foreach (string q in new[] { "Tell me a fun fact about the ocean.", "What is the capital of Peru?", "Explain how rainbows form.", "Tell me a joke.", "how do I boil an egg", "why is the sky blue" })
+    Check(Straight(q), $"“{q}” is answered at once");
+foreach (string q in new[] { "What does this page say?", "What time is it?", "how loud is my computer", "Set the volume to for tea.", "is Bluetooth on", "what's the weather in Miami", "look up why the sky is blue", "who won the game tonight", "what is my next appointment", "Tell me when it's done.", "what is playing", "open Chrome", "tell me a joke and close Chrome", "what is the capital of Peru, then open Notepad" })
+    Check(!Straight(q), $"“{q}” is sorted first");
+
 // Opening something on a screen that has no window yet.
 string? There(string q) { string cmd = Command(q), local = (string)Call("Desktop", "RemoveDisplay", cmd)!; return cmd == local ? "no screen" : Call("Intent", "OnDisplay", local) as string; }
 Check(There("open Downloads on the left screen") == "Downloads", "Downloads opens on an empty screen");
