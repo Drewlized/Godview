@@ -192,7 +192,7 @@ Then go on with answer| after yes, or with none| after no.
     static readonly Regex Money=new(@"^(?:and |so |but )?(?:how much (?:is|are|was|were|does|do|did|would|will|money)\b(?!.*\b(?:left|space|room|time|battery|data|used|rain|snow|percent|weigh))|what(?:[’']?s| is| are| was| did| does| do| will| would)?\b(?! (?:do )?(?:i|we|you|day|date|time|month|week|name|card)\b)).{0,60}\b(?:pay|pays|paying|paid|cost|costs|price|salary|wages?|fee)\b(?! (?:for\?*$|with|by|date|day|method|off|attention))",I);
     static readonly Regex Phone=new(@"^(?:and |so )?(?:what|whats|what[’']s|can you (?:give|tell|read)|could you|give|tell|read|do you have|have you got)\b.{0,30}?(?:\b(?:phone|mobile|telephone|cell) number\b|\b(?:drivers?|her|his|plumbers?|doctors?|landlords?|\p{L}+[’']s)[’']?s? (?:phone |mobile )?number\b)",I);
     internal static bool OtherKind(string q,string text)=>
-        Money.IsMatch(q) && !Regex.IsMatch(text,Paid) && Regex.IsMatch(text,Elsewise+@"|\b\d+\s?(?:hours?|minutes?|days?|weeks?|months?|years?|%|percent)(?![\p{L}])",I) && !Regex.IsMatch(text,Refusal,I) ||
+        Money.IsMatch(q) && !Regex.IsMatch(q,@"\b(?:interest|rate|percent|percentage|apr|aer)\b",I) && !Regex.IsMatch(text,Paid) && Regex.IsMatch(text,Elsewise+@"|\b\d+\s?(?:hours?|minutes?|days?|weeks?|months?|years?|%|percent)(?![\p{L}])",I) && !Regex.IsMatch(text,Refusal,I) ||
         Phone.IsMatch(q) && !Regex.IsMatch(text,@"(?:\d[ .()\-+]{0,2}){5,}",I) && Regex.IsMatch(text,Elsewise+@"|[$€£¥]\s?\d|\d\s?%|\b\p{L}{2,4}\d+\b",I) && !Regex.IsMatch(text,Refusal,I);
     // Clearly something else: a time, a date or a place. Whatever else an answer says about a price may well be right.
     const string Elsewise=@"\b\d{1,2}:\d\d\b|\b\d{1,2}\s?(?:am|pm)\b|\bo[’']clock\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b(?:\d{1,2}(?:st|nd|rd|th)? (?:january|february|march|april|may|june|july|august|september|october|november|december)|(?:january|february|march|april|may|june|july|august|september|october|november|december) \d{1,2})\b|\b(?:room|platform|gate|floor|street) \w";
@@ -214,6 +214,7 @@ Then go on with answer| after yes, or with none| after no.
             if(own.Length!=1 || !Has(own[0][..1],word) && !Has(own[0][..1],word+"s"))continue;
             var mine=own[0];
             bool Alike(ScreenNotes.Piece[] l)=>l!=mine && l[0].Pane==mine[0].Pane && l[0].Kind==mine[0].Kind && (Math.Abs(l[0].Box.Left-mine[0].Box.Left)<=14 || Math.Abs(l[0].Box.Top-mine[0].Box.Top)<=4) && (l.Length>1 && mine.Length>1 && (Math.Abs(l[0].Box.Top-mine[0].Box.Top)<=4 || l.Skip(1).Any(p=>mine.Skip(1).Any(o=>Math.Abs(p.Box.Left-o.Box.Left)<=14 || Math.Abs(p.Box.Right-o.Box.Right)<=6 || Math.Abs(p.Box.Left+p.Box.Right-o.Box.Left-o.Box.Right)<=20))) || l[0].Kind is "Button" or "ListItem");
+            if(NextCard(lines,mine,q,text))return true;
             foreach(Match m in Regex.Matches(text,@"\d+(?:[.,:]\d+)*|(?<=[\p{L}\d,] )\p{Lu}[\p{L}]{3,}")){
                 if(Regex.IsMatch(q,@"\b"+Regex.Escape(m.Value)+@"\b",I) || notes.Title.Contains(m.Value,StringComparison.OrdinalIgnoreCase))continue;
                 var there=lines.Where(l=>Has(l,m.Value)).ToArray();
@@ -227,17 +228,34 @@ Then go on with answer| after yes, or with none| after no.
         }
         return false;
     }
+    // A list of cards, each with a heading and lines below it. The pay in the heading of the next job is not the pay of this one.
+    static bool NextCard(ScreenNotes.Piece[][] lines,ScreenNotes.Piece[] mine,string q,string text){
+        var top=mine[0];
+        bool Head(ScreenNotes.Piece[] l)=>l[0].Pane==top.Pane && l[0].Kind==top.Kind && Math.Abs(l[0].Box.Left-top.Box.Left)<=4 && Math.Abs(l[0].Box.Height-top.Box.Height)<=1 && l[0].Text.Any(char.IsLetter);
+        var heads=Enumerable.Range(0,lines.Length).Where(i=>Head(lines[i])).ToArray();
+        // Under every heading something else follows. A list of names and numbers is none of this, and neither is an invoice with its total.
+        if(heads.Length<3 || heads.Zip(heads.Skip(1)).Any(x=>x.Second-x.First<2))return false;
+        return Regex.Matches(text,@"[£$€]\s?(?<n>\d[\d.,]*\d|\d)|(?<n>\d[\d.,]*\d|\d)\s?(?:%|[£$€])").Select(m=>m.Groups["n"].Value).Where(n=>!q.Contains(n)).ToArray() is {Length:>0} told && told.All(n=>{
+            var there=lines.Where(l=>l.Any(p=>Regex.IsMatch(p.Text+" "+p.Value,@"(?<![\d.,])"+Regex.Escape(n)+@"(?!\d|[.,]\d)"))).ToArray();
+            return there.Length>0 && there.All(l=>l!=mine && Head(l) && !Regex.IsMatch(l[0].Text,@"\b(?:sub-?total|total|sum|price|costs?|amount|balance|due|pay|salary|fee|rate)\b",I)) &&
+                !there.Any(l=>Regex.Matches(l[0].Text,@"\p{L}{4,}").Any(w=>!mine[0].Text.Contains(w.Value,StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(text,@"\b"+Regex.Escape(w.Value)+@"\b",I)));
+        });
+    }
     // While the words still come: what has to be checked is not said before it is.
     internal static bool Holds(string prompt,Reply part,string q,ScreenNotes notes,bool placed)=>
         Invented(prompt,part.Text,q) || Copied(prompt,part.Text)!=(part.Text,true) ||
-        !part.Unseen && (!placed && (OtherKind(q,part.Text) || Careful(q) && !Settled(part.Text)) || Proved(prompt) && (NextDoor(notes,q,part.Text) || ScreenDoubts.Any(notes,q,part.Text,part.Near)));
+        !part.Unseen && (!placed && (OtherKind(q,part.Text) || Careful(q) && !Settled(part.Text)) || Proved(prompt) && (NextDoor(notes,q,part.Text) || (ScreenDoubts.Any(notes,q,part.Text,part.Near) || ScreenDoubts.Least(notes,part.Text)!=part.Text || ScreenDoubts.Timeless(notes,q,part.Text)!=part.Text)));
     // Every number of a finished answer is one that stands there, or the answer says that it can't be told.
     internal static Reply Checked(string prompt,Reply reply,string q,ScreenNotes? notes=null){
         var (text,known)=Copied(prompt,reply.Text);
-        return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && (NextDoor(notes,q,text) || ScreenDoubts.Any(notes,q,text,reply.Near)))?new(End.Answer,Unsure,true):reply with{Text=text};
+        return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && (NextDoor(notes,q,text) || ScreenDoubts.Any(notes,q,text,reply.Near)))?new(End.Answer,Unsure,true):reply with{Text=notes!=null && !reply.Unseen && Proved(prompt)?ScreenDoubts.Least(notes,ScreenDoubts.Timeless(notes,q,text)):text};
     }
     internal static bool Invented(string prompt,string text,string q){
-        static string Bare(string s)=>Regex.Replace(s.Replace(",",""),@"\.0+$","");
+        // "99,0" is 99.0 and "$1.800,00" is 1,800.
+        static string Bare(string s){
+            if(Regex.IsMatch(s,@"^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$") || Regex.IsMatch(s,@"^\d+,\d{1,2}$"))s=s.Replace(".","").Replace(',','.');
+            return Regex.Replace(s.Replace(",",""),@"\.0+$","");
+        }
         if(!Amount.IsMatch(text))return false;
         var known=Regex.Matches(prompt,@"\d[\d.,]*\d|\d").Select(m=>Bare(m.Value)).ToHashSet();
         var unknown=Amount.Matches(text).Select(m=>Bare(m.Groups["n"].Value)).Where(n=>!known.Contains(n)).ToArray();
