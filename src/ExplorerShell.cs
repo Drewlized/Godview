@@ -74,11 +74,15 @@ internal sealed class ExplorerShell:IExplorer
     }
     static IFolderView2 View(ExplorerView view)
     {
+        Marshal.ThrowExceptionForHR(Browser(view).QueryActiveShellView(out object shown));
+        return (IFolderView2)shown;
+    }
+    static IShellBrowser Browser(ExplorerView view)
+    {
         var services=(IServices)(object)Find(view);
         Guid service=new("4C96BE40-915C-11CF-99D3-00AA004AE837"),wanted=typeof(IShellBrowser).GUID;
         Marshal.ThrowExceptionForHR(services.QueryService(ref service,ref wanted,out object browser));
-        Marshal.ThrowExceptionForHR(((IShellBrowser)browser).QueryActiveShellView(out object shown));
-        return (IFolderView2)shown;
+        return (IShellBrowser)browser;
     }
 
     public string[] Order(ExplorerView view)
@@ -138,18 +142,23 @@ internal sealed class ExplorerShell:IExplorer
     /// <summary>The documented address of a search in one folder. Everything the person said is escaped.</summary>
     internal static string SearchAddress(string folder,string words)=>"search-ms:query="+Uri.EscapeDataString(words)+"&crumb=location:"+Uri.EscapeDataString(folder)+"&displayname="+Uri.EscapeDataString("“"+words+"” in "+Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)));
     public string Searched(ExplorerView view)=>searches.TryGetValue(view.Window,out var at) && at.Title==view.Title && Directory.Exists(at.Folder)?at.Folder:"";
-    /// <summary>The address as Windows keeps it. Given as plain text, File Explorer opens the results in another window.</summary>
-    static object Place(Uri address)
+    /// <summary>Goes there in the window that is open. False when File Explorer doesn't take it that way.</summary>
+    static bool GoTo(ExplorerView view,string address)
     {
-        Marshal.ThrowExceptionForHR(SHParseDisplayName(address.OriginalString,0,out nint list,0,out _));
-        try{var bytes=new byte[ILGetSize(list)];Marshal.Copy(list,bytes,0,bytes.Length);return bytes;}finally{Marshal.FreeCoTaskMem(list);}
+        Marshal.ThrowExceptionForHR(SHParseDisplayName(address,0,out nint list,0,out _));
+        // 1 is the same window. Asked by its address, File Explorer shows a search in another one.
+        try{return Browser(view).BrowseObject(list,1)>=0;}catch(Exception e)when(Com(e)){return false;}finally{Marshal.FreeCoTaskMem(list);}
     }
     public string? Search(ExplorerView view,string words)
     {
-        dynamic tab=Find(Searched(view)==view.Folder?view with{Folder=""}:view);
+        var at=Searched(view)==view.Folder?view with{Folder=""}:view;
+        dynamic tab=Find(at);string address=SearchAddress(view.Folder,words);
         var before=Tabs().Select(t=>t.Window).ToHashSet();
-        tab.Navigate2(Place(new Uri(SearchAddress(view.Folder,words))));
-        for(long end=Environment.TickCount64+6000;Environment.TickCount64<end;System.Threading.Tasks.Task.Delay(150).Wait()){
+        bool here=GoTo(at,address);
+        if(!here)tab.Navigate(address);
+        long began=Environment.TickCount64;
+        for(long end=began+6000;Environment.TickCount64<end;System.Threading.Tasks.Task.Delay(150).Wait()){
+            if(here && Environment.TickCount64-began>2000){here=false;tab.Navigate(address);}
             // The same window, or a new one when Windows prefers that. Results have no ordinary folder.
             var shown=Tabs().FirstOrDefault(t=>Real(t.Folder)=="" && t.Title.Contains(words,StringComparison.OrdinalIgnoreCase) && (t.Window==view.Window || !before.Contains(t.Window)));
             if(shown.Window==0)continue;
@@ -212,7 +221,6 @@ internal sealed class ExplorerShell:IExplorer
     }
 
     [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SHParseDisplayName(string name,nint context,out nint list,uint ask,out uint got);
-    [DllImport("shell32.dll")] static extern int ILGetSize(nint list);
     [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string path,nint context,ref Guid kind,out IShellItem item);
     [StructLayout(LayoutKind.Sequential)] internal struct SortColumn{public Guid Set;public uint Id;public int Direction;}
 
@@ -221,7 +229,7 @@ internal sealed class ExplorerShell:IExplorer
     [ComImport,Guid("000214E2-0000-0000-C000-000000000046"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IShellBrowser{
         void GetWindow();void ContextSensitiveHelp();void InsertMenusSB();void SetMenuSB();void RemoveMenusSB();void SetStatusTextSB();void EnableModelessSB();
-        void TranslateAcceleratorSB();void BrowseObject();void GetViewStateStream();void GetControlWindow();void SendControlMsg();
+        void TranslateAcceleratorSB();[PreserveSig] int BrowseObject(nint list,uint how);void GetViewStateStream();void GetControlWindow();void SendControlMsg();
         [PreserveSig] int QueryActiveShellView([MarshalAs(UnmanagedType.IUnknown)] out object view);}
     // Only the methods in use have real parameters. The others keep the order.
     [ComImport,Guid("1AF3A467-214F-4298-908E-06B03E0B39F9"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
