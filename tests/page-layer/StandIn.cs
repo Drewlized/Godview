@@ -8,14 +8,14 @@ public readonly record struct Rect(double Left,double Top,double Width,double He
 }
 namespace System.Windows.Automation{
 using DrewOrbit;
-public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane,MenuItem,MenuBar}
+public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane,MenuItem,MenuBar,Window,ComboBox,SplitButton}
 public enum TreeScope{Descendants}
 public class ElementNotAvailableException:Exception{}
 public class Condition{} public class PropertyCondition(object id,object value):Condition{public object Id=id,Value=value;} public class AndCondition(params Condition[] all):Condition{public Condition[] All=all;}
 public class InvokePattern{public static object Pattern=new();}
 public static class Automation{public static bool Compare(AutomationElement? a,AutomationElement? b)=>ReferenceEquals(a,b);}
 public class AutomationElement{
-    public static object IsDialogProperty=new(),IsOffscreenProperty=new();
+    public static object IsDialogProperty=new(),IsOffscreenProperty=new(),ControlTypeProperty=new(),NameProperty=new();
     public AutomationElement Current=>this;
     public string Name="",HelpText="",Url="",ClassName="";public int ProcessId;public bool IsEnabled=true,IsOffscreen,IsPassword,IsKeyboardFocusable,Dialog,Solid,PassThrough,Hidden,NoInvoke;public int Z;
     public ControlType ControlType=ControlType.Group;public Rect BoundingRectangle;
@@ -24,6 +24,8 @@ public class AutomationElement{
     public int[] GetRuntimeId()=>[id];
     public AutomationElement Add(AutomationElement kid){kid.Up=this;Kids.Add(kid);return this;}
     public bool TryGetCurrentPattern(object p,out object v){v=this;return !NoInvoke;}
+    // Only asked in a program with a toolbar window of its own. A page never gets there.
+    public int NativeWindowHandle;public static AutomationElement FromHandle(nint h)=>Desktop.Page;public IEnumerable<AutomationElement> FindAll(TreeScope s,Condition c)=>[];
     public AutomationElement? FindFirst(TreeScope s,Condition c)=>All().Skip(1).FirstOrDefault(x=>x.Dialog&&!x.IsOffscreen);
     public IEnumerable<AutomationElement> All()=>Kids.SelectMany(k=>k.All()).Prepend(this);
     internal static AutomationElement? Truth(double x,double y){
@@ -64,7 +66,9 @@ public sealed class Graphics:IDisposable{Bitmap b=null!;public static Graphics F
 }
 namespace DrewOrbit{
 using System.Drawing;using System.Windows.Automation;
+internal static class FastDesk{internal static bool TipOnly(nint h)=>false;}
 public static partial class Desktop{
+    static nint GetAncestor(nint h,uint kind)=>h;static uint GetDpiForWindow(nint h)=>96;static bool PopupOf(nint owner,nint h)=>false;
     static void NoteInFront(System.Drawing.Point p){} // Only for the log.
     internal static AutomationElement Page=new();internal static string OnScreen="";internal static Rectangle Foreign;internal static Action<int>? OnAsk;internal static int Reads;
     internal static bool Browser(nint h)=>true;internal static bool InWindow(nint h,AutomationElement e)=>true;
