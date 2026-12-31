@@ -715,6 +715,9 @@ internal sealed class Brain : IDisposable
 
     public Task<string> Plan(string instructions,string prompt,string? picture,CancellationToken token,string goal="")
         => Generate(prompt,picture,_=>{},token,instructions,goal:goal);
+    // A whole request as a few plain steps, with room for a short text in one of them. See JobPlan.
+    internal Task<string> PlainSteps(string instructions,string prompt,CancellationToken token,string goal)
+        => Generate(prompt,null,_=>{},token,instructions,goal:goal,shape:new(900,Format:new {type="json_object"},Slot:EngineSlots.Planner));
     internal Task<string> LocalCards(string instructions,string prompt,string picture,CancellationToken token)
         => Generate(prompt,picture,_=>{},token,instructions,goal:prompt,offlineOnly:true);
 

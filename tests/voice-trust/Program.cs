@@ -91,6 +91,7 @@ partial class Popup{
     static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     // The question before a file is attached. The real one is in AttachTurn.cs.
     Task<string?> PaperTurn(string q,string cmd,bool click,CancellationToken token)=>Task.FromResult<string?>(null);sealed record ShotAsk(string Question){internal ShotRequest Request{get;init;}=new("","","",0,false);}void ShowShot(ShotAsk ask){}Task<string?> ShotTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
+    Task<string?> PlanTurn(string q,IntPtr target,CancellationToken token,int traceId)=>Task.FromResult<string?>(null);
     sealed record AttachAsk(string Question){internal AttachRequest Request{get;init;}=new(null,"",false);}Task<string?> AttachTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
     object? interruptedTask;
     // A question about files or cells. The real ones are tried in tests/direct-apps.
@@ -797,6 +798,7 @@ static class SpeakerFilter{internal static bool Enabled,Same=true;internal const
 static class Clock{static long skip;internal static long Now=>Environment.TickCount64+Interlocked.Read(ref skip);internal static void Skip(long ms)=>Interlocked.Add(ref skip,ms);}
 // The real jobs are tried in tests/direct-apps.
 static class DirectTurns{internal static readonly JobLog Log=new();internal static Func<string,string?>? StampOf=null;}
+static class JobPlan{internal static bool Counts(string q)=>false;internal static bool GoesOn(string q)=>false;}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
 static class Apps{internal static IReadOnlyCollection<string> HereNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static bool OpensFreely(string name)=>true;internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}

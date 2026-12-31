@@ -19,6 +19,21 @@ Exception? Try(Action a) { try { a(); return null; } catch (Exception e) { retur
     Check(e != null && m.ReleasedAt == new Point(420, 300) && m.At == home, "The other place can be chosen at the last moment");
 }
 
+// 0. Closed by force: the helper hears it from the pipe and lets go.
+{
+    var m = new Fake(home); MouseGesture.Drag(m, from, to, () => { }, Yes, default);
+    Check(m.Told.SequenceEqual(["hold 0 300 300 1", "free"]), "The helper knows about the hold and about its end: " + string.Join(",", m.Told));
+    Check(MouseGuard.Listen(new StringReader("hold 0 300 300 1\nfree\n")) == null && MouseGuard.Listen(new StringReader("")) == null, "Nothing held, nothing to do");
+    Check(MouseGuard.Listen(new StringReader("hold 0 1 2 1\nfree\nhold 1 -30 40 77\n")) == new MouseGuard.Hold(true, new(-30, 40), 77) && MouseGuard.Hear("hold 0") == new MouseGuard.Hold(false, null) && MouseGuard.Hear("hold x") == null && MouseGuard.Hear("hold 0 a b") == null, "The last word counts");
+    m = new Fake(home) { At = to, IsDown = true }; Check(MouseGuard.LetGo(m, new(false, from, 1)) && !m.IsDown && m.Cancelled != 0 && m.CancelledBefore == 0 && m.ReleasedAt == from, "A drag gets Esc first and is let go where it began");
+    m = new Fake(home) { At = to, IsDown = true }; Check(MouseGuard.LetGo(m, new(false, null)) && !m.IsDown && m.Cancelled == 0 && m.ReleasedAt == to, "A line in a drawing just ends");
+    m = new Fake(home) { At = to }; Check(MouseGuard.LetGo(m, new(false, from, 1)) && m.Sends == 0, "A button that is up already is left alone");
+    m = new Fake(home) { At = to, IsDown = true, Locked = true }; Check(!MouseGuard.LetGo(m, new(false, from, 1), 3) && m.IsDown, "A locked PC takes no release"); m.Locked = false; Check(MouseGuard.LetGo(m, new(false, from, 1), 3) && !m.IsDown, "It is let go after that");
+    m = new Fake(home) { At = to, IsDown = true, CoverAt = from }; Check(MouseGuard.LetGo(m, new(false, from, 1)) && !m.IsDown && m.ReleasedAt == to, "Another window lies there now: let go without moving");
+    m = new Fake(home) { At = to, IsDown = true, Locked = true }; m.Before = n => { if (n == 2) m.Hidden = true; if (m.Clock > 500 && m.Hidden) { m.Hidden = m.Locked = false; m.At = new(900, 900); } }; Check(!MouseGuard.LetGo(m, new(false, from, 1)) && m.Sends < 10 && m.Releases == 0, "After a locked PC the person has the mouse again");
+    m = new Fake(home) { RefusePress = true, At = from }; Try(() => new HeldButton(m, new Hand(from), false, from, 1000, default)); Check(m.Told.LastOrDefault() == "free", "A refused press is not held");
+}
+
 // 1. A drag that goes well.
 {
     var m = new Fake(home); MouseGesture.Drag(m, from, to, () => { }, Yes, default);
@@ -177,7 +192,7 @@ Check(MouseWords.OnlyShows(MouseWords.RealName("invoice.pdf", onDisk)!) == false
     Check(tries > 40 && stuck == 0 && carried == 0 && pulled == 0 && twice == 0, $"Locked at any of {tries} moments: the drag is cancelled at once, and after unlocking one release comes that doesn't move the pointer");
     // Windows takes no input, and meanwhile the person presses their own button.
     m = new(rest); m.Before = n => { if (n == 200) m.Locked = true; }; Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); m.Before = null;
-    Thread.Sleep(30); m.Press(new(1400, 500)); int before = m.Releases; m.Locked = false; Thread.Sleep(250);
+    Thread.Sleep(300); m.Press(new(1400, 500)); int before = m.Releases; m.Locked = false; Thread.Sleep(250);
     Check(m.IsDown && m.Releases == before && m.At == new Point(1400, 500), "A late release never ends a press of the person's own");
     m = new(rest) { RefusePress = true }; Try(() => MouseGesture.Drag(m, begin, end, () => { }, Yes, default)); Thread.Sleep(150);
     Check(m.Releases == 0 && m.Presses == 0, "After a press that Windows refused nothing is let go, because nothing was held");
@@ -267,13 +282,14 @@ return failed == 0 ? 0 : 1;
 
 sealed class Fake(Point home) : IMouseWire
 {
+    internal readonly List<string> Told = []; public void Guard(MouseGuard.Hold? hold) => Told.Add(MouseGuard.Say(hold));
     readonly object gate = new();
-    internal Point At = home; internal bool IsDown, Right, Key, Person, RefuseMoves, RefusePress, RealTime, Locked; internal nint Window = 1;
+    internal Point At = home; internal bool IsDown, Right, Key, Person, RefuseMoves, RefusePress, RealTime, Locked, Hidden; internal nint Window = 1;
     internal int Presses, Releases, Sends, Calls, StuckReleases; internal long Clock; internal Point? PressedAt, ReleasedAt;
     internal List<Point> Trail = []; readonly List<Point> releases = []; internal Action<int>? Before;
     void Tick() { int n; lock (gate) n = ++Calls; Before?.Invoke(n); }
     internal bool LetGoFirst(Point p) => releases.Count > 0 && releases[0] == p;
-    public Point? Where() { Tick(); return At; }
+    public Point? Where() { Tick(); return Hidden ? null : At; }
     public bool Down(bool right) { Tick(); return IsDown && right == Right; }
     public bool Others(bool? holding) { Tick(); return Key; }
     public nint Front() { Tick(); return Window; }

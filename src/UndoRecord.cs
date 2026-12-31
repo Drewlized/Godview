@@ -32,6 +32,7 @@ internal sealed class UndoJob(string title,DateTimeOffset at)
     internal DateTimeOffset At{get;private set;}=at;
     internal UndoStep[] Steps{get{lock(steps)return steps.ToArray();}}
     internal void Add(UndoStep step,DateTimeOffset now){lock(steps)steps.Add(step);At=now;}
+    internal void First(UndoStep step){lock(steps)steps.Insert(0,step);if(Lasts)UndoLog.Keep();}
     internal void Remove(UndoStep step){lock(steps){int i=steps.FindLastIndex(s=>ReferenceEquals(s,step));if(i>=0)steps.RemoveAt(i);}if(Lasts)UndoLog.Keep();}
 }
 
@@ -71,6 +72,8 @@ internal static class UndoLog
             if(jobs.Count>Capacity)jobs.RemoveAt(0);
         }
     }
+    /// <summary>For what has to come last when a job goes back, such as saving the old text again. A job that changed nothing gets none.</summary>
+    internal static void Last(UndoStep step){if(Current is {Steps.Length:>0} job)job.First(step);}
     /// <summary>The job of the request that runs now, and back to it when its question is answered. "Undo that" then takes back all of it.</summary>
     internal static UndoJob? Current=>ReferenceEquals(current.Value,ignored)?null:current.Value;
     internal static void Resume(UndoJob? job){if(job==null)return;current.Value=job;lock(gate)latest=job;}

@@ -323,7 +323,8 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             _=>false
         };
     }
-    internal static bool IsDiscussion(string text)=>(Discusses(SpokenRepair.OutsideQuotes(text)) || PageSays.Remark(text)!=null || PageSays.Refused(text)) && !NamesTitle(text) && !WebTopic(text);
+    // "Fill in this form, but don't send it" is a request. The second check keeps what it must not do.
+    internal static bool IsDiscussion(string text)=>(Discusses(SpokenRepair.OutsideQuotes(LongerJobs.On?WholeJob.WithoutLimit(text):text)) || PageSays.Remark(text)!=null || PageSays.Refused(text)) && !NamesTitle(text) && !WebTopic(text);
     // "Look up how not to burn rice": what sounds like talk is only the topic behind the verb.
     static bool WebTopic(string text)=>SearchVerb.IsMatch(Plain(text)) && AsksWeb(text);
     // "Google how to boil an egg" and "play Don't Stop Believin'" are requests. The words after

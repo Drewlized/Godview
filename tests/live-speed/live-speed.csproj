@@ -15,7 +15,7 @@
     <Live Condition="Exists('live/LiveModeLoop.cs')">live</Live>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Watching.cs;$(Live)/LiveMode.cs;$(Live)/LiveModeLoop.cs;$(Live)/LiveModePlan.cs;$(Live)/LiveModeHearing.cs;$(Live)/LiveModeSight.cs;$(Live)/LiveModePairs.cs;$(Live)/LiveModeBeat.cs;$(Live)/LiveGlide.cs;$(Live)/MouseGesture.cs;$(Live)/InspectionGuard.cs"/>
+    <Compile Include="Program.cs;Watching.cs;$(Live)/LiveMode.cs;$(Live)/LiveModeLoop.cs;$(Live)/LiveModePlan.cs;$(Live)/LiveModeHearing.cs;$(Live)/LiveModeSight.cs;$(Live)/LiveModePairs.cs;$(Live)/LiveModeBeat.cs;$(Live)/LiveGlide.cs;$(Live)/MouseGesture.cs;$(Live)/MouseGuard.cs;$(Live)/HeldMouse.cs;$(Live)/InspectionGuard.cs"/>
     <!-- Only so that LiveModeHearing.cs builds. Nothing of it is used here, and no model is loaded. -->
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
   </ItemGroup>
