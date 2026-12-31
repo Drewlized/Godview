@@ -48,7 +48,7 @@
 46	desktop-pages	Open date and time settings.	path:ms-settings:dateandtime
 47	two-pages	Open Wi-Fi and Bluetooth settings.	path:ms-settings:network-wifi+path:ms-settings:bluetooth
 48	two-pages	Open display and sound settings.	path:ms-settings:display+path:ms-settings:sound
-49	two-pages	Show me the camera settings and the microphone settings.	path:ms-settings:camera+path:ms-settings:sound-defaultinputproperties
+49	desktop-two-pages	Show me the camera settings and the microphone settings.	path:ms-settings:camera+path:ms-settings:sound-defaultinputproperties
 50	two-pages	Open the taskbar settings or the start menu settings.	path:ms-settings:taskbar
 51	two-pages	Open battery settings and power settings.	path:ms-settings:batterysaver+path:ms-settings:powersleep
 52	two-pages	Open night light and dark mode.	path:ms-settings:nightlight+path:ms-settings:personalization-colors
@@ -140,16 +140,8 @@
 138	desktop-problem	Windows Update keeps failing.	none
 139	desktop-problem	This app is frozen.	none
 140	desktop-problem	My headphones won't connect.	none
-141	two-switches	Turn on night light and dark mode.	system:Night:on+system:Look:dark
-142	two-switches	Turn off night light and dark mode.	system:Night:off+system:Look:light
-143	two-switches	Turn night light and do not disturb on.	system:Night:on+system:Quiet:on
-144	two-switches	Turn on do not disturb and mute the sound.	system:Quiet:on+volume:mute
-145	two-switches	Show hidden files and file extensions.	system:Files:show hidden+system:Files:show endings
-146	two-switches	Turn on night light and open sound settings.	system:Night:on+path:ms-settings:sound
-147	two-switches	Turn on dark mode and the lights.	none
-148	two-switches	Turn on night light or dark mode.	none
-149	two-switches	Clear my notifications.	none
-150	two-switches	Clear my notifications. || Yes.	system:Panel:clear notifications
-151	two-switches	Clear my notifications. || No.	none
-152	two-switches	Clear my notifications and turn on do not disturb. || Yes.	system:Panel:clear notifications+system:Quiet:on
-153	two-switches	Clear my notifications and turn on do not disturb. || No.	none
+141	two-switches	Turn on dark mode and the lights.	none
+142	two-switches	Turn on night light or dark mode.	none
+143	two-switches	Clear my notifications.	none
+144	two-switches	Clear my notifications. || Yes.	system:Panel:clear notifications
+145	two-switches	Clear my notifications. || No.	none

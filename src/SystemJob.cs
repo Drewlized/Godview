@@ -22,7 +22,9 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
     const string This="(?:it|this|that|(?:the|this|that|my|current|active) (?:(?:current|active) )?(?:window|app|application|program|browser)|(?:the|my|this) browser window)";
 
     static SystemJob? Match(string q,string pattern,Func<Match,SystemJob?> read)=>
-        Regex.Match(q,"^(?:"+pattern+")$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant) is {Success:true} m?read(m):null;
+        Patterns.GetOrAdd(pattern,p=>new("^(?:"+p+")$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)).Match(q) is {Success:true} m?read(m):null;
+    // .NET keeps only fifteen patterns, and these are asked several times for each sentence.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Regex> Patterns=new();
 
     internal static SystemJob? Read(string text)
     {
