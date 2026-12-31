@@ -48,6 +48,47 @@ Popup.CheckSpeaker retains the dispatch hold during verification. WithdrawsStop 
 
 [Windows 289](https://github.com/Drewlized/Godview/actions/runs/52983658839) passed all three jobs including 563 offline checks, 21 preference checks and 40 updater checks. [Pointer 20](https://github.com/Drewlized/Godview/actions/runs/52983658805) passed both fixtures after label encoding. Local preparation samples were 38.08 ms on WinForms and 38.00 ms on WPF. [Targeting 96](https://github.com/Drewlized/Godview/actions/runs/52983658719) recorded eight correct Chrome selections, 19 abstentions and zero wrong or unverified selections.
 
+## Cancel pending provider work
+
+[006f15b481173bbcb11662692e038661c879bfd9](https://github.com/Drewlized/Godview/commit/006f15b481173bbcb11662692e038661c879bfd9) closes a gap in the earlier provider checks. Waiting for admission before rejecting an obsolete request could leave a question blocked behind a model load. Brain.Generate now binds the caller and provider tokens before admission. Brain.Use exchanges the selection, closes the old choice to new requests and starts [asynchronous cancellation](https://learn.microsoft.com/en-us/dotnet/api/system.threading.cancellationtokensource.cancelasync?view=net-10.0). ProviderChoice.Retire waits for cancellation callbacks before disposing its source. Identity checks still protect late results. The request releases the model semaphore only after successful admission. Shared engine startup has its own lifetime.
+
+Popup.ShowTimeout distinguishes ProviderChangedException from a deadline. The provider change asks for a fresh turn. No automatic retry is made by this path.
+
+[Targeting 97](https://github.com/Drewlized/Godview/actions/runs/52984988804/job/164053177024) and [Windows 291](https://github.com/Drewlized/Godview/actions/runs/52984988841/job/164053177265) each passed 569 offline checks. [Inference 63](https://github.com/Drewlized/Godview/actions/runs/52984988752/job/164053176390) reported 43 P0-16 checks, 46 message and timing checks, three percentile checks and 34 passing load tests.
+
+For the provider switch and the switch back to the original choice, client cancellation took 0.86 and 0.19 ms in Targeting, then 1.42 and 0.30 ms in Windows validation. The simulated HTTP request stalled before headers canceled in 5.69 and 15.79 ms respectively. Each value is one elapsed time from the first switch to observation of cancellation on the test dispatcher.
+
+For reproduction use `pwsh -NoProfile -File tests/Offline.ps1` and `pwsh -NoProfile -File tests/inference-load/Run.ps1`. The two model-gate cases call Brain.Ask with fixture pixels. They require cancellation before the test releases the semaphore. The HTTP case runs Brain.Complete with a token from ProviderChoice.Bind and a handler stalled before headers. Another case cancels only the caller and verifies that the current choice still accepts a request.
+
+These are isolated client waits with a three-second failure limit. They do not measure a real provider, recall submitted pixels or demonstrate that the server stopped computing. Repeat while a local model is actually loading and during streamed playback. Check the last audible and displayed output and the first usable reply from the new choice.
+
+## Speech output interrupted during a read
+
+[b56c62c6dedc6f45f6c87922863ba75c592effcc](https://github.com/Drewlized/Godview/commit/b56c62c6dedc6f45f6c87922863ba75c592effcc) rechecks the current playback in Voice.Metered.Read after the level callback. Previously the callback could overlap a stop after the last check. The read could still return the block and had already advanced the playback reference. A retired block is cleared and returns zero bytes. Only retained audio advances SpokenReply.Played and the outgoing echo reference.
+
+Popup.Verify uses Voice.SpeakAsync with Windows system speech, an open continuation channel and SilentPlayer instead of WaveOut. It requires a previous nonzero read and cancels during the second block with a positive meter reading. It inspects the returned byte count and the backing buffer, then synthesizes and drains a fresh reply on the same Voice instance. Reproduce with `pwsh -NoProfile -File tests/Offline.ps1`.
+
+[Targeting 98](https://github.com/Drewlized/Godview/actions/runs/52985625108/job/164055299170) and [Windows 292](https://github.com/Drewlized/Godview/actions/runs/52985625110/job/164055299952) each passed 572 offline checks including all three playback assertions. The Chrome jobs recorded eight correct selections, 19 abstentions and zero wrong or unverified selections.
+
+The two cancellation-to-completion samples were 2.54 ms and 2.09 ms respectively. Both interrupted reads returned zero bytes with no remaining nonzero samples. Both subsequent replies played to completion in the silent sink.
+
+The timer begins in the meter callback immediately before cancellation. It stops when the test observes both the end of the task and the interrupted read. The test does not include spoken command recognition, an output driver or physical speaker latency. A block already handed to the driver is outside this check. See [NAudio playback completion](https://github.com/naudio/NAudio/blob/main/Docs/PlaybackStopped.md).
+
+## Startup and shutdown observations
+
+Each row reports the median of three launches of the actual self-contained Release executable on one four-logical-processor hosted Windows x64 runner. The CPU sample is normalized over approximately three seconds of idle time. All twelve processes exited cleanly.
+
+| Run and revision | Tray ready ms | CPU % | Working set MiB | Shutdown ms |
+|---|---:|---:|---:|---:|
+| [291 · 006f15b4](https://github.com/Drewlized/Godview/actions/runs/52984988841/job/164053176878) | 1111.48 | 3.385 | 138.68 | 277.71 |
+| [291 · a20618e1](https://github.com/Drewlized/Godview/actions/runs/52984988841/job/164053177222) | 848.79 | 0 | 122.93 | 141.87 |
+| [292 · b56c62c6](https://github.com/Drewlized/Godview/actions/runs/52985625110/job/164055299494) | 1506.26 | 7.537 | 139.07 | 335.75 |
+| [292 · a20618e1](https://github.com/Drewlized/Godview/actions/runs/52985625110/job/164055299975) | 953.25 | 0 | 122.93 | 144.23 |
+
+The fixed comparison revision was `a20618e17af29a633843891186ec13dbfaa568f2`. Run `pwsh -NoProfile -File tests/lead/StartupPreview.ps1 -AppDirectory artifacts/preview -Evidence artifacts/startup-evidence.json` in the disposable CI job after publication. Outside CI, only run in an isolated Windows test account and add `-DisposableWindowsAccount`. Each job used a separate runner. This comparison cannot isolate the effect of the changes. Repeat in alternating order on the same machine. No microphone, local inference model or GPU workload was active. There is no tokens-per-second measurement here.
+
+The next version of StartupPreview.ps1 retains the first interval and adds `nextIdle` for the following three seconds. Compare both observations within each launch before aggregating them. Shutdown now starts about seven seconds after readiness instead of four. Keep shutdown timings from the two protocols separate.
+
 ## Next checks
 
 Run `pwsh -NoProfile -File tests/Offline.ps1` on Windows. Run the Release executable on a disposable desktop with `--verify-virtual-pointer --measure-window-capture` and again with `--wpf-fixture`. Inspect POINT_QUESTION, KEYBOARD and CAPTURE in virtual-pointer-test.txt before closing out a result.

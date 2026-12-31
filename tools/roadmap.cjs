@@ -10,7 +10,30 @@ function evidenceLinks(record){
   const latest=record.additionalEvidence?.findLast(entry=>entry.evidence)?.evidence;
   return [...new Set([record.evidence,latest].filter(Boolean))];
 }
+// The evidence records use plain ATX headings. Mirror GitHub section links
+// for those headings, ignoring examples inside backtick and tilde fences.
+function sections(markdown){
+  const found=new Set();
+  let fence;
+  for(const line of markdown.split(/\r?\n/)){
+    const marker=/^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if(fence){
+      if(marker && marker[1][0]===fence[0] && marker[1].length>=fence.length && !marker[2].trim())fence=null;
+      continue;
+    }
+    if(marker){fence=marker[1];continue;}
+    const heading=/^ {0,3}#{1,6}[ \t]+(.+)$/.exec(line);
+    if(!heading)continue;
+    const base=heading[1].replace(/[ \t]+#+[ \t]*$/,'').trim().toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}_ -]/gu,'').replace(/ /g,'-');
+    let anchor=base;
+    for(let n=1;found.has(anchor);n++)anchor=base+'-'+n;
+    found.add(anchor);
+  }
+  return found;
+}
 function validate(items,records){
+  const headings=new Map();
   const ids=new Set(items.map(x=>x.id));
   if(ids.size!==items.length || ids.size===0)throw Error('Missing or duplicate backlog IDs');
   for(const [id,r] of Object.entries(records)){
@@ -23,9 +46,16 @@ function validate(items,records){
       if(entry.evidence===undefined)continue;
       const ref=entry.evidence;
       if(typeof ref!=='string' || !ref || /[()\\\s]/.test(ref))throw Error('Invalid evidence link for '+id);
-      const file=path.resolve(root,ref.split('#')[0]);
+      const [relative,anchor]=ref.split('#');
+      const file=path.resolve(root,relative);
       if(!file.startsWith(root+path.sep) || !fs.statSync(file,{throwIfNoEntry:false})?.isFile())
         throw Error('Missing repository evidence file for '+id+': '+ref);
+      if(anchor!==undefined){
+        if(!/\.md$/i.test(relative) || !anchor || ref!==relative+'#'+anchor)
+          throw Error('Invalid evidence section for '+id+': '+ref);
+        if(!headings.has(file))headings.set(file,sections(fs.readFileSync(file,'utf8')));
+        if(!headings.get(file).has(anchor))throw Error('Missing evidence section for '+id+': '+ref);
+      }
     }
     if(r.status==='verified'){
       if(r.scope!=='integrated' || !/^[a-f0-9]{40}$/.test(r.revision||'') ||
@@ -67,7 +97,13 @@ if(process.argv.includes('--check')){
   const record={status:'in-progress',evidence:'docs/BACKLOG.md',additionalEvidence:[{evidence:'docs/GOAL.md#priority'},{result:'inline'}]};
   assert.deepStrictEqual(evidenceLinks(record),['docs/BACKLOG.md','docs/GOAL.md#priority']);
   assert.deepStrictEqual(evidenceLinks({...record,evidence:'docs/GOAL.md#priority'}),['docs/GOAL.md#priority']);
-  for(const evidence of ['docs/does-not-exist.md','../outside.md','docs','',false])
+  validate(test,{'P0-01':{...record,additionalEvidence:[{evidence:'docs/BACKLOG.md#verify-and-record'}]}});
+  const sample=['## Start Here!','````md','## Example','```','## Still fenced','````',
+    '  ~~~','## Also fenced','  ~~~','### Start Here! ###','## Start Here-1','    ## Indented','## Q&A'];
+  assert.deepStrictEqual([...sections(sample.join('\r\n'))],['start-here','start-here-1','start-here-1-1','qa']);
+  assert.throws(()=>validate(test,{'P0-01':{status:'open',evidence:'docs/BACKLOG.md#renamed-heading'}}),/Missing evidence section/);
+  for(const evidence of ['docs/does-not-exist.md','../outside.md','docs','',false,
+      'docs/BACKLOG.md#','docs/BACKLOG.md#missing','docs/BACKLOG.md#verify-and-record#extra','tools/roadmap.cjs#section'])
     assert.throws(()=>validate(test,{'P0-01':{...record,additionalEvidence:[{evidence}]}}),/evidence/);
   console.log('Roadmap validation self-tests passed');
 }else{

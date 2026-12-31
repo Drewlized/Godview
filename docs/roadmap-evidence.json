@@ -212,6 +212,18 @@
         "result": "Three matching stop withdrawals kept the queue. Four other paired outcomes cleared it. 550 offline checks passed.",
         "limitations": "Delayed synthetic readings, no microphone or native input timing.",
         "evidence": "docs/verification/interruptions-and-pointed-questions.md#revised-stop-commands"
+      },
+      {
+        "revision": "b56c62c6dedc6f45f6c87922863ba75c592effcc",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "Targeting 98",
+          "Windows 292"
+        ],
+        "result": "Playback stopped while the continuation was open. The interrupted read returned zero bytes and a cleared buffer. A new utterance completed on the same voice instance.",
+        "limitations": "System synthesis with a silent sink. No real microphone, driver, or acoustic latency.",
+        "evidence": "docs/verification/interruptions-and-pointed-questions.md#speech-output-interrupted-during-a-read"
       }
     ]
   },
@@ -735,6 +747,16 @@
         "result": "330 × 45 equal crops on Windows, 31 paired samples per format and fixture. Median row comparison 4.6–8.0 µs versus 4154.6–10412.5 µs scalar.",
         "limitations": "Isolated crop comparison. No end-to-end voice or model speed claim.",
         "evidence": "docs/verification/controls-and-retries.md#wide-controls-and-pixels"
+      },
+      {
+        "revision": "b56c62c6dedc6f45f6c87922863ba75c592effcc",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/lead/StartupPreview.ps1 -AppDirectory artifacts/preview -Evidence artifacts/startup-evidence.json"
+        ],
+        "result": "Windows 291 and 292 completed twelve launches and clean shutdowns. Candidate median tray readiness was 1111.48 ms and 1506.26 ms.",
+        "limitations": "Separate hosts, idle tray only. Repeat on the same hardware during actual inference.",
+        "evidence": "docs/verification/interruptions-and-pointed-questions.md#startup-and-shutdown-observations"
       }
     ]
   },
@@ -1355,6 +1377,19 @@
         "result": "Queued local requests stopped on provider change and round trip. Later test revision included the switch checks in the offline subset.",
         "limitations": "Mock providers. Already submitted work cannot be recalled.",
         "evidence": "docs/verification/interruptions-and-pointed-questions.md#provider-changes"
+      },
+      {
+        "revision": "006f15b481173bbcb11662692e038661c879bfd9",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "Targeting 97",
+          "Windows 291",
+          "Inference 63"
+        ],
+        "result": "Both queued picture requests canceled while model admission was blocked. A separate mock HTTP request canceled before headers. Caller-only cancellation left the choice usable.",
+        "limitations": "Mock HTTP, no live provider, playback or cold engine timing.",
+        "evidence": "docs/verification/interruptions-and-pointed-questions.md#cancel-pending-provider-work"
       }
     ]
   },

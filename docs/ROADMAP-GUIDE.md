@@ -16,7 +16,7 @@ node tools/roadmap.cjs --self-test
 node tools/roadmap.cjs --check
 ```
 
-The consistency check validates IDs, status fields and the local file for each supplied evidence link, including additional records. It does not validate heading anchors. The roadmap links to the primary evidence and the last appended linked record when the two differ. Append new evidence in recording order. It does not execute the recorded tests or establish that the behavior works. Run the relevant application checks and inspect their results before changing a checkbox. The roadmap workflow checks consistency on relevant changes.
+The consistency check validates IDs, status fields and the local file for each supplied evidence link, including additional records. For section links, use a plain Markdown heading beginning with `#` through `######`. The checker follows [GitHub section naming](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#section-links) for those headings, including numbered duplicates. It ignores headings inside fenced examples. Keep linked headings free of inline formatting, HTML anchors and embedded links. The roadmap links to the primary evidence and the last appended linked record when the two differ. Append new evidence in recording order. It does not execute the recorded tests or establish that the behavior works. Run the relevant application checks and inspect their results before changing a checkbox. The roadmap workflow checks consistency on relevant changes.
 
 ## Find Windows targeting evidence
 

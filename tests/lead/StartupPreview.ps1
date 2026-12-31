@@ -19,6 +19,23 @@ function Assert-NoGodview {
         throw 'Another Godview process is running. No command was dispatched.'
     }
 }
+function Measure-TrayInterval([Diagnostics.Process]$Process) {
+    $cpuBefore = $Process.TotalProcessorTime.TotalMilliseconds
+    $sample = [Diagnostics.Stopwatch]::StartNew()
+    Start-Sleep -Milliseconds 3000
+    $Process.Refresh()
+    if ($Process.HasExited) { throw 'Godview exited during idle observation' }
+    $cpu = $Process.TotalProcessorTime.TotalMilliseconds - $cpuBefore
+    $wall = $sample.Elapsed.TotalMilliseconds
+    if ($cpu -lt 0 -or $wall -le 0) { throw 'Invalid process timing during idle observation' }
+    [pscustomobject]@{
+        idleSampleMs = [math]::Round($wall,2)
+        processCpuMs = [math]::Round($cpu,2)
+        normalizedCpuPercent = [math]::Round(100*$cpu/$wall/[Environment]::ProcessorCount,3)
+        workingSetBytes = $Process.WorkingSet64
+        privateBytes = $Process.PrivateMemorySize64
+    }
+}
 function Start-Observed([int]$iteration) {
     Assert-NoGodview
     $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -42,15 +59,10 @@ function Start-Observed([int]$iteration) {
         Start-Sleep -Milliseconds 1000
         $process.Refresh()
         if ($process.HasExited) { throw 'Godview exited during idle observation' }
-        $cpuBefore = $process.TotalProcessorTime.TotalMilliseconds
-        $sample = [Diagnostics.Stopwatch]::StartNew()
-        Start-Sleep -Milliseconds 3000
-        $process.Refresh()
-        if ($process.HasExited) { throw 'Godview exited during idle observation' }
-        $cpu = $process.TotalProcessorTime.TotalMilliseconds - $cpuBefore
-        $wall = $sample.Elapsed.TotalMilliseconds
-        $working = $process.WorkingSet64
-        $private = $process.PrivateMemorySize64
+        # Keep the original interval for comparisons. Sample again before
+        # shutdown to distinguish work after tray readiness from ongoing load.
+        $initial = Measure-TrayInterval $process
+        $later = Measure-TrayInterval $process
         $shutdown = [Diagnostics.Stopwatch]::StartNew()
         $quit = Start-Process -FilePath $exe -ArgumentList '--quit' -WorkingDirectory $app -PassThru
         if (!$quit.WaitForExit(10000)) { throw 'Quit command process did not exit' }
@@ -61,11 +73,12 @@ function Start-Observed([int]$iteration) {
         [pscustomobject]@{
             iteration = $iteration
             trayReadyMs = [math]::Round($startup,2)
-            idleSampleMs = [math]::Round($wall,2)
-            processCpuMs = [math]::Round($cpu,2)
-            normalizedCpuPercent = [math]::Round(100*$cpu/$wall/[Environment]::ProcessorCount,3)
-            workingSetBytes = $working
-            privateBytes = $private
+            idleSampleMs = $initial.idleSampleMs
+            processCpuMs = $initial.processCpuMs
+            normalizedCpuPercent = $initial.normalizedCpuPercent
+            workingSetBytes = $initial.workingSetBytes
+            privateBytes = $initial.privateBytes
+            nextIdle = $later
             shutdownMs = [math]::Round($shutdown.Elapsed.TotalMilliseconds,2)
             cleanExit = $true
         }
