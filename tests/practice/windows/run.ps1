@@ -13,15 +13,21 @@ try {
     $listener.Start()
     $env:PRACTICE_PORT = $listener.LocalEndpoint.Port
     $listener.Stop()
+    $driver = Start-Process node -ArgumentList 'tests/practice/windows/run.mjs' -NoNewWindow -PassThru
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while (!(Test-Path ready.txt)) {
+        if ($driver.HasExited -or $timer.Elapsed.TotalSeconds -gt 30) { throw 'Local test server unavailable' }
+        Start-Sleep -Milliseconds 100
+    }
     $flags = @("--user-data-dir=$env:PRACTICE_PROFILE",'--no-first-run','--no-default-browser-check',
         '--force-renderer-accessibility','--disable-background-networking','--disable-extensions',
-        "--remote-debugging-port=$env:PRACTICE_PORT",'--start-maximized','"--host-resolver-rules=MAP * ~NOTFOUND"',"file:///C:/Users/Public/$name/index.html")
+        '--start-maximized','"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"',"http://127.0.0.1:$env:PRACTICE_PORT/")
     $browser = Start-Process $env:CHROME -Credential $cred -LoadUserProfile -WorkingDirectory $env:PRACTICE_DIR -ArgumentList $flags -PassThru
-    $env:BROWSER_PID = $browser.Id
-    Write-Output "Waiting for Chrome on loopback"
-    node tests/practice/windows/run.mjs
-    if ($LASTEXITCODE) { throw "Practice runner returned $LASTEXITCODE" }
+    $browser.Id | Set-Content pid.txt
+    $driver.WaitForExit()
+    if ($driver.ExitCode) { throw "Practice runner returned $($driver.ExitCode)" }
 } finally {
+    if ($driver -and !$driver.HasExited) { $driver.Kill($true) }
     if ($browser) { $browser.Refresh(); Write-Output "Browser exited $($browser.HasExited) title $($browser.MainWindowTitle)" }
     if ($browser -and !$browser.HasExited) { $browser.Kill($true) }
     Remove-LocalUser -SID $account.SID
