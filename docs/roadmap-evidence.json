@@ -356,6 +356,13 @@
     "evidence": "docs/verification/movement-and-cancellation.md",
     "additionalEvidence": [
       {
+        "revision": "0b50f744b2afcc8fb35d816a32cb2844dc132b43",
+        "scope": "Standalone control selection fixture",
+        "checks": ["dotnet run --no-restore --project tests/ControlMeaning"],
+        "result": "136 checks passed with .NET 10 on Linux, comparing selection status and exact candidate identities for names, context, roles, help, locations, ordinals, ambiguity and abstention.",
+        "limitations": "No live UIA, OCR, input dispatch or Windows execution. The selector is disconnected. Position assumes normalized view coordinates and ordinal selection assumes a known display order."
+      },
+      {
         "revision": "61bf56d4ed7d1febc0de47d1644bd2423afe69ed",
         "evidence": "docs/verification/speech-and-direction.md"
       },
