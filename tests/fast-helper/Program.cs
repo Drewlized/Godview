@@ -521,4 +521,22 @@ FastResult Task_(Desk desk,Planner planner,FastNotes notes,CancellationToken tok
     (string Kind,Rectangle Box)[] apart=[("Button",R(0,0,50,20)),("SplitButton",R(200,0,50,20))],one=[("SplitButton",R(0,0,50,20)),("Button",R(0,0,30,20))];
     Check(KnownSteps.Meant("Button",apart,c=>c.Kind,c=>c.Box).Length==2 && KnownSteps.Meant("Button",one,c=>c.Kind,c=>c.Box).Length==1 && KnownSteps.Meant("Button",apart,c=>c.Kind).Length==1,"two kinds of button with one name are unclear, one inside the other is not, and a group decides");
 }
+// The first press starts from the reading that the plan was made from
+{
+    int Looks(FastSeen? early,Action<Desk>? more,out Desk desk,out FastResult r){
+        var d=desk=new Desk();d.Show("Library",R(10,10,60,20));d.Show("Albums",R(10,60,60,20));more?.Invoke(d);d.Early=early;d.On["Library"]=()=>d.Show("Ready",R(90,60,60,20));
+        var loop=new FastLoop(d,null,Lasting,d.Clock);d.Looks=0;r=Play(d,()=>loop.Run(Ask,Plan(new FastStep("Library")),new(),default));return d.Looks;
+    }
+    var right=new FastSeen(SceneMatch.Unique,R(10,10,60,20),"Library");
+    int before=Looks(null,null,out _,out _),now=Looks(right,null,out var desk,out var r);
+    Check(r.Finished && desk.Pressed.SequenceEqual(["Library"]) && now==before-1,$"one look less: {now} instead of {before}");
+    Looks(new(SceneMatch.Unique,R(10,60,60,20),"Library"),null,out desk,out r);
+    Check(r.Finished && desk.Pressed.SequenceEqual(["Library"]),"a reading that is out of date presses nothing else: "+string.Join(", ",desk.Pressed));
+    Looks(right,d=>{d.Hide("Library");d.Show("Delete",R(10,10,60,20));},out desk,out r);
+    Check(!r.Finished && desk.Pressed.Count==0,"nor what has taken its place");
+    Looks(right,d=>d.Show("Library",R(200,10,60,20)),out desk,out r);
+    Check(!r.Finished && desk.Pressed.Count==0,"nor one of two that have come since");
+    Looks(right,d=>d.Rule=_=>FastMay.Ask,out desk,out r);
+    Check(r.Why==FastWhy.Approval && desk.Pressed.Count==0,"and it needs the same yes as before");
+}
 Console.WriteLine($"{passed} checks passed.");
