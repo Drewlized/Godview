@@ -17,7 +17,7 @@ $table=foreach($place in $Places){foreach($version in 'before','after'){
     $rows | Set-Content (Join-Path $Out "$place-$version.txt") -Encoding utf8
     $said=@($rows | ForEach-Object {if($_ -match 'SAID\|([01])\|([^|]*)\|(.*)$'){[pscustomobject]@{Ok=[int]$Matches[1];Line=$Matches[2];Taken=$Matches[3]}}})
     $time=@{};foreach($r in $rows){if($r -match 'TIME\|(-?\d+)\|(.*)$'){$time[$Matches[2]]=[int]$Matches[1]}}
-    $ms={param($these) $t=@($these | Where-Object Ok | ForEach-Object {$time[$_.Line]} | Where-Object {$_ -ge 0} | Sort-Object);if($t.Count){$t[[int][Math]::Floor(($t.Count-1)/2)]}else{'-'}}
+    $ms={param($these) $t=@($these | Where-Object Ok | ForEach-Object {$time[$_.Line]} | Where-Object {$_ -ne -1} | Sort-Object);if($t.Count){$t[[int][Math]::Floor(($t.Count-1)/2)]}else{'-'}}
     $kind={param($line) if($line -match '\{'){'OtherPerson'}elseif($line -match '\[500\]'){'HalfSecond'}elseif($line -match '\[1000\]'){'Second'}elseif($line -match '\b(um|uh)\b'){'Um'}elseif($line -match '^(\w+)( \w+)?, \1\b'){'Restart'}else{'Whole'}}
     $row=[ordered]@{Where=$place;Version=$version}
     foreach($k in 'HalfSecond','Second','Um','Restart','OtherPerson','Whole'){$these=@($said | Where-Object {(& $kind $_.Line) -eq $k});if($these.Count){$row[$k]="$(@($these | Where-Object Ok).Count) of $($these.Count)"}}
