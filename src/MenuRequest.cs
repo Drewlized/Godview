@@ -10,11 +10,18 @@ namespace DrewOrbit;
 /// <param name="Point">What to right-click. Null when no right-click was asked for, empty for the item at the cursor.</param>
 /// <param name="Near">What the three dots belong to.</param>
 /// <param name="On">Whether the entry must end up on or off.</param>
+/// <param name="Guessed">The model picked it. Then it is asked about, whatever it does.</param>
+/// <param name="App">The program it is in, filled in by the walk.</param>
 /// <param name="Sure">The words say that it is a menu. Otherwise the window has to show one with that name.</param>
-internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near="",bool? On=null,bool Sure=false,bool Tab=false)
+internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near="",bool? On=null,bool Sure=false,bool Tab=false,bool Guessed=false,string App="")
 {
     /// <summary>The first step when it is a button with dots, or the main menu of the program itself.</summary>
     internal const string More="@more",Main="@main";
+    /// <summary>A yes to the whole way through the menus. What lasts at its end is still a question of its own.</summary>
+    internal const string Way="@way";
+    /// <summary>Before a step that is in the person's own words, so the idea counts and not the name.</summary>
+    internal const char Own='\u0002';
+    internal bool OwnWords=>Steps[^1].StartsWith(Own);
     /// <summary>The menu wasn't named, so every one of them may hold the entry.</summary>
     internal bool Anywhere=>Steps.Length==1 && Point==null;
     /// <summary>An empty place, for the menu of the folder or desktop itself.</summary>
@@ -144,6 +151,7 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
     /// <summary>How well this entry is the one that was named: 3 the same name, 2 the same but for small words, 1 it only begins or ends with it, 0 not at all.</summary>
     internal static int Fits(string said,string shown)
     {
+        if(said.StartsWith(Own))return EntryWords.Same(said[1..],shown)?2:0;
         string a=Label(said),b=Label(shown);
         if(a.Length==0 || b.Length==0)return a==b && said.Trim()==shown.Trim() && said.Trim().Length>0?3:0;
         if(a==b)return 3;
@@ -155,6 +163,8 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
         if(a.Contains(' ') && Plain(a)==Plain(b))return 2;
         // The name of the program follows.
         if(a=="about" && b.StartsWith("about ",StringComparison.Ordinal))return 2;
+        // Paint calls it only Properties.
+        if(b=="properties" && Regex.IsMatch(a,"^(?:image|picture|photo|file|document|page) properties$"))return 2;
         // A plural is the same entry.
         if(a.Length>3 && (a+"s"==b || b+"s"==a))return 2;
         return a.Length>=4 && (b.StartsWith(a+" ",StringComparison.Ordinal) || b.EndsWith(" "+a,StringComparison.Ordinal) )?1:0;

@@ -44,7 +44,7 @@ Check(new[] { ("olk", "Outlook"), ("microsoft.photos", "Photos"), ("acrord32", "
 Check(Not("make chrome full screen", "Edge") is { } other && other.Contains("Edge is in front, not Chrome") && Not("make the browser full screen", "Edge") == null, "the browser that was named");
 
 // Copying: words that name something on screen never replace the clipboard with themselves.
-foreach (string q in new[] { "copy the email address", "copy everything", "copy it all", "copy this file", "copy the second paragraph", "copy that link", "copy my address", "copy all of it", "copy the phone number from this page", "copy the error message" })
+foreach (string q in new[] { "copy the email address", "copy everything", "copy it all", "copy this file", "copy the second paragraph", "copy that link", "copy my address", "copy all of it", "copy the phone number from this page", "copy the full path of budget so I can paste it somewhere", "copy the title of this page", "copy the error message" })
     Check(Plan(q) is { Button: "" } p && p.Text.StartsWith("Select it first"), $"“{q}” does not copy its own words");
 foreach (string q in new[] { "copy hello world", "copy meet me at five", "copy the quick brown fox jumps over the lazy dog" })
     Check(Plan(q) is { Button: "Copy" } p && p.Text.EndsWith(q[5..]), $"“{q}” still copies those words");
