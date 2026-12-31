@@ -50,7 +50,7 @@ public static partial class Desktop
         public string? DraftLabel;
         public object? DraftOwner;
         public string? ApprovedSearch;
-        // Beside a website: the numbers of the browser's own controls, such as Reload and Minimize.
+        // The numbers of the buttons in the title bar and, beside a website, of the browser's own controls, such as Reload.
         public HashSet<int> WindowOwn=new();
     }
     static Monitor[] Monitors() => System.Windows.Forms.Screen.AllScreens
@@ -831,7 +831,7 @@ public static partial class Desktop
                     var source=BorrowedName.From.Own;if(label.Length==0)(label,source)=Borrow(a,kind);
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
                     if(menus.Length>0 && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows, or a menu and its window, can list the same item.
-                    if(pageItems>0 && !inMenu)view.WindowOwn.Add(view.Items.Count+1);
+                    if(pageItems>0 && !inMenu || !isRoot && parent.Cached.ControlType==ControlType.TitleBar && WindowButtons.Frame(label))view.WindowOwn.Add(view.Items.Count+1);
                     view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Source=source,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
@@ -1068,8 +1068,6 @@ public static partial class Desktop
         if(c.FrameworkId is not ("Chrome" or "Gecko") || kind!=ControlType.CheckBox && kind!=ControlType.RadioButton && kind!=ControlType.Button && kind!=ControlType.Edit && kind!=ControlType.ComboBox)return false;
         if(over.ControlType!=ControlType.Text && over.ControlType!=ControlType.Image && over.ControlType!=ControlType.Group)return false;
         if(Inside(node,hit,64))return false; // What the control stands in is no drawing over it.
-        string said=(over.Name??"").Trim();
-        if(over.IsKeyboardFocusable || hit.TryGetCurrentPattern(InvokePattern.Pattern,out _) && said.Length>0 && !(c.Name??"").Contains(said,StringComparison.OrdinalIgnoreCase))return false;
         static bool In(System.Windows.Rect a,System.Windows.Rect b)=>a.Left>=b.Left-2 && a.Top>=b.Top-2 && a.Right<=b.Right+2 && a.Bottom<=b.Bottom+2;
         var box=TreeWalker.RawViewWalker.GetParent(node);
         for(int i=0;box!=null && i<4;i++,box=TreeWalker.RawViewWalker.GetParent(box)){
@@ -1077,7 +1075,7 @@ public static partial class Desktop
             if(b.ControlType!=ControlType.Group && b.ControlType!=ControlType.Text && b.ControlType!=ControlType.ListItem && b.ControlType!=ControlType.Custom ||
                area.IsEmpty || area.Height>Math.Max(120,c.BoundingRectangle.Height*3))return false;
             if(!Inside(hit,box))continue;
-            if(!In(over.BoundingRectangle,area))return false;
+            if(!In(over.BoundingRectangle,area) || OtherPress(node,hit,box))return false;
             foreach(AutomationElement other in box.FindAll(TreeScope.Descendants,Condition.TrueCondition)){
                 var k=other.Current.ControlType;
                 if((k==ControlType.Button || k==ControlType.Hyperlink || k==ControlType.CheckBox || k==ControlType.RadioButton || k==ControlType.Edit || k==ControlType.ComboBox || k==ControlType.MenuItem || k==ControlType.TabItem) &&
@@ -1086,6 +1084,19 @@ public static partial class Desktop
             return true;
         }
         return false;
+    }
+    // Something that can be pressed lies anywhere between the topmost piece and the shared box, and it isn't this control by
+    // name. The word "Delete" in a clickable box over "Archive" is one. Only a tick box may have a drawing that can be pressed and has no name.
+    static bool OtherPress(AutomationElement node,AutomationElement hit,AutomationElement box){
+        string own=(node.Current.Name??"").Trim();bool press=false,other=false,named=false;
+        for(var at=hit;at!=null && !Automation.Compare(at,box);at=TreeWalker.RawViewWalker.GetParent(at)){
+            var c=at.Current;string said=(c.Name??"").Trim();
+            if(c.IsKeyboardFocusable)return true;
+            press|=at.TryGetCurrentPattern(InvokePattern.Pattern,out _);
+            if(said.Length>0){named=true;other|=own.Length==0 || !said.Contains(own,StringComparison.OrdinalIgnoreCase);}
+        }
+        var kind=node.Current.ControlType;
+        return press && (other || !named && kind!=ControlType.CheckBox && kind!=ControlType.RadioButton);
     }
     // Firefox's menus are small windows of their own. Asked what is at a point in one, Windows names only the whole menu.
     // A page can't make such a window, and what a page draws never counts, also not the page of an extension.

@@ -96,6 +96,15 @@ Check(!LayerRule.Allow(new(true,false,true,false,true,double.NaN,false,0)) && !L
     Row(Box(300,300,60,20,2,"Delete",ControlType.Button));Check(!Reached(),"beside another control nothing is assumed");
     Row();drawn.BoundingRectangle=new(60,200,600,300);Check(!Reached(),"a box that reaches out of the row is something else");
     Row();drawn.Name="Accept all";Check(!Reached(),"something with its own name that can be pressed is something else");
+    Row();drawn.Add(Box(100,300,20,20,5,"Delete",ControlType.Text));Check(!Reached(),"a word in a clickable box is something else");
+    Row();drawn.Add(Box(100,300,20,20,5,"Remember me",ControlType.Text));Check(Reached(),"the label of the tick box is the tick box");
+    foreach(var kind in new[]{ControlType.Button,ControlType.Edit,ControlType.ComboBox}){
+        void Archive(){Row();tick.ControlType=kind;tick.Name="Archive";}
+        Archive();drawn.NoInvoke=true;Check(Reached(),"a drawing over a "+kind);
+        Archive();drawn.Add(Box(100,300,20,20,5,"Delete",ControlType.Text));Check(!Reached(),"Delete in a clickable box over a "+kind);
+        Archive();drawn.ControlType=ControlType.Image;Check(!Reached(),"a clickable picture without a name over a "+kind);
+        Archive();drawn.Add(new(){BoundingRectangle=new(100,300,20,20),Z=5,ControlType=ControlType.Image,NoInvoke=true});Check(!Reached(),"a picture in a clickable box without a name over a "+kind);
+    }
     Row();drawn.ControlType=ControlType.Button;Check(!Reached(),"a button over it is something else");
     Row();row.BoundingRectangle=new(100,200,300,400);Check(!Reached(),"a large area is no row");
     Row();Desktop.Page.Add(Box(0,0,1000,800,9));Check(!Reached(),"a layer over the page still stops it");

@@ -40,8 +40,10 @@ Check(Fake.Pictures==1 && Fake.Plans==1,"later steps still get the full look");
         Check(!left.Contains("Reload") && !left.Contains("Minimize") && left.Contains("1 Hyperlink Vintage radios") && left.Contains("2 Button Search") && left.Contains("5 TabItem Shop") && left.Contains("6 Button Close") && left.Contains("Button up"),"only the page's own buttons for: "+goal);
     }
     foreach(string goal in new[]{"reload this","make this window smaller","minimize it","go back","load it again in the browser"})Check(For(goal)==tree,"nothing is left out for: "+goal);
-    string native=WindowButtons.LeftOut("1 Button Restore Down\n2 Button Reload",[new(1,"Button","Restore Down"),new(2,"Button","Reload")],"show me the invoices");
+    string native=WindowButtons.LeftOut("1 Button Restore Down\n2 Button Reload",[new(1,"Button","Restore Down",WindowOwn:true),new(2,"Button","Reload")],"show me the invoices");
     Check(native=="2 Button Reload","in another program only the title buttons are left out");
+    SeenControl[] bin=[new(1,"Button","Restore"),new(2,"Button","Restore",WindowOwn:true)];
+    Check(WindowButtons.LeftOut("1 Button Restore\n2 Button Restore",bin,"recover the file I deleted")=="1 Button Restore","the program's own Restore stays, the one of the frame goes");
 }
 
 // Stop during a slow read of the window. The read itself has to notice, not only the one waiting for it.

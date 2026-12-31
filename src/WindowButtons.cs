@@ -11,9 +11,10 @@ namespace DrewOrbit;
 /// </summary>
 internal static class WindowButtons
 {
-    // Title buttons have the same names in every program. Close isn't one of them: a dialog has it too.
-    static readonly Regex Title=new(@"^(?:minimi[sz]e|maximi[sz]e|restore|restore down)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    // Names that only title buttons have. Close isn't one of them: a dialog has it too. Restore can also bring back a file.
+    static readonly Regex Title=new(@"^(?:minimi[sz]e|maximi[sz]e|restore down)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex About=new(@"\b(?:windows?|tabs?|browsers?|chrome|edge|firefox|brave|opera|vivaldi|minimi[sz]e|maximi[sz]e|restore|shrink|smaller|bigger|larger|full ?screen|reload|refresh|back|forwards?|previous|go home|home ?page|bookmarks?|favou?rites?|downloads?|history|extensions?|add ?ons?|profile|address|url|toolbar|side ?bar|side panel|split|incognito|private|settings?|options|menu|zoom|read aloud|translate|install|passwords?|close|exit|quit|hide|fenster|ventana|fenêtre|finestra)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static bool Frame(string name)=>Title.IsMatch(name.Trim()) || name.Trim().Equals("Restore",StringComparison.OrdinalIgnoreCase);
     /// <summary>The list for the planner without those buttons. The numbers of the others stay as they are.</summary>
     internal static string LeftOut(string tree,IReadOnlyList<SeenControl> items,string goal)
     {
