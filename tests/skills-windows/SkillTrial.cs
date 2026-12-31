@@ -30,6 +30,7 @@ internal static class SkillTrial{
     [DllImport("user32.dll")] static extern nint GetWindow(nint h,uint which);
     [DllImport("user32.dll")] static extern int GetWindowLong(nint h,int which);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint what,int x,int y,uint data,nuint extra);
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out Box box);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action,uint value,nint data,uint how);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out uint pid);
@@ -253,6 +254,13 @@ internal static class SkillTrial{
     // Watches a menu inside a menu of File Explorer after it is opened in one of four ways.
     static void Probe(string way){
         Log("--- probe "+way);
+        if(way.StartsWith("ms-settings:")){
+            CloseAll("systemsettings");using(Process.Start(new ProcessStartInfo(way){UseShellExecute=true})){}
+            Thread.Sleep(5000);
+            nint page=Windows("applicationframehost","^Settings").FirstOrDefault();if(page==0)page=Windows("systemsettings").FirstOrDefault();
+            Log("  "+Cut(string.Join(", ",Items(page).Where(i=>i.Name!="").Select(Show).Distinct()),5000));
+            return;
+        }
         nint h=Open(new("explorer","probe","-","",[]));
         SetCursorPos(1000,745);
         var top=AutomationElement.FromHandle(h);
@@ -272,6 +280,11 @@ internal static class SkillTrial{
         if(way=="expand")((ExpandCollapsePattern)show.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
         else if(way=="focus"){show.SetFocus();Thread.Sleep(150);((ExpandCollapsePattern)show.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();}
         else if(way=="keys"){show.SetFocus();Thread.Sleep(150);Press("Right");}
+        else if(way is "mouse" or "click"){
+            // The real mouse, as a hand moves it.
+            for(int i=0;i<=12;i++){SetCursorPos((int)(r.Left+20+i*4),(int)(r.Top+r.Height/2));mouse_event(1,1,0,0,0);Thread.Sleep(12);}
+            if(way=="click"){mouse_event(2,0,0,0,0);mouse_event(4,0,0,0,0);}
+        }
         else if(way=="hover")SetCursorPos((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));
         var time=Stopwatch.StartNew();string last="";
         while(time.ElapsedMilliseconds<3000){
