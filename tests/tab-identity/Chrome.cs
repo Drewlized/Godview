@@ -119,11 +119,25 @@ internal static partial class Chrome
                     new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))
                 .Cast<AutomationElement>().Count(t => t.Current.Name.StartsWith("P010 "));
             void WaitForStrip(int count) {
+                // Chrome can remove a tab before its neighbors finish resizing.
+                // Observe the same geometry that SelectBrowserTab guards at commit.
+                var stable = Stopwatch.StartNew();
+                (string, System.Windows.Rect)[] previous = [];
                 Require(SpinWait.SpinUntil(() => {
                     Guard();
-                    try { return Tabs() == count; }
-                    catch (ElementNotAvailableException) { return false; }
-                }, 4000), $"Expected {count} fixture tabs in the accessibility tree");
+                    try {
+                        var strip = chrome.FindAll(TreeScope.Descendants,
+                            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))
+                            .Cast<AutomationElement>().Select(t => t.Current)
+                            .Where(t => t.Name.StartsWith("P010 ") && t.IsEnabled && !t.IsOffscreen)
+                            .Select(t => (t.Name, t.BoundingRectangle)).ToArray();
+                        if (strip.Length == count && previous.SequenceEqual(strip))
+                            return stable.ElapsedMilliseconds >= 160;
+                        previous = strip;
+                    } catch (ElementNotAvailableException) { previous = []; }
+                    stable.Restart();
+                    return false;
+                }, 4000), $"Expected {count} stable fixture tabs in the accessibility tree");
             }
             WaitForStrip(3);
             Guard();

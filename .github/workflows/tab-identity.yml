@@ -1,7 +1,7 @@
 name: Tab identity
 on:
   push:
-    branches: [integration/lead-audio-baseline-20261229, main]
+    branches: [integration/lead-audio-baseline-20261229, main, astra/faster-tests]
     paths: ['src/Desktop.cs','src/InspectionGuard.cs','src/Presence.cs','src/QuietInput.cs','src/OrdinalTabs.cs','src/TabContinuation.cs','src/TabWork.cs','src/TabFocus.cs','src/Recovery.cs','src/WindowActions.cs','src/WindowControl.cs','src/Navigation.cs','src/ExplorerRename.cs','tests/tab-identity/**','tests/explorer-tabs/**','.github/workflows/tab-identity.yml']
   pull_request:
     branches: [integration/lead-audio-baseline-20261229]
