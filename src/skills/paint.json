@@ -341,7 +341,8 @@
       ],
       "how": "Choose View, Gridlines.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.rulers",
@@ -388,7 +389,8 @@
       ],
       "how": "Choose Fit to window at the bottom.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.settings",

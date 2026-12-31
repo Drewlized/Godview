@@ -325,7 +325,8 @@
       "how": "Choose Tools, Preferences, Hotkeys.",
       "source": "prefs",
       "checked": "part",
-      "wrong": "Nothing changes until you choose Save."
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
     },
     {
       "id": "vlc.video-settings",
@@ -343,7 +344,8 @@
       "how": "Choose Tools, Preferences, Video.",
       "source": "prefs",
       "checked": "part",
-      "wrong": "Nothing changes until you choose Save."
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
     },
     {
       "id": "vlc.audio-settings",
@@ -360,7 +362,8 @@
       "how": "Choose Tools, Preferences, Audio.",
       "source": "prefs",
       "checked": "part",
-      "wrong": "Nothing changes until you choose Save."
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
     },
     {
       "id": "vlc.codec-settings",
@@ -492,7 +495,8 @@
       "how": "Choose Playback, Speed, Slower.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.speed-normal",
@@ -508,7 +512,8 @@
       "how": "Choose Playback, Speed, Normal Speed.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.faster-fine",
@@ -538,7 +543,8 @@
       "how": "Choose Playback, Speed, Slower (fine).",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.jump-forward",
@@ -553,7 +559,8 @@
       "how": "Choose Playback, Jump Forward.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.jump-back",
@@ -568,7 +575,8 @@
       "how": "Choose Playback, Jump Backward.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.goto",
@@ -632,7 +640,8 @@
       "how": "Choose Video, Take Snapshot. The picture goes to your Pictures folder.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open video"
+      "needs": "an open video",
+      "tested": "github"
     },
     {
       "id": "vlc.wallpaper",

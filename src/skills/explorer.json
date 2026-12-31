@@ -32,7 +32,8 @@
       "how": "Choose View, Show, then File name extensions.",
       "source": "page",
       "checked": "page",
-      "undo": "Choose File name extensions again."
+      "undo": "Choose File name extensions again.",
+      "tested": "github"
     },
     {
       "id": "explorer.extensions-off",
@@ -49,7 +50,8 @@
       "how": "Choose View, Show, then File name extensions to remove the check.",
       "source": "page",
       "checked": "page",
-      "undo": "Choose File name extensions again."
+      "undo": "Choose File name extensions again.",
+      "tested": "github"
     },
     {
       "id": "explorer.hidden-on",
@@ -67,7 +69,8 @@
       "how": "Choose View, Show, then Hidden items.",
       "source": "page",
       "checked": "page",
-      "undo": "Choose Hidden items again."
+      "undo": "Choose Hidden items again.",
+      "tested": "github"
     },
     {
       "id": "explorer.hidden-off",
@@ -84,7 +87,8 @@
       "how": "Choose View, Show, then Hidden items to remove the check.",
       "source": "page",
       "checked": "page",
-      "undo": "Choose Hidden items again."
+      "undo": "Choose Hidden items again.",
+      "tested": "github"
     },
     {
       "id": "explorer.checkboxes-on",
@@ -102,7 +106,8 @@
       "how": "Choose View, Show, then Item check boxes.",
       "source": "page",
       "checked": "page",
-      "undo": "Choose Item check boxes again."
+      "undo": "Choose Item check boxes again.",
+      "tested": "github"
     },
     {
       "id": "explorer.checkboxes-off",
@@ -119,7 +124,8 @@
       "how": "Choose View, Show, then Item check boxes to remove the check.",
       "source": "page",
       "checked": "page",
-      "undo": "Choose Item check boxes again."
+      "undo": "Choose Item check boxes again.",
+      "tested": "github"
     },
     {
       "id": "explorer.navigation-on",
@@ -137,7 +143,8 @@
       "how": "Choose View, Show, then Navigation pane.",
       "source": "page",
       "checked": "page",
-      "undo": "Choose Navigation pane again."
+      "undo": "Choose Navigation pane again.",
+      "tested": "github"
     },
     {
       "id": "explorer.navigation-off",
@@ -154,7 +161,8 @@
       "how": "Choose View, Show, then Navigation pane to remove the check.",
       "source": "page",
       "checked": "page",
-      "undo": "Choose Navigation pane again."
+      "undo": "Choose Navigation pane again.",
+      "tested": "github"
     },
     {
       "id": "explorer.compact",
@@ -172,7 +180,8 @@
       "mouse": true,
       "how": "Choose View, Show, then Compact view. Do it again to go back.",
       "source": "page",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "explorer.preview",

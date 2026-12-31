@@ -362,7 +362,8 @@
       "source": "names",
       "checked": "page",
       "needs": "the standard calculator",
-      "asks": "Keep on top sounds like an answer in a window, so one question comes."
+      "asks": "Keep on top sounds like an answer in a window, so one question comes.",
+      "tested": "github"
     },
     {
       "id": "calculator.on-top-off",

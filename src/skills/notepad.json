@@ -244,7 +244,8 @@
       "how": "Choose View, Word wrap.",
       "source": "names",
       "checked": "other",
-      "undo": "The same menu entry again."
+      "undo": "The same menu entry again.",
+      "tested": "github"
     },
     {
       "id": "notepad.status-bar",
