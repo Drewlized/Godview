@@ -100,6 +100,18 @@ Parallel.For(0,rows.Count,new ParallelOptions{MaxDegreeOfParallelism=Math.Max(1,
 Console.WriteLine($"{"",-52}{"first 6 s",10}{"later",8}{"worst 1 s",11}{"in speech",11}{"active",8}{"ms/packet",11}{"wait",8}  rests");
 for(int r=0;r<rows.Count;r++){var x=results[r];Console.WriteLine($"{rows[r].Name,-52}{x.Early,10:0.0}{x.Later,8:0.0}{x.Worst,11:0.0}{x.Voice,11:0.0}{x.Taken,8:P0}{x.Ms,11:0.00}{x.Wait,5} ms  {(x.Useless?"yes":"")}");}
 
+int failed=0;
+void Check(bool ok,string what){if(!ok){failed++;Console.WriteLine("FAIL "+what);}}
+for(int r=0;r<rows.Count;r++){
+    var x=results[r];string name=rows[r].Name;
+    Check(x.Worst>-5,name+": never clearly more sound than without, not even for a second");
+    Check(x.Voice>-.5,name+": the person is never worse to understand");
+    if(name is "Headphones" or "Speaker 800 ms late" or "Windows gives no sound" or "Windows gives the sound 1 s late" or "A TV that is not this PC")Check(x.Taken<.005,name+": the microphone is left as it is");
+    if(name is "Headphones" or "Muted after 24 s")Check(x.Useless,name+": the listener for stop rests");
+    if(name.StartsWith("Loudspeakers") || name.StartsWith("Clocks") || name is "Bluetooth speaker, 150 ms late" or "Bluetooth speaker, 300 ms late" or "Windows gives the sound 60 ms late" or "Two speakers, 200 ms apart")Check(x.Later>8,name+": most of the sound is gone");
+}
+Console.WriteLine(failed==0?"All passed":failed+" failed");return failed;
+
 sealed class Case{
     internal Func<int,double> Gain=_=>.35;internal Func<int,int> Delay=_=>0,Stamp=_=>0;internal double Drift,Second,Rough=1.8;
     internal int Late,SecondDelay;internal bool Unheard,Pump,Tv;
