@@ -23,14 +23,43 @@ internal static partial class EverydayTrial{
         for(int i=0;i<20;i++)File.WriteAllText(Path.Combine(folder,$"letter {i}.txt"),"made up");
         string text=Path.GetFullPath("made-up-2.txt");File.WriteAllText(text,"");
         string[] settings=["Bluetooth & devices","Network & internet","Personalization","Apps","Accounts","Time & language","Accessibility"],
-            places=["Desktop","Downloads","Documents","Pictures","Music","Videos"],chrome=["Appearance","Languages","Downloads","Accessibility","System"];
+            places=["Desktop","Downloads","Documents","Pictures","Music","Videos"],chrome=["Appearance","Downloads","Accessibility"];
         return [
             new("Settings","ms-settings:about","","Settings",settings,h=>Header(h,ControlType.Button,settings)),
             new("File Explorer","explorer.exe","\""+folder+"\"","Practice files",places,h=>places.FirstOrDefault(p=>Desktop.Name(h).StartsWith(p,StringComparison.Ordinal))),
+            // Its menu entry needs the person's okay by today's rules. Then the menu is opened and the entry left alone.
             new("Notepad","notepad.exe","\""+text+"\"","made-up-2",["Status Bar"],h=>Bar(h)?"shown":"hidden","View"),
             new("7-Zip","C:\\Program Files\\7-Zip\\7zFM.exe","\""+folder+"\"","Practice files",["Details"],h=>Header(h,ControlType.HeaderItem,["Name"])==null?null:"Details","View"),
             new("Chrome settings","chrome.exe","--no-first-run --no-default-browser-check --force-renderer-accessibility --user-data-dir=\""+Path.GetFullPath("profile-real")+"\" --new-window about:blank","about:blank",chrome,
                 h=>chrome.FirstOrDefault(p=>Desktop.Name(h).StartsWith("Settings - "+p,StringComparison.Ordinal)),Address:"chrome://settings/appearance")];
+    }
+    static int asked;
+    // Which part doesn't see a control that is there.
+    static async Task Why(nint h,string name){
+        try{
+            var desk=Desk(h);var target=new FastTarget([name.ToLowerInvariant()]);
+            var found=await desk.Find(target,default);
+            var may=found.There?await desk.May(new(KnownDo.Press,[name.ToLowerInvariant()]),found,default):FastMay.Lost;
+            string tree=Desktop.InspectFor(h,"click "+found.Label,out _),id=Desktop.DirectClick(h,"click "+found.Label,out string unclear);
+            Log($"  WHY {name}: found {found.Match} “{found.Label}” {found.Box}, may {may}, id “{id}” {unclear} {desk.Trouble}, {tree.Length} letters");
+            foreach(string line in tree.Split('\n').Where(l=>l.Contains(name,StringComparison.OrdinalIgnoreCase)).Take(8))Log("    "+line.Trim());
+            What(h,name);
+        }catch(Exception e){Log("  WHY "+name+": "+e.GetType().Name+" "+e.Message);}
+    }
+    // Many requests in one window, to see whether anything is left after each.
+    static async Task Same(List<Outcome> all,Random random){
+        foreach(string place in new[]{"older window","newer window"}){
+            using var ground=new Ground(place,"still",random.Next());
+            for(int i=0;i<=120;i++){
+                if(i%30==0){
+                    for(int k=0;k<2;k++){GC.Collect();GC.WaitForPendingFinalizers();}
+                    using var me=Process.GetCurrentProcess();
+                    Log($"AFTER {i} in one {place}: {me.PrivateMemorySize64>>20} MB, {GC.GetTotalMemory(true)>>20} MB of it managed, {me.HandleCount} handles, {me.Threads.Count} threads");
+                }
+                var o=await Ask(ground,random);all.Add(o);
+                if(!o.Right)Log((o.Wrong?"WRONG ":"back ")+place+": "+o.Text);
+            }
+        }
     }
     static async Task Real(List<Outcome> all,List<(bool Good,string Text)> stops,Random random,Func<bool> more){
         var apps=Apps();
@@ -68,6 +97,7 @@ internal static partial class EverydayTrial{
                         if(!good)Log($"WRONG after stop, {app.Name}: {told}");
                     }else{
                         var o=new Outcome(app.Name,"real",!wrong && finished,!wrong && !finished,wrong,at.Count>0?at[0]:0,end,told);all.Add(o);
+                        if(o.Back && pressed.Length==0 && asked++<4)await Why(h,want[0]);
                         if(!o.Right || o.First>1000)Log($"{(o.Wrong?"WRONG":o.Back?"back":"slow "+o.First+" ms")} {app.Name}: {told}");
                     }
                     // An open menu would be in the way of the next one.

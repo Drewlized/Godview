@@ -548,4 +548,19 @@ FastResult Task_(Desk desk,Planner planner,FastNotes notes,CancellationToken tok
     Check(Quiet(true,out var desk).Finished && desk.Pressed.SequenceEqual(["Library","Albums"]),"other names on the screen count as a change");
     Check(Quiet(false,out desk).Why==FastWhy.NoChange && desk.Pressed.SequenceEqual(["Library"]),"and without them it stops after the first press");
 }
+// "Photos page" was not there yet when the plan was made
+{
+    (FastResult,string) Late(string request,string[] steps,Action<Desk> more){
+        var d=new Desk();d.Show("Library",R(10,10,60,20));d.Show("Photos",R(10,60,60,20));d.On["Library"]=()=>{more(d);d.Change();};d.On["Photos"]=()=>d.Change();d.On["Photos page"]=()=>d.Change();
+        var loop=new FastLoop(d,null,Lasting,d.Clock);var r=Play(d,()=>loop.Run(request,Plan(steps.Select(s=>new FastStep(s)).ToArray()),new(),default));return (r,string.Join(", ",d.Pressed));
+    }
+    var a=Late("click library, then click the photos page",["Library","Photos"],d=>d.Show("Photos page",R(200,60,60,20)));
+    Check(a is ({Why:FastWhy.Ambiguous,Done:1},"Library"),"“Photos page” that came later is not “Photos”: "+a);
+    a=Late("click library, then click the photos page",["Library","Photos"],d=>d.Far="photos page");
+    Check(a is ({Why:FastWhy.Ambiguous,Done:1},"Library"),"nor one further down");
+    a=Late("click library, then click the photos page",["Library","Photos"],d=>{});
+    Check(a is ({Finished:true},"Library, Photos"),"without it, “photos” is meant");
+    a=Late("click library, then photos, then the photos page",["Library","Photos","Photos page"],d=>d.Show("Photos page",R(200,60,60,20)));
+    Check(a is ({Finished:true},"Library, Photos, Photos page"),"and both can be asked for: "+a);
+}
 Console.WriteLine($"{passed} checks passed.");

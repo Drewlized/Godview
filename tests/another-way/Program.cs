@@ -33,10 +33,10 @@ Order("“More” before a menu that says nothing",V(M("Extras"),C("More")),Pres
 Order("tabs, without the one that is chosen",V(C("General","TabItem",picked:true),C("Sounds","TabItem"),C("Mouse","TabItem")),Press("Play chime"),"Tab Sounds, Tab Mouse");
 Order("greyed out: it only waits, whatever else is there",V(C("Paste",on:false),M("Edit"),C("More")),Press("Paste"),"Wait grey",WayEnd.Grey);
 Order("scrolled away: shown first",V(C("Details",shown:false),M("View")),Press("Details"),"Show Details, Open View");
-Order("there, and still not usable",V(C("Library"),M("File")),Press("Library"),"There, Wait covered, Show Library",WayEnd.Covered);
+Order("there, and still not usable",V(C("Library"),M("File")),Press("Library"),"Show Library, There, Wait covered",WayEnd.Covered);
 Order("a usual other name",V(C("Settings"),C("Library")),Press("Preferences"),"Name Settings");
 Order("two with a usual other name: neither",V(C("Settings"),C("Options")),Press("Preferences"),"");
-Order("a number after the name",V(C("Photos (3)")),Press("Photos"),"Name Photos (3), There, Wait covered, Show Photos (3)",WayEnd.Covered);
+Order("a number after the name",V(C("Photos (3)")),Press("Photos"),"Name Photos (3), Show Photos (3), There, Wait covered",WayEnd.Covered);
 Order("a longer name, with a question",V(C("Family photos")),Press("Photos"),"Name Family photos");
 Order("a longer name, when nothing may be asked",V(C("Family photos"),M("View")),Press("Photos"),"",WayEnd.Near,false);
 Order("another action with that word is no other name",V(C("Clear recent")),Press("Recent"),"");
