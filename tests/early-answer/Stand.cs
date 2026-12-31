@@ -35,6 +35,7 @@ static class Desktop{
     internal static object? Destination(string a)=>null;
 }
 public partial class Popup{
+    bool SkipForecast=>false;
     // The clock is moved by hand.
     internal static long Now;
     bool AnswerEarly(string words,CancellationToken token)=>false; Task<bool> EarlyAnswerHolds()=>Task.FromResult(true);
