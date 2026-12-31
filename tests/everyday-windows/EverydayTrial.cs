@@ -47,7 +47,7 @@ internal static class EverydayTrial
     [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="ChangeDisplaySettingsExW")] static extern int Apply(string? n,nint m,nint h,uint f,nint p);
 
     static readonly object gate=new();
-    internal static void Log(string text){lock(gate)File.AppendAllText("verification.txt",text.Replace("\r"," ").Replace("\n"," / ")+Environment.NewLine);}
+    internal static void Log(string text){text=text.Replace("\r"," ").Replace("\n"," / ");lock(gate)File.AppendAllText("verification.txt",text+Environment.NewLine);}
     internal static string Cut(string s,int n)=>s.Length>n?s[..n]+"…":s;
 
     [STAThread]
@@ -81,10 +81,18 @@ internal static class EverydayTrial
     internal static string ProcessOf(nint h){GetWindowThreadProcessId(h,out uint pid);try{using var p=Process.GetProcessById((int)pid);return p.ProcessName.ToLowerInvariant();}catch{return "";}}
     static readonly string[] own=["godview","pwsh","powershell","iddsampleapp","textinputhost","hosted-compute-agent","runner.worker","runner.listener"];
     internal static nint[] Open()=>All().ToArray();
+    // What was open or running before the test belongs to the hosted computer. Closing it would end the whole run.
+    static readonly HashSet<uint> theirs=[];static readonly HashSet<nint> old=[];
+    internal static void LeaveAlone(){
+        foreach(var p in Process.GetProcesses())using(p)if(p.ProcessName.ToLowerInvariant()!="explorer")theirs.Add((uint)p.Id);
+        EnumWindows((h,_)=>{old.Add(h);return true;},0);
+        Log("open before the test: "+string.Join(", ",old.Where(h=>IsWindowVisible(h) && Title(h)!="").Select(h=>ProcessOf(h)+" “"+Cut(Title(h),40)+"”")));
+    }
+    static bool Theirs(nint h){GetWindowThreadProcessId(h,out uint pid);return old.Contains(h) || theirs.Contains(pid);}
     static List<nint> All(){
         var all=new List<nint>();
         EnumWindows((h,_)=>{
-            if(!IsWindowVisible(h) || Title(h)=="" || Title(h)=="Program Manager" || own.Contains(ProcessOf(h)))return true;
+            if(!IsWindowVisible(h) || Title(h)=="" || Title(h)=="Program Manager" || Theirs(h) || own.Contains(ProcessOf(h)))return true;
             if(DwmGetWindowAttribute(h,14,out int hidden,4)==0 && hidden!=0)return true;
             GetWindowRect(h,out var r);if(r.R-r.L>40 || IsIconic(h))all.Add(h);return true;},0);
         return all;
@@ -195,7 +203,7 @@ public partial class Popup
     internal static void StartEveryday(){
         Directory.CreateDirectory(Folder);
         var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
-        EverydayTrial.Arrange();
+        EverydayTrial.LeaveAlone();EverydayTrial.Arrange();
         var window=new Popup();
         window.Loaded+=async(_,_)=>{
             try{await window.RunEveryday();}catch(Exception e){EverydayTrial.Log("FAIL harness "+e);}
@@ -226,7 +234,7 @@ public partial class Popup
                 var questions=new List<string>();var clock=Stopwatch.StartNew();long first=0;
                 async Task Give(string words){
                     issuedAt=0;Run(words);await Task.Delay(30);
-                    for(long end=Now+300000;Now<end;await Task.Delay(40)){
+                    for(long end=Now+200000;Now<end;await Task.Delay(40)){
                         if(session==null)return;
                         if(mode==4 && consent is {Task.IsCompleted:false} && ConfirmRow.Visibility==Visibility.Visible){questions.Add("card: "+EverydayTrial.Cut(Answer.Text,200));await Task.Delay(300);Accept(this,new());await Task.Delay(200);}
                     }

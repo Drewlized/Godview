@@ -25,14 +25,14 @@ jobs:
   try:
     needs: displays
     runs-on: windows-2025
-    timeout-minutes: 150
+    timeout-minutes: 95
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4]
+        part: [0, 1, 2, 3, 4, 5]
     env:
       TRIAL_MODEL: 4B
-      TRIAL_MINUTES: 110
+      TRIAL_MINUTES: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,4 +47,4 @@ jobs:
       - shell: pwsh
         run: |
           Get-Content tests/everyday-windows/open.tsv,tests/everyday-windows/screens.tsv -Encoding utf8 | Set-Content all.tsv -Encoding utf8
-          ./tests/everyday-windows/EverydayTrial.ps1 -DisposableSession -Requests all.tsv -Part ${{ matrix.part }} -Parts 5
+          ./tests/everyday-windows/EverydayTrial.ps1 -DisposableSession -Requests all.tsv -Part ${{ matrix.part }} -Parts 6
