@@ -32,7 +32,7 @@ public static partial class Desktop {
     // The same when the name begins with it: "End membership", "Refund tickets", "Archive messages". A question is better than such a press.
     static readonly Regex ActingStart=new(@"^(?:end|pause|resume|continue|upgrade|downgrade|switch|swap|set|vote|bid|mark|archive|unarchive|message|refund|exchange|export|import|deploy|play|hide|shuffle|make|skip|snooze|reschedule|reorder|repeat|use|wake|resend|extend|convert|watch|rerun|run|launch|activate|boost|promote|pin|unpin|feature|assign|rent|hire|gift|tip|sponsor|unfollow|follow|dispute|escalate|flag|stream|pick|choose|select|build|test|generate|transfer|combine|split|duplicate|rename|replace|fix|repair|finish|stop|give|get|try|take|keep|put|ask|tell|email|text|ping|notify|rebook|check in|check out|opt)\b(?! (?:history|centre|center|board|lists?|guide|policy|rates?|results?)\b)|\b(?:public|private|as default)$");
     static readonly string[] Plain=["show","view","open","page","more","your","this","that","from","with","what","home","here","list","item","items","last","next","first","find","search","click","tab"];
-    static string[] Telling(string text)=>Words(text).Split(' ').Where(w=>w.Length>=5 && !Plain.Contains(w)).ToArray();
+    static string[] Telling(string text)=>Words(WithoutPlace(text)).Split(' ').Where(w=>w.Length>=5 && !Plain.Contains(w)).ToArray();
     static bool SameWord(string a,string b){
         var (stem,longer)=a.Length<=b.Length?(a,b):(b,a);
         // "Documentary" and "Documentaries".
@@ -73,6 +73,7 @@ public static partial class Desktop {
         if(kind is not ("Hyperlink" or "TabItem" or "ListItem") || label.Length>(kind=="ListItem"?120:50) || LastingEffect(label) || UnclearCommand(kind,label) || ActingLink.IsMatch(Words(label)) || kind!="ListItem" && ActingStart.IsMatch(Words(label)) &&
             !(Words(label).Split(' ')[0] is "play" or "shuffle" or "continue" or "hide" && Mentions(goal,Words(label).Split(' ')[0])))return false;
         if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t|cancel|instead)\b"))return false;
+        if(CalledOther(goal,label))return false;
         var asked=Telling(goal);
         return Telling(label).Any(w=>asked.Any(a=>SameWord(a,w)) && !others.Any(o=>Telling(o).Any(t=>SameWord(t,w))));
     }

@@ -75,8 +75,36 @@ sealed class App
         var part = T("SentencePart");
         var words = System.Linq.Expressions.Expression.Parameter(typeof(string));
         var know = System.Linq.Expressions.Expression.Lambda(typeof(Func<,>).MakeGenericType(typeof(string), part), System.Linq.Expressions.Expression.Call(T("SeveralThings").GetMethod("Know", Any)!, words, System.Linq.Expressions.Expression.Constant(name)), words).Compile();
-        var found = Call("SeveralThings", "Read", goal, name) ?? (Call("JobParts", "Read", goal, know, new DateTime(2026, 12, 31, 12, 0, 0)) is { } plan ? Get(plan, "Parts") : null);
+        var known = Call("SeveralThings", "Read", goal, name);
+        if (known != null && Has("JobParts", "Swallows") && Is("JobParts", "Swallows", known) && Call("JobParts", "Read", goal, know, new DateTime(2026, 12, 31, 12, 0, 0)) is { } more && ((Array)Get(more, "Parts")!).Length > ((Array)known).Length) known = Get(more, "Parts");
+        var found = known ?? (Call("JobParts", "Read", goal, know, new DateTime(2026, 12, 31, 12, 0, 0)) is { } plan ? Get(plan, "Parts") : null);
         return (found as Array)?.Cast<object>().Select(p => Call("JobParts", "Direct", p)!).Select(p => ((string)Get(p, "Text")!, Get(p, "Kind")!.ToString()!, (string)Get(p, "Name")!)).ToArray();
+    }
+    /// <summary>TwoPress.Step: the place of the control, or what was done.</summary>
+    internal (int At, string Done) TwoPress(string goal, (string, string)[] controls, string[] pressed, ref string[] before)
+    {
+        object?[] a = [goal, controls, pressed, before];
+        var got = T("TwoPress").GetMethod("Step", Any)!.Invoke(null, a);
+        before = (string[])a[3]!;
+        return got is ValueTuple<int, string> step ? step : (-1, "");
+    }
+    /// <summary>The app's own answer to a question about the window: its rows, its rules and its prompt. There is no picture.</summary>
+    internal async Task<string> Answer(object brain, string question, Win w)
+    {
+        var control = T("ScreenNotes+Control"); var word = T("ScreenNotes+Word");
+        System.Drawing.Rectangle Box(int x, int y, int width, int height) => new(x, y, width, height);
+        var all = w.Numbered().Where(c => c.Kind != "Document").Select(c => (c.Kind, c.Label, c.Value, On: c.Toggle ? c.On : (bool?)null, c.Selected, Box: Box(c.X, c.Y, c.W, c.H)))
+            .Concat(w.Texts.Select(t => (Kind: "Text", Label: t.Text, Value: "", On: (bool?)null, Selected: false, Box: Box(t.X, t.Y, t.Text.Length * 8, 18)))).ToArray();
+        var list = Array.CreateInstance(control, all.Length);
+        for (int i = 0; i < all.Length; i++) list.SetValue(Make(control, all[i].Kind, all[i].Label, all[i].Value, "", false, all[i].On, all[i].Selected, all[i].Box), i);
+        var notes = T("ScreenNotes").GetMethod("Build", Any)!.Invoke(null, [w.Title, Box(0, 0, w.Width, w.Height), list, Array.CreateInstance(word, 0), null]);
+        var from = T("WindowAnswer").GetMethod("From", Any)!;
+        Func<System.Drawing.Rectangle, string> cut = _ => throw new InvalidOperationException("no picture");
+        Action<string, System.Drawing.Rectangle, string> show = (_, _, _) => { };
+        object?[] given = [brain, question, notes, cut, (nint)1, null, null, show, CancellationToken.None];
+        var task = (Task)from.Invoke(null, [.. given, .. from.GetParameters().Skip(given.Length).Select(p => p.DefaultValue)])!;
+        await task;
+        return task.GetType().GetProperty("Result")!.GetValue(task) is { } result ? (string)Get(result, "Text")! : "";
     }
     /// <summary>What a request about files means: the verb, which files, and where they go.</summary>
     internal string FileJob(string text)

@@ -28,7 +28,7 @@ internal static class StepWords
     {
         if(turns.Match(step.Trim()) is not {Success:true} asked)return null;
         bool on=On(asked.Groups["on"].Value)==true;string what=Plain(asked.Groups["what"].Value);
-        var fits=controls.Where(c=>c.Label.Length is >0 and <=70 && label.Match(Plain(c.Label)) is {Success:true} m && m.Groups["what"].Value==what).Distinct().ToArray();
+        var fits=controls.Where(c=>c.Label.Length is >0 and <=70 && label.Match(Plain(c.Label)) is {Success:true} m && (m.Groups["what"].Value is var called && (called==what || called.StartsWith(what+" for ",StringComparison.Ordinal)))).Distinct().ToArray();
         if(fits.Length!=1)return null;
         var (name,state)=fits[0];
         // "Disable shuffle" on the button means that it is on now. A switch that tells its state is believed first.

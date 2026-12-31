@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/StepWords.cs" />
+    <Compile Include="../../src/TwoPress.cs" />
     <Compile Include="../../src/SeenControls.cs;../../src/WindowButtons.cs" />
   </ItemGroup>
   <UsingTask TaskName="TakeEnd" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">

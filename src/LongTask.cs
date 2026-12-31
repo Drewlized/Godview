@@ -48,6 +48,8 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     internal int Count=>steps.Count;
     /// <summary>The list or menu that the last press opened, when the request still has a choice to make there.</summary>
     internal string Opened{get;set;}="";
+    /// <summary>What the window showed before a list was opened for a choice (<see cref="TwoPress"/>).</summary>
+    internal string[] Unlisted=[];
     /// <summary>The picture of the window before the last step. Only kept in memory for telling whether something changed.</summary>
     internal string? Picture;
     /// <summary>Automatic actions are on, so a step that is not allowed ends the job. When they are off, the person is asked about each step.</summary>

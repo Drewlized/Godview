@@ -39,6 +39,8 @@ internal sealed class PartList(SentencePart[] parts,bool fromMic,int turn,bool c
     /// <summary>The part that changed it, and the window and program it began in.</summary>
     internal SentencePart? Changed;
     internal (nint Window,string Program) Began;
+    /// <summary>The windows and their titles when this part started.</summary>
+    internal HashSet<(nint Window,string Title)> Stood=[];
     /// <summary>What the person wants to keep undone: "stop before paying".</summary>
     internal string Left="";
     int end=parts.Length;
@@ -144,6 +146,13 @@ public partial class Popup
         catch(TimeoutException){return null;}
         token.ThrowIfCancellationRequested();
         string left="";
+        if(found!=null && JobStepsOn && Navigate.IsChecked==true && JobParts.Swallows(found)){
+            JobParts.Plan? more=null;
+            try{more=await Task.Run(()=>JobParts.Read(q,words=>SeveralThings.Know(words,PartApp),DateTime.Now),token).WaitAsync(TimeSpan.FromSeconds(3),token);}
+            catch(TimeoutException){}
+            token.ThrowIfCancellationRequested();
+            if(more?.Parts.Length>found.Length){found=more.Parts;left=more.Left;}
+        }
         if(found==null){
             // One part that nobody knows by itself is a step for the window that is in front by then.
             if(!JobStepsOn || Navigate.IsChecked!=true)return null;
@@ -192,6 +201,7 @@ public partial class Popup
         if(priorSpeech.Length>0 && !SpokenRepair.Dangling(priorSpeech)){priorSpeech=list.Now.Text;priorAt=Now;}
         Caption(list.Start());
         if(list.Now.Opens || Pages(list.Now))list.Before=Desktop.FrontTitle();
+        list.Stood=list.Count>1?Desktop.Titles():[];
     }
     /// <summary>Waits until the window that an earlier part opened is really in front. Typing or scrolling must never reach another one.</summary>
     async Task OpenedInFront(PartList list,CancellationToken token)
@@ -222,14 +232,14 @@ public partial class Popup
         bool page=list.Changing=="page";list.Changing="";
         State(2,"Waiting for the page");
         long began=Now,since=Now;var seen=Desktop.FrontTitle();
-        var last=list.Changed;bool? right=null;
+        var last=list.Changed;bool? right=null;var stood=list.Stood;
         while(true){
             await TaskCheckpoint(token);
             await Task.Delay(120,token);
             var front=Desktop.FrontTitle();
             if(front!=seen){seen=front;since=Now;right=null;}
             // The person may have gone to another program, or a message popped up. The next part never works there.
-            right??=seen.Window!=0 && last!=null && (!page && seen.Window==list.Began.Window || await Task.Run(()=>JobParts.SamePlace(last,Desktop.Browser(seen.Window),Desktop.JobApp(seen.Window),list.Began.Program,seen.Title),token));
+            right??=seen.Window!=0 && last!=null && (!page && seen.Window==list.Began.Window || await Task.Run(()=>JobParts.SamePlace(last,Desktop.Browser(seen.Window),Desktop.JobApp(seen.Window),list.Began.Program,seen.Title,seen.Window!=list.Began.Window && (!page || seen.Window!=list.Before.Window) && stood.Contains(seen)),token));
             bool changed=!page || seen!=list.Before;
             if(changed && right==true && Now-since>=(page?900:450))break;
             if(Now-began>(page?9000:3000)){
@@ -313,6 +323,8 @@ public partial class Popup
 
 public static partial class Desktop
 {
+    /// <summary>The windows that can be in front, each with its title. For telling whether one of them changed.</summary>
+    internal static HashSet<(nint Window,string Title)> Titles(){var all=new HashSet<(nint,string)>();EnumWindows((h,_)=>{if(Candidate(h))all.Add((h,Name(h)));return true;},0);return all;}
     internal static (nint Window,string Title) FrontTitle(){var h=GetForegroundWindow();return (h,h==0?"":Name(h));}
     /// <summary>This window belongs to what the earlier part opened.</summary>
     internal static bool ShowsOpened(nint h,SentencePart opened,(nint Window,string Title) before)

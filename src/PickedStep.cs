@@ -21,7 +21,12 @@ public static partial class Desktop {
     static readonly Regex WindowFrame=new(@"^(?:back|forward|reload|refresh|home|new tab|close|minimi[sz]e|maximi[sz]e|restore)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // Short words that carry nothing. Any other short word, such as "A5" or "red", is something that was asked for.
     static readonly string[] SmallWords=["the","to","a","an","my","me","our","us","it","its","in","on","of","is","so","up","off","out","for","at","by","and","or","i","you","we","he","can","let","get","go","put","see","now","all","one","ok","hey","has","do","be","s","d","ll","are","am","was","any","but","if","as","how","who","why","no","not","yes","too","oh","his","her","him","she","did","had","may","own","via","per","yet","please","around"];
-    static string[] PickWords(string text)=>Words(text).Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(w=>w.Length>=4 && !HowWords.Contains(w) && Digits(w)=="" ).Distinct().ToArray();
+    // "Open the newest one" says which place in a list, and nothing about a name. "Newest arrivals" is not it.
+    internal static string WithoutPlace(string text)=>Regex.Replace(text,@"\b(?:newest|latest|oldest|most recent|first|last|top|unread) (?=(?:one|ones|e-?mail|mail|message|post|chat|entry|file|folder|item|result|video|song|track|picture|photo)\b)","",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>"Called Beach trip" was said, and this name only shares a word with it: "Beach 2023".</summary>
+    internal static bool CalledOther(string goal,string label)=>Regex.Match(goal,@"\b(?:called|named|titled) [""“]?(?<n>[^,;""”]{2,60}?)[""”]?(?: (?:and|then|in|on|from|to)\b|[,;]|$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant) is {Success:true} m &&
+        Words(m.Groups["n"].Value) is {Length:>0} named && !(" "+Words(label)+" ").Contains(" "+named+" ") && named.Split(' ').Any(w=>w.Length>2 && (" "+Words(label)+" ").Contains(" "+w+" "));
+    static string[] PickWords(string text)=>Words(WithoutPlace(text)).Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(w=>w.Length>=4 && !HowWords.Contains(w) && Digits(w)=="" ).Distinct().ToArray();
     /// <summary>How many telling words the request and the name share. A number counts when a place in a list is asked for.</summary>
     internal static int PickShares(string goal,string label){
         string[] asked=PickWords(goal),name=PickWords(label);
@@ -74,7 +79,7 @@ public static partial class Desktop {
         if(!Intent.Requests(goal) && !Intent.AsksPage(goal))return false;
         if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t|cancel|instead)\b"))return false;
         // A window's own frame: "go forward two months" is not the browser's Forward.
-        if(WindowFrame.IsMatch(label))return false;
+        if(WindowFrame.IsMatch(label) || CalledOther(goal,label))return false;
         int shares=PickShares(goal,label);
         if(shares==0 || Opposite(goal,label) || others.Any(o=>ControlName(o)!=ControlName(label) && PickShares(goal,o)>shares))return false;
         // Two that fit equally well are told apart by the model, but only where the names differ in more than their way:

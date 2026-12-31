@@ -2024,6 +2024,8 @@ public partial class Popup : Window
             if(plan.Meant)Flow(traceId,meant?"picked by meaning":"picked by meaning, asking");
             if(plan.Unsure && !said)auto=false; // One short question with its name.
             auto|=meant;
+            // "New" in the list that "Sort by" just opened is the order that was asked for.
+            auto|=plan.Listed && Navigate.IsChecked==true && Regex.Match(desc,@"^Click (\w+) “(.*)” in ",RegexOptions.Singleline) is {Success:true} entry && TwoPress.OrderEntry(goal,entry.Groups[1].Value,entry.Groups[2].Value);
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
@@ -2220,7 +2222,7 @@ public partial class Popup : Window
                 continue;
             }
             // The person asked for one press and said yes to this one. Looking for a next step would only end in another question.
-            if(act=="click" && !whole && said && Desktop.OnePress(goal)){HistoryComplete(traceId);return "Clicked “"+BestChoice.Short(Regex.Match(desc,"“(.+)” in ",RegexOptions.Singleline).Groups[1].Value,44)+"”.";}
+            if(act=="click" && !whole && said && Desktop.OnePress(goal) && !(steps.Count==1 && job.Unlisted.Length>0)){HistoryComplete(traceId);return "Clicked “"+BestChoice.Short(Regex.Match(desc,"“(.+)” in ",RegexOptions.Singleline).Groups[1].Value,44)+"”.";}
             if(act=="click" && !whole && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.DirectLabel(purpose).Length>0 && Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);string note=await Task.Run(()=>Desktop.MessageAfter(h,token),token);if(note!="")windowsPrivate=true;return (Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.ClickedName(purpose)+".")+(note==""?"":" "+note);}
             await Desktop.FastWatch.Settle(watch,act=="open"?110:240,token);
             if(plan.Mouse){

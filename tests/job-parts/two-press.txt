@@ -1,0 +1,25 @@
+# sentence => what is pressed one after the other ;; the window at each look. "=" says that it is done, "-" leaves it to the other ways.
+sort it by new => Sort by: Relevance > New > = ;; Button Sort by: Relevance|Button Create Post ;; Button Sort by: Relevance|MenuItem Hot|MenuItem New ;; Button Sort by: New|Button Create Post
+sort by newest => Relevance > New > = ;; Button Posts|Button Relevance|Button All time ;; Button Relevance|MenuItem Relevance|MenuItem Top|MenuItem New ;; Button New
+sort them by title => Custom order > Title > = ;; Button Play|Button Custom order ;; Button Custom order|MenuItem Title|MenuItem Artist ;; Button Title
+sort the files by size => Sort > Size > = ;; Button New|Button Sort|Button View ;; Button New|Button Sort|MenuItem Name|MenuItem Size|MenuItem Type ;; Button Sort
+switch to the details view => View > Details > = ;; Button Sort|Button View ;; Button View|MenuItem List|MenuItem Details|MenuItem Details pane ;; Button View
+set the quality to 1080p => Quality > 1080p > = ;; Button Play|MenuItem Quality ;; MenuItem Auto|MenuItem 1080p|MenuItem 720p ;; Button Play
+change the font to Georgia => Font: Arial > Georgia > = ;; ComboBox Font: Arial|ComboBox Size ;; ComboBox Font: Arial|ListItem Georgia|ListItem Verdana ;; ComboBox Font: Georgia
+sort by new => = ;; Button Sort by: New
+# "New" that was there before the list opened makes something new. It is never the order.
+sort by new => Sort > - ;; Button New|Button Sort ;; Button New|Button Sort|MenuItem Name|MenuItem Size
+sort by new => - ;; Button New|Button View
+# Two lists, an unknown entry, more than one that fits, talk, and more than one wish.
+sort by price => - ;; Button Sort by: Relevance|ComboBox Sort reviews by
+sort by colour => Sort > - ;; Button Sort ;; Button Sort|MenuItem Name|MenuItem Size
+set the output to headphones => Output > - ;; ComboBox Output ;; ListItem Headphones (Aria)|ListItem Headphones (Bold)
+don't sort it by new => - ;; Button Sort
+sort by new and delete the first => - ;; Button Sort
+# An open list has the orders in it already. Its button is not one of them.
+sort by new => - ;; Button Hot|Button Top|Button Best
+# What sells, sends or deletes is no list to open.
+sort the orders => - ;; Button Order now
+set the delete to all => - ;; Button Delete
+# A song in a list is one press.
+play the second song => Play Umbrella by Nora Finch > = ;; Button Play Rainy Sunday|Button Play Grey Window by Nora Finch|Button Play Umbrella by Nora Finch ;; Button Pause|Button Play Umbrella by Nora Finch

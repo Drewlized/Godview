@@ -26,6 +26,21 @@ step=await Next(Goal,[],[home]);
 Check(Fake.Pictures==1 && Fake.Catalogs==1 && Fake.Plans==1,"no such tab still gets the full look");
 step=await Next("open the menu and then show the help page",[],[home]);
 Check(Fake.Pictures==1 && Fake.Plans==1,"another request still gets the full look");
+// "Sort it by new": the list first, then the entry that was not there before. The list may take a moment to open.
+{
+    SeenControl sort=new(1,"Button","Sort by: Relevance"),make=new(2,"Button","New post"),fresh=new(8,"MenuItem","New"),hot=new(9,"MenuItem","Hot");
+    var job=new LongTask();
+    async Task<Proposal?> Two(List<string> steps,params SeenControl[][] views){Fake.Views=new(views);Fake.Pictures=Fake.Catalogs=Fake.Plans=Fake.Reads=0;return await Operator.Next(new Brain(),"sort it by new",1,steps,default,null,null,job);}
+    step=await Two([],[sort,make]);
+    Check(step is {Action:"click",Value:"1",Listed:false} && step.View==Fake.Last && Fake.Plans==0,"the button that opens the list is the first press");
+    step=await Two(["Click Button “Sort by: Relevance” in Posts"],[sort,make],[sort,make],[sort,make,hot,fresh]);
+    Check(step is {Action:"click",Value:"8",Listed:true} && step.View==Fake.Last && Fake.Plans==0,"the entry is the second press, also when the list opens late");
+    step=await Two(["Click Button “Sort by: Relevance” in Posts","Click MenuItem “New” in Posts"],[sort,make]);
+    Check(step?.Action!="click" && Fake.Plans==0,$"and then nothing more is pressed: {step?.Action} {step?.Value} {Fake.Plans} {job.Unlisted.Length}"); // The made-up window never changes, so it may only say what it pressed.
+    job.Unlisted=["Button Sort by: Relevance"];
+    step=await Two(["Click Button “Sort by: Relevance” in Posts"],[sort]);
+    Check(Fake.Plans==1 && job.Unlisted.Length==0,"a list that did not open is left to the model, once, with the newest reading");
+}
 step=await Next("right-click Filters",[],[home,filters]);
 Check(step is {Action:"stop"} && Cheap() && Fake.Reads==0,"a right-click that is switched off never becomes a plain click");
 step=await Next(Goal,["Click TabItem Tools","Click Button Filters"],[tools with{Selected=true},filters]);
@@ -85,10 +100,11 @@ static class Fake{
 }
 namespace System.Windows.Automation{public static class SelectionItemPattern{public static readonly object IsSelectedProperty=new();}public enum ToggleState{Off,On}public static class TogglePattern{public static readonly object ToggleStateProperty=new();}}
 namespace DrewOrbit{
-    internal sealed record Proposal(string Action,string Value,int X,int Y){public string? Image{get;init;}public object? View{get;init;}public bool Chosen{get;init;}public string To{get;init;}="";public bool Meant{get;init;}public bool More{get;init;}public bool Unsure{get;init;}}
+    internal sealed record Proposal(string Action,string Value,int X,int Y){public string? Image{get;init;}public object? View{get;init;}public bool Chosen{get;init;}public string To{get;init;}="";public bool Meant{get;init;}public bool More{get;init;}public bool Unsure{get;init;}public bool Listed{get;init;}}
     // None of these takes part in the choice of a tab and a control that are both named.
     static class LongerJobs{internal static bool On=>false;}
     internal sealed class LongTask{
+        internal string[] Unlisted=[];
         internal static string Mark(string tree,string? image,string facts="")=>"";
         internal List<string>? Taken=null;internal string? Picture;internal string Opened="";internal bool Automatic=false;internal List<string> Notes=[];internal bool Late(string mark)=>false;
         internal void Shown(string tree,nint h){}internal void Read(nint h,string title,string tree,Func<string,string>? clean=null,string goal=""){}internal string? Earlier(nint h)=>null;
@@ -134,7 +150,7 @@ namespace DrewOrbit{
         const string Rules="";
         // The rules for one named place and for the end of a request have their own test, named-step.
         internal const string AlreadyDone="";
-        static string Name(string step)=>System.Text.RegularExpressions.Regex.Match(step,@"^Click \w+ (.+)$").Groups[1].Value;
+        static string Name(string step)=>System.Text.RegularExpressions.Regex.Match(step,@"^Click \w+ (?:“(?<n>.*?)”|(?<n>.+$))").Groups["n"].Value;
         static string Without(string view,string id)=>view;static List<string> Noted(List<string> steps,string? note)=>steps;
         static Proposal? NamedStep(string goal,SeenControl[] items)=>null;static Proposal? NamedLeft(string goal,SeenControl[] items,List<string> steps)=>null;static Proposal? Beside(string goal,SeenControl[] items,List<string> steps)=>null;
         static bool PressedAsAsked(string goal,List<string> steps)=>false;static bool OnceMore(string goal,List<string> steps,string again)=>false;static bool StartsSearch(string goal,List<string> steps)=>false;
@@ -145,6 +161,7 @@ namespace DrewOrbit{
         static string Capture(nint h,bool native=false){Fake.Pictures++;return "picture";}
     }
     public static partial class Desktop{
+        internal static bool SortChoice(string kind,string label,string goal)=>false;
         internal sealed record Further(PickControl.Thing[] Things,int Best);internal static Task<Further?> FindFurther(nint h,string goal,CancellationToken t)=>Task.FromResult(Fake.Far?new Further([new(1,"Email notifications","CheckBox")],9):null);internal static Task<bool> Several(nint h,Further f,PickControl.Thing t,CancellationToken c)=>Task.FromResult(Fake.Twins);
         internal static int NameFits(string goal,string name)=>Fake.Far?9:0;internal static bool FurtherFirst(int a,int b)=>Fake.Far;
         internal static int Reach(nint h,string goal,Further f,PickControl.Thing t,out SeenControls seen,CancellationToken c){seen=Fake.Far?new(Fake.Last=new object(),[]):SeenControls.None;return Fake.Far?4:0;}

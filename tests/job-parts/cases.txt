@@ -22,3 +22,24 @@ open Discord and message Leo that I'm late
 every morning open my email and read it to me
 how do I open the settings and turn off bluetooth?
 delete all my downloads and empty the bin
+# Every name after "then" is one more place. "How to" ends where something is done with what was found. "Message" can be a thing.
+go into settings, then network, then VPN and turn off auto connect => open VPN settings [Settings] | turn off auto connect [Step]
+go into settings, then apps, then startup and turn off Steam => open settings [Settings] | go to apps [Step] | go to startup [Step] | turn off Steam [Step]
+go on YouTube, look up how to sharpen a knife and put on the third one => search YouTube for how to sharpen a knife [Search] | play the third one [Video]
+open Discord, open the pictures channel and tell me what the last message says => open Discord [App] | open the pictures channel [Step] | On this page, where the lowest message is the newest, tell me what the last message says [Ask]
+open Spotify, go to my gym playlist, play the second song and put it on repeat => open Spotify [App] | go to my gym playlist [Step] | play the second song [Step] | turn on repeat [Step]
+go on YouTube and look up how to open a jar and close it again => search YouTube for how to open a jar and close it again [Search]
+open Discord, then text Leo and Sam that I'm late
+open my email, message Ana and tell her I'm late
+open Spotify and play it again and again
+go into the kitchen and get me a drink
+can you open Library, then Albums, then Recent?
+go to insert, then table
+add a line to the word doc that says click start and open settings then choose bluetooth
+go on Google Maps, look for tire shops open right now near me, call out the closest three
+open profile, then photos
+# A search or a file name does not take in the rest of the job. In a program "the first one" is no video and "my saved songs" no file.
+open Chrome, google the opening hours of the zoo and click on the ticket prices => open Chrome [App] | search for the opening hours of the zoo [Search] | click on the ticket prices [Step]
+open Spotify, open my saved albums and sort them by artist => open Spotify [App] | open my saved albums [Step] | sort them by artist [Step]
+open my documents, search for lease and open the second one => open my documents [Folder] | search for lease on this page [Step] | open the second one [Step]
+open File Explorer, go to my documents, make a new folder called Garden plans and open it => open File Explorer [App] | go to my documents [Folder] | make a new folder called Garden plans in my documents [Files] | open the folder called Garden plans [Step]

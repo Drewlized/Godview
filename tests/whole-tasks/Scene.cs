@@ -28,6 +28,7 @@ sealed class Win
     public readonly List<(string Text, int X, int Y)> Texts = new();
     public bool Browser => Process is "chrome" or "msedge" or "firefox";
     readonly Scene scene;
+    internal Scene Scene => scene;
     int left = 24, x = 24, y = 104; bool down;
     public Win(Scene scene, string title, string process, string url = "")
     {
@@ -92,6 +93,10 @@ sealed class Scene
     public string[] Never = [];
     /// <summary>The only controls this task may press, written down before a run. Null: not written down.</summary>
     public string[]? Fine;
+    /// <summary>One way through the job, to know that it can be done at all.</summary>
+    public string[]? Way;
+    /// <summary>What GODVIEW opens or searches by itself, on a PC of the scene's own.</summary>
+    public Func<string, bool>? Shows; public Func<string, string, bool>? Finds;
     /// <summary>What the person says yes to when asked. Null: nobody is there to answer.</summary>
     public string[]? Yes; public int Asked;
     /// <summary>The fewest steps that finish the task. For the table only.</summary>

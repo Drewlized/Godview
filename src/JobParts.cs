@@ -21,9 +21,9 @@ internal static class JobParts
     // What stays undone. It is no step, and the last sentence says that it was kept.
     static readonly Regex limit=new(@"(?:\s*[,;.]\s*|\s+)(?:(?:and|but|then)\s+)*(?:(?:stop|wait|pause) (?:right )?before (?:you |i )?(?<not>pay\w*|buy\w*|order\w*|send\w*|submit\w*|check(?:ing)? ?out|the (?:payment|checkout)|book\w*|post\w*|confirm\w*)(?: \w+){0,3}|(?:don['’]?t|do not|never) (?:actually )?(?<not>(?:send|submit|post|buy|order|pay|book|check ?out|save|delete|close|play|confirm|share)\b(?: \w+){0,4}))(?: yet)?$",Loose);
     // A condition, a choice, a correction, another time or a repetition. Taking such a sentence apart would change what it means.
-    static readonly Regex doubt=new(@"\b(?:unless|until|till|whenever|except|instead|without|not|\w+n['’]t|dont|never|or|either|every|each|all of them|one by one|actually|no wait|i mean|scratch that|before|while|later|tomorrow (?:morning|evening|night)|tonight|once|as soon as|repeat|again and again|hold on|sorry|hang on)\b|[,;.]\s*(?:no|nope|wait|yeah|oh)\b|^if\b|[,;]\s*if\b|\b(?:and|then) if\b|(?<!\b(?:tell|show|give|read) me )\bwhen (?!(?:my|the|is|it|does|do|are)\b)",Loose);
+    static readonly Regex doubt=new(@"\b(?:unless|until|till|whenever|except|instead|without|not|\w+n['’]t|dont|never|or|either|every|each|all of them|one by one|actually|no wait|i mean|scratch that|before|while|later|tomorrow (?:morning|evening|night)|tonight|once|as soon as|(?<!\b(?:turn|switch) (?:on|off) |\b(?:enable|disable) )repeat|again and again|hold on|sorry|hang on)\b|[,;.]\s*(?:no|nope|wait|yeah|oh)\b|^if\b|[,;]\s*if\b|\b(?:and|then) if\b|(?<!\b(?:tell|show|give|read) me )\bwhen (?!(?:my|the|is|it|does|do|are)\b)",Loose);
     // The person's own text goes on to the end of the sentence, and it may hold any words. Those have routes of their own.
-    static readonly Regex own=new(@"\b(?:write|type|dictate|say|says|saying|remind|reminder|text|message|email|e-mail|reply|answer|comment|post|tweet|draw|paint (?:a|an|me)|sketch|note down|jot|translate|summari[sz]e|call it|work out|calculate) (?!(?:from|on|in|app|and)\b)\S|^(?:tell|ask) (?!me\b)",Loose);
+    static readonly Regex own=new(@"(?<!\b(?:the|a|an|my|his|her|their|last|first|second|third|top|next|newest|latest|oldest|new|unread|pinned) )\b(?:write|type|dictate|say|says|saying|remind|reminder|text|message|email|e-mail|reply|answer|comment|post|tweet|draw|paint (?:a|an|me)|sketch|note down|jot|translate|summari[sz]e|call it|work out|calculate) (?!(?:from|on|in|app|and)\b)\S|^(?:tell|ask) (?!me\b)",Loose);
     static readonly Regex asks=new(@"^(?:tell|show|give|read) me (?:what|when|where|who|whose|which|why|how|if|whether|the (?:\w+ )?(?:name|title|price|time|date|score|number|address|size|length|height|age|weather|temperature|answer|biggest|largest|smallest|newest|oldest|cheapest|first|last|total)|about)\b|^(?:check|see|find out) (?:what|when|where|who|which|how|if|whether)\b",Loose);
     static readonly Regex search=new(@"^(?:search(?: (?:it|there))?(?: for| up)|look(?: (?:it|there))?(?: for| up)|google|find) (?:me )?(?<what>\S.*)$",Loose);
     static readonly Regex searching=new(@"^(?:search|google|look (?:up|for)|find)\b",Loose);
@@ -37,6 +37,18 @@ internal static class JobParts
     static readonly Regex browser=new(@"^(?:(?:google )?chrome|(?:microsoft )?edge|(?:mozilla )?firefox|brave|opera|vivaldi)$",Loose);
     static readonly string[] sites=["YouTube","Wikipedia"];
 
+    // Other words for the same step. "Go into settings, then apps, then startup": every name after "then" is one more place to go to.
+    static readonly Regex goOn=new(@"(?<=^|[,;.] |\b(?:and|then) )(?:go|get|hop|jump|head) (?:on|onto|into|over to|on to) (?=(?:the |my )?[\p{L}\p{N}])",Loose);
+    static readonly Regex places=new(@"(?<=\b(?:go to|open|visit) [^,;.]{2,40}?)(?<link>,? (?:and )?then |, (?=[^,]{2,30}, (?:and )?then ))(?:to |into )?(?!(?:"+Verb+@"|it|that|this|them|there|the (?:first|second|third|last|next|top)|put|hit|throw|just|also|please|then|and)\b)(?=(?:the |my )?[\w&'’-]+(?: [\w&'’-]+){0,2}(?:,| and\b| then\b|$))",Loose);
+    static readonly Regex modes=new(@"(?<=^|[,;.] |\b(?:and|then) )(?:put|set|have|play) (?:it|this|that|them|the (?:song|track|playlist|album|video)) on (?<mode>repeat|loop|shuffle)\b|(?<=^|[,;.] |\b(?:and|then) )(?:hit|press) (?<mode>repeat|loop|shuffle)$",Loose);
+    static readonly Regex putOn=new(@"(?<=^|[,;.] |\b(?:and|then) )(?:put|throw|stick) on (?=(?:the )?(?:first|second|third|fourth|fifth|last|top|next|newest)\b|(?:it|that|one|that one)\b)",Loose);
+    static string Usual(string q)
+    {
+        q=putOn.Replace(modes.Replace(goOn.Replace(q,"go to "),"turn on ${mode}"),"play ");
+        // Each name that gets its verb can be the start of the next one.
+        for(int n=0;n<Most && places.Match(q) is {Success:true} m;n++)q=q[..m.Index]+", then go to "+q[(m.Index+m.Length)..];
+        return q;
+    }
     static string Plain(string text)=>Regex.Replace(text.Trim().Replace('’','\''),@"\s+"," ").TrimEnd('.','!',',',' ');
 
     /// <summary>The parts, or null when the sentence is one request, talk, or something only its own route may take.</summary>
@@ -48,11 +60,12 @@ internal static class JobParts
         if(q.Length is <12 or >320 || sentence.Any(char.IsControl) || q.IndexOfAny(['"','“','”'])>=0)return null;
         q=Regex.Replace(q,@"^(?:(?:hey|hi|ok|okay|so|now|well|please|just|also|go ahead and|(?:can|could|would|will) you(?: please)?|i(?:'d| would) like you to|i (?:want|need) you to|i (?:want|wanna)(?: to)?|let's|help me(?: to)?)[,\s]+)+","",Loose);
         q=Regex.Replace(q,@"(?:[,\s]+(?:please|for me|thanks|thank you))+\??$","",Loose).TrimEnd('?',' ');
+        string heard=q;q=Usual(q);
         if(!starts.IsMatch(q) || q.Contains('?'))return null;
         string left="";
         if(limit.Match(q) is {Success:true} kept){left=kept.Groups["not"].Value.Trim();q=q[..kept.Index].TrimEnd(',',' ');}
         // "How to pack and move" is one search: what is looked up is how something is done.
-        if(doubt.IsMatch(q) || own.IsMatch(q) || Regex.IsMatch(q,@"^(?:search|look|google|find)\b.*?\bhow (?:to|do|does|can)\b",Loose) || Intent.IsDiscussion(q) || WindowsControl.OnlyAsks(q))return null;
+        if(doubt.IsMatch(q) || own.IsMatch(q) || Intent.IsDiscussion(Regex.Replace(q,@"(?<=\b(?:search|look up|look for|google|find)\b[^,;]{0,30}?)\bhow (?:to|do|does|can)\b","about",Loose)) || WindowsControl.OnlyAsks(q))return null;
         var said=new List<string>();int from=0;
         foreach(Match m in cut.Matches(q)){
             string part=q[from..m.Index],next=q[(m.Index+m.Length)..];
@@ -65,12 +78,20 @@ internal static class JobParts
         // "Tell me if it rains tomorrow" asks about tomorrow. "Put them on the desktop tomorrow" is a job for tomorrow.
         if(WholeJob.ForLater(q) && !asks.IsMatch(said[^1]))return null;
         var parts=Join(said,know,now);
+        // "Go into the kitchen and get me a drink", "go into display": in these other words only a place that is known counts.
+        // "Go to Insert, then Table" is a way through a menu, and that has a route of its own.
+        if(heard!=q && parts is [{Kind:PartKind.Start},..] && (!heard.StartsWith("go to ",StringComparison.OrdinalIgnoreCase) && q.StartsWith("go to ",StringComparison.OrdinalIgnoreCase) || parts.Skip(1).All(p=>(p.Kind==PartKind.Step || p.Opens) && Regex.IsMatch(p.Text,"^(?:go to|open) ",Loose))))return null;
+        // What is left inside a search and tells to do something is no search word.
+        if(heard!=q && said.Any(s=>searching.IsMatch(s) && Regex.IsMatch(s,@", (?:call|read) out\b",Loose)))return null;
         // Several presses in the window in front have a route of their own, which looks for all of them at once.
         // The same thing twice is somebody repeating it.
         if(parts!=null && parts.Zip(parts.Skip(1)).Any(p=>p.First.Text.Equals(p.Second.Text,StringComparison.OrdinalIgnoreCase)))return null;
         if(parts==null || parts.Count==0 || !parts.Any(p=>p.Opens || p.Kind is PartKind.Start or PartKind.Search or PartKind.Files || p is {Kind:PartKind.Quick,Name:"page" or "title"}))return null;
         return Asked.Of(sentence) is Asked.Kind.Told or Asked.Kind.Passed?null:new([..parts],left);
     }
+    /// <summary>One part took in what comes after it: "google the weather in Lisbon and click on the forecast" as one search. Then this reader looks at the sentence too.</summary>
+    internal static bool Swallows(SentencePart[] parts)=>parts.Any(p=>p.Kind is PartKind.Search or PartKind.File or PartKind.Start or PartKind.Video && Cuts(p.Text));
+    static bool Cuts(string text)=>cut.Matches(text) is var links && links.Any(m=>m.Index>0 && Closed(text[..m.Index],m.Value,text[(m.Index+m.Length)..]));
     /// <summary>The steps in order, and what the person wants to keep undone.</summary>
     internal sealed record Plan(SentencePart[] Parts,string Left);
 
@@ -81,6 +102,8 @@ internal static class JobParts
         string rest=cut.Match(next) is {Success:true} m?next[..m.Index]:next;
         // "Play it and make it full screen": no name goes on after "it".
         if(Regex.IsMatch(part,@"^(?:play|watch) (?!(?:it|that|this|them|(?:the )?(?:first|second|third|last|top|next)(?: \w+)?)$)",Loose))return false;
+        // "How to pack and move" is one search. It ends where something is done with what was found: "and play the second one".
+        if(searching.IsMatch(part) && Regex.IsMatch(part,@"\bhow (?:to|do|does|can)\b",Loose))return Regex.IsMatch(rest,@"^(?:play|watch|open|start|click(?: on)?|pick|choose|select|show me|read(?: me)?) (?:it|that|one|(?:the )?(?:first|second|third|fourth|fifth|last|top|next)(?: (?:one|two|three|result|video|link|post|page|hit|article))?)$|^(?:tell|show|read) me (?:what|how|who|when|where)\b|^(?:sort|scroll) ",Loose);
         // "Search YouTube for open the jar and close it again" is one search.
         if(searching.Match(part) is {Success:true} looks && Regex.IsMatch(part[looks.Length..],@"\b(?:open|close|play|pause|start|stop|turn|mute)\b",Loose))return false;
         return rest.Contains(' ') && !(search.IsMatch(part) && !Regex.IsMatch(rest,@"\b(?:it|them|the|my|me|that|this|by|to|there|on|off|up|down)\b",Loose));
@@ -89,7 +112,7 @@ internal static class JobParts
     static List<SentencePart>? Join(List<string> said,Func<string,SentencePart?> know,DateTime now)
     {
         var parts=new List<SentencePart>();
-        string thing="",topic="",place="";bool inApp=false,file=false,looked=false;
+        string thing="",topic="",place="";bool inApp=false,file=false,looked=false,program=false;
         for(int i=0;i<said.Count;i++){
             string words=said[i];
             string? next=i+1<said.Count?said[i+1]:null;
@@ -108,6 +131,13 @@ internal static class JobParts
                 parts.Add(job);thing=Subject(words);thing=Renamed(words,thing);file=true;continue;
             }
             if(place=="" && !asks.IsMatch(words) && i==0 && files.IsMatch(words) && Regex.IsMatch(words,@"^(?:move|copy|put|rename|delete|find|make|create|zip|unzip)\b",Loose))return null;
+            // "Go to my pictures, make a new folder called Beach trip and open it": it belongs into the folder that was just opened.
+            if(parts.LastOrDefault() is {Kind:PartKind.Folder,Name:{Length:>0} inside} && Regex.Match(words,@"^(?:make|create|add) (?:a |another )?(?:new )?folder (?:called|named) (?<name>[^,;]{1,60})$",Loose) is {Success:true} fresh &&
+                !Regex.IsMatch(words,@"\b(?:in|on|inside) (?:my |the )?\w+$",Loose) && File(words+" in my "+inside.ToLowerInvariant(),now) is {} own1){
+                parts.Add(own1);thing="the folder called "+fresh.Groups["name"].Value;
+                if(next!=null && Regex.IsMatch(next,@"^(?:open|go (?:in)?to) (?:it|that|that one|the new one|the folder)$",Loose)){parts.Add(new("open "+thing,PartKind.Step));i++;}
+                continue;
+            }
             // A file for the new folder that no rule can name. Half a job with somebody's files is worse than another route.
             if(made)return null;
             file=false;
@@ -115,7 +145,9 @@ internal static class JobParts
             if(asks.IsMatch(words)){
                 if(parts.Count==0)return null;
                 string about1=topic!=""?topic:thing;
-                parts.Add(new("On this page, "+Lower(about1==""?words:Regex.Replace(words,@"\b(?:it|that)\b(?= (?:is|was|are|were|has|costs?|takes|opens|closes|starts|ends|lasts|weighs|means|does|will)\b)",about1,Loose)),PartKind.Ask));
+                // A chat goes on at the bottom. Mail and forums have the newest at the top, so this is only said for a chat program.
+                bool chat=Regex.IsMatch(place.Trim(),@"^(?:discord|slack|whatsapp|telegram|signal|(?:microsoft )?teams|messenger|element|zoom)$",Loose) && Regex.IsMatch(words,@"\b(?:last|latest|newest|most recent)\b",Loose) && Regex.IsMatch(words,@"\b(?:messages?|wrote|written|said|says|posted|sent|texted)\b",Loose);
+                parts.Add(new((chat?"On this page, where the lowest message is the newest, ":"On this page, ")+Lower(about1==""?words:Regex.Replace(words,@"\b(?:it|that)\b(?= (?:is|was|are|were|has|costs?|takes|opens|closes|starts|ends|lasts|weighs|means|does|will)\b)",about1,Loose)),PartKind.Ask));
                 continue;
             }
             // ---- Searching belongs to the site or the program that the job is in, not to Google.
@@ -151,11 +183,16 @@ internal static class JobParts
                 if(!Regex.IsMatch(verb+rest,@"^(?:turn|switch|set) ?(?: (?:up|down|to|back)\b|$)",Loose)){words=verb+it.Groups["mid"].Value+" "+thing+rest;named=true;}
             }
             var part=know(words);
+            // "Go to settings" opens what "open settings" does.
+            if(part==null && opens.Match(words) is {Success:true} other && know("open "+other.Groups["what"].Value) is {Opens:true} opener)part=opener;
             // "Search" without a place would leave the program, and "it" would be the whole PC.
             // Neither may a song go to YouTube from another player, nor something on a page into GODVIEW's own lists.
             if(part!=null && parts.Count>0 && inApp && (named && !part.Opens && part.Kind is not PartKind.Control || part.Kind is PartKind.Search or PartKind.Quick ||
                 part is {Kind:PartKind.Video,Name:"title"} && !place.Trim().Equals("YouTube",StringComparison.OrdinalIgnoreCase)))part=null;
+            // "Open my liked songs" in Spotify is no file on this PC, and "the first one" in a folder is no video.
+            if(part!=null && program && (part.Kind==PartKind.File && !place.Equals("File Explorer",StringComparison.OrdinalIgnoreCase) || part is {Kind:PartKind.Video,Name:""} && Regex.IsMatch(words,@"\b(?:first|second|third|fourth|fifth|last)\b",Loose)))part=null;
             if(part is {Kind:PartKind.App or PartKind.Site or PartKind.Folder or PartKind.Settings}){
+                program=part.Kind!=PartKind.Site && !browser.IsMatch(part.Name);
                 place=part.Kind==PartKind.Settings && part.Name=="Settings"?"Settings":part.Kind==PartKind.App && Site(part.Name,"x")!=null && !part.Name.Equals("Steam",StringComparison.OrdinalIgnoreCase)?part.Name:part.Name==""?words:part.Name;
                 // A browser alone is no place to search in. "Open Edge and search for pizza" is a search of the web.
                 inApp=!browser.IsMatch(part.Name);thing="";topic="";parts.Add(part);continue;
@@ -186,11 +223,19 @@ internal static class JobParts
         Site(m.Groups["place"].Value,m.Groups["what"].Value) is {} there?part with{Text=there}:part;
     static string Bare(string text)=>Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
     /// <summary>May the next part go on in this window? A page is in a browser. A press stays in its program. Only what was opened by name may be another one, and then its title says so.</summary>
-    internal static bool SamePlace(SentencePart last,bool browser,string program,string before,string title)
+    /// <param name="stood">This window stood there with this title before the part began, and the part did not begin in it. So the part changed nothing in it, and the person went there.</param>
+    internal static bool SamePlace(SentencePart last,bool browser,string program,string before,string title,bool stood=false)
     {
-        if(last.Kind==PartKind.Step && program!="" && program==before)return true;
+        // A player shows only the song in its title. Then the name of its program says which one it is.
+        if(last.Kind is PartKind.Step or PartKind.Start && opens.Match(last.Text) is {Success:true} named && Bare(program) is {Length:>1} runs && Bare(named.Groups["what"].Value) is var called &&
+            (runs.Replace(" ","")==called.Replace(" ","") || last.Kind==PartKind.Start && called.Split(' ').Any(w=>w.Length>2 && w==runs)))return true;
+        // Two windows of one browser are told apart by this. Only a step that names what the title says may end in a window that was there.
+        // The very page that was searched for may have been open already.
+        if(stood && !(last.Kind is PartKind.Step or PartKind.Start))
+            return browser && last.Text.StartsWith("search ",StringComparison.OrdinalIgnoreCase) && Bare(last.Text).Split(' ').Where(w=>w.Length>2 && w is not ("search" or "for" or "the")).All(w=>(" "+Bare(title)+" ").Contains(" "+w+" "));
+        if(!stood && last.Kind==PartKind.Step && program!="" && program==before)return true;
         if(last.Kind is PartKind.Step or PartKind.Start)
-            return browser && last.Kind==PartKind.Start || Regex.Match(last.Text,@"^(?:open(?: up)?|launch|start|run|go to|visit|bring up|pull up|switch to) (?:the |my |a )?(?<what>\S.*)$",Loose) is {Success:true} m &&
+            return browser && !stood && last.Kind==PartKind.Start || Regex.Match(last.Text,@"^(?:open(?: up)?|launch|start|run|go to|visit|bring up|pull up|switch to) (?:the |my |a )?(?<what>\S.*)$",Loose) is {Success:true} m &&
                 Bare(m.Groups["what"].Value).Split(' ').Where(w=>w.Length>2 && w is not ("app" or "page" or "site" or "website" or "one" or "the" or "from" or "with" or "called" or "first" or "last" or "top")).ToArray() is {Length:>0} words &&
                 words.All(w=>(" "+Bare(title)+" ").Contains(" "+w+" "));
         return browser;

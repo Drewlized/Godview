@@ -21,6 +21,8 @@ internal sealed record Proposal(string Action, string Value, int X, int Y)
     internal bool Meant { get; init; }
     internal bool More { get; init; }
     internal bool Unsure { get; init; }
+    // An entry of the list that this step opened a moment ago.
+    internal bool Listed { get; init; }
     internal bool Mouse=>Action is "double" or "right" or "drag";
     // The inspected view that owns a control ID. Execute refuses any other view.
     public object? View { get; init; }
@@ -502,6 +504,22 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             if(mouse.Act!="drag" || !MouseWords.Several(goal))
                 return job.Changed==false?new Proposal("stop",what+", but I can’t see any change. Please check the window.",0,0):new Proposal("done",what+".",0,0);
         }
+        if(!several && !sequence && !pointer && mouse==null && evidence==null && job!=null){
+            var seen=observed.seen;
+            (int At,string Done)? Two()=>TwoPress.Step(goal,seen.Items.Select(i=>(i.Kind,i.Name)).ToArray(),steps.Select(Name).ToArray(),ref job.Unlisted);
+            var two=Two();
+            // A list opens with a small animation. It gets a moment before the model is asked.
+            for(int look=0;look<3 && two==null && steps.Count==1 && job.Unlisted.Length>0;look++){
+                await Task.Delay(200,token);
+                seen=await Task.Run(()=>{Desktop.InspectFor(h,goal,out var again,token);return again;},token);
+                two=Two();
+            }
+            if(two is {Done.Length:>0} chosen)return steps.Count==0?new("done",chosen.Done,0,0):await Ends(chosen.Done);
+            if(two is {} press)return new("click",seen.Items[press.At].Id.ToString(),0,0){View=seen.View,Listed=steps.Count==1};
+            // The list didn't open or has no such entry. The controls were read again, so the model must see that reading.
+            if(!ReferenceEquals(seen,observed.seen))return await Next(brain,goal,h,steps,token,evidence,null,Given(job),said,slow);
+        }
+        static LongTask Given(LongTask job){job.Unlisted=[];return job;}
         var prior=evidence?.Context;
         // The person named the note. The page being filled is no second source, and every look at it would count as one.
         if(!(LongerJobs.On && job is {Notes.Count:>0}))evidence?.Observe(observed.tree);

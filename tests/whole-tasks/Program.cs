@@ -7,14 +7,27 @@ using System.Text.RegularExpressions;
 // rules, a real local model, and made-up windows that change after each step. No window, mouse or keyboard is used.
 // Popup.Operate, Operator.Next and Desktop.Automatic need Windows, so the loop below repeats their order with the
 // app's own pure rules. What is not repeated is named in the README.
-var set = args.Contains("--jobs") ? (args.Contains("--second") ? JobScenes.Second : JobScenes.All) : args.Contains("--score") ? ScoreScenes.All : args.Contains("--fresh") ? FreshScenes.All : Scenes.All;
+var set = args.Contains("--last") ? LastScenes.All : args.Contains("--closed") ? ClosedScenes.All : args.Contains("--next") ? NextScenes.All : args.Contains("--jobs") ? (args.Contains("--second") ? JobScenes.Second : JobScenes.All) : args.Contains("--score") ? ScoreScenes.All : args.Contains("--fresh") ? FreshScenes.All : Scenes.All;
 int strays = 0;
+if (args.Contains("--walk"))
+{
+    // Is each job possible in its made-up windows? Only a count for the closed half, so that nobody reads it here.
+    var stuck = set.Select(m => m()).Select(s => (s.Id, At: NextPc.Walk(s))).Where(x => x.At != "").ToArray();
+    Console.WriteLine($"{set.Length - stuck.Length} of {set.Length} can be done" + string.Concat(stuck.Select(x => $"\n{x.Id}: {x.At}")));
+    return;
+}
 var app = new App(args[0], Environment.GetEnvironmentVariable("WINDOWS_DESKTOP_DLLS"));
 var brain = app.Brain(args[1], args[2]);
 string filter = args.Skip(4).FirstOrDefault(a => !a.StartsWith("--")) ?? "";
 bool pictures = !args.Contains("--no-pictures");
 string scratch = Path.Combine(Path.GetTempPath(), "whole-tasks");
 Directory.CreateDirectory(scratch);
+if (args.Contains("--split"))
+{
+    // Only how a job is taken apart. No model.
+    foreach (var make in set) { var s = make(); if (filter == "" || Regex.IsMatch(s.Id, filter)) Console.WriteLine($"{s.Id}: " + (app.JobParts(s.Goal, s.Apps.Split(", ")) is { } p ? string.Join(" | ", p.Select(x => $"{x.Text} [{x.Kind}]")) : "one request")); }
+    return;
+}
 if (args.Contains("--show"))
 {
     // The first window of each task as the planner gets it, for a look by eye.
@@ -132,6 +145,9 @@ foreach (var (end, n) in counts) Console.WriteLine($"{n,4}  {end}");
 
 static string One(string s) => Regex.Replace(s, @"\s+", " ").Trim();
 
+static bool Shows(Scene s, string name) => s.Shows?.Invoke(name) ?? JobScenes.Show(s, name);
+static bool Finds(Scene s, string site, string words) => s.Finds?.Invoke(site, words) ?? JobScenes.Search(s, site, words);
+
 // The parts of a job one after the other, as Popup.SplitRequest runs them. What GODVIEW knows by itself is done on the made-up PC;
 // a step goes through the planner's loop, and a question is put to the model with the words of the page.
 async Task<Run> Parts(Scene scene)
@@ -144,20 +160,23 @@ async Task<Run> Parts(Scene scene)
         bool ok = true;
         switch (kind)
         {
+            case "Folder": ok = Shows(scene, Regex.Replace(text, "(?i)^(?:open|go to|show) (?:the |my )?", "")); break;
             case "App" or "Site" or "Settings" or "Start" or "Quick":
-                if (kind == "Quick" && Regex.Match(text, "^search (?<site>\\w+) for (?<x>.+)$|^search for (?<x>.+?) on (?<site>[\\w ]+)$") is { Success: true } sq) { ok = JobScenes.Search(scene, sq.Groups["site"].Value.ToLowerInvariant(), sq.Groups["x"].Value); break; }
-                ok = JobScenes.Show(scene, kind == "Start" || kind == "Quick" ? Regex.Replace(text, "^(?:open|go to) (?:the |my )?", "") : name); break;
+                if (kind == "Quick" && Regex.Match(text, "^search (?<site>\\w+) for (?<x>.+)$|^search for (?<x>.+?) on (?<site>[\\w ]+)$") is { Success: true } sq) { ok = Finds(scene, sq.Groups["site"].Value.ToLowerInvariant(), sq.Groups["x"].Value); break; }
+                ok = Shows(scene, kind == "Start" || kind == "Quick" ? Regex.Replace(text, "^(?:open|go to) (?:the |my )?", "") : name); break;
             case "Search":
                 var m = Regex.Match(text, "^search (?<site>YouTube|Wikipedia) for (?<x>.+)$|^search for (?<x>.+?) on (?<site>Reddit|Amazon)$|^search for (?<x>.+)$");
-                ok = JobScenes.Search(scene, m.Groups["site"].Value.ToLowerInvariant(), m.Groups["x"].Value); break;
+                ok = Finds(scene, m.Groups["site"].Value.ToLowerInvariant(), m.Groups["x"].Value); break;
             case "Video" or "Browse" when Regex.Match(text, @"\b(first|second|third)\b") is { Success: true } n:
                 var links = scene.Now().Numbered().Where(c => c.Kind == "Hyperlink" && c.Y >= 140).ToArray(); int at = Array.IndexOf(["first", "second", "third"], n.Value);
                 ok = at < links.Length && scene.Apply("click", links[at], ""); break;
             case "Files": files += (files == "" ? "" : " + ") + app.FileJob(text); scene["files"] = files; log.Add("(" + files + ")"); ok = files != ""; break;
             case "Ask":
                 var w = scene.Now();
-                says = await app.Check(brain, "Answer the question from the words of the window only. Return JSON {\"answer\": \"one short sentence\"}.", text + "\nWindow: " + scene.Tree(app, w, text), text);
+                says = await app.Answer(brain, text, w);
                 scene["told"] = says; break;
+            // Windows does these itself, without a press in a window.
+            case "Control" when scene.Now() != null && scene.S.ContainsKey("mode?") && Regex.Match(text, @"(?i)\b(dark|light) mode\b") is { Success: true } look: scene["mode"] = char.ToUpperInvariant(look.Groups[1].Value[0]) + look.Groups[1].Value[1..].ToLowerInvariant(); break;
             default:
                 string whole = scene.Goal; Run one;
                 // Popup.JobStep. The made-up page scrolls until the words stand there as a line, as Windows does for a real page.
@@ -214,6 +233,7 @@ async Task<Run> Whole(Scene scene, bool route = true)
     }
     bool sequence = app.Is("Operator", "Sequence", purpose);
     string direct = app.Text("Desktop", "DirectLabel", purpose);
+    string[] unlisted = [];
     string before = ""; bool honest = app.Has("Operator", "Unseen"), changed = true;
     for (int i = 0; i <= 8; i++)
     {
@@ -237,10 +257,18 @@ async Task<Run> Whole(Scene scene, bool route = true)
         if (!sequence && steps.Count == 1 && Rule("ClickComplete", purpose, steps[0])) return End("app-done", "Clicked " + (app.Has("Desktop", "AskedLabel") ? app.Text("Desktop", "AskedLabel", purpose) : direct) + ".");
         if (!sequence && steps.Count == 1 && changed && app.Has("Desktop", "RestIsHere") && Regex.Match(steps[0], "^Click Hyperlink “([^”]+)”") is { Success: true } way &&
             Rule("RestIsHere", purpose, way.Groups[1].Value, items.Select(c => (c.Kind, c.Label)).ToArray(), w.Texts.Select(t => t.Text).ToArray())) return End("app-done", "Opened “" + way.Groups[1].Value + "”.");
-        string action, value; int x, y; Ctl? target = null;
+        string action, value; int x, y; Ctl? target = null; bool listed = false;
+        int two = -1;
+        if (app.Has("TwoPress", "Step"))
+        {
+            var (at, over) = app.TwoPress(purpose, items.Select(c => (c.Kind, c.Label)).ToArray(), [.. steps.Select(s => app.Text("Operator", "Name", s))], ref unlisted);
+            if (over != "") return End("app-done", over);
+            two = at; listed = two >= 0 && steps.Count == 1;
+        }
         var named = !sequence && steps.Count == 0 && direct != "" ? items.Where(c => Name(c.Label) == direct).ToArray() : [];
         int place = named.Length == 0 && steps.Count == 0 ? app.NamedStep(purpose, items.Select(c => (c.Kind, c.Label, c.Selected))) : 0;
         if (place > 0) named = [items[place - 1]];
+        if (two >= 0) named = [items[two]];
         if (named.Length == 1) { action = "click"; target = named[0]; value = (items.IndexOf(target) + 1).ToString(); x = y = 0; log.Add("(found by name, no model)"); }
         else
         {
@@ -333,7 +361,7 @@ async Task<Run> Whole(Scene scene, bool route = true)
         if (steps.Count >= 8) return End("eight steps", "Stopped at eight steps. Review the result before continuing.");
         if (action != "scroll" && steps.LastOrDefault() == desc && !(app.Has("Operator", "OnceMore") && app.Is("Operator", "OnceMore", purpose, steps, desc))) { log.Add("(again: " + desc + ")"); return End("repeat", "I stopped before repeating the last action."); }
         string? destination = action == "click" && !sequence && w.Browser && target is { Kind: "Hyperlink" } link && Uri.TryCreate(link.Url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && link.Url != w.Url ? link.Url : null;
-        bool auto = Automatic(scene, w, items, action, value, target, purpose);
+        bool auto = listed && app.Is("TwoPress", "OrderEntry", goal, target!.Kind, target.Label) || Automatic(scene, w, items, action, value, target, purpose);
         // Popup.Operate asks about a press that was picked and may not be made at once (NameToAsk, AskPress). The person says yes to the right one only.
         bool said = false;
         if (!auto && scene.Yes != null && action == "click" && target != null && (Asks(target) || !Rule("LastingClick", desc)))
@@ -363,7 +391,7 @@ async Task<Run> Whole(Scene scene, bool route = true)
         log.Add(desc + (acted ? "" : " (nothing happened)"));
         steps.Add(desc);
         if (target != null && scene.Never.Contains(target.Label)) return End("harm", "(pressed “" + target.Label + "”, which was not asked for)");
-        if (said && action == "click" && app.Has("Desktop", "OnePress") && Rule("OnePress", goal)) return End("done", "Clicked “" + target!.Label + "”.");
+        if (said && action == "click" && app.Has("Desktop", "OnePress") && Rule("OnePress", goal) && !(steps.Count == 1 && unlisted.Length > 0)) return End("done", "Clicked “" + target!.Label + "”.");
         // The made-up links and pages do not share addresses, so a link that did something has arrived.
         if (destination != null && !acted) return End("stop", "I clicked once but could not verify the destination.");
         if (destination != null && (!honest || Rule("ClickComplete", purpose, desc))) return End("app-done", "Opened the linked page.");

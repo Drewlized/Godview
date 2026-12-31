@@ -10,5 +10,6 @@
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
   </ItemGroup>
-  <ItemGroup><None Update="cases.txt" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><None Update="two-press.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="cases.txt" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>
