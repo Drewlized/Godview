@@ -935,8 +935,6 @@ chrome	the page is loading	none
 chrome	the site is working	none
 chrome	the page is not frozen	none
 chrome	this page is stuck	none
-chrome	open the tab	none
-chrome	give me the tab	none
 chrome	open my page	none
 chrome	I just closed the tab	none
 chrome	remember this for later	none

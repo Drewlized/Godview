@@ -34,7 +34,9 @@
       "id": "firefox.reopen-tab",
       "do": "Reopen the tab that was closed last",
       "say": [
-        "(reopen|restore|bring back|recover|undo close|get back|unclose|open) [the|my|that|a] [last|recently|accidentally|just] [closed] (tab|page) [i [just] closed|that i closed|again|back]",
+        "(reopen|restore|bring back|recover|undo close|get back|unclose) [the|my|that|a] [last|recently|accidentally|just] [closed] (tab|page) [i [just] closed|that i closed|again|back]",
+        "open [the|my|that|a] [last|recently|accidentally|just] closed (tab|page) [again]",
+        "open [the|my|that] [last] (tab|page) (i closed|i just closed|that i closed|again)",
         "(oops i|oops i accidentally|i accidentally) closed (a|the|my) tab",
         "bring it back [i closed it|i closed a tab]",
         "i closed (a|the|my) tab [by accident|by mistake|accidentally] (bring it back|get it back|open it again|reopen it|undo that)",

@@ -29,6 +29,10 @@ internal static class SkillPick
 {
     /// <summary>Both readings together. A slower model is not waited for.</summary>
     internal const int ModelMs=4000;
+    // When it was too slow twice in a row, this PC is not asked again until the program starts anew. Nobody waits for it every time.
+    static int slow;
+    internal static bool Worth=>Volatile.Read(ref slow)<2;
+    internal static void Timed(PickNo no){if(no==PickNo.TooSlow)Interlocked.Increment(ref slow);else if(no is not (PickNo.NotForThis or PickNo.NoModel))Interlocked.Exchange(ref slow,0);}
     const int LongestRequest=200,MostSkills=120;
 
     // The instructions and the list stay the same from request to request, so the engine can keep them.
@@ -45,6 +49,22 @@ internal static class SkillPick
     /// <summary>The app whose list is used. Without a known app in front, these are the Windows settings.</summary>
     internal static string App(string[] front)=>front.Length==0?"settings":front[0];
     internal static Skill[] List(string app,Skill[]? skills=null)=>(skills??SkillBook.All).Where(s=>s.Apps.Contains(app)).Take(MostSkills).ToArray();
+
+    /// <summary>Those that may be used by default: seen working in the real program, and not with the person's mouse.</summary>
+    internal static Skill[] Usable()=>usable??=SkillBook.All.Where(s=>s.Tested!="none" && !s.UsesMouse).ToArray();
+    static Skill[]? usable;
+
+    // Programs whose skills were looked through one by one. Any other program asks first.
+    static readonly HashSet<string> looked=[.."browser firefox chrome edge explorer settings calculator mediaplayer notepad npp obs vlc paint photos snipping".Split(' ')];
+    // These can lose something typed or the place in a video, change a text or a picture, or show in a recording that runs.
+    static readonly Regex asks=new(@"^(?:(?:browser|firefox)\.(?:reload|page-(?:back|forward)|home$)|calculator\.memory|notepad\.(?:time-date|link|style|bullets|numbers)|paint\.(?:new|background|import|crop)|photos\.rotate|vlc\.(?:stop|snapshot|wallpaper|visual)|"+
+        @"obs\.(?:record(?:-|$)|stream|replay|vcam|studio|transition|scene$|add-scene|mute|collection|profile|fit|docks-reset)|npp\.(?:sort|duplicate|empty|up$|down$|case|trim|tabs|comment|path|filename|reverse|join|replace|utf8|column))",RegexOptions.CultureInvariant);
+    /// <summary>
+    /// The model can read a request wrongly. A task that only opens or shows something, or that is seen at once and easily
+    /// taken back, goes without a question. Everything else asks first. The list stands here and not in the skills, so no
+    /// skill can say it of itself. It gives no permission: each press still asks what it asks today.
+    /// </summary>
+    internal static bool Gentle(Skill s)=>looked.Contains(s.Id.Split('.')[0]) && !asks.IsMatch(s.Id) && !s.UsesMouse;
 
     internal static string Tasks(string app,Skill[] list)
     {

@@ -109,17 +109,26 @@ Check((await SkillPick.Pick(request,["no such app"],Says("1","yes"),Still(),defa
 var a=list[0];var b=list[1];var c=list[2];
 Check(SkillPick.Hints(new(a,"excel",PickNo.Unsure),[b,c]).SequenceEqual([a,b]) && SkillPick.Hints(new(a,"excel",PickNo.TooSlow),[a,b]).SequenceEqual([a,b]) && SkillPick.Hints(null,[b,c]).SequenceEqual([b,c]),"the picked skill comes first and only once");
 
-// 9. Nothing is carried out without the yes. The window itself needs Windows, so this part reads the source.
+// 9. Nothing that could lose something is carried out without the yes. The window itself needs Windows, so this part reads the source.
 string pickFile=File.ReadAllText(Path.Combine(root,"src/SkillPick.cs")),turnFile=File.ReadAllText(Path.Combine(root,"src/SkillTurn.cs"));
 Check(!Regex.IsMatch(pickFile,@"DoSkill|CarrySkill|RunKnown|Process\.|Desktop\.|Operate\("),"SkillPick has no way to act");
 string Method(string name)=>Regex.Match(turnFile,@"\n    (?:static )?async Task<[^\n]*?>? "+name+@"\(.*?\n    \}",RegexOptions.Singleline).Value;
 string pickPart=Method("PickSkill"),offer=Method("OfferSkill");
 Check(pickPart!="" && !Regex.IsMatch(pickPart,@"DoSkill|CarrySkill|RunKnown|Operate\("),"PickSkill only reads");
 Check(pickPart.Contains("brain.Online!=null") && pickPart.Contains("SkillsOn") && pickPart.Contains("brain.FastPick"),"only with skills on and only with the model on this PC");
-int door=offer.IndexOf("return await Everyday(goal,question,question,",StringComparison.Ordinal);
+int door=offer.IndexOf("return await Everyday(goal,question,question??skill.Do+",StringComparison.Ordinal);
 Check(door>0 && !Regex.IsMatch(offer[..door],@"DoSkill|Operate\(") && Regex.Matches(offer,@"DoSkill\(").Count==1,"the steps are only in the part behind the question");
 string everyday=File.ReadAllText(Path.Combine(root,"src/EverydayTurn.cs"));
 Check(Regex.IsMatch(everyday,@"else if\(question!=null\)\{Ask\(.*?\);return question;\}\s*\}?\s*return await run\(token\);"),"with a question, Everyday returns before it runs anything");
+
+Check(offer.Contains("string? question=gentle?null:SkillReply.Offer(") && offer.Contains("bool gentle=SkillPick.Gentle(skill);"),"only the list in the code leaves the question out");
+// 10. Which tasks go without a question after a guess. A new one has to be looked at and written into the file by hand.
+var goes=SkillPick.Usable().Where(SkillPick.Gentle).Select(s=>s.Id).Order(StringComparer.Ordinal).ToArray();
+var looked=File.ReadAllLines(Path.Combine(root,"tests/skill-pick/goes.txt")).Where(l=>l.Trim()!="").ToHashSet();
+foreach(string id in goes.Where(id=>!looked.Contains(id)))Check(false,id+" goes without a question and is not in goes.txt");
+foreach(string id in new[]{"browser.reload","browser.page-back","npp.sort","npp.trim","obs.studio-on","photos.rotate","vlc.stop","calculator.memory-store","paint.new"})
+    Check(SkillBook.All.Single(s=>s.Id==id) is var s && !SkillPick.Gentle(s),id+" asks first");
+Check(SkillPick.Usable().All(s=>s.Tested!="none" && !s.UsesMouse),"by default the model may only choose tasks that worked in the real program");
 
 Console.WriteLine($"{checks-failed} of {checks} checks passed");
 return failed==0?0:1;

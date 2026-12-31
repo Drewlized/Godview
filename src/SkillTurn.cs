@@ -141,7 +141,7 @@ public partial class Popup
     /// </summary>
     async Task<SkillPicked?> PickSkill(string goal,IntPtr h,CancellationToken token,int traceId)
     {
-        if(!Desktop.FastDesk.SkillsOn || !SkillBook.Everything || check || brain.Online!=null || !SkillPick.Possible(goal))return null;
+        if(!Desktop.FastDesk.SkillsOn || check || brain.Online!=null || !SkillPick.Worth || !SkillPick.Possible(goal))return null;
         // The words already say what to press, draw, fill in or do in turn. The planner needs no skill for that.
         if(Desktop.AtPointer(goal) || Desktop.DirectLabel(goal)!="" || DraftEvidence.IsDraft(goal) || Operator.Sequence(goal) || Intent.IsDiscussion(goal))return null;
         string[] front;
@@ -151,7 +151,8 @@ public partial class Popup
         try{
             var picked=await SkillPick.Pick(goal,front,brain.FastPick,
                 // GODVIEW itself may be in front when the request was typed. Then the window before it still counts.
-                async ()=>await Task.Run(()=>Desktop.Target(h)==h && Desktop.SkillPlace(h).SequenceEqual(front),token),token);
+                async ()=>await Task.Run(()=>Desktop.Target(h)==h && Desktop.SkillPlace(h).SequenceEqual(front),token),token,skills:SkillBook.Everything?null:SkillPick.Usable());
+            SkillPick.Timed(picked.No);
             Flow(traceId,"skill pick "+picked.No+" "+picked.Skill?.Id);
             return picked;
         }finally{Thinking(false);}
@@ -164,9 +165,10 @@ public partial class Popup
     {
         var skill=picked.Skill!;
         var app=SkillApps.Find(picked.App)!;
-        string question=SkillReply.Offer(skill,app.Name);
-        var found=new SkillFound(skill,SkillMode.Maybe,picked.App,new Dictionary<string,string>());
-        return await Everyday(goal,question,question,"Continue",async ct=>{
+        bool gentle=SkillPick.Gentle(skill);
+        string? question=gentle?null:SkillReply.Offer(skill,app.Name);
+        var found=new SkillFound(skill,gentle?SkillMode.Do:SkillMode.Maybe,picked.App,new Dictionary<string,string>());
+        return await Everyday(goal,question,question??skill.Do+" in "+app.Name+"?","Continue",async ct=>{
             bool here=await Task.Run(()=>Desktop.SkillPlace(h).Contains(picked.App),ct);
             // Another page may have come into the same window since. RunKnown also checks that the window is in front.
             if(!here && picked.App!="settings")return $"{app.Name} is no longer in that window, so I changed nothing.";
