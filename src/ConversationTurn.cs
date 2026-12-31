@@ -183,8 +183,6 @@ public partial class Popup
     {
         if(Failed(answer))return null;
         var told=Regex.Match(answer,@"^Searching (?<at>YouTube|Google)(?: for (?<x>.+))?\.$");
-        // A search in a folder: "on Google" afterwards is about the same words.
-        if(Regex.Match(answer,"^Searched “.+?” for “(?<x>.+?)”") is {Success:true} folder)return ("",folder.Groups["x"].Value);
         var m=Regex.Match(cmd,@"^(?:search (?:the web|google|(?<yt>you ?tube)|(?:this|the) (?:site|page|website)) for|search for|search|google|look up) (?<x>.+?)(?: on (?:google|(?<yt>you ?tube)))?$");
         if(told.Groups["x"].Success)return (told.Groups["at"].Value,told.Groups["x"].Value);
         if(!m.Success)return null;

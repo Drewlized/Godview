@@ -307,7 +307,7 @@ internal static partial class Chrome
             int open = Tabs();
             Require(open == 3, $"Expected three tabs, found {open}");
             string closed = (string)Method("CloseRequested").Invoke(null, [window, "it", timeout.Token])!;
-            Require(closed == "Closed the tab.", "Close it: " + closed);
+            Require(closed == "Requested tab close.", "Close it: " + closed);
             Require(SpinWait.SpinUntil(() => Tabs() == 2, 4000), $"Close it left {Tabs()} tabs");
             Guard();
             Require(reopen(window, timeout.Token, Guard) == "The browser reopened a tab.", "Reopen after close it");

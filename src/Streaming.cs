@@ -350,7 +350,6 @@ internal sealed class Streaming : IDisposable
             {
                 if(health.TooLoud(bytes.AsSpan(0,count),Environment.TickCount64))Volatile.Read(ref engine)?.TooLoud?.Invoke();
                 float gain=Math.Clamp(voice.Gain,.25f,4f);
-                MicLevel.Mine.Offer(bytes,count,gain);
                 float[] block=converter?.Convert(bytes.AsSpan(0,count),gain)??new float[count/2];
                 if(converter==null)
                 {

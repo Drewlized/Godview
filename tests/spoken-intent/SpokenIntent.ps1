@@ -72,7 +72,7 @@ try{
     }
     # Several requests in one sentence are skipped in this field mode too. What a part opened is in front at once.
     if(Test-Path "$work/SeveralTurn.cs"){
-        Set-Once 'Popup.cs' '!mine && !across && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)' '!mine && !across && !presses && !check && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)'
+        Set-Once 'Popup.cs' '!mine && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)' '!mine && !presses && !check && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)'
         if((Get-Code 'Popup.cs').Contains('!mine && !presses && !check && !fieldMode && ')){Set-Once 'Popup.cs' '!mine && !presses && !check && !fieldMode && ' '!mine && !presses && !check && '}
         if((Get-Code 'Popup.cs').Contains('request==0 && !mine && !check && !fieldMode && ')){Set-Once 'Popup.cs' 'request==0 && !mine && !check && !fieldMode && ' 'request==0 && !mine && !check && '}
         Set-Stub 'SeveralTurn.cs' 'internal static bool ShowsOpened(nint h,SentencePart opened,(nint Window,string Title) before)' 'return true;'
@@ -112,7 +112,6 @@ try{
     Set-Stub 'TabFocus.cs' 'internal static string FocusNamedTab(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("tab-named:"+goal,"Tab.");'
     Set-Stub 'TabWork.cs' 'internal static string RunTabWork(' 'ct.ThrowIfCancellationRequested();SpokenProbe.Act(task.Index==0?"tab-named:"+task.Title:SpokenProbe.Tab(task.Index));if(task.Query!=null)SpokenProbe.Act("page-search:"+task.Query);verified?.Invoke(()=>{});return "Tab.";'
     Set-Stub 'Desktop.cs' 'public static void Navigate(IntPtr h,string value,CancellationToken token)' 'token.ThrowIfCancellationRequested();SpokenProbe.Act(SpokenProbe.Nav(value));return;'
-    Set-Stub 'Seen.cs' 'internal static string NavigateSeen(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Nav(value),"Done.");'
     Set-Stub 'Scroll.cs' 'internal static string NavigateScroll(' 'token.ThrowIfCancellationRequested();return SpokenProbe.Act(SpokenProbe.Nav(value),"Scrolled.");'
     Set-Stub 'Navigation.cs' 'internal static string FollowResult(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page:"+goal,"Done.");'
     Set-Stub 'BrowserToolbar.cs' 'internal static string ToolbarAction(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act("page:"+verb,"Done.");'
@@ -130,7 +129,6 @@ try{
     Set-Stub 'FineControl.cs' 'internal static string SetSlider(' 'return SpokenProbe.Act("slider:"+label+":"+percent,"Moved.");'
     Set-Stub 'CommentDraft.cs' 'internal static string DraftComment(' 'return SpokenProbe.Act("comment:"+text,"Drafted.");'
     Set-Stub 'ExplorerRename.cs' 'async Task<string> RenameFolder(' 'await Task.CompletedTask;return SpokenProbe.Act("rename:"+name,"Renamed.");'
-    if(Test-Path "$work/SystemTurn.cs"){Set-Stub 'SystemTurn.cs' 'async Task<string> RunSystem(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();return SpokenProbe.Act("system:"+job.Kind+":"+job.Action,"Done.");'}
     Set-Stub 'WindowControl.cs' 'async Task<string> RunWindowGoal(' 'await Task.CompletedTask;return SpokenProbe.Act("window:"+request.Kind,"Done.");'
     Set-Stub 'CopyText.cs' 'internal static string Commit(string text,string message)' 'return SpokenProbe.Act("copy:"+text,message);'
     Set-Stub 'Playback.cs' 'async Task<string> Playback(' 'await TaskCheckpoint(token);return SpokenProbe.Act(SpokenProbe.Video(goal),"Playing.");'

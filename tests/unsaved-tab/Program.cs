@@ -65,10 +65,7 @@ static class UnsavedTab
                 var desktop = app.GetType("DrewOrbit.Desktop", true)!; const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
                 if (desktop.GetMethod("ApplyNamed", any) is not { } apply) return null;
                 var name = new StringBuilder(200); GetClassName(window, name, 200); GetWindowThreadProcessId(window, out uint pid);
-                // Later versions know more about a request, and all of that can stay empty here.
-                object?[] known = ["close", "chrome"];
-                var make = apply.GetParameters()[0].ParameterType.GetConstructors(any).MaxBy(c => c.GetParameters().Length)!;
-                object request = make.Invoke(make.GetParameters().Select((p, i) => i < known.Length ? known[i] : p.ParameterType == typeof(nint) ? (nint)0 : p.HasDefaultValue ? p.DefaultValue : null).ToArray());
+                object request = Activator.CreateInstance(apply.GetParameters()[0].ParameterType, any, null, ["close", "chrome", null], null)!;
                 object found = Activator.CreateInstance(apply.GetParameters()[1].ParameterType, any, null, [window, pid, name.ToString(), "Chrome", 1, true], null)!;
                 try { return apply.Invoke(null, [request, found, CancellationToken.None, (Action)(() => { })])!.ToString(); } catch (TargetInvocationException e) { return "refused: " + e.InnerException!.Message; }
             }
@@ -77,7 +74,7 @@ static class UnsavedTab
             bool Alive() { long now = Environment.TickCount64; return SpinWait.SpinUntil(() => Volatile.Read(ref beat) > now, 4000); }
 
             string plain = Ask();
-            Check(plain == "Closed the tab.", "an ordinary tab closes without a question: " + plain); Thread.Sleep(600);
+            Check(plain == "Requested tab close.", "an ordinary tab closes without a question: " + plain); Thread.Sleep(600);
             Check(!browser.HasExited, "the browser stays open");
             // People close exactly these pages. The browser's question about a permission must not stop that.
             Check(SpinWait.SpinUntil(() => Title().Contains("Wants permission"), 4000), "the page that wants a permission is in front"); Thread.Sleep(2000);
@@ -92,9 +89,9 @@ static class UnsavedTab
             }
             // Two such pages: once asked of the window, once of what is in front, as the app does it.
             string wants = Ask(); Thread.Sleep(2500); Show("the second one");
-            Check(wants == "Closed the tab." && Title().Contains("Wants permission"), "a page that wants a permission closes at once: " + wants);
+            Check(wants == "Requested tab close." && Title().Contains("Wants permission"), "a page that wants a permission closes at once: " + wants);
             wants = Ask("tab", GetForegroundWindow());
-            Check(wants == "Closed the tab." && SpinWait.SpinUntil(() => !Title().Contains("Wants permission"), 2000), "also when its bubble is in front: " + wants);
+            Check(wants == "Requested tab close." && SpinWait.SpinUntil(() => !Title().Contains("Wants permission"), 2000), "also when its bubble is in front: " + wants);
             // The page with text is the last tab.
             keybd_event(17, 0, 0, 0); Press(0x39); keybd_event(17, 0, 2, 0); Thread.Sleep(700);
             Check(Title().Contains("Unsaved letter") && Alive(), "the page with text is in front");

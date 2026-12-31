@@ -14,7 +14,7 @@ internal sealed class ScreenNotes
 {
     internal sealed record Control(string Kind,string Name,string Value,string Help,bool Secret,bool? On,bool Selected,Rectangle Box,bool Dialog=false);
     internal sealed record Word(string Text,Rectangle Box);
-    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false,bool Read=false){ // Read: a line from the text reader, not a control.
+    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false){
         internal bool Named=>Text.Length>0 || Value.Length>0;
         internal string Line(){
             var line=new StringBuilder();
@@ -84,12 +84,9 @@ internal sealed class ScreenNotes
         foreach(var line in Lines(words.Where(w=>Kept(w.Box) && !written.Any(b=>Within(w.Box,b)>.6))))
             // Marks that a text reader makes out of icons are not words.
             if((line.Text.Count(char.IsLetterOrDigit)>=3 || line.Text.Any(char.IsDigit) || line.Text.Length==2 && line.Text.All(char.IsUpper)) && line.Text.Count(char.IsLetterOrDigit)*2>line.Text.Count(c=>!char.IsWhiteSpace(c)) && !(line.Box.Bottom<area.Top+48 && Plain(title).Contains(line.Text)))
-                pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8,Read:true));
+                pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8));
         return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Rows=Arrange(Aside(pieces,area))};
     }
-    /// <summary>The same window without some words. Every other piece keeps its place.</summary>
-    internal ScreenNotes With(string title,Func<int,int,Piece?> piece)=>new(){Title=title,Area=Area,Dialog=Dialog,Hidden=Hidden,
-        Rows=Rows.Select((row,r)=>row.Select((_,c)=>piece(r,c)).OfType<Piece>().ToArray()).Where(row=>row.Length>0).ToArray()};
     static double Middle(Rectangle r)=>r.Top+r.Height/2d;
     // Words into lines, cut where a gap is too wide for a space.
     static IEnumerable<(string Text,Rectangle Box)> Lines(IEnumerable<Word> words){

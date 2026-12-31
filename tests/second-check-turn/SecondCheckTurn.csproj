@@ -12,7 +12,6 @@
     <Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(Src)/SecondCheck.cs"/>
-    <Compile Include="$(Src)/MoveWords.cs"/>
     <Compile Include="$(Src)/SecondCheckTurn.cs"/>
     <Compile Include="$(Src)/LastExchange.cs"/>
     <Compile Include="$(Src)/WindowsControls.cs"/>

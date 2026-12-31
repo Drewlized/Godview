@@ -60,7 +60,6 @@ public static partial class Desktop
         if(item==null || !Unchanged(item))throw Error("That control changed. Ask for numbers again.");
         if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(System.Windows.Automation.SelectionItemPattern.Pattern,out _))return false;
         if(item.Kind=="Image")return !LastingEffect(item.Label);
-        if(item.Source!=BorrowedName.From.Own && BorrowedAsks((View)b.State,item))return false;
         return OrdinaryClick(item.Kind,item.Label,"click "+item.Label,true,item.Element.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern,out _));
     }
 }

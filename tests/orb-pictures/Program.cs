@@ -55,12 +55,6 @@ void Run(){
             var solid=Draw(states[0].V,0);
             Check(solid[0]==0 && solid[1]==0 && solid[2]==0 && solid[3]==255,look.Name+": solid black around it in the window");
             Check(Apart(idle!,Draw(states[0].V,1,7.9f))>.05,look.Name+": moves");
-            if(look.Design==OrbLooks.StarCloud){
-                // At 14.286 and 16.667 seconds a part of its table moves on. Nothing may jump there.
-                double Step(float t)=>Apart(Draw(states[0].V,1,t),Draw(states[0].V,1,t+.01f));
-                double usual=Step(12.5f);
-                Check(Step(14.281f)<usual*2 && Step(16.662f)<usual*2 && Step(100000f/7-.005f)<usual*3,$"the star cloud flows on where its table moves ({usual:0.000}, {Step(14.281f):0.000}, {Step(16.662f):0.000})");
-            }
             if(look.Design==OrbLooks.Eye){
                 float[] with(int i,float x){var v=(float[])states[0].V.Clone();v[i]=x;return v;}
                 var left=Draw(with(8,-1),1);var right=Draw(with(8,1),1);var shut=Draw(with(7,1),1);

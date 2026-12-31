@@ -130,7 +130,8 @@ public partial class Popup
             // Explorer and Notepad have their own new tab button. Leave those to the visible controls.
             if(browser==0)return null;
             await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Navigating");
-            return await Task.Run(()=>Desktop.NavigateSeen(browser,"new tab",token),token);
+            await Task.Run(()=>Desktop.Navigate(browser,"new tab",token),token);
+            return "Opened a new tab.";
         }
         if(WindowsControl.OnlyAsks(q) || Desktop.NamedWindowGoal(q) is not {} request)return null;
         return await NamedWindowStep(q,request,target,token,click);

@@ -14,6 +14,5 @@
     <Compile Include="../../src/FastLoop.cs;../../src/AnotherWay.cs" />
     <Compile Include="../../src/FastPlanner.cs" />
     <Compile Include="../../src/SecondCheck.cs" />
-    <Compile Include="../../src/MoveWords.cs" />
   </ItemGroup>
 </Project>

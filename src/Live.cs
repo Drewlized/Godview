@@ -175,7 +175,8 @@ public partial class Popup
             case "navigation":
                 if(!auto)await Review(q,intent.Value+" in "+Desktop.Name(target)+"?","Continue",token);
                 State(2,"Navigating");
-                return await Task.Run(()=>Desktop.NavigateSeen(target,intent.Value,token),token);
+                await Task.Run(()=>Desktop.Navigate(target,intent.Value,token),token);
+                return "Done.";
             case "view":
                 Attach(2);
                 return await Operate(q,target,token,traceId,intent.Value);
@@ -454,10 +455,10 @@ public partial class Popup
         {
             if(live!=mic)return;
             Flow(phrase,"live voice failed "+ex.GetType().Name);
-            if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+MicrophoneWords(ex));return;}
+            if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+ex.Message);return;}
             StopSession();
-            Thread("Voice unavailable",MicrophoneWords(ex)+" Check the microphone in Settings → Audio devices.");
-            Notice("Voice unavailable",MicrophoneWords(ex),"Audio settings",()=>ShowAudio(false));
+            Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
+            Notice("Voice unavailable",ex.Message,"Audio settings",()=>ShowAudio(false));
             MicrophoneTrouble(ex);
         }
         finally{if(live==mic)StopSession();}
@@ -528,7 +529,7 @@ public partial class Popup
         // A pause after "yes" cannot stand in for the complete answer.
         if(heardOpen!=null || NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
-        draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,(pauseRead=CancellationTokenSource.CreateLinkedTokenSource(token)).Token),source){FromPause=true};
+        draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,(pauseRead=CancellationTokenSource.CreateLinkedTokenSource(token)).Token),source);
         _=draft.Text.ContinueWith(t=>{if(t.IsCompletedSuccessfully && t.Result.Length>0)Streaming.Careful=new(samples,t.Result);},TaskScheduler.Default);
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }
@@ -549,12 +550,12 @@ public partial class Popup
         }catch(OperationCanceledException)when(token.IsCancellationRequested){return "";}
         catch(Exception ex){decodeFailed=true;Flow(phrase,"local decode failed "+ex.GetType().Name);ReaderFailed(ex);return "";}
     }
-    internal static async Task<string> ConfirmTranscript(Task<string>? preview,Func<Task<string>> full,CancellationToken token,Func<string,bool>? covers=null)
+    internal static async Task<string> ConfirmTranscript(Task<string>? preview,Func<Task<string>> full,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if(preview!=null){
             string text=await preview.WaitAsync(token);
-            if(!string.IsNullOrWhiteSpace(text) && covers?.Invoke(text)!=false)return text;
+            if(!string.IsNullOrWhiteSpace(text))return text;
         }
         token.ThrowIfCancellationRequested();
         return await full().WaitAsync(token);
@@ -743,8 +744,7 @@ public partial class Popup
         }
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));
-        // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
-        if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !draft.Matches(LivePlanner.Key(words)))){
+        if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
             Flow(phrase,heardOpen!=null?"confirmation discarded provisional decode":"revised transcript discarded provisional decode");
         }
@@ -1172,8 +1172,7 @@ public partial class Popup
                 var precomputed=SpeechDraft.Take(ref draft);
                 if(precomputed==null)EndPauseRead(); // Nobody uses it any more, and the whole sentence must not wait for it.
                 string refined;
-                try{refined=await ConfirmTranscript(precomputed?.Text,readFull??(()=>Refine(samples,token)),token,
-                    precomputed==null || precomputed.Matches(LivePlanner.Key(streaming))?null:early=>!NeedsCompleteSpeech(early) && SpeechDraft.Covers(early,streaming));}
+                try{refined=await ConfirmTranscript(precomputed?.Text,readFull??(()=>Refine(samples,token)),token);}
                 finally{precomputed?.Release();}
                 if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,refined,id))return;
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.

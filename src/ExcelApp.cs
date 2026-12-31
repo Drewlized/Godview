@@ -44,7 +44,6 @@ internal sealed class ExcelApp:ISheets
     /// <summary>For what comes after a change. A failure here must not sound as if nothing happened, and must not repeat the change.</summary>
     static T Then<T>(string done,Func<T> work){try{return Do(work);}catch(InvalidOperationException e){throw new ChangedAnyway(done+" "+e.Message);}}
     static bool Installed=>Type.GetTypeFromProgID("Excel.Application")!=null;
-    public string Program=>"Excel";
     public string? Missing()
     {
         if(!Installed)return "Excel isn’t installed on this PC, so I can’t do that directly. I can only work this way with the Excel desktop app.";
@@ -90,9 +89,15 @@ internal sealed class ExcelApp:ISheets
         if(table!=null && (bool)table!.ShowTotals && all.Rows>1)all=all with{Row2=all.Row2-1};
         int wide=Math.Min(all.Cols,200);
         object?[][] top=Values(sheet,all with{Row2=Math.Min(all.Row2,all.Row1+1),Col2=all.Col1+wide-1});
-        string[] headers=titled || ExcelJobs.Titled(top)?top[0].Select(v=>v?.ToString()??"").ToArray():[];
+        string[] headers=titled || Titled(top)?top[0].Select(v=>v?.ToString()??"").ToArray():[];
         string path=(string)book.Path==""?"":(string)book.FullName;
         return new(h,(string)book.Name,path,(string)sheet.Name,Of(active),(int)chosen.Areas.Count==1?Of(chosen):null,all,table!=null,headers,Of(used),filtered,(bool)book.ReadOnly);
+    }
+    /// <summary>The first row names the columns when it is all text and different from what is below it.</summary>
+    internal static bool Titled(object?[][] top)
+    {
+        if(top.Length<2 || top[0].Any(v=>v is not string s || s.Trim()=="") || top[0].Distinct().Count()!=top[0].Length)return false;
+        return top[1].Any(v=>v is not string) || top[0].All(v=>((string)v!).Length<=40) && !top[0].Zip(top[1]).Any(p=>Equals(p.First,p.Second));
     }
     static dynamic/*Range*/ Range(dynamic/*Worksheet*/ sheet,Area a)=>sheet.Range[a.ToString(),None];
     // One cell comes back as a value, several as a table that counts from 1.
@@ -237,47 +242,6 @@ internal sealed class ExcelApp:ISheets
         book.Save();
         if(!(bool)book.Saved)throw new InvalidOperationException("Excel didn’t confirm that it saved.");
     });
-    public bool[] Showing(SheetView view,Area area)=>Do(()=>{
-        dynamic/*Worksheet*/ sheet=Sheet(view);
-        return Enumerable.Range(area.Row1,area.Rows).Select(r=>!Equals((object?)((dynamic/*Range*/)sheet.Rows[r,None]).Hidden,true)).ToArray();
-    });
-    static IEnumerable<object> ChartsOn(object sheet)
-    {
-        dynamic/*ChartObjects*/ all=(dynamic/*ChartObjects*/)((dynamic/*Worksheet*/)sheet).ChartObjects(None);
-        for(int i=1;i<=(int)all.Count;i++)yield return (object)all.Item(i);
-    }
-    public SheetChart[] Charts(SheetView view)=>Do(()=>{
-        // The chart that is clicked has the same name as its frame on this sheet.
-        string chosen="";
-        if(view.Window!=0 && Reach(view.Window) is {} at && at.Window.ActiveChart is {} active && ((dynamic)active).Parent is {} frame)
-            try{chosen=(string)((dynamic)frame).Name;}catch(RuntimeBinderException){/* A chart sheet has no frame. */}
-        return ChartsOn((object)Sheet(view)).Select(o=>{
-            dynamic/*ChartObject*/ one=(dynamic/*ChartObject*/)o;
-            return new SheetChart((string)one.Name,(bool)one.Chart.HasTitle?(string)one.Chart.ChartTitle.Text:"",(string)one.Name==chosen);
-        }).ToArray();
-    });
-    public void Picture(SheetView view,SheetChart chart,string path)
-    {
-        Do(()=>{
-            object found=ChartsOn((object)Sheet(view)).FirstOrDefault(o=>(string)((dynamic/*ChartObject*/)o).Name==chart.Name)??throw new InvalidOperationException("That chart is gone.");
-            ((dynamic/*ChartObject*/)found).Chart.Export(path,"PNG",false);
-        });
-        // Excel gives an empty file for a chart that it has not drawn yet.
-        if(!System.IO.File.Exists(path) || new System.IO.FileInfo(path).Length<100)throw new InvalidOperationException("Excel didn’t give me a picture of the chart. Scroll to the chart so that it is showing, then ask again.");
-    }
-    public string? Stamp(string path){var file=new System.IO.FileInfo(path);return file.Exists?file.Length+" "+file.LastWriteTimeUtc.Ticks:null;}
-    public void Pdf(SheetView view,string path,bool replace)
-    {
-        // Made elsewhere first, so a failure can't spoil the old PDF.
-        string made=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"godview-"+Guid.NewGuid().ToString("N")+".pdf");
-        try{
-            Do(()=>{Sheet(view).ExportAsFixedFormat((dynamic/*XlFixedFormatType*/)0,made,(dynamic/*XlFixedFormatQuality*/)0,true,false,None,None,false,None);});
-            System.IO.File.Move(made,path,replace);
-        }
-        catch(System.IO.FileNotFoundException){throw new InvalidOperationException("Excel didn’t make a PDF.");}
-        catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){throw new InvalidOperationException("I couldn’t put the PDF in that folder. It may be open in another program, or the folder may be protected.");}
-        finally{try{System.IO.File.Delete(made);}catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){}}
-    }
     public string New()
     {
         object made=Do(()=>{

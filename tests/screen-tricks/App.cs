@@ -16,8 +16,7 @@ sealed class App
                 if (place != null && File.Exists(Path.Combine(place, file))) return Assembly.LoadFrom(Path.GetFullPath(Path.Combine(place, file)));
             return null;
         };
-        // The file is called Godview.dll since the program got its new name.
-        app = Assembly.LoadFrom(Path.GetFullPath(new[] { "Godview.dll", "DrewOrbit.dll" }.Select(f => Path.Combine(folder, f)).First(File.Exists)));
+        app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(folder, "Godview.dll")));
     }
     internal Type T(string name) => app.GetType("DrewOrbit." + name, true)!;
     internal bool Has(string type, string method) => app.GetType("DrewOrbit." + type)?.GetMethods(Any).Any(m => m.Name == method) == true;
@@ -30,7 +29,7 @@ sealed class App
     internal static object? Get(object o, string name) => o.GetType().GetProperty(name, Any)?.GetValue(o) ?? o.GetType().GetField(name, Any)?.GetValue(o);
 
     /// <summary>A real Brain that believes its engine is the test server, so prompts, limits and formats are the app's own.</summary>
-    internal object Brain(string address, string model, HttpMessageHandler? engine = null)
+    internal object Brain(string address, string model)
     {
         var type = T("Brain");
         var brain = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public, null, null, null)!;
@@ -41,7 +40,7 @@ sealed class App
         }
         ((Task)T("GraphicsGuard").GetProperty("Started", Any)!.GetValue(null)!).Wait();
         Set("Profile", "Manual"); Set("Model", model); Set("ActiveModel", model);
-        Set("client", new HttpClient(engine ?? new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromMinutes(5) });
+        Set("client", new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromMinutes(5) });
         Set("process", Process.GetCurrentProcess());
         Set("startup", Task.CompletedTask);
         return brain;

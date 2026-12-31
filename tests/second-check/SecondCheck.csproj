@@ -7,6 +7,5 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/SecondCheck.cs"/>
-    <Compile Include="../../src/MoveWords.cs"/>
   </ItemGroup>
 </Project>

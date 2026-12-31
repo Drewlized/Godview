@@ -24,23 +24,23 @@ internal sealed record DelayRequest(DelayKind Kind,string Text,DateTimeOffset Du
     const string Unit="(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?)";
     const string Span="(?:(?:half an?|an? half) (?:hour|minute)|(?:an? )?quarter of an hour|three quarters of an hour|"+Count+"(?: and a half)?[ -]?"+Unit+"(?: and a half)?(?:,? (?:and )?"+Count+" "+Unit+")?)";
     const string Hour=@"(?:\d{1,2}|"+Ones+"|ten|eleven|twelve)";
-    const string Clock="(?:noon|midnight|midday|(?:half past|quarter past|quarter to) "+Hour+"|"+Hour+@"(?:[:.]\d\d|(?: (?:o'?clock|fifteen|thirty|forty[ -]five)))?(?: ?[ap]\.?m\.?)?)";
+    const string Clock="(?:noon|midday|midnight|(?:half past|quarter past|quarter to) "+Hour+"|"+Hour+@"(?:[:.]\d\d|(?: (?:o'?clock|fifteen|thirty|forty[ -]five)))?(?: ?[ap]\.?m\.?)?)";
     const string Weekday="(?:(?:on |this |next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))";
     const string Part="(?:"+Weekday+"(?: (?:morning|afternoon|evening|night))?|in the (?:morning|afternoon|evening)|at night|tonight|tomorrow(?: (?:morning|afternoon|evening|night))?|today|this (?:morning|afternoon|evening))";
-    const string When="(?:(?:in|after) "+Span+"|"+Span+" from now|(?:"+Part+",? )?at "+Clock+"(?: "+Part+")?|"+Part+",? (?:noon|midnight|midday))";
-    const string Lead=@"^(?:(?:hey|ok|okay|please|just|now|so|um+|uh+|god ?view|orbit|(?:can|could|would|will) you|i (?:want|need|would like|'d like) you to|i (?:really |just )?(?:want|need|would like|have|must|gotta|wish) to|i (?:must|gotta)(?= set)|i'd like to|i(?:'ll| will) need you to|you need to|help me(?: to)?|make sure (?:to )?|lets|go ahead and|let's)[, ]+)*";
-    const string Make="(?:set|sound|start|run|create|make|begin|give me|add|put on|put in|turn on|schedule|place|arrange|initiate|get|have|i want|i need|i would like|i'd like|i gotta have|need)(?: up)?(?: me)? ";
+    const string When="(?:(?:in|after) "+Span+"|"+Span+" from now|(?:"+Part+",? )?at "+Clock+"(?: "+Part+")?)";
+    const string Lead=@"^(?:(?:hey|ok|okay|please|just|now|so|um+|uh+|god ?view|orbit|(?:can|could|would|will) you|i (?:want|need|would like|'d like) you to|go ahead and|let's)[, ]+)*";
+    const string Make="(?:set|start|run|create|make|begin|give me|add|put on|turn on|i want|i need|need)(?: up)? ";
     static Regex Form(string pattern)=>new(pattern,Options);
     static readonly Regex
         NamedTimer=Form("^(?:"+Make+")?(?:an? |the |my |another )?(?:new )?(?<span>"+Span+")[ -](?:long )?(?:timer|countdown)(?:,? (?:for|called|named) (?:the |my )?(?<what>.+))?$"),
-        TimerFor=Form("^(?:"+Make+")?(?:an? |the |my |another )?(?:new )?(?:(?<what>[a-z]+(?: [a-z]+)?) )?(?:timer|countdown)(?:,? (?:called|named) (?<what>.+?))?,? (?:(?:for|to|of|on) )?(?<span>"+Span+")(?:,? (?:for|called|named) (?:the |my )?(?<what>.+))?$"),
-        Alarm=Form("^(?:(?:"+Make+")?(?:an? |the |my )?(?:new )?(?:(?:reminder )?alarm(?: set)?|wake[ -]?up call)|wake me(?: up)?|alert me|(?:tell|warn) me when it(?: is|'s)|"+Make+"(?:an? )?(?:alarm set|alert)) (?:for |to )?(?<when>"+When+"|"+Clock+"(?: "+Part+")?)(?:,? (?:(?:to|for|called|named|labell?ed)|(?:and )?(?:label|name|call|title) (?:it|this|that)(?: as)?) (?<what>.+))?$"),
+        TimerFor=Form("^(?:"+Make+")?(?:an? |the |my |another )?(?:new )?(?:(?<what>[a-z]+(?: [a-z]+)?) )?(?:timer|countdown)(?:,? (?:called|named) (?<what>.+?))?,? (?:for|to|of) (?<span>"+Span+")(?:,? (?:for|called|named) (?:the |my )?(?<what>.+))?$"),
+        Alarm=Form("^(?:(?:"+Make+")?(?:an? |the |my )?(?:new )?(?:alarm|wake[ -]?up call)|wake me(?: up)?|alert me|(?:tell|warn) me when it(?: is|'s)|"+Make+"(?:an? )?(?:alarm set|alert)) (?:for )?(?<when>"+When+"|"+Clock+"(?: "+Part+")?)(?:,? (?:(?:to|for|called|named|labell?ed)|(?:and )?(?:label|name|call|title) (?:it|this|that)(?: as)?) (?<what>.+))?$"),
         // "…, I need to catch the train" says why. It is not another time, a condition or a correction.
-        Why=Form(@"(?:,|\.| because| cause| so) (?:i|we)(?:'ve| have)? (?:need|have|want|got|must|gotta|am|'m|can)\b(?!.*\b(?:no|not|n't|mean|meant|instead|or|if|unless|actually|at \d|in \d|until|every|remind|wake|open|cancel)\b).*$"),
+        Why=Form(@"(?:,|\.| because| cause| so) (?:i|we)(?:'ve| have)? (?:need|have|want|got|must|gotta|am|'m)\b(?!.*\b(?:no|not|n't|mean|meant|instead|or|if|unless|actually|at \d|in \d|until|every|remind|wake|open|cancel)\b).*$"),
         Rings=Form("^(?:"+Make+"|fix (?=an? ))?(?:an? |the |my )?(?:\\w+ )?(?:alarm|reminder|timer)\\b|^(?:wake|remind) me\\b"),
         Again=Form(@"\b(?:every (?:single )?(?:day|night|morning|evening|afternoon|week|weekday|weekend|month|year|hour|minute|monday|tuesday|wednesday|thursday|friday|saturday|sunday|other day|\w+ (?:minutes|hours|days|weeks))|repeat(?:s|ing|edly)?|recurring|daily|weekly|monthly|hourly|each (?:day|week|morning|night|month)|everyday|all (?:the )?(?:days|weekdays|mornings)|(?:week)?days of the week)\b"),
-        BareTimer=Form("^(?:start|run|begin)(?: up)? (?:the |my )?(?:timer|countdown) now$|^(?:fix|set) (?:up )?an? alarm$|^"+Make+"(?:an? |my )alarm for (?!.*\\d).+$|^"+Make+"(?:an? |another )(?:new )?(?:timer|countdown|reminder|alarm)$|^set (?:up )?(?:the |my )?(?:timer|alarm)$|^"+Make+"(?:new )?(?:timer|countdown|reminder|alarm)$|^"+Make+"(?:an? |another |the |my )(?:new )?(?:timer|countdown|reminder|alarm) (?:right )?now$|^"+Make+"an? (?:timer|reminder) for (?!.*\\d).+$|^(?:can|could|may) i (?:get|have|set) (?:an? |another )?(?:new )?(?:timer|countdown|reminder|alarm)(?: set)?$|^remind me(?: later)?$"),
-        Remind=Form("^(?:remind me|(?:set|create|add|make|give me)(?: up)?(?: me)? an? reminder)(?<rest> .+)$"),
+        BareTimer=Form("^(?:start|run|begin)(?: up)? (?:the |my )?(?:timer|countdown) now$|^(?:fix|set) (?:up )?an? alarm$|^"+Make+"(?:an? |my )alarm for (?!.*\\d).+$|^"+Make+"(?:an? |another )(?:new )?(?:timer|countdown|reminder|alarm)$|^set (?:up )?(?:the |my )?(?:timer|alarm)$|^(?:can|could|may) i (?:get|have|set) (?:an? |another )?(?:new )?(?:timer|countdown|reminder|alarm)(?: set)?$|^remind me(?: later)?$"),
+        Remind=Form("^(?:remind me|(?:set|create|add|make|give me)(?: me)? an? reminder)(?<rest> .+)$"),
         TimeFirst=Form("^(?<when>"+When+"),? (?:to |that |about |for )?(?<what>.+)$"),
         TimeLast=Form("^(?:to |that |about |of |for )?(?<what>.+?),? (?<when>"+When+")$"),
         TimeOnly=Form("^(?<when>"+When+")$"),
@@ -58,17 +58,6 @@ internal sealed record DelayRequest(DelayKind Kind,string Text,DateTimeOffset Du
         if(!Regex.IsMatch(q,@"[ap]\.m\.$",Options))q=q.TrimEnd('.');
         q=Regex.Replace(q,"^"+Lead.TrimStart('^'),"",Options);
         q=Regex.Replace(q,@"(?:,? (?:please|thanks|thank you|for me))+$","",Options);
-        q=Regex.Replace(q,@"\b(?:12|twelve)(?: o'?clock)? (?=(?:noon|midnight)\b)","",Options);
-        // "I need a timer set for five minutes", "count down ten minutes", "a 5 am alarm", "6:30 in the morning tomorrow".
-        if(Regex.IsMatch(q,"^(?:i |get |have |need |let)",Options))q=Regex.Replace(q,@"\b(timer|alarm|reminder) set(?: up)?(?= (?:for|at|to)\b|$)","$1",Options);
-        q=Regex.Replace(q,"^(?:start |begin )?count(?:ing)? ?down (?:from |for )?(?="+Span+"$)","timer for ",Options);
-        q=Regex.Replace(q,"^("+Make+")an? ("+Hour+@"(?:[:.]\d\d)? ?[ap]\.?m\.?) alarm\b","$1an alarm for $2",Options);
-        q=Regex.Replace(q,@"\bin the (morning|afternoon|evening) tomorrow\b","tomorrow $1",Options);
-        q=Regex.Replace(q,@"(?<=o'?clock) (?=(?:morning|afternoon|evening)\b)"," in the ",Options);
-        q=Regex.Replace(q,"\\balarm (?:on|fro) (?="+Hour+@"(?:[:.]\d\d)?(?: ?[ap]\.?m| o'?clock))","alarm at ",Options);
-        // "330 pm", "an alarm for me at five", "a reminder for myself".
-        q=Regex.Replace(q,@"(?<![\d:.])(\d{1,2})([0-5]\d) ?(?=[ap]\.?m\b)","$1:$2 ",Options);
-        q=Regex.Replace(q,@"\b(alarm|reminder|timer) for (?:me|myself)(?= (?:at|for|to|about|that|in|on)\b|$)","$1",Options);
         // "Don't forget to tell me to call my mother" is a reminder. "Don't forget to lock the door" is said to someone.
         q=Regex.Replace(q,@"^(?:don'?t|do not) (?:forget|fail) to (?:remind me |tell me (?=(?:to|about|that|at|in|on)\b))|^(?:don'?t|do not) let me forget (?=(?:to|about|that)\b)|^(?:make sure|be sure) (?:to|you) (?:remind me |tell me (?=(?:to|about|that|at|in|on)\b))","remind me ",Options);
         if(q=="" || Negative.IsMatch(q))return default;
@@ -95,7 +84,7 @@ internal sealed record DelayRequest(DelayKind Kind,string Text,DateTimeOffset Du
             if(Regex.Match(rest,"^(?<day>"+Part+"),? (?:to |that |about |for )?(?<what>.+?),? (?<at>at "+Clock+")$",Options) is {Success:true} apart)return At(DelayKind.Reminder,apart.Groups["what"].Value,apart.Groups["day"].Value+" "+apart.Groups["at"].Value,now,zone);
             if(TimeLast.Match(rest) is {Success:true} late)return At(DelayKind.Reminder,late.Groups["what"].Value,late.Groups["when"].Value,now,zone);
             // "Remind me what this app does" is a question.
-            return Regex.IsMatch(rest,"^(?:to|about|that|later|in|at|on|tomorrow|tonight|(?:next |this )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)) ?",Options)?(null,AskTime):default;
+            return Regex.IsMatch(rest,"^(?:to|about|that|later|in|at|on|tomorrow|tonight) ?",Options)?(null,AskTime):default;
         }
         Match act=Wait.Match(q);
         string when=act.Success?"in "+act.Groups["span"].Value:"";
@@ -113,7 +102,6 @@ internal sealed record DelayRequest(DelayKind Kind,string Text,DateTimeOffset Du
     {
         string q=Regex.Replace(Regex.Replace(text.Trim().TrimEnd('.','!',' '),@"\s+"," "),"^"+Lead.TrimStart('^'),"",Options);
         q=Regex.Replace(q,@"(?:,? (?:please|thanks|thank you|for me))+$","",Options);
-        q=Regex.Replace(q,"\\bfor the next (?=(?:hour|minute)$)","for one ",Options);
         if(q.Length>80 || Silent.Match(q) is not {Success:true} m)return null;
         var due=m.Groups["span"].Success?now+SpanOf(m.Groups["span"].Value):ClockOf(m.Groups["clock"].Value,now,zone);
         return due>now+TimeSpan.FromSeconds(1) && due<=now+Longest?due:null;
@@ -227,7 +215,7 @@ internal sealed record DelayCommand(string Action,string Name="",DelayKind? Kind
         if(Regex.IsMatch(q,"^(?:what are you waiting for|whats waiting|what is waiting|what is still waiting|(?:show|list|read|check)(?: me)? (?:all )?(?:the |my )?"+Nouns+"|(?:what|which|how many) "+Nouns+" (?:do i have|are (?:set|running|on|waiting|there)|have i set)|do i have (?:any |a )?"+Nouns+"(?: running| set)?|how (?:much time|long|much longer) (?:is |do i have )?(?:left|to go|until)(?: (?:on|for) (?:the |my )?(?:[a-z]+ )?"+Nouns+")?|how much time (?:is |does )?(?:the |my )?(?:[a-z]+ )?"+Nouns+" (?:have )?left)$",Options))return new("list");
         if(Regex.IsMatch(q,"^"+Ends+" (?:everything|all(?: of)?(?: (?:the|my))?(?: requests)?)(?: thats| that is)? waiting$|^"+Ends+" (?:all(?: of)?|every|both)(?: (?:the|my))? "+Nouns+"$",Options)){
             var all=Regex.Match(q,Nouns+"$",Options);return new("cancel-all",Kind:Of(all.Groups["noun"].Value),Day:day);}
-        var about=Regex.Match(q,"^"+Ends+" (?:the |my |that |this )?(?:wake up )?"+Nouns+" (?:(?:(?:that|which) (?:is|was|i|you)|thats) (?=set ))?(?:to|about|(?:set )?for|(?:set )?at|called|named|that says) (?<name>.+)$",Options);
+        var about=Regex.Match(q,"^"+Ends+" (?:the |my |that |this )?(?:wake up )?"+Nouns+" (?:to|about|(?:set )?for|(?:set )?at|called|named|that says) (?<name>.+)$",Options);
         if(about.Success)return new("cancel",about.Groups["name"].Value,Of(about.Groups["noun"].Value));
         var one=Regex.Match(q,"^"+Ends+" (?:the |my |that |this )?(?:(?<name>(?!(?:last|new|current|wake up)\\b).+?) )?(?:last |new |current |wake up )?"+Nouns+"$",Options);
         if(one.Success)return new("cancel",one.Groups["name"].Value,Of(one.Groups["noun"].Value),day);

@@ -35,7 +35,6 @@ public partial class Popup
             return;
         }
         if(IsEcho(words))return;
-        story.Understood(Now);
         (lastHeard,lastCareful,lastWhole)=(words,careful,whole);
         // Where the keyboard is decides first. That takes a moment, and never on this thread.
         if(Now-secretAt>=300)LookForSecretField();
@@ -219,15 +218,11 @@ public partial class Popup
         if(title==setupTitle && line==setupLine)return;
         setupTitle=title;setupLine=line;RefreshPill();
     }
-    void SetupEnds(bool installed,bool canceled,string status,(string Profile,string Model) used,bool other){
+    void SetupEnds(bool installed,bool canceled,string status){
         setupTally=null;setupTitle=setupLine=null;
         if(installed)story.Say(BarKind.Done,"My AI is ready",Now,4000);
         else if(!canceled){
-            Notice("",status+" What is already here is kept.","Continue",()=>{
-                if(other)FetchAi(used.Profile,used.Model);
-                // Another one was chosen since: that one has its own size, so it gets its own card.
-                else if((brain.Profile,brain.Model)!=used){startSaid.Remove(StartNeed.Files);CheckStart(true);}
-                else SetUpAi();});
+            Notice("",status+" What is already here is kept.","Continue",SetUpAi);
             story.Say(BarKind.Problem,"The AI setup stopped",Now,45000);
         }
         RefreshPill();

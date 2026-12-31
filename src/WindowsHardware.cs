@@ -43,8 +43,7 @@ internal interface IWindowsHardware
     string Sound();
     void Unmute();
     /// <summary>Minimizes every window, or puts those windows back. Closes nothing.</summary>
-    /// <summary>What was seen afterwards.</summary>
-    Task<string> ShowDesktop(bool show,CancellationToken token);
+    void ShowDesktop(bool show);
 }
 
 internal sealed class WindowsHardware:IWindowsHardware
@@ -68,8 +67,7 @@ internal sealed class WindowsHardware:IWindowsHardware
     }
     public string Sound()=>Actions.Volume.Read().Text;
     public void Unmute()=>Actions.Volume.Apply("unmute",0);
-    public Task<string> ShowDesktop(bool show,CancellationToken token)=>Desktop.DesktopSeen(show,()=>MinimizeAll(show),token);
-    static void MinimizeAll(bool show)
+    public void ShowDesktop(bool show)
     {
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application",true)!)!;
         try{if(show)shell.MinimizeAll();else shell.UndoMinimizeALL();}

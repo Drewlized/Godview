@@ -19,7 +19,6 @@ public sealed partial class AudioSetup
     });
     internal static bool ChooseMicrophone(Voice voice,string id)=>Change(voice,c=>c with{Mic=id});
     internal static bool ChooseCue(Voice voice,bool on)=>Change(voice,c=>c with{Cue=on});
-    internal static bool ChooseGain(Voice voice,float gain)=>Change(voice,c=>c with{Gain=gain});
     static bool Change(Voice voice,Func<Config,Config> edit)
     {
         var now=ReadConfig(out string? error);

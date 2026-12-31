@@ -40,7 +40,7 @@ public partial class Popup{
     }
     // Nobody talks, nothing runs, nothing waits for an answer and nothing else is written there.
     bool NewsCalm=>mini && loaded && IsVisible && !modal && !standby && session==null && mode is 0 or 1 && heard=="" && lastHeard=="" &&
-        !newsOpen && !CardOpen && setupTitle==null && !startSaid.Contains(StartNeed.Files) && !waitsForAi && pausedTask==null && pendingTurns.Count==0 && Now>=quietUntil && floating?.Visible!=true &&
+        !newsOpen && !CardOpen && setupTitle==null && !waitsForAi && pausedTask==null && pendingTurns.Count==0 && Now>=quietUntil && floating?.Visible!=true &&
         floatingWords?.Visible!=true && CaptionPill.Visibility!=Visibility.Visible && Mouse.LeftButton!=MouseButtonState.Pressed &&
         quietDisplays.Length==0 && films.Now.Length==0;
     void NewsSeen(){

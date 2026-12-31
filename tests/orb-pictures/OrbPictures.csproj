@@ -6,7 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Drawing;System.Windows.Forms"/>
-    <Compile Include="../../src/Gpu.cs;../../src/GpuOrbs.cs;../../src/StarNoise.cs;../../src/OrbitField.cs;../../src/OrbRest.cs;../../src/OrbSight.cs;../../src/OrbLooks.cs;../../src/Glance.cs;../../src/GraphicsGuard.cs;../../src/GraphicsPause.cs"/>
+    <Compile Include="../../src/Gpu.cs;../../src/GpuOrbs.cs;../../src/OrbitField.cs;../../src/OrbRest.cs;../../src/OrbSight.cs;../../src/OrbLooks.cs;../../src/Glance.cs;../../src/GraphicsGuard.cs;../../src/GraphicsPause.cs"/>
     <EmbeddedResource Include="../../src/Field.hlsl" LogicalName="Field.hlsl"/>
     <EmbeddedResource Include="../../src/Orbs.hlsl" LogicalName="Orbs.hlsl"/>
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3"/>

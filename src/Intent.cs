@@ -64,7 +64,7 @@ internal sealed record Intent(string Kind,string Value="")
         if(Has("never|not|no|don t|don’t|without|avoid|why|what|example|if|already|did you|are you|was|were|microphone|mic|my voice|hear me|talk|speak|your voice|brightness|temperature|speed|scroll|zoom|size"))return null;
         bool audio=Has("volume|audio|sound|music|song|speakers?|headphones?|video|movie|playback");
         bool up=Has("louder|louden|too quiet|too soft") || audio && Has("up|raise|increase|boost|higher|more") || Has("turn (?:it|this|that) up|crank it up");
-        bool down=Has("quieter|softer|too loud") || audio && Has("down|lower|decrease|reduce|less|quieten") || Has("turn (?:it|this|that) down|keep it down|drop (?:the )?(?:volume|sound level)");
+        bool down=Has("quieter|softer|too loud") || audio && Has("down|lower|decrease|reduce|less|quieten") || Has("turn (?:it|this|that) down|keep it down");
         bool mute=Has("mute|silence|turn (?:(?:the|my|all) )*(?:sound|audio) off|turn off (?:(?:the|my|all) )*(?:sound|audio)");
         bool unmute=Has("unmute|turn (?:(?:the|my|all) )*(?:sound|audio) (?:back )?on|turn (?:back )?on (?:(?:the|my|all) )*(?:sound|audio)");
         // One model-selected adjustment must explain the whole request.
@@ -133,14 +133,9 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             _=>null
         };
         if(kind is "search" or "youtube" && Regex.IsMatch(value,@"(?i)^(?:this|that|it|them|him|her|these|those|something|that up)[.?!]?$"))return new("chat");
-        // "Next track" is a view and "zoom in" navigation, also when the model mixes them up.
-        if(allowed==null && kind=="navigation" && Views.FirstOrDefault(a=>value.Equals(a,StringComparison.OrdinalIgnoreCase)) is {} shown)(kind,allowed)=("view",shown);
-        if(allowed==null && kind=="view" && Keys.FirstOrDefault(a=>value.Equals(a,StringComparison.OrdinalIgnoreCase)) is {} move)(kind,allowed)=("navigation",move);
         if(allowed==null)return new(kind=="app"?"control":"chat");
         // "Open up pet" names something that isn't here. The model may not turn it into Settings.
         if(kind=="app" && allowed=="Settings" && !WindowsIntent.Might(text) && Regex.IsMatch(Actions.CommandText(text),@"(?i)^(?:open|launch|start) (?:my |the )?(?!\w*(?:sett|config|prefer|option|control|panel|system|windows|gear|pc\b|computer|laptop|ajust|param|einstell|impost))[\p{L}\p{N}]+$"))return new("chat");
-        // The direction and the thing in the person's own words win over the model's choice.
-        (kind,allowed)=MoveWords.Settle(kind,allowed,text,SupportsAudio);
         if(kind=="system" && !SupportsAudio(text,allowed))return new("chat");
         if(kind=="site" && !MentionsSite(text,allowed))return new("chat");
         if(kind=="youtube" && !Regex.Matches(value,@"[\p{L}\d]+").Any(m=>m.Length>1 && (text+" "+recent).Contains(m.Value,StringComparison.OrdinalIgnoreCase)))return new("chat");
@@ -152,10 +147,10 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
     internal static bool LookupRequested(string text,string query,string recent){
         if(IsDiscussion(text) || Regex.IsMatch(text,@"(?i)\b(?:never|without|avoid|cancel|stop|not|unless|pretend|suppose|example|quote|would you mind not)\b|[""“”]"))return false;
         var q=Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
-        var direct=Regex.Replace(q,@"^(?:(?:please|just|um|uh|hey|orbit|so|well|ok|okay|alright|yo|oh|now|actually|would you mind|(?:could|will|would|can) you|i (?:need|want) you to|let s) )+","");
-        bool action=Regex.IsMatch(direct,@"^(?:search(?:ing)?|(?:run|do|make|start) an? (?:(?:quick|new) )?(?:(?:google|web|online|internet) )?search|(?:look|check) (?:online|on (?:google|the web|the internet))|google|research|look(?:ing)? (?:up|for)|look .{1,60} up|find|browse|consult|check|verify|cross check|pull up|use|compare|gather|see what|read|show me|give me)\b");
+        var direct=Regex.Replace(q,@"^(?:(?:please|just|um|uh|hey|orbit|so|actually|would you mind|(?:could|will|would|can) you|i (?:need|want) you to|let s) )+","");
+        bool action=Regex.IsMatch(direct,@"^(?:search(?:ing)?|google|research|look(?:ing)? (?:up|for)|look .{1,60} up|find|browse|consult|check|verify|cross check|pull up|use|compare|gather|see what|read|show me|give me)\b");
         bool source=Regex.IsMatch(q,@"\b(?:web(?:sites?)?|sites?|online|internet|google|bing|search results|published sources|news reports|public sources|official sources)\b");
-        if(!action || !source && !Regex.IsMatch(direct,@"^(?:search(?:ing)?|(?:run|do|make|start) an? (?:(?:quick|new) )?(?:(?:google|web|online|internet) )?search|(?:look|check) (?:online|on (?:google|the web|the internet))|google|research|look(?:ing)? (?:up|for)|look .{1,60} up|find)\b"))return false;
+        if(!action || !source && !Regex.IsMatch(direct,@"^(?:search(?:ing)?|google|research|look(?:ing)? (?:up|for)|look .{1,60} up|find)\b"))return false;
         var evidence=q;
         if(Regex.IsMatch(direct,@"\b(?:it|that|this|those|them|him|her|same topic)\b"))
             evidence+=" "+recent.Split('→')[0].ToLowerInvariant();
@@ -174,13 +169,13 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             _=>false
         };
     }
-    internal static bool IsDiscussion(string text)=>(Discusses(SpokenRepair.OutsideQuotes(text)) || PageSays.Remark(text)!=null || PageSays.Refused(text)) && !NamesTitle(text);
+    internal static bool IsDiscussion(string text)=>Discusses(SpokenRepair.OutsideQuotes(text)) && !NamesTitle(text);
     // "Google how to boil an egg" and "play Don't Stop Believin'" are requests. The words after
     // the verb are a search or a title. A second clause can still reject or question the request.
     static bool NamesTitle(string text)
     {
         string q=Regex.Replace(text.Trim().Replace('’','\''),@"(?i)(?:[,. ]+(?:please|for me|thanks|thank you)|[.!?\s])+$","");
-        var m=Regex.Match(q,@"(?i)^(?:(?:hey|so|well|ok|okay|alright|yo|now|um+|uh+|orbit|god ?view|please|just|actually|go ahead and|(?:can|could|would|will) you|i (?:want|need) you to|i want to|let's)[, ]+)*(?:(?:search(?: (?:on )?(?:the web|the internet|online|google|youtube|wikipedia|bing))?(?: for)?|(?:(?:run|do|make|start) an? (?:(?:quick|new) )?(?:(?:google|web|online|internet) )?search|(?:look|check) (?:online|on (?:google|the web|the internet))) (?:for|on|about)|google|look up|look for) (?<title>.+)|(?:play|watch|listen to|put on) (?:me )?(?:the (?:song|video|movie) )?(?<title>(?:how (?:to|could|can|would|do|did|should|i)|don't|do not) .+))$");
+        var m=Regex.Match(q,@"(?i)^(?:(?:hey|so|well|ok|okay|now|um+|uh+|orbit|god ?view|please|just|actually|go ahead and|(?:can|could|would|will) you|i (?:want|need) you to|i want to|let's)[, ]+)*(?:(?:search(?: (?:on )?(?:the web|the internet|online|google|youtube|wikipedia|bing))?(?: for)?|google|look up|look for) (?<title>.+)|(?:play|watch|listen to|put on) (?:me )?(?:the (?:song|video|movie) )?(?<title>(?:how (?:to|could|can|would|do|did|should|i)|don't|do not) .+))$");
         return m.Success && !Regex.IsMatch(m.Groups["title"].Value,@"(?i)^(?:this|that|it|anything|nothing)\b|[,.;:!?](?:\s|$)|\b(?:but|instead of|not to|stop opening|(?:and|or|then) (?:please )?(?:don't|do not|never)|(?:if|when) i (?:say|ask|said)|example of)\b");
     }
     static bool Discusses(string text)=>

@@ -18,12 +18,6 @@ sealed class FakeExplorer(string root):IExplorer
     public string? Show(ExplorerView view,string how){Did.Add("view:"+how);return null;}
     public void Mark(ExplorerView view,string path,bool on,bool clear){if(clear)Marked.Clear();if(on)Marked.Add(Path.GetFileName(path));else Marked.Remove(Path.GetFileName(path));}
     public void Clear(ExplorerView view)=>Marked.Clear();
-    internal bool Nothing;public (string? Why,bool Nothing) Search(ExplorerView view,string words){Did.Add("search:"+Path.GetFileName(view.Folder)+":"+words);return (null,Nothing);}
-    internal string From="";public string Searched(ExplorerView view)=>From;
-    public string? Properties(ExplorerView view,string? path){Did.Add("properties:"+Path.GetFileName(path??view.Folder));return null;}
-    internal string? Shy;
-    public string? OpenFolder(string folder){Did.Add("open:"+Path.GetFileName(folder));return Shy;}
-    public string? OpenFile(string path){Did.Add("file:"+Path.GetFileName(path));return Shy;}
     public string Recycle(string path)
     {
         if(NoBin!=null)throw new InvalidOperationException(NoBin);
@@ -59,14 +53,6 @@ sealed class FakeSheets:ISheets
         return new(1,Name!,Where!,"Sheet1",Active,Chosen,area,IsTable,top.All(t=>t!="" && !double.TryParse(t,out _))?top:[],used,Hidden,ReadOnly);
     }
     public string? Missing()=>None;
-    internal List<SheetChart> Drawn=[];internal HashSet<int> Folded=[];internal bool NoPicture;internal List<string> Pictures=[];
-    /// <summary>A real picture, for programs that look at it.</summary>
-    internal byte[]? Drawing;
-    public bool[] Showing(SheetView view,Area a)=>Enumerable.Range(a.Row1,a.Rows).Select(r=>!Folded.Contains(r)).ToArray();
-    public SheetChart[] Charts(SheetView view)=>Drawn.ToArray();
-    public void Picture(SheetView view,SheetChart chart,string path){if(NoPicture)throw new InvalidOperationException("Excel didn’t give me a picture.");if(Drawing!=null)File.WriteAllBytes(path,Drawing);else File.WriteAllText(path,chart.Name);Pictures.Add(path);}
-    public string? Stamp(string path)=>File.Exists(path)?new FileInfo(path).Length+" "+File.GetLastWriteTimeUtc(path).Ticks:null;
-    public void Pdf(SheetView view,string path,bool replace){if(File.Exists(path) && !replace)throw new InvalidOperationException("taken");File.WriteAllText(path,"%PDF sheet "+Guid.NewGuid());}
     public SheetView[] Open()=>Shut?[]:new[]{View()}.Concat(Others).ToArray();
     public SheetView? Find(string book,string sheet)=>book==Where && sheet=="Sheet1"?View():null;
     public string? Blocked(SheetView view,Area area)=>Block;

@@ -9,12 +9,6 @@ internal enum JobState{Done,Failed,Skipped}
 /// <summary>One file, folder or cell range. Name is what the person knows it by. Why is empty when it is done.</summary>
 internal sealed record JobPart(string Name,JobState State,string Why="");
 /// <summary>
-/// How a change goes back. Did is what the undo list says, such as "replaced 3 words in Letter.docx". Back runs on a
-/// thread for Office and gives null when it worked, otherwise a plain reason. Without Back, Why says what the person can do.
-/// Back must look first, and leave everything alone when the person changed it since.
-/// </summary>
-internal sealed record OfficeUndo(string Did,Func<string?>? Back=null,string Why="");
-/// <summary>
 /// One thing that is different now. Kinds: move, move-drive, copy, rename, create-folder, recycle, cells, clear, sort, table,
 /// table-row, table-column, filter, workbook. "move-drive" is a folder that was copied to another drive while the original
 /// went to the Recycle Bin, so putting the copy away would leave the person with neither. For files, From and To are full paths, and To is empty when Windows did not
@@ -22,12 +16,8 @@ internal sealed record OfficeUndo(string Did,Func<string?>? Back=null,string Why
 /// Before and After hold the cell formulas, row by row, so the old cells can be written back. After is null when Excel
 /// made the change and then didn't let it be read. Stamp is what the
 /// undo code noted about a file right after the change, so it can tell whether someone changed it later.
-/// "made" is a new file, To, that was made from the document From.
-/// "office" is a change in Word or PowerPoint, and Undo says how it goes back.
 /// </summary>
-internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null){internal OfficeUndo? Undo{get;init;}internal SheetLook[] Looks{get;init;}=[];}
-/// <summary>Cells, such as "B2:B9", whose numbers look the same. Form is the program's own number for it.</summary>
-internal readonly record struct SheetLook(string At,int Form);
+internal sealed record JobChange(string Kind,string From,string To,string[][]? Before=null,string[][]? After=null,string? Stamp=null);
 /// <summary>What was asked, and what became of every part of it. Stopped means the person ended it early.</summary>
 internal sealed record JobReport(string Asked,JobPart[] Items,JobChange[] Changes,bool Stopped=false,string Text="")
 {
@@ -73,7 +63,7 @@ internal sealed class JobRun(string asked,Action gate)
         items.Add(new(name,JobState.Done));
         if(change==null)return;
         // At once and not at the end of the job, or a person's edit in between would look like ours.
-        if(change.Kind is "move" or "rename" or "copy" or "create-folder" or "made")
+        if(change.Kind is "move" or "rename" or "copy" or "create-folder")
             try{change=change with{Stamp=DirectTurns.StampOf?.Invoke(change.To)};}catch(Exception e)when(e is System.IO.IOException or UnauthorizedAccessException){}
         changes.Add(change);
     }
@@ -119,7 +109,7 @@ internal sealed record DirectStep
     /// <summary>A number, an ordinal or words that fit exactly one label. Null when the reply is about something else.</summary>
     internal static int? Pick(string reply,string[] labels)
     {
-        string q=System.Text.RegularExpressions.Regex.Replace(WindowsSettings.Words(reply),"^(?:(?:open|show me|read|the|use|its|i mean|number|option|in|on) )+|(?: (?:one|folder|window|workbook|document|presentation|please))+$","");
+        string q=System.Text.RegularExpressions.Regex.Replace(WindowsSettings.Words(reply),"^(?:(?:open|show me|read|the|use|its|i mean|number|option|in|on) )+|(?: (?:one|folder|window|workbook|please))+$","");
         int at=int.TryParse(q,out int n)?n-1:Array.IndexOf(["first","second","third","fourth","fifth","sixth"],q);
         if(at<0)at=Array.IndexOf(["one","two","three","four","five","six"],q);
         if(at>=0)return at<labels.Length?at:null;

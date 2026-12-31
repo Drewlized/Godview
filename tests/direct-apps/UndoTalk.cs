@@ -57,7 +57,7 @@ static class UndoTalk
 
         // Excel.
         FakeSheets xl;Dictionary<(int,int),string> cells=null!;var real=DirectTurns.Excel;
-        void Book(){UndoLog.Clear();(p,xl)=book();var now=xl;DirectTurns.Excel=(_,_)=>now;cells=new(xl.At);}
+        void Book(){UndoLog.Clear();(p,xl)=book();var now=xl;DirectTurns.Excel=()=>now;cells=new(xl.At);}
         bool Back()=>xl.At.Where(x=>x.Value!="").OrderBy(x=>x.Key).SequenceEqual(cells.Where(x=>x.Value!="").OrderBy(x=>x.Key));
         try{
             xl=null!;

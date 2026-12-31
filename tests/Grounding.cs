@@ -172,7 +172,7 @@ internal static partial class Grounding {
             string goal="select "+label;
             var plan=Operator.Next(null!,goal,h,[],default).GetAwaiter().GetResult();
             if(plan.Action!="click"){ok&=Check(false,$"{label} was not found: {plan.Value}");continue;}
-            bool auto=Desktop.Automatic(h,"click",plan.Value,goal,goal);
+            bool auto=Desktop.Automatic(h,"click",plan.Value,goal);
             ok&=Check(auto==PlainLabels.Contains(label),$"{label} {(auto?"is pressed at once":"asks first")}");
         }
         return ok;

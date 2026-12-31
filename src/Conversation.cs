@@ -229,9 +229,7 @@ internal sealed class Conversation
     // A launched app shows its window a moment later. A page opens in whichever browser is in front.
     static Desktop.WindowFact? Seek(Thing t,Pc pc)
     {
-        Desktop.WindowFact? Named(string name)=>pc.Front is {} f && Same(f.App,name)?f:pc.Find(name);
-        // Every page of Settings is in the one window that is named only "Settings". A program such as "Java settings" goes first.
-        var found=t.Site!=null?pc.Front is {Browser:true} b?b:null:Named(t.Name)??(t.Name.EndsWith(" settings",StringComparison.OrdinalIgnoreCase)?Named("Settings"):null);
+        var found=t.Site!=null?pc.Front is {Browser:true} b?b:null:pc.Front is {} f && Same(f.App,t.Name)?f:pc.Find(t.Name);
         if(found!=null)t.Bind(found);
         return found;
     }

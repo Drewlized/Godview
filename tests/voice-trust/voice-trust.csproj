@@ -25,7 +25,7 @@
     <Compile Include="$(Godview)/src/VoiceOnset.cs"/>
     <Compile Include="$(Godview)/src/WindowsTurn.cs"/>
     <Compile Include="$(Godview)/src/OwnQuestion.cs"/>
-    <Compile Include="$(Godview)/src/DirectYes.cs;$(Godview)/src/OnMyDesktop.cs;$(Godview)/src/UndoRequest.cs;$(Godview)/src/UndoRecord.cs;$(Godview)/src/UndoFiles.cs;$(Godview)/src/FileNumber.cs;$(Godview)/src/RecycleOnly.cs"/>
+    <Compile Include="$(Godview)/src/DirectYes.cs;$(Godview)/src/UndoRequest.cs;$(Godview)/src/UndoRecord.cs;$(Godview)/src/UndoFiles.cs;$(Godview)/src/FileNumber.cs;$(Godview)/src/RecycleOnly.cs"/>
     <Compile Include="$(Godview)/src/DirectJobs.cs"/>
     <Compile Include="$(Godview)/src/WindowsControls.cs"/>
     <Compile Include="$(Godview)/src/WindowsProblems.cs"/>

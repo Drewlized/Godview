@@ -5,7 +5,7 @@ ms-settings:display-advancedgraphics	Graphics	graphics settings|gpu preference|w
 ms-settings:nightlight	Night light	night light|blue light|warmer screen	
 ms-settings:sound	Sound	sound settings|audio settings|speaker settings|output device|change speakers|switch to headphones|sound output	
 ms-settings:sound-devices	All sound devices	all sound devices|disabled sound devices|manage sound devices	
-ms-settings:sound-defaultinputproperties	Default microphone	microphone volume|microphone settings|mic settings|default microphone|mic level|test microphone|test my mic	
+ms-settings:sound-defaultinputproperties	Default microphone	microphone volume|default microphone|mic level|test microphone|test my mic	
 ms-settings:sound-defaultoutputproperties	Default speaker	audio enhancements|spatial sound|speaker balance	
 ms-settings:apps-volume	Volume mixer	volume mixer|app volume|per app volume	
 ms-settings:notifications	Notifications	notification settings|turn off notifications|do not disturb	

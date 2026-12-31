@@ -26,12 +26,12 @@
 24	existing	Search Google for bluetooth headphones.	search:Google:bluetooth headphones
 25	existing	Search YouTube for night light.	search:YouTube:night light
 26	desktop-pages	Open the night light settings.	path:ms-settings:nightlight
-27	system	Turn on night light.	system:Night:on
+27	desktop-pages	Turn on night light.	path:ms-settings:nightlight
 28	desktop-pages	Could you open my startup apps?	path:ms-settings:startupapps
 29	desktop-pages	Show me the storage settings.	path:ms-settings:storagesense
 30	desktop-pages	Open Windows Update.	path:ms-settings:windowsupdate
 31	desktop-pages	Take me to the lock screen settings.	path:ms-settings:lockscreen
-32	system	Turn on dark mode.	system:Look:dark
+32	desktop-pages	Turn on dark mode.	path:ms-settings:personalization-colors
 33	desktop-pages	Change my PIN.	path:ms-settings:signinoptions
 34	desktop-pages	Rename my PC.	path:ms-settings:about
 35	desktop-pages	Change the refresh rate.	path:ms-settings:display-advanced
@@ -46,12 +46,12 @@
 44	desktop-pages	Please open notification settings.	path:ms-settings:notifications
 45	desktop-pages	Open network and internet settings.	path:ms-settings:network-status
 46	desktop-pages	Open date and time settings.	path:ms-settings:dateandtime
-47	two-pages	Open Wi-Fi and Bluetooth settings.	path:ms-settings:network-wifi+path:ms-settings:bluetooth
-48	two-pages	Open display and sound settings.	path:ms-settings:display+path:ms-settings:sound
-49	desktop-two-pages	Show me the camera settings and the microphone settings.	path:ms-settings:camera+path:ms-settings:sound-defaultinputproperties
-50	two-pages	Open the taskbar settings or the start menu settings.	path:ms-settings:taskbar
-51	two-pages	Open battery settings and power settings.	path:ms-settings:batterysaver+path:ms-settings:powersleep
-52	two-pages	Open night light and dark mode.	path:ms-settings:nightlight+path:ms-settings:personalization-colors
+47	two-pages	Open Wi-Fi and Bluetooth settings.	none
+48	two-pages	Open display and sound settings.	none
+49	two-pages	Show me the camera settings and the microphone settings.	none
+50	two-pages	Open the taskbar settings or the start menu settings.	none
+51	two-pages	Open battery settings and power settings.	none
+52	two-pages	Open night light and dark mode.	none
 53	desktop-negated	Don't open display settings.	none
 54	desktop-negated	Never open Bluetooth settings.	none
 55	desktop-negated	Do not turn on night light.	none
@@ -95,12 +95,12 @@
 93	ordinary	I sleep better with the lights off.	none
 94	ordinary	My printer friend called.	none
 95	ordinary	Language is interesting.	none
-96	system	Open notifications.	system:Panel:notifications
+96	ordinary	Open notifications.	none
 97	ordinary	Change the language.	none
 98	ordinary	Turn on captions.	none
 99	ordinary	Change my password.	none
 100	ordinary	Add a user.	none
-101	system	Turn off notifications.	system:Quiet:on
+101	ordinary	Turn off notifications.	none
 102	ordinary	Open privacy settings.	none
 103	ordinary	Open YouTube settings.	none
 104	ordinary	Open Chrome settings.	none
@@ -140,8 +140,3 @@
 138	desktop-problem	Windows Update keeps failing.	none
 139	desktop-problem	This app is frozen.	none
 140	desktop-problem	My headphones won't connect.	none
-141	two-switches	Turn on dark mode and the lights.	none
-142	two-switches	Turn on night light or dark mode.	none
-143	two-switches	Clear my notifications.	none
-144	two-switches	Clear my notifications. || Yes.	system:Panel:clear notifications
-145	two-switches	Clear my notifications. || No.	none

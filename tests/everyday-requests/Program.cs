@@ -141,8 +141,8 @@ Check(Call("SoundRequest","Disagree","turn it up to 15","turn it up to 50") is t
 // Closing, and never shutting down Windows.
 bool Rule(string name,string q)=>Call("CloseRequest",name,Spoken(q)) is bool b?b:throw new Exception(name);
 foreach(string q in new[]{"shut it down","shut this down","shut that down please","can you shut it down","shut down","power it off"}){Check(Rule("Unclear",q),$"“{q}” asks what to close");Check(Call("Desktop","CloseGoal",Command(q))==null,$"“{q}” closes no window by itself");}
-foreach(string q in new[]{"shut down the computer","shut down windows","turn off my pc","restart my laptop","shut the computer down","reboot the pc","sign out of windows","please restart the computer","put the computer to sleep","make my laptop sleep"})Check(Rule("WantsPower",q) && !Rule("Unclear",q),$"“{q}” is refused");
-foreach(string q in new[]{"close this","close it","close Word","turn off the computer sound","turn off wifi","shut the door","shut down my startup apps","restart the video","turn it down","don't shut it down","how do I shut down the computer","restart wifi","let the screen sleep","go to sleep"})Check(!Rule("Unclear",q) && !Rule("WantsPower",q),$"“{q}” is something else");
+foreach(string q in new[]{"shut down the computer","shut down windows","turn off my pc","restart my laptop","shut the computer down","reboot the pc","sign out of windows","please restart the computer"})Check(Rule("WantsPower",q) && !Rule("Unclear",q),$"“{q}” is refused");
+foreach(string q in new[]{"close this","close it","close Word","turn off the computer sound","turn off wifi","shut the door","shut down my startup apps","restart the video","turn it down","don't shut it down","how do I shut down the computer","restart wifi"})Check(!Rule("Unclear",q) && !Rule("WantsPower",q),$"“{q}” is something else");
 Check(Call("Desktop","CloseGoal","close this") is "this" && Call("Desktop","CloseGoal","close this window") is "window","“close this” still works");
 foreach(var (q,want) in new[]{("Word","word"),("close Spotify","spotify"),("I meant Discord","discord"),("this window","this window")})Check(Call("CloseRequest","Answer",q) as string==want,$"the answer “{q}” names {want}");
 Check(Call("CloseRequest","Known","winword") is false && Call("CloseRequest","Known","notepad") is true,"apps that never closed on “close this” now ask first");
@@ -188,26 +188,6 @@ foreach(string q in new[]{"write hello","write hello world in the box","write do
     Check(Unclear(q)==false,$"“{q}” is typed as said");
 foreach(string q in new[]{"write me birthday wishes","write me cover letter","write me headlines for my shop","write a cover letter","type birthday wishes"})
     Check(Unclear(q)==null,$"“{q}” keeps its own route");
-
-// "Done" is said only when the result was seen. What wasn't seen also stops the rest of a longer request.
-string Out(string name,params object?[] a)=>Call("Outcome",name,a) as string??"";
-var kinds=app.GetType("DrewOrbit.PartKind",true)!;
-bool Stops(string kind,string answer)=>(bool)Call("SeveralThings","Failed",Activator.CreateInstance(app.GetType("DrewOrbit.SentencePart",true)!,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,["x",Enum.Parse(kinds,kind),""],null),answer)!;
-foreach(var (kind,said,want,stops) in new[]{
-    ("Type",Out("Typed","a","a b"),"Typed.",false),("Type",Out("Typed","a","a"),"I typed it, but I can’t see it in the box. Look before you say it again.",true),("Type",Out("Typed",null,null),"Typed, but look at it once: this box hides its text from me.",false),
-    ("Windows",Out("Desktop",true,3,0,""),"Here’s the desktop. Say “bring everything back” to undo that.",false),("Windows",Out("Desktop",true,0,0,""),"Here’s the desktop. Say “bring everything back” to undo that.",false),
-    ("Windows",Out("Desktop",true,3,1,"Word"),"Here’s the desktop, but Word is still open.",false),("Windows",Out("Desktop",true,2,2,"Word"),"I couldn’t show the desktop. Word is still open.",true),
-    ("Windows",Out("Desktop",false,3,1,"Word"),"I brought the windows back.",false),("Windows",Out("Desktop",false,2,2,"Word"),"The windows didn’t come back. Say the name of the one you want.",true),("Windows",Out("Desktop",false,0,0,""),"All windows are open already.",false),
-    ("Key",Out("Print","Chrome",true),"Chrome shows its print window. Nothing prints until you choose Print there.",false),("Key",Out("Print","Chrome",false),"I pressed the print keys in Chrome, but I didn’t see a print window.",true),
-    ("Front",Out("TabClosed",true),"Closed the tab.",false),("Front",Out("TabClosed",false),"I asked for the tab to close, but nothing changed.",true),
-    ("Browse",Out("Moved","new tab",true),"Opened a new tab.",false),("Browse",Out("Moved","new tab",false),"I pressed the new tab keys, but I didn’t see a new tab.",true),
-    ("Browse",Out("Moved","back",false),"I pressed back once, but the page didn’t change.",true),("Browse",Out("Moved","find",true),"The find box is open.",false),("Browse",Out("Moved","page down",false),"Pressed page down.",false)}){
-    Check(said==want,$"the answer is “{want}”, got “{said}”");
-    if(!said.StartsWith("Chrome shows"))Check(Stops(kind,said)==stops,$"“{said}” {(stops?"stops":"doesn't stop")} the rest");
-}
-foreach(var (name,want) in new (string?,int?)[]{("Zoom: 110%",110),("Zoom: 90 %",90),("Zoom 125 %. Click to change",125),("Battery 80%",null),("Zoom",null),("Reload",null),(null,null)})
-    Check(Equals(Call("Outcome","Percent",name),want),$"“{name}” shows zoom {want?.ToString()??"nothing"}");
-Check(Out("Zoomed","zoom in",null,110)=="Zoom is 110%." && Out("Zoomed","zoom reset",125,null)=="Zoom is 100%." && Out("Zoomed","zoom in",110,110)=="" && Out("Zoomed","zoom in",null,null)=="","the zoom is said only when it changed");
 
 Console.WriteLine($"Everyday request checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

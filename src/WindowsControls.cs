@@ -61,7 +61,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
             int? step=m.Groups["n"].Success?number(m.Groups["n"].Value):10;
             return step is >0 and <=100?new("brightness","change",sign*step.Value,Where(m)):null;
         }
-        m=Regex.Match(q,@"^(?:what is|whats|check|read|tell me|how high is) "+Screen+@"(?: level)?$|^how bright is (?:the |my |this )?(?:screen|display|monitor)$");
+        m=Regex.Match(q,@"^(?:what is|whats|check|read|tell me|how high is) "+Screen+@"(?: level)?$");
         return m.Success?new("brightness","read",0,Where(m)):null;
     }
     static int? Level(string words,Func<string,int?> number)=>words switch{

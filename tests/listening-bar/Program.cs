@@ -108,11 +108,6 @@ Check(new BarStory().Show(At(0,health:"Getting ready"),null) is {Title:"Getting 
 // The microphone itself.
 foreach(var (health,text) in new[]{("Starting mic","Getting ready"),("Mic stalled","The microphone stopped"),("Low input","No sound from the microphone")})
     Check(new BarStory().Show(At(0,health:health),null) is {Level:false} v && v.Title==text,health);
-var gate=new BarStory();gate.Hear("open Chrome",1000);
-Check(gate.Show(At(60000,health:"Low input"),null) is {Kind:BarKind.Listening,Title:"Listening"},"silence between sentences is no problem");
-Check(gate.Show(At(302000,health:"Low input"),null)?.Title=="No sound from the microphone","but five silent minutes are news");
-var hidden=new BarStory();hidden.Understood(1000);hidden.HearPrivate();
-Check(hidden.Show(At(60000,health:"Low input"),null)?.Title=="Listening","also when the words were not shown");
 Check(new BarStory().Show(At(0,standby:true),null)==null && new BarStory().Show(At(0,4),null)==null && new BarStory().Show(At(0,3),null)==null,"standby, questions and speaking keep their own title");
 Check(BarStory.Microphone(unchecked((int)0x8889000A),"")==HearReason.MicrophoneInUse && BarStory.Microphone(0,"AlreadyAllocated calling waveInOpen")==HearReason.MicrophoneInUse,"in use");
 Check(BarStory.Microphone(unchecked((int)0x80070005),"")==HearReason.MicrophoneBlocked && BarStory.Microphone(0,"Selected microphone moved or disconnected.")==HearReason.MicrophoneLost && BarStory.Microphone(0,"No microphone packets received.")==null,"blocked, unplugged, unknown");

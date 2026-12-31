@@ -42,7 +42,7 @@ foreach(var text in new[]{"add a user","add a language","remove an app","turn of
     Check(Uri(text,true)=="" && Uri(text)!="","a website can offer this too: "+text);
 string Several(string text,bool browser=false)=>string.Join(",",(WindowsSettings.Several(text,browser)??[]).Select(p=>p.Uri["ms-settings:".Length..]));
 foreach(var (text,uris) in new[]{("open wifi and bluetooth settings","network-wifi,bluetooth"),("open display settings and sound settings","display,sound"),("open network and internet settings",""),
-    ("open date and time settings",""),("open wifi settings and chrome",""),("open wifi settings and then bluetooth settings","network-wifi,bluetooth"),("open the display settings, sound settings and wifi settings","display,sound,network-wifi"),("show me the camera settings and the microphone settings","camera,sound-defaultinputproperties"),("open night light and dark mode","nightlight,personalization-colors"),("don't open wifi and bluetooth settings",""),("open notepad and paint","")})
+    ("open date and time settings",""),("open wifi settings and chrome",""),("open wifi settings and then bluetooth settings",""),("don't open wifi and bluetooth settings",""),("open notepad and paint","")})
     Check(Several(text)==uris,$"two pages: {text} -> {uris} (was '{Several(text)}')");
 Check(Several("open display and sound settings",true)=="display,sound" && Several("open privacy and notification settings",true)=="","over a website one Windows-only name is enough");
 var pair=WindowsSettings.Several("open wifi and bluetooth settings",false)!;
