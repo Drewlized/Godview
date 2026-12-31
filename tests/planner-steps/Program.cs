@@ -52,17 +52,33 @@ static class Fake{
     internal static object? Last;
     internal static Action<CancellationToken>? During;
 }
-namespace System.Windows.Automation{public static class SelectionItemPattern{public static readonly object IsSelectedProperty=new();}}
+namespace System.Windows.Automation{public static class SelectionItemPattern{public static readonly object IsSelectedProperty=new();}public enum ToggleState{Off,On}public static class TogglePattern{public static readonly object ToggleStateProperty=new();}}
 namespace DrewOrbit{
-    internal sealed record Proposal(string Action,string Value,int X,int Y){public string? Image{get;init;}public object? View{get;init;}public bool Chosen{get;init;}public string To{get;init;}="";}
+    internal sealed record Proposal(string Action,string Value,int X,int Y){public string? Image{get;init;}public object? View{get;init;}public bool Chosen{get;init;}public string To{get;init;}="";public bool Meant{get;init;}public bool More{get;init;}public bool Unsure{get;init;}}
     // None of these takes part in the choice of a tab and a control that are both named.
     static class LongerJobs{internal static bool On=>false;}
     internal sealed class LongTask{
-        internal static string Mark(string tree,string? image)=>"";internal void Saw(string mark){}internal bool? Changed=>null;internal bool NeedsProof=>false;
+        internal static string Mark(string tree,string? image,string facts="")=>"";
+        internal List<string>? Taken=null;internal string? Picture;internal string Opened="";internal bool Automatic=false;internal List<string> Notes=[];internal bool Late(string mark)=>false;
+        internal void Shown(string tree,nint h){}internal void Read(nint h,string title,string tree,Func<string,string>? clean=null,string goal=""){}internal string? Earlier(nint h)=>null;
+        internal void Saw(string mark){}internal bool? Changed=>null;internal bool NeedsProof=>false;
         internal List<string> Log()=>[];internal bool Doubt(string s)=>false;internal bool MayRepeat(string a,string b,string c)=>false;
     }
     sealed record MouseWords(string Act,bool Whole){internal static MouseWords? Read(string s)=>null;internal static bool Several(string s)=>false;}
     static class Took{internal static void Note(string s){}}
+    static class PictureChange{internal static byte[]? Small(string? s)=>null;internal static bool Seen(byte[]? a,byte[]? b)=>false;}
+    static class BestChoice{internal static string Short(string s,int most)=>s;}
+    static class WholeJob{
+        internal sealed record Saving(string Name);internal sealed record Choice(string Id,string Label);
+        internal static bool Several(string s)=>false;internal static string[] Parts(string s)=>[s];internal static Saving? Save(string s)=>null;
+        internal static Choice? NextNamed(string goal,IReadOnlyCollection<Choice> shown,IEnumerable<string> pressed)=>null;
+        internal static string WithoutFrame(string tree,string goal,bool browser)=>tree;internal static string ListLines(string goal,string text)=>text;
+    }
+    static class PickControl{
+        internal const int TellMs=1500;internal sealed record Thing(int Id,string Name);internal sealed record Found(Thing Thing,bool More,bool Sure);
+        internal static bool Possible(string goal)=>false;
+        internal static Task<Found?> Pick(string request,string title,string opened,Thing[] things,Func<string,string,string,int,CancellationToken,Task<string>> ask,CancellationToken t)=>Task.FromResult<Found?>(null);
+    }
     static class SkillHint{internal static string Text=>"";}
     static class SmallIcon{
         internal static bool Together=>false;internal static string Named(string s)=>"";internal static object? Placed(string s)=>null;
@@ -75,14 +91,22 @@ namespace DrewOrbit{
         internal static Task<bool> OutOfPlace(Brain b,string goal,string label,CancellationToken t,Time time)=>Task.FromResult(false);
         internal static bool Uninvited(string a,string b)=>false;internal static string Whole(string plan,string tree,string goal,List<string> steps)=>plan;
     }
-    public sealed class Brain{public Task<string> Plan(string rules,string prompt,string? image,CancellationToken t,string goal){Fake.Plans++;return Task.FromResult("{\"action\":\"stop\",\"value\":\"planner\"}");}}
-    public sealed class DraftEvidence{public string? Context;public void Observe(string s){}}
+    public sealed class Brain{internal object? Online=>null;internal Task<string> Short(string q,string? p,string g,int n,CancellationToken t,string r)=>Task.FromResult("");public Task<string> Plan(string rules,string prompt,string? image,CancellationToken t,string goal){Fake.Plans++;return Task.FromResult("{\"action\":\"stop\",\"value\":\"planner\"}");}}
+    public sealed class DraftEvidence{public string? Context;public void Observe(string s){}internal static string Filter(string s)=>s;internal string? Value(string s)=>null;}
     static class Intent{internal static bool IsDiscussion(string s)=>false;}
     static class Actions{internal static string CommandText(string s)=>s;}
     static class Apps{internal static string Catalog(string s){Fake.Catalogs++;return "";}}
     static class ScreenText{internal static Task<string?> Observe(string image,CancellationToken t,string goal,params object?[] more)=>Task.FromResult<string?>(null);}
     static partial class Operator{
         const string Rules="";
+        // The rules for one named place and for the end of a request have their own test, named-step.
+        internal const string AlreadyDone="";
+        static string Name(string step)=>System.Text.RegularExpressions.Regex.Match(step,@"^Click \w+ (.+)$").Groups[1].Value;
+        static string Without(string view,string id)=>view;static List<string> Noted(List<string> steps,string? note)=>steps;
+        static Proposal? NamedStep(string goal,SeenControl[] items)=>null;static Proposal? NamedLeft(string goal,SeenControl[] items,List<string> steps)=>null;static Proposal? Beside(string goal,SeenControl[] items,List<string> steps)=>null;
+        static bool PressedAsAsked(string goal,List<string> steps)=>false;static bool OnceMore(string goal,List<string> steps,string again)=>false;static bool StartsSearch(string goal,List<string> steps)=>false;
+        static bool MayBeFinished(string goal,List<string> steps,string step,bool allowed)=>false;
+        static System.Text.RegularExpressions.Match? FindBox(string goal,System.Text.RegularExpressions.MatchCollection edits)=>null;
         static readonly Func<nint,string,string,CancellationToken,Task<Proposal?>>? Locate=null;
         static string Guide(string goal,string? view=null)=>"";
         static string Capture(nint h,bool native=false){Fake.Pictures++;return "picture";}
@@ -90,7 +114,13 @@ namespace DrewOrbit{
     public static partial class Desktop{
         internal sealed class Element(bool selected){internal object GetCachedPropertyValue(object p,bool ignore)=>selected;}
         sealed record Item(string Kind,string Label,Element Element);
-        sealed record View(List<Item> Items);
+        sealed record View(List<Item> Items){internal List<Item> Captions=[];}
+        internal static string Take(nint h,string goal,PickControl.Thing thing,bool sure)=>"";internal static bool Doubtful=>false;internal static bool OnlyUnnamed(string s)=>false;internal static bool AnsweredFor(nint h,string goal)=>false;internal static PickControl.Thing[] Pressable(nint h)=>[];
+        internal static string AlreadySo(nint h,string id,string goal)=>"";internal static object? AskPress(nint h,string value,string goal)=>null;internal static bool LastingEffect(string s)=>false;
+        internal static string Name(nint h)=>"";internal static string AskedLabel(string goal)=>goal;internal static bool RestIsHere(string goal,string link,(string,string)[] items,string[] texts)=>false;
+        internal static string? PageWords(nint h)=>null;internal static Task<string> ReadPage(nint h,CancellationToken t)=>Task.FromResult("");internal static WholeJob.Choice[] Choices(nint h)=>[];
+        internal static bool Automatic(nint h,string action,string value,string goal,string said)=>false;
+        internal sealed record Blank(string Id,string Label,bool Focused);internal static List<Blank> BlankFields(nint h)=>[];
         internal static string Agreed(nint h,string goal)=>"";
         internal static string Listed(nint h,string value)=>"";
         static string InspectCore(nint h,bool preview,string goal,out SeenControls seen,CancellationToken ct=default){

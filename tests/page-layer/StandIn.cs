@@ -8,7 +8,7 @@ public readonly record struct Rect(double Left,double Top,double Width,double He
 }
 namespace System.Windows.Automation{
 using DrewOrbit;
-public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane,MenuItem,MenuBar,Window,ComboBox,SplitButton}
+public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane,MenuItem,MenuBar,Window,ComboBox,SplitButton,Menu}
 public enum TreeScope{Descendants}
 public class ElementNotAvailableException:Exception{}
 public class Condition{} public class PropertyCondition(object id,object value):Condition{public object Id=id,Value=value;} public class AndCondition(params Condition[] all):Condition{public Condition[] All=all;}

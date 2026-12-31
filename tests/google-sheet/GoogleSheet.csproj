@@ -10,7 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs"/>
-    <Compile Include="../../src/GoogleSheet.cs;../../src/DirectJobs.cs;../../src/OfficeJobs.cs;../../src/WordJobs.cs;../../src/SlideJobs.cs;../../src/ExplorerJobs.cs;../../src/ExplorerNames.cs;../../src/AcrossJobs.cs;../../src/OfficeLook.cs;../../src/ExplorerRequest.cs;../../src/InsideRequest.cs;InsideStub.cs;../../src/ExcelRequest.cs;../../src/ExcelJobs.cs;../../src/ExcelShare.cs;../../src/DirectRequest.cs;../../src/AcrossRequest.cs;../../src/WordRequest.cs;../../src/SlideRequest.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs"/>
+    <Compile Include="../../src/GoogleSheet.cs;../../src/DirectJobs.cs;../../src/OfficeJobs.cs;../../src/WordJobs.cs;../../src/SlideJobs.cs;../../src/ExplorerJobs.cs;../../src/Conditions.cs;../../src/ExplorerNames.cs;../../src/AcrossJobs.cs;../../src/OfficeLook.cs;../../src/ExplorerRequest.cs;../../src/InsideRequest.cs;InsideStub.cs;../../src/ExcelRequest.cs;../../src/ExcelJobs.cs;../../src/ExcelShare.cs;../../src/DirectRequest.cs;../../src/AcrossRequest.cs;../../src/WordRequest.cs;../../src/SlideRequest.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs"/>
     <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
   </ItemGroup>
 </Project>
