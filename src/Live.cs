@@ -1028,20 +1028,16 @@ public partial class Popup
         }
         return differences==1?first:final;
     }
-    static string? AudioConflict(string streaming,string decoded){
+    // Only compare independently parsed selectors, not the literal spellings of
+    // numbers. In particular, 1.4M and "one point four million" must agree.
+    internal static string? SelectionConflict(string streaming,string decoded){
+        if(LivePlanner.Key(streaming)==LivePlanner.Key(decoded) || StopWords(decoded))return null;
         if(Regex.IsMatch(streaming,@"(?i)\b(?:mute|unmute|silence|turn|volume|audio|sound|music|song|speakers?|headphones?|video|movie|playback|louder|louden|quiet|soft|quieter|softer|loud|crank|keep)\b") &&
            Intent.AudioDirection(streaming) is {} initialAudio &&
            Intent.AudioDirection(decoded) is {} finalAudio && initialAudio!=finalAudio)
             return "I heard different audio adjustments. Which one did you mean?";
         if(SoundRequest.Disagree(streaming,decoded))
             return "I heard two volume levels. Which one did you mean?";
-        return null;
-    }
-    // Only compare independently parsed selectors, not the literal spellings of
-    // numbers. In particular, 1.4M and "one point four million" must agree.
-    internal static string? SelectionConflict(string streaming,string decoded){
-        if(LivePlanner.Key(streaming)==LivePlanner.Key(decoded) || StopWords(decoded))return null;
-        if(AudioConflict(streaming,decoded) is {} issue)return issue;
         if(Desktop.ScrollRequest(streaming) is {} direction && Desktop.ScrollRequest(decoded) is {} otherDirection &&
            direction!=otherDirection)return "I heard two directions. Should I scroll up or down?";
         if(Regex.IsMatch(decoded,@"(?i):|\b(?:minute|second)s?\b")){
@@ -1074,31 +1070,6 @@ public partial class Popup
         var scroll=Desktop.ScrollRequest(current);
         return scroll==null || Desktop.ScrollRequest(streaming)!=scroll || Desktop.ScrollRequest(decoded)!=scroll;
     }
-    static bool RefusesImmediateInput(string text)=>Regex.IsMatch(text,
-        @"^\W*(?:(?:please|no|actually|just|wait|godview|orbit)\b\W*)*(?:do\s+not|don['’]?t|do\s+n['’]?t|never)\s+(?:unmute|mute|click|tap|press|send)\b",
-        RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-
-    // Do not turn a probable correction into a tool request, or offer to confirm a
-    // destructive verb after a possible dropped "n" in "never". Ask for a new turn.
-    static string? UnclearEndpoint(string live,string full){
-        if(StopWords(live) || StopWords(full))return null;
-        const RegexOptions flags=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-        if(string.IsNullOrWhiteSpace(full))
-            return Regex.IsMatch(live,@"^\W*(?:please\s+)?(?:un)?mute\W*$",flags)
-                ?"I couldn't verify the audio change. Please say mute or unmute again.":null;
-        if(Regex.IsMatch(full,@"^\W*(?:(?:and|please|just)\s+)*ever\s+(?:close|delete|remove|discard|erase|uninstall|empty)\b",flags))
-            return "I may have missed a word before that action. Please repeat the full request.";
-        if(Regex.IsMatch(live,@"^\W*(?:know|no)\b",flags) &&
-           Regex.IsMatch(full,@"^\W*know[,\s]+(?:the|that|this)\s+(?:[\p{L}\p{N}-]+\s+){0,5}(?:button|tab|link|icon|window|option|one|item|file|folder|menu)\W*$",flags))
-            return "I may have missed a correction. Please repeat the action and target.";
-        // A shared word alone cannot settle a disagreement when the full phrase cuts off.
-        if(Regex.IsMatch(full,@"\b(?:with|from|to|at|in|on|for)\s+(?:the|a|an)\W*$",flags) &&
-           !Regex.IsMatch(full,@"^\W*(?:type|write|dictate|search|find|say)\b",flags) &&
-           !HeardRequest.Same(live,full))
-            return "I missed the end of that. Please repeat the full request.";
-        return null;
-    }
-
     async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null,Func<Task<string>>? readFull=null)
     {
         try
@@ -1118,13 +1089,9 @@ public partial class Popup
                 var names=Apps.SpokenNames();
                 string named=CloseName.Fix(streaming,names);
                 refined=CloseName.Broken(refined,streaming,named,names)?named:CloseName.Command(CloseName.Fix(refined,names),streaming);streaming=words=named;
-                decoded=refined;
-                if(!AnswerExpected && !StopWords(streaming) && !StopWords(refined) &&
-                   (RefusesImmediateInput(streaming) || RefusesImmediateInput(refined))){
-                    predictions.Reset();Flow(id,"explicit input refusal held");Caption("No action taken.");return;
-                }
-                if(!AnswerExpected && UnclearEndpoint(streaming,refined) is {} repeat){
-                    predictions.Reset();Flow(id,"unclear endpoint held");Caption(repeat);return;
+                refined=HeardRequest.WithLostNo(streaming,refined);decoded=refined;
+                if(!AnswerExpected && !StopWords(streaming) && HeardRequest.OnlyAPart(streaming,refined)){
+                    predictions.Reset();Flow(id,"part of a sentence held");NotHeard(HearReason.ReadingsDiffer,refined);return;
                 }
                 if(string.IsNullOrWhiteSpace(refined) && (owner==null || !EndsWork(streaming) && !NeedsCompleteSpeech(streaming))){
                     if(LostNo(streaming,"yes",id))return; // Only a no in the live reading.
@@ -1175,15 +1142,8 @@ public partial class Popup
                         HoldNegatedSpeech(streaming,true);
                         Flow(id,"negation disagreement");AskHeard(refined,reference,id);return;
                     }
-                    // Opposite device-state commands need a fresh request. Other selectors
-                    // still prefer the full reading, including a later explicit correction.
-                    if(SelectionConflict(streaming,decoded) is {} conflict){
-                        predictions.Reset();
-                        if(!StopWords(streaming) && AudioConflict(streaming,decoded)!=null){
-                            Caption(conflict);Flow(id,"conflicting audio held");return;
-                        }
-                        Flow(id,"target from full transcript");
-                    }
+                    // The live reading is a rough draft. A number, name or direction in the full one is used as it is.
+                    if(SelectionConflict(streaming,decoded)!=null){predictions.Reset();Flow(id,"target from full transcript");}
                     words=ownRequest?decoded:ChooseSpeech(streaming,decoded);
                     Flow(id,words==decoded?"full transcript selected":"streaming transcript retained");
                 }

@@ -184,7 +184,54 @@ partial class Popup{
             Is(p.ran.Count==0 && p.pendingTurns.Count==0,"older words are dropped, question="+question);
         }
     }
+    static async Task DontDoThat(){
+        // "Don't send it", with both readings the same or as the two readers wrote it. first: what is under way, or nothing.
+        // then: what starts or waits. A request that starts with "don't" is held by the rules in Run.
+        foreach(var (first,live,full,then,ends) in new[]{
+            ("send the mail to Anna","No, don't send it.","","",true),("send the mail to Anna","Don't send it.","","",true),("send the mail to Anna","Don't send that.","","",true),
+            ("send the mail to Anna","Wait, don't send it yet.","","",true),("send the mail to Anna","No, don't press that.","","",true),("send the mail to Anna","Don't close it.","","",true),
+            ("send the mail to Anna","No, don't open it.","","",true),("send the mail to Anna","Don't type that.","","",true),
+            ("send the mail to Anna","Don't click that, click Save.","","click Save",true),("press the blue one","Don't press the blue one, press the red one.","","press the red one",true),
+            ("click the first one","No, don't click the first one, click the second one.","","click the second one",true),("send the mail to Anna","Don't send it, save it as a draft.","","save it as a draft",true),
+            ("send the mail to Anna","Don't send it to Anna, send it to Maria.","","send it to Maria",true),("press play","Don't press play, press pause.","","press pause",true),
+            ("click it","Actually don't click it, scroll down.","","scroll down",true),("press Enter","Wait, don't press Enter, press Escape.","","press Escape",true),
+            ("click Save","don't click","","",true),("click Save","never click that","","",true),("click Save","no, don't click that","","",true),("click Save","don't click Save","","",true),
+            ("send the mail to Anna","Don't click send.","","",true),("open paint","don't click Save","","",false),("open Notepad","don't click Bob","","",false),("click send","don't click send","","",true),("click send","never press","","",true),("click send","don't send","","",true),("open paint","don't mute it, turn it down","","turn it down",false),
+            ("open paint","never send anything without asking me","","",false),
+            // Only one reader heard the refusal.
+            ("send the mail to Anna","SEND IT","Don't send it.","",true),("send the mail to Anna","DON'T SEND IT","Send it.","",true),("open paint","DO NOT CLICK SEND","Click send.","",false),
+            ("","SEND","Do not click send.","",false),("","DO NOT CLICK SEND","Click send.","",false),("","MUTE","Do not unmute.","",false),("","DON'T UNMUTE","Unmute.","",false),
+            ("","Don't click that, click Save.","","click Save",false),("","Don't press the blue one, press the red one.","","press the red one",false),
+            ("","Don't send it to Anna, send it to Maria.","","send it to Maria",false),("","CLICK SAVE","Don't click that, click Save.","click Save",false),("","don't click send","","",false),
+            // Nobody has to say these again.
+            ("","mute","Unmute.","Unmute",false),("","unmute","Mute.","Mute",false),("","volume up","lower volume","lower volume",false),("","mute","Mute.","mute",false),
+            ("","prison as a corn","And ever delete that file.","",false),("","UNDU ONE WOULD","He asked unnecessary one with the","",false),("open paint","UNDU ONE WOULD","He asked unnecessary one with the","",false),
+            // Half a sentence waits for the rest, or does nothing.
+            ("","open the folder","Open the folder with the","",false),("open paint","open the folder","Open the folder with the","",false),("","OPEN THE FOLDER","The folder with the","",false),
+            ("","open the folder","Open the folder with the arrow.","Open the folder with the arrow",false),("","what's the weather","What's the weather in the","What's the weather in the",false)}){
+            SpeakerFilter.Enabled=false;Hear(Room.Quiet);var p=Open();CancellationTokenSource? task=null;
+            if(first!=""){task=p.session=new();p.mode=2;p.workingText=p.priorSpeech=first;p.priorAt=Now;}
+            p.decoded=full==""?live:full;p.OnWords(live,true,new float[16000],p.live!.Token);await p.Settle();
+            string got=string.Join('|',p.ran.Concat(p.pendingTurns.Select(t=>t.words)).Where(t=>!new Popup().HoldNegatedSpeech(t,true))).Trim('.');
+            Is(got.Equals(then,StringComparison.OrdinalIgnoreCase) && (task==null || task.IsCancellationRequested==ends) && p.heardOpen==null && !p.caption.Contains("repeat") && !p.caption.EndsWith("?"),
+                $"“{live}” / “{full}” during “{first}”: “{got}”, task {(task?.IsCancellationRequested==true?"stopped":"goes on")}, says “{p.caption}”");
+        }
+        {
+            Hear(Room.Quiet);var p=Open();p.workingText=p.priorSpeech="click the red button";p.priorAt=Now;
+            p.decoded="Know the blue button.";p.OnWords("KNOW THE BLUE BUTT",true,new float[16000],p.live!.Token);await p.Settle();
+            Is(p.ran.Count==1 && p.ran[0].Contains("blue button") && p.ran[0].Contains("click"),"“know the blue button” corrects “click the red button”: "+string.Join('|',p.ran));
+            p=Open();p.decoded="Open the folder with the";p.OnWords("open the folder",true,new float[16000],p.live!.Token);await p.Settle();bool waits=p.ran.Count==0 && p.caption.EndsWith("go on");
+            await p.Say("blue arrow");Is(waits && p.ran.Count==1 && p.ran[0]=="Open the folder with the blue arrow","half a sentence is finished by the next words: "+string.Join('|',p.ran));
+            // After a refusal and a pause, its target belongs to it.
+            p=Open();var task=p.session=new();p.mode=2;p.workingText=p.priorSpeech="click Send";p.priorAt=Now;await p.Say("don't click");
+            Is(task.IsCancellationRequested && p.HoldNegatedSpeech("the send button",true),"“the send button” after “don't click” starts nothing");
+            // A click that still waits is taken off the list, with what follows it.
+            p=Open();task=p.session=new();p.mode=2;p.workingText=p.priorSpeech="open paint";p.QueueSpeech("play music",null,5);p.QueueSpeech("click Save",null,6);p.priorSpeech="click Save";
+            await p.Say("don't click Save");Is(!task.IsCancellationRequested && string.Join('|',p.pendingTurns.Select(t=>t.words))=="play music","“don't click Save” takes only that click off the list: "+string.Join('|',p.pendingTurns.Select(t=>t.words)));
+        }
+    }
     static async Task Main(){
+        await DontDoThat();
         await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
