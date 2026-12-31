@@ -3,18 +3,26 @@ namespace DrewOrbit;
 // Answers GODVIEW's questions through the app's own turn-taking code. Fixed texts
 // stand in for the two recognizers. No window, microphone, model or input.
 partial class Popup{
+    // Several pages of Settings follow each other in PagesTurn.cs. Here the first one is enough.
+    void PageShown(){}
+    Task<bool> PageSeen(string next,CancellationToken token)=>Task.FromResult(true);
+    Task<string> ShowPages(string q,WindowsSettings.Page[] pages,CancellationToken token){windows.OpenPage(pages[0].Uri);return Task.FromResult(WindowsSettings.Opening(new(pages[0],false,true)));}
     internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal string Third="";internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult(Third);internal Task<string> FirstReading(float[] pcm,CancellationToken t)=>Task.FromResult("");internal readonly Output OutputReference=new();}
     internal sealed class Output{internal long LastSound=long.MinValue/2;}
     internal sealed class Engine{internal AutoLevel? Level;}
     static readonly Engine Heard=new();readonly Task<Engine>? recognizer=Task.FromResult(Heard);readonly SemaphoreSlim decodeLock=new(1,1);
+    void HearCalm(bool final,float[] samples){} void BindCalm(float[] samples){} // "Don't save" has its own test.
     static class PhraseGuard{internal static bool Lasting(string s)=>false;} // Has its own test.
     internal sealed class Plans{internal void Reset(){}}
+    internal bool Keeps;internal string? Kept;partial void KeepForAfter(string first,string more,ref bool kept){if(Keeps){Kept=more;kept=true;}}
     readonly Ears voice=new();readonly Plans predictions=new();
     void KeepEarlyAnswer(string words){} void ObserveScreen(string words){} // Reading ahead for questions about the screen.
     static readonly bool check=false;
     static long Now=>Clock.Now;
     CancellationTokenSource? session,live,holdOwner;
     bool standby,decodeFailed;
+    static class readerPart{internal const bool Resting=false;internal static readonly DateTimeOffset Until=default;}
+    static string Soon(TimeSpan wait)=>"";
     const int MostReading=12;
     // The second check has its own test.
     readonly bool secondLook=false;bool AnswersSecondLook(string words,float[] samples,CancellationToken t)=>false;
@@ -25,15 +33,21 @@ partial class Popup{
     TaskCompletionSource? pausedTask,possibleStop;Task? checkingEndpoint;long negativeUntil;bool negativeNeedsVerb;CancellationTokenSource? negativeSession;Task speakerTail=Task.CompletedTask;
     bool Live=>live!=null;
     readonly List<string> ran=new();
-    internal int endsAt;async Task<string> Refine(float[] s,CancellationToken t){string said=decoded;if(endsAt==1)TaskDone();await Task.Delay(5,t);if(endsAt==2)TaskDone();return said;}
+    internal int endsAt;async Task<string> Refine(float[] s,CancellationToken t){string said=decoded;if(endsAt==1)TaskDone();await Task.Delay(reading,t);if(endsAt==2)TaskDone();return said;}
     void TaskDone(){session=null;mode=1;ContinueSpeech();}
+    int reading=5; // How long the careful reader takes.
     void Flow(int id,string stage){}
     void CutReply(){}void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
+    void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
+    bool BarShowsWords=>false;static bool BarHides(string words)=>false;static bool ScreenHides(string words)=>false;void BarHears(string words,bool careful=false,bool whole=false){}
+    static string Tidy(string quick)=>quick;
+    static bool ExactOn=>false;
     void Home(string? a=null,string? b=null)=>caption=a??"";
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
     void StopSession(){ResetTurns();live?.Cancel();live=null;EndTurn();}
+    long roomStopped=long.MinValue/2;int stoppedAt;
     // No question about a best guess is open in these checks.
     sealed record OpenPick(long Asked);OpenPick? pick=null;bool PickOpen=>pick!=null;partial void DropPick(long at){pick=null;}static (BestChoice.Reply,int?) ReadPick(OpenPick open,string words)=>(BestChoice.Reply.None,null);
     void Cancel(object s,EventArgs e)=>StopSession();
@@ -61,6 +75,12 @@ partial class Popup{
         Did("closed");return "Closed.";
     }
     static Task<string?> CloseTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
+    // The answer to "undo my last job?". The real one also needs the undo log.
+    Task<string?> UndoReply(string q,string cmd,WindowsOpen open,CancellationToken token){
+        if(open.Window!=-1 || WindowsControl.YesNo(cmd)!=true)return Task.FromResult<string?>(null);
+        Did("undone");return Task.FromResult<string?>("Undone.");
+    }
+    static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     // A question about files or cells. The real ones are tried in tests/direct-apps.
     sealed record DirectAsk(string Question,bool YesNo=true,string Button="Move to Recycle Bin",bool Sends=false,string Asked="");
     static (string What,string Button)? DirectClick(DirectAsk ask,string cmd)=>WindowsControl.YesNo(cmd)==true?(ask.Question,"Continue"):null;
@@ -74,7 +94,6 @@ partial class Popup{
     }
     internal static Action? Closing;
     static Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)=>Task.FromResult<string?>(null);
-    static Task<string?> UndoReply(string q,string cmd,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
     static Task<string> FilesTurn(string q,FileRequest wanted,CancellationToken token)=>throw new NotSupportedException();
     static Task<bool?> NamesSomethingElse(string q,string cmd,CancellationToken token)=>Task.FromResult<bool?>(false);
     static Task<string> Playback(VideoGoal goal,string q,IntPtr target,Desktop.Pointing? point,CancellationToken token)=>throw new NotSupportedException();
@@ -82,6 +101,7 @@ partial class Popup{
     static void Attach(int kind){}
     static bool MuteMic(bool spoken=false)=>false;
     static void Hearing(string words,bool final){}
+    static void WordDuringOpening(string words){}
     static void Typing(object? s,EventArgs? e){}
     static void RefreshPill(){}
     static string OfferFiles(FileList list)=>"Which one should I open?";
@@ -328,6 +348,19 @@ partial class Popup{
                 Hear(room);p=Open();p.Ask(ask(p),45);await p.Say("no");
                 Is(p.Done.Count==0 && !p.Card,what+" refused: "+at);
             }
+            // "Press “Tweet”?" is asked once. A short "okay" counts only when nothing else plays, and no answer brings the question back.
+            foreach(var (say,right) in new[]{("yes",true),("okay",true),("do it",true),("hmm",false),("no",false)}){
+                Hear(room);p=Open();var one=p;p.Ask(new(null,0,null,false,Each:new("Press “Tweet”?",_=>{one.Did("pressed");return Task.FromResult("Pressed.");},Once:true)),45);await p.Say(say);
+                Is(p.Done.Count==(right && !blocked?1:0) && !p.WindowsQuestionOpen,"asked once, "+say+": "+at);
+                if(p.Card){Is(blocked && right,"asked once, only a yes gets a card, "+say+": "+at);p.Click();await p.Settle();Is(p.Done.Count==1,"asked once, "+say+" by click: "+at);}
+                Is(blocked || !p.Card,"asked once, no card in quiet, "+say+": "+at);
+            }
+            // The words of the question are an answer as well. "Leave it" is a no, whatever the button is called.
+            foreach(var (name,say,right) in new[]{("Send","press it",true),("Send","yes, press it",true),("Send","send it",true),("Delete","yes, delete it",true),("Leave meeting","leave it",false),("Send","send it later",false),("Send","don't send it",false),("Send","keep it",false),("Send","not yet",false),("Send","don't",false)}){
+                Hear(room);p=Open();var one=p;p.Ask(new(null,0,null,false,Each:new("Press “"+name+"”?",_=>{one.Did("pressed");return Task.FromResult("Pressed.");},Once:true,Name:name)),45);await p.Say(say);
+                Is(p.Done.Contains("pressed")==(right && !blocked) && !p.WindowsQuestionOpen,"“"+name+"”, "+say+": "+at);
+                if(p.Card){Is(blocked && right,"“"+name+"”, only a yes gets a card, "+say+": "+at);p.Click();await p.Settle();}
+            }
             // Saying the request back is a yes, with the same need for a click.
             Hear(room);p=Open();await p.Say("turn off wi-fi");Hear(room);await p.Say("yeah, turn it off");
             Is(p.Done.Contains("wifi off")!=blocked && p.Card==blocked,"request said back: "+at);
@@ -362,6 +395,10 @@ partial class Popup{
                 Hear(room);p=Open();p.Ask(new(null,0,null,false,Direct:new("Move?",Button:button,Asked:"delete these files")),45);
                 string? told=await p.WindowsTurn("yes, and turn on bluetooth",1,p.TakeWindowsTurn(),default);
                 Is(!p.Done.Contains("bluetooth on") && told!.Contains("“turn on bluetooth”"),"the rest is named and waits: "+button+", "+at+": "+told);
+                Is(!told.Contains("ask me again") && !told.Contains("say that"),"nobody has to say it again: "+button);
+                Hear(room);p=Open();p.Keeps=true;p.Ask(new(null,0,null,false,Direct:new("Move?",Button:button,Asked:"delete these files")),45);
+                told=await p.WindowsTurn("yes, and turn on bluetooth",1,p.TakeWindowsTurn(),default);
+                Is(button=="Twice"?p.Kept=="turn on bluetooth" && !told!.Contains("bluetooth"):p.Kept==null && told!.Contains("I left “turn on bluetooth” alone"),"kept for after the open question, not after a job that failed: "+button+", "+at+": "+told);
             }
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("yes, and close that one too");
             Is(p.Done.Count==0,"yes, and something about the question itself: "+at);
@@ -374,6 +411,11 @@ partial class Popup{
                 Hear(room);p=Open();await p.Say("delete these files");p.Ask(new(null,0,null,false,Direct:new("Move?",Button:"Twice",Asked:"delete these files")),45);
                 Hear(Room.Quiet);await p.Say("yes");Hear(room);await p.Say(reply);
                 Is(p.Done.Contains("recycled")!=blocked && p.Card==blocked,"after a second question, "+reply+": "+at);
+            }
+            foreach(var (reply,yes) in new[]{("yes",true),("yeah, undo it",true),("undo it",true),("yes please",true),("no",false),("yeah, no",false),("yes, delete a.pdf",false),("close word",false),("okay",false)}){
+                Hear(room);p=Open();p.Ask(new(null,-1,null,false),45);await p.Say(reply);
+                Is(p.Done.Contains("undone")==(yes && !blocked) && p.Card==(yes && blocked),"undo, "+reply+": "+at);
+                if(p.Card){p.Click();await p.Settle();Is(p.Done.Contains("undone"),"undo, "+reply+", by click: "+at);}
             }
             // The words of a file name are no answer.
             Hear(room);p=Open();await p.Say("delete these files");Hear(room);await p.Say("close word");
@@ -394,7 +436,15 @@ partial class Popup{
         }
         SpeakerFilter.Enabled=false;
         // A new kind of question fails here until its answer is tried above.
-        string[] tried=["Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct"];
+        // A question about a setting, such as "Turn on longer jobs?".
+        foreach(bool only in new[]{false,true})foreach(bool click in new[]{false,true}){
+            var own=new OwnQuestion("Turn it on?","Turn on",only,()=>"");string at=$"own setting, only a click {only}, unsure voice {click}";
+            foreach(string yes in new[]{"yes","yes please","go ahead"})Is(own.Read(yes,"turn on longer jobs",click)==(only || click?OwnQuestion.Reply.Click:OwnQuestion.Reply.Yes),yes+": "+at);
+            Is(own.Read("sure","turn on longer jobs",click)==OwnQuestion.Reply.Again,"sure can be a question: "+at);
+            foreach(string no in new[]{"no","stop","cancel"})Is(own.Read(no,"turn on longer jobs",click)==OwnQuestion.Reply.No,no+": "+at);
+            foreach(string more in new[]{"open chrome","yes, but not the glow","what does it do","delete these files"})Is(own.Read(more,"turn on longer jobs",click) is not (OwnQuestion.Reply.Yes or OwnQuestion.Reply.Click),more+": "+at);
+        }
+        string[] tried=["Own","Ask","Window","Pages","Fix","Named","Files","Each","CloseWhat","Click","Direct"];
         var kinds=typeof(WindowsOpen).GetProperties().Select(p=>p.Name).Where(n=>n!="EqualityContract").ToArray();
         foreach(var kind in kinds.Except(tried))Is(false,"a new kind of question, "+kind+", needs a line in the click checks");
         // Until then it needs a click for any answer but no. IntPtr 7 stands for a question no rule knows.
@@ -462,10 +512,6 @@ partial class Popup{
             Is(rest==left && task.IsCancellationRequested!=runs && p.ran.Count==0,$"“{said}” during “{working}” with “{waiting}” waiting: left “{rest}”, task {(task.IsCancellationRequested?"stopped":"goes on")}");
         }
 
-        // Undo in File Explorer would take back something older.
-        Hear(Room.Quiet);var made=Open();await made.Say("hello");DirectTurns.Log.Add(new("",[],[new("move","a","b")],false,"Moved “a” to “Documents”."));await made.Say("undo that");
-        Is(made.answer.StartsWith("I can’t undo my own changes") && made.answer.EndsWith("Moved “a” to “Documents”."),"undo right after a job: "+made.answer);await made.Say("undo that");Is(made.answer=="","only right after it");
-        Desktop.Folder=true;await made.Say("undo that");Is(made.answer.StartsWith("I can’t undo my own changes"),"or whenever a folder is in front");Desktop.Folder=false;
         // Push to talk. Readings stop while the words are decoded.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both)foreach(int decoding in new[]{0,50,250,600,3000}){
             string at=$"{room}{(trained?", trained voice":", no profile")}, {decoding} ms";bool blocked=room!=Room.Quiet && !trained;
@@ -493,6 +539,21 @@ partial class Popup{
             var p=Open();_=p.Ask(true);await p.Say(talk);Is(p.Card && p.ran.Count==0,"not a refusal: "+talk);
         }
 
+        // A stop beside the PC's sound, then the next request, and the person takes that back at once. The usual reader hears
+        // that second stop while the request is still being read.
+        foreach(int between in new[]{600,1500,2400}){
+            Hear(Room.Quiet);var again=Open();again.session=new();again.mode=2;again.StopOverRoom(true);
+            Is(again.session==null && again.Live,"a stop beside the PC's sound ends the task and not listening");
+            again.reading=120;again.decoded="open notepad";again.OnWords("open notepad",true,new float[16000],again.live!.Token);
+            Clock.Skip(between);again.OnWords("stop",true,new float[8000],again.live!.Token);await again.Settle(25);
+            Is(again.ran.Count==0 && again.Live,"a second stop after "+between+" ms takes back the request that was still being read");
+        }
+        // The usual reader hears the first stop late. That is one stop, and the next request still counts.
+        foreach(string twice in new[]{"stop",""}){
+            Hear(Room.Quiet);var one=Open();one.session=new();one.mode=2;one.StopOverRoom(true);
+            Clock.Skip(700);one.OnWords(twice,true,new float[8000],one.live!.Token);await one.Settle(3);Is(one.Live,"one stop that is heard twice doesn't end listening: "+twice);
+            Clock.Skip(300);await one.Say("open notepad");Is(one.ran.Contains("open notepad",StringComparer.OrdinalIgnoreCase),"the next request after one stop: "+twice);
+        }
         // The sound ends before the words are decoded.
         Hear(Room.Playing);var slow=Open();await slow.Say("turn off wi-fi");
         Hear(Room.Playing);slow.decoded="yes";slow.OnWords("yes",true,new float[16000],slow.live!.Token);
@@ -629,7 +690,7 @@ static class Clock{static long skip;internal static long Now=>Environment.TickCo
 static class DirectTurns{internal static readonly JobLog Log=new();internal static Func<string,string?>? StampOf=null;}
 static class TaskLanguage{internal static string Normalize(string q,string language)=>q;}
 static partial class Actions{internal static int? SpokenNumber(string q)=>null;}
-static class Apps{internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
+static class Apps{internal static IReadOnlyCollection<string> HereNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static bool OpensFreely(string name)=>true;internal static IReadOnlyCollection<string> SpokenNames()=>["Notepad","Google Chrome","Spotify","Word"];internal static object? AppRequest(string q)=>null;}
 interface IWindowsHardware{void OpenPage(string uri);string Sound();void Unmute();}
 sealed class WindowsHardware:IWindowsHardware{
     internal readonly List<string> Done=new();bool muted=true;
@@ -664,7 +725,7 @@ public static partial class Desktop{
     internal static bool LastingEffect(string t)=>false;
     internal static bool RecoveryRequest(string q)=>false;
     internal static bool UpdateCheck(string q)=>false;
-    internal static bool Folder;internal static bool FolderWindow(IntPtr h)=>Folder;
+    
     internal static bool InSettings(IntPtr h)=>false;
     internal static bool Browser(IntPtr h)=>false;
     internal static bool AtPointer(string q)=>false;

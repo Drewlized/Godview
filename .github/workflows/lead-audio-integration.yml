@@ -27,7 +27,7 @@ jobs:
           if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong source revision' }
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained true -o artifacts/program
           if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
-          if (!(Test-Path artifacts/program/DrewOrbit.exe)) { throw 'Executable missing' }
+          if (!(Test-Path artifacts/program/Godview.exe)) { throw 'Executable missing' }
           git rev-parse HEAD | Set-Content artifacts/program/source-revision.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -103,7 +103,7 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: |
-          dotnet run --file tests/PointingRequests.cs -- artifacts/program/DrewOrbit.dll
+          dotnet run --file tests/PointingRequests.cs -- artifacts/program/Godview.dll
           if ($LASTEXITCODE -ne 0) { throw 'Conversational intent regression failed' }
       - name: Application update discovery regression (no real network)
         if: ${{ !cancelled() }}

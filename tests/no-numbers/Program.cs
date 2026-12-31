@@ -14,7 +14,7 @@ void Check(bool ok, string name) { if (ok) passed++; else failed++; if (!ok || l
 if (args.Length == 0) { Console.WriteLine("Give the folder of the built app, for example bin/Release/net10.0-windows10.0.19041.0. It needs the Windows desktop libraries: use Windows, or on Linux put their .dll files in that folder."); return 2; }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 Type T(string n) => app.GetType("DrewOrbit." + n, true)!;
 Type candidate = T("Candidate"), clueType = T("ChoiceClues"), best = T("BestChoice"), desktop = T("Desktop");

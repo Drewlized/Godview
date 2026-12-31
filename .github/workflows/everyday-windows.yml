@@ -1,0 +1,50 @@
+name: everyday-windows
+on:
+  push:
+    branches: [windows-tests/everyday-windows]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-everyday-windows
+  cancel-in-progress: true
+jobs:
+  displays:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./tests/screens/Displays.ps1 -Build
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: displays
+          path: displays
+          retention-days: 3
+  try:
+    needs: displays
+    runs-on: windows-2025
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4]
+    env:
+      TRIAL_MODEL: 4B
+      TRIAL_MINUTES: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: displays
+          path: displays
+      - shell: pwsh
+        run: |
+          Get-Content tests/everyday-windows/open.tsv,tests/everyday-windows/screens.tsv -Encoding utf8 | Set-Content all.tsv -Encoding utf8
+          ./tests/everyday-windows/EverydayTrial.ps1 -DisposableSession -Requests all.tsv -Part ${{ matrix.part }} -Parts 5

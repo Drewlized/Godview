@@ -8,10 +8,11 @@ void Same(string? got,string want,string name)=>Check(got==want,$"{name}\n   got
 var now=new DateTime(2026,12,30,16,0,0);
 
 if(args is ["--phrases",..]){
+    Office.On=true;
     // Lists which lines of other test files these readers would take.
     foreach(string line in args.Skip(1).SelectMany(File.ReadLines).SelectMany(l=>l.Split('\t').SelectMany(p=>p.Split("||"))).Select(l=>l.Trim().TrimEnd('.')).Where(l=>l.Contains(' ')).Distinct())
         foreach(var front in Enum.GetValues<FrontApp>())
-            if(DirectRequest.Read(line,front,now) is {} r)Console.WriteLine($"{front}\t{line}\t{string.Join("+",r.Files.Select(f=>f.Verb.ToString()).Concat(r.Sheets.Select(s=>s.Verb.ToString())))}");
+            if(DirectRequest.Read(line,front,now) is {} r)Console.WriteLine($"{front}\t{line}\t{string.Join("+",r.Files.Select(f=>f.Verb.ToString()).Concat(r.Sheets.Select(s=>s.Verb.ToString())).Concat(r.Office.Select(o=>o.App.ToString())))}");
     return 0;
 }
 string Said(string text,FrontApp front=FrontApp.Explorer)
@@ -45,8 +46,17 @@ foreach(var (text,want) in new[]{
     // Not about files, conditional, for later, or a negation.
     ("put this on the left","none"),("move this window to the other monitor","none"),("copy this text to the clipboard","none"),("don't delete these files","none"),("delete these files tomorrow","none"),("move these if they are old","none"),
     ("copy the second link","none"),("close this folder","none"),("open the invoices folder","none"),("select the second tab","none"),("move these to Documents in ten minutes","none"),("delete everything but not the PDFs","Recycle all except(all PDF)"),
+    ("search for pancakes","Search [pancakes]"),("look for pancakes","Search [pancakes]"),("search for pancakes in this folder","Search [pancakes]"),("search this folder for my taxes 2025","Search [my taxes 2025]"),("find pancakes here","Search [pancakes]"),
+    ("search for files called pancakes","Search [pancakes]"),("search for anything with waffle","Search [waffle]"),("search for \"how to bake\"","Search [how to bake]"),("please search for pancakes.","Search [pancakes]"),
+    ("search for pancakes on google","none"),("search google for pancakes","none"),("search the web for pancakes","none"),("search for pancakes online","none"),("search for cats on youtube","none"),("search for how to make pancakes","none"),
+    ("search for pancakes and open the first one","none"),("search for pancakes in downloads","none"),("search for the PDF I downloaded yesterday","none"),("search for it","none"),("find pancakes","none"),("search for pancakes tomorrow","none"),("don't search for pancakes","none"),
+    ("open this folder's properties","Properties by folder"),("show this folders properties","Properties by folder"),("show the properties of this folder","Properties by folder"),("open the properties","Properties"),("show properties","Properties"),
+    ("show me the properties of report.pdf","Properties named report.pdf one"),("open this file's properties","Properties selected one"),("open the properties for the selected file","Properties selected one"),("open the printer's properties","none"),
     ("select the newest files","none")})Same(Said(text),want,text);
-foreach(string text in new[]{"sort by date","select everything","delete this","move these to Documents","delete these files","make a folder called X","select all PDFs","rename this file to X","show as list"})Same(Said(text,FrontApp.Browser) is var s && text.StartsWith("make")?"none":s,"none","in a browser: "+text);
+foreach(string text in new[]{"look for something with a long battery life","look for all items with a discount","search for anything with chocolate","search here for budget","search this window for budget","find budget here","search for everything with nuts"})Same(Said(text,FrontApp.Browser),"none","in a browser: "+text);
+foreach(string text in new[]{"search this folder for budget","search for files called budget","find budget in this folder"})Same(Said(text,FrontApp.Browser),"Search [budget]","a folder is named: "+text);
+foreach(string text in new[]{"search for the calculator app","search for settings"})Same(Said(text),"none","for Start: "+text);
+foreach(string text in new[]{"search for pancakes","open the properties","sort by date","select everything","delete this","move these to Documents","delete these files","make a folder called X","select all PDFs","rename this file to X","show as list"})Same(Said(text,FrontApp.Browser) is var s && text.StartsWith("make")?"none":s,"none","in a browser: "+text);
 Same(Said("make a folder called Trips on my desktop",FrontApp.Browser),"Create [Trips] in desktop","a named place needs no window");
 Same(Said("move the selected files to Documents",FrontApp.Other),"Move selected to documents","selected files are clear from any app");
 Same(Said("sort by date in File Explorer",FrontApp.Browser),"Sort by date down","File Explorer by name");
@@ -74,7 +84,7 @@ try{
     var plan=Plan("move these to Documents");Check(plan.Question==null,"moving the selected files needs no question");
     var done=Go(plan);
     Same(done.Text,"Moved “a.pdf”, “b.pdf” to “Documents”.","moved text");Check(done is{Done:2,Complete:true} && Names(docs)=="Invoices,a.pdf,b.pdf" && Names(down)=="Trip,c.pdf,notes.txt,photo.jpg","both moved");
-    Check(done.Changes.Length==2 && done.Changes[0]==new JobChange("move",Path.Combine(down,"a.pdf"),Path.Combine(docs,"a.pdf")),"moves are recorded");
+    Check(done.Changes.Length==2 && done.Changes[0] with{Stamp=null}==new JobChange("move",Path.Combine(down,"a.pdf"),Path.Combine(docs,"a.pdf")),"moves are recorded");
 
     // Never over another file.
     Fresh("a.pdf","b.pdf");string mine=F("Documents","a.pdf");
@@ -103,6 +113,16 @@ try{
     Fresh();plan=Plan("make a folder called Trip");done=Go(plan);Same(done.Text,"Nothing was made. Skipped “Trip”: it is already there.","folder that exists");
     Fresh();plan=Plan("make a new folder");Check(plan.Question=="What should I call the new folder?","asks for a name");Go(plan.Named!("Taxes"));Check(Directory.Exists(Path.Combine(down,"Taxes")),"named by the answer");
     Check(plan.Named!("../../x").Reply!.Contains("can’t use that"),"a name can't leave the folder");
+
+    // Search and properties.
+    Fresh();done=Go(Plan("search for pancakes"));Same(done.Text,"Searched “Downloads” for “pancakes”.","search text");Check(pc.Did.SequenceEqual(["search:Downloads:pancakes"]) && done.Changes.Length==0,"searches in the folder in front");
+    Fresh();pc.Nothing=true;done=Go(Plan("search for bitcoin price"));Same(done.Text,"Searched “Downloads” for “bitcoin price” and found nothing so far. Say “on Google” to search the web.","a search without a result names the way to the web");pc.Nothing=false;
+    Fresh();pc.Windows[0]=pc.Windows[0] with{Folder="",Title="“pancakes” in Downloads"};pc.From=down;Go(Plan("search for waffles"));Check(pc.Did.SequenceEqual(["search:Downloads:waffles"]),"a second search is in the same folder");
+    pc.From="";Check(Plan("search for waffles").Reply!.Contains("ordinary folder"),"This PC says what to do");
+    Fresh();done=Go(Plan("open this folder's properties"));Same(done.Text,"Here are the properties of “Downloads”.","properties text");Check(pc.Did.SequenceEqual(["properties:Downloads"]),"the folder itself");
+    Fresh("Trip");Go(Plan("open this folder's properties"));Check(pc.Did.SequenceEqual(["properties:Trip"]),"one selected folder is this folder");
+    Fresh("a.pdf");Go(Plan("open this folder's properties"));Go(Plan("open this file's properties"));Go(Plan("show the properties of notes.txt"));Check(pc.Did.SequenceEqual(["properties:Downloads","properties:a.pdf","properties:notes.txt"]),"a file, by selection and by name");
+    Fresh("a.pdf","b.pdf");Same(Plan("open the properties").Reply,"2 items are selected. Select only one.","two selected");
 
     // Rename.
     Fresh("notes.txt");done=Go(Plan("rename this file to Ideas"));Check(File.Exists(Path.Combine(down,"Ideas.txt")) && done.Changes.Single().Kind=="rename","keeps the ending");

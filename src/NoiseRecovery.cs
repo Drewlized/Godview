@@ -52,7 +52,7 @@ partial class Popup {
         finally{
             if(guard==pausedTask){pausedTask=null;guard.TrySetResult();}
         }
-        if(StillOwned(owner,epoch,token))Caption("I couldn't verify that short phrase. Please repeat.");
+        if(StillOwned(owner,epoch,token))NotHeard(HearReason.NoWords);
         return true;
     }
 }
