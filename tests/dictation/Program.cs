@@ -162,6 +162,16 @@ foreach(var (q,rest,once) in new (string,string?,bool)[]{
 {var b=new Fake("Mine.",false){Full=true};var t=new DictationTypist(b);t.Blind();t.Update("One two three.");t.Update("One.");t.Update("");Is(b.All,"Mine.","a full box that tells nothing keeps what was there");}
 {var d=new Dictation("",_=>new("I will be there on Monday.",[],[]));d.Hear("I will be");d.Hear("I will be there");True(d.Finished=="" && d.Text!="","words of a sentence that goes on are not finished");d.Ended();d.Finish([1f]);Is(d.Finished,"I will be there on Monday.","a finished sentence");}
 {var d=new Dictation("",x=>new(x[0]==0?"I will be there.":"Scratch that.",[],[]));d.Finish([0f]);True(d.Fixes==0,"no change yet");d.Finish([1f]);True(d.Fixes>0,"scratch that is a change");}
+foreach(var (alone,joined,want) in new[]{("Good morning everyone.|We found three bugs.","Good morning everyones. We found three bugs.","Good morning everyone. We found three bugs."),("Happy birthday Olivia.|See you.","Happy birthday Olivius. See you.","Happy birthday Olivia. See you."),
+    ("I like the book.|It is good.","I like the books. It is good.","I like the book. It is good."),("I like the books.|They are good.","I like the books. They are good.","I like the books. They are good.")}){
+    var p=alone.Split('|');Reading R(string t){var w=t.Split(' ');return new(t,w.Select(x=>" "+x).ToArray(),w.Select((_,i)=>i*.3f).ToArray());}
+    var d=new Dictation("",x=>x.Length>4000?R(joined):R(p[(int)x[0]-1]));float[] S(int i){var s=new float[3200];Array.Fill(s,.5f);s[0]=i;return s;}
+    d.Finish(S(1));d.Finish(S(2));Is(d.Text,want,"no made-up s: "+joined);
+}
+foreach(var (parts,want) in new[]{("Dear Dr. Nguyen.|New paragraph.|I am late.|New paragraph.|Sincerely.|New line.|Angela Morris.","Dear Dr. Nguyen,\n\nI am late.\n\nSincerely,\nAngela Morris."),("Hi Marcus|new line|the plan is good.","Hi Marcus,\nThe plan is good."),
+    ("Thanks.|New line.|Best.","Thanks.\nBest."),("You can call me at 555-2017.|No, I meant 2019.","You can call me at 555-2019."),("We need 25 chairs.|No, I meant 30.","We need 30 chairs.")}){
+    var d=new Dictation("",x=>new(parts.Split('|')[(int)x[0]],[],[]));for(int i=0;i<parts.Split('|').Length;i++)d.Finish([i]);Is(d.Text,want,parts);
+}
 // A whole sentence that is a stop, as the careful reader hears it.
 foreach(string word in new[]{"Stop, stop, stop.","Stop it right now.","Go to sleep.","Stop listening."}){
     var d=new Dictation("",x=>new(x[0]==0?"Hello there.":word,[],[]),q=>q.ToLowerInvariant() is "go to sleep" or "stop listening",q=>StopRequest.Is(q));

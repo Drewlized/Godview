@@ -83,7 +83,7 @@ void Score(string name,string want,float[] pcm,bool words){
 if(args.Length>2)foreach(var line in File.ReadLines(args[2])){var f=line.Split('\t');Score(Path.GetFileName(f[0]),f[1],MemoryMarshal.Cast<byte,float>(File.ReadAllBytes(f[0])).ToArray(),true);}
 else{
     int[] voices=[3,16,21,26,2,20,11,24];int k=0;int.TryParse(Environment.GetEnvironmentVariable("ROUNDS")??"1",out int rounds);
-    foreach(var line in File.ReadLines(Path.Combine(AppContext.BaseDirectory,"dictations.txt")).Where(l=>l.Length>0 && l[0]!='#')){
+    foreach(var line in File.ReadLines(Environment.GetEnvironmentVariable("TEXTS")??Path.Combine(AppContext.BaseDirectory,"dictations.txt")).Where(l=>l.Length>0 && l[0]!='#')){
         var f=line.Split("|||");
         if(Environment.GetEnvironmentVariable("PART")?.Split('/') is {} part && k%int.Parse(part[1])!=int.Parse(part[0])%int.Parse(part[1])){k++;continue;}
         for(int i=0;i<rounds;i++){int who=voices[(k+i*3)%8];Score($"text {k+1}, voice {who}",f[1].Trim().Replace("\\n","\n"),Take(f[0],who,i%3==1?1.2f:1f),false);}
