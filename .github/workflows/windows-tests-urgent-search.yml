@@ -1,0 +1,26 @@
+name: Searches are sent
+on:
+  push:
+    branches: ["windows-tests/urgent-search"]
+permissions:
+  contents: read
+jobs:
+  chrome:
+    runs-on: windows-2025
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [new, before]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - if: matrix.source == 'before'
+        run: git checkout 213653ce01e9ae6661c7509b6ed95c0386113685 -- src
+      - shell: pwsh
+        run: ./tests/site-search/Chrome.ps1 -DisposableSession -AllowSingleDisplay
