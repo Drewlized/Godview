@@ -36,12 +36,15 @@ public partial class Popup{
     // The list of skills and about two thousand small text rules get ready the first time they are used, which kept the
     // window's thread busy during the first request. Reading one made-up sentence gets them ready. Nothing is done with the answers.
     // Below everything else, because the speech model is read at the same time and Godview should hear soon.
-    static bool rehearsed;
+    static bool rehearsed,talksFirst;
     void RehearseSoon(){
         if(rehearsed || check || fieldMode)return;
         rehearsed=true;
-        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>OnTheSide(ThreadPriority.BelowNormal,RehearseSkills,
-            ()=>Rehearse("open the garden notes"),()=>Rehearse("what time is it")));
+        Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,async()=>{
+            // Somebody who starts by talking waits for the speech model, and their request comes after it.
+            if(talksFirst || Live)try{await StartRecognizer();}catch(Exception){} // The microphone reports it.
+            OnTheSide(ThreadPriority.BelowNormal,RehearseSkills,()=>Rehearse("open the garden notes"),()=>Rehearse("what time is it"));
+        });
         // The floating answer has a thread of its own, and starting it takes a moment.
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,()=>{
             try{if(!Dispatcher.HasShutdownStarted)floating??=NewFloating();}

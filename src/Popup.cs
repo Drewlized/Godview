@@ -95,7 +95,7 @@ public partial class Popup : Window
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
         bool hidden=!check && operation=="show" && args.Contains("--tray");
         if(!check)MakeAhead();
-        hearSoon=!check && !hidden;
+        hearSoon=!check && !hidden;talksFirst=operation=="--talk";
         if(!check && operation=="show" && !hidden)MayOpenWithOpening();
         var window=new Popup();
         if(carryTrouble!=null)window.Flow(0,"still in the old folder · "+carryTrouble.GetType().Name);
