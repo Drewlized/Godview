@@ -50,8 +50,8 @@ make a new folder called holiday | file:(?i)^holiday$
 rename notes to groceries | file:(?i)groceries
 sort by date modified | look
 switch to list view | look
-select all the files | see:(?i)items selected
-open notes.txt | front:notepad or front:notepad++ | esc
+select all the files | picked:3
+open groceries.txt | front:notepad or front:notepad++ | esc
 search for pancakes | title:(?i)pancakes or see:(?i)pancake.*
 open this folder's properties | see:(?i)Properties
 close this window | fewer | esc
@@ -103,7 +103,7 @@ close VLC | answer:^Closed or closed:vlc
 app | vscode | code | %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
 open visual studio code | front:code | none
 open the search panel | see:(?i)^Search.*(Selected|On)|Search: Type | run %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
-open notes.txt | title:(?i)notes\.txt
+open budget.csv | title:(?i)budget\.csv
 open the terminal | answer:leave the terminal
 make a new file | answer:don.t make or write | esc
 type hello world | answer:can.t operate
@@ -150,7 +150,7 @@ app | libreoffice | soffice.bin | %ProgramFiles%\LibreOffice\program\swriter.exe
 open libreoffice writer | front:soffice.bin | none
 type Dear neighbor, the party is on Friday | text:Dear neighbor or answer:^Typed
 make this bold | answer:bold now or see:(?i)^Bold.*On
-select all the text | see:(?i)selected:? ?\d|\d+ (words|characters).*selected
+select all the text | copies:Dear neighbor
 center it | answer:centered now or see:(?i)Center.*On
 make the text bigger | see:Font Size.*= 1[3-9]
 insert a table | title:(?i)Insert Table | esc
