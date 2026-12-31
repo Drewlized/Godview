@@ -33,7 +33,7 @@ void Start(object? remote,bool? share){
     Set("MayShare",share==null?null:(Func<nint,bool,CancellationToken,Task<bool>>)((h,_,_)=>{judged.Add(h);return Task.FromResult(share.Value && !hidden.Contains(h));}));
 }
 async Task<string?> Run(string name,params object?[] given){
-    var m=brainType.GetMethods(any).Single(x=>x.Name==name);
+    var m=brainType.GetMethods(any).Single(x=>x.Name==name && x.GetParameters().All(p=>p.ParameterType.Name!="Ask"));
     var all=m.GetParameters().Select((p,i)=>i<given.Length?given[i]:p.HasDefaultValue?p.DefaultValue:default(CancellationToken)).ToArray();
     try{return await (Task<string>)m.Invoke(brain,all)!;}catch(Exception e){return e.GetType().Name+": "+e.Message;}
 }

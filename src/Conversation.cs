@@ -389,7 +389,7 @@ internal sealed partial class Conversation
         return null;
     }
     static int? Number(string word)=>int.TryParse(word,out int n)?n is >=0 and <=100?n:null:Actions.SpokenNumber(word) is >=0 and <=100 and int spoken?spoken:null;
-    static string Against(string way)=>way switch{"up"=>"down","down"=>"up","left"=>"right","right"=>"left","in"=>"out","out"=>"in","next"=>"previous","previous"=>"next","back"=>"forward","on"=>"off","off"=>"on",_=>"back"};
+    static string Against(string way)=>way switch{"up"=>"down","down"=>"up","left"=>"right","right"=>"left","in"=>"out","out"=>"in","next"=>"previous","previous"=>"next","other"=>"other","back"=>"forward","on"=>"off","off"=>"on",_=>"back"};
     static string Turn(string kind,string way)=>kind switch{"scroll"=>"scroll "+way,"zoom"=>"zoom "+way,"tab"=>way+" tab","back"=>"go "+way,"wifi"=>"turn "+way+" Wi-Fi","bluetooth"=>"turn "+way+" Bluetooth",
         _=>"turn the "+kind+" "+way};
 
@@ -489,7 +489,7 @@ internal sealed partial class Conversation
         bool plain=word is "it" or "that" or "this" or "that one" or "this one" || (word.EndsWith("window") || word.EndsWith("app")) && !Regex.IsMatch(word,"^the (?:other|first|last)");
         if(plain){
             // Just after a close, "close it" is most likely the same request heard twice.
-            if(things.Count==0 && last is {Kind:"close",Done:true,Thing:{Site:null} shut} && kind=="minimize")return new("open "+shut.Name); // "Wait no, minimize it instead": it comes back.
+            if(things.Count==0 && last is {Kind:"close",Done:true,Thing:{Site:null} shut} && kind=="minimize" && word is ("it" or "that" or "that one") && pc.Now-last.Time<20_000)return new("open "+shut.Name); // "Wait no, minimize it instead": it comes back.
             // "It" was a tab a moment ago. No program is closed for a tab.
             if(kind=="close" && steps.FirstOrDefault(x=>x.Kind is not ("scroll" or "zoom")) is {Kind:"tab" or "newtab" or "closetab"} && (Subject(pc)?.Now??pc.Front) is {Browser:false} program)
                 return new(s,Reply:"Do you mean the tab or "+program.App+"? Say “close the tab” or “close "+program.App+"”.");
