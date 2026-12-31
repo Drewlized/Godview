@@ -25,7 +25,7 @@ try{
     [Array]::Sort($records,[StringComparer]::Ordinal)
     $digest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($records -join "`n")))
 
-    foreach($file in 'AppPaths.cs','ModelStore.cs','ModelInstaller.cs','ModelSafety.cs','LocalModelSetup.cs','Brain.cs','AdapterBudget.cs'){
+    foreach($file in 'AppPaths.cs','ModelStore.cs','ModelInstaller.cs','HushModel.cs','ModelSafety.cs','LocalModelSetup.cs','Brain.cs','AdapterBudget.cs'){
         Copy-Item (Join-Path $Source $file) "$root/app/"
     }
     foreach($file in 'PortOwner.cs','EngineJob.cs','GraphicsGuard.cs','GraphicsPause.cs','EngineRest.cs','GraphicsTurn.cs'){if(Test-Path (Join-Path $Source $file)){Copy-Item (Join-Path $Source $file) "$root/app/"}}
