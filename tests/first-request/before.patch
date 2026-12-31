@@ -1,5 +1,5 @@
 diff --git a/src/Brain.cs b/src/Brain.cs
-index 78d3b7f..32ea9ae 100644
+index 8542149..32ea9ae 100644
 --- a/src/Brain.cs
 +++ b/src/Brain.cs
 @@ -112,13 +112,7 @@ sealed class StartupTrace(string model)
@@ -17,7 +17,7 @@ index 78d3b7f..32ea9ae 100644
      // The last closed engine has left the card.
      internal Task Retired {get{lock(lifecycle)return retirement;}}
      static bool OffCard=>GraphicsGuard.Paused || CardWatch.Aside;
-@@ -177,137 +171,8 @@ sealed class StartupTrace(string model)
+@@ -177,139 +171,8 @@ sealed class StartupTrace(string model)
      internal readonly PartHealth Health=new(Clock,3,20,60,300,900);
      internal static TimeProvider Clock=TimeProvider.System;
      string Rest=>$"The AI model keeps failing, so I’ll start it again at {Health.Until.ToLocalTime():T}. Simple commands still work.";
@@ -92,8 +92,10 @@ index 78d3b7f..32ea9ae 100644
 -                Debug.WriteLine(e);
 -                // Nobody would notice before the next question. One more try, unless the files are the problem.
 -                if(again || e is OperationCanceledException or FileNotFoundException or InvalidDataException or UnauthorizedAccessException)return;
+-                int seen=Volatile.Read(ref generation);
 -                await Task.Delay(AgainMs).ConfigureAwait(false);
--                if(!Ready)BeReady(true);
+-                // Closed on purpose meanwhile, for a game or another model: it stays closed.
+-                if(seen==Volatile.Read(ref generation) && !Ready)BeReady(true);
 -            }
 -        });
 -    }
@@ -156,7 +158,7 @@ index 78d3b7f..32ea9ae 100644
      async Task ComeBack(){
          try{
              await Task.Delay(Health.Until-Clock.GetUtcNow()+TimeSpan.FromMilliseconds(50),Clock).ConfigureAwait(false);
-@@ -444,14 +309,12 @@ sealed class StartupTrace(string model)
+@@ -446,14 +309,12 @@ sealed class StartupTrace(string model)
                  await Prepare().ConfigureAwait(false);
                  return true;
              });
@@ -173,7 +175,7 @@ index 78d3b7f..32ea9ae 100644
                  }catch(IOException){return false;} // Something else is loading.
              });
          }
-@@ -489,7 +352,6 @@ Task Ensure(string? wanted)
+@@ -491,7 +352,6 @@ Task Ensure(string? wanted)
                      catch(IOException)when(GraphicsPause.Lighter(chosen,_=>true)==chosen){card=false;returnAt=Environment.TickCount64+BusyMs;}
                      await Start(request,chosen,gaming,card,token).ConfigureAwait(false);
                  }finally{turn?.Dispose();}
@@ -181,7 +183,7 @@ index 78d3b7f..32ea9ae 100644
                  Volatile.Write(ref used,Environment.TickCount64);
              },token);
          }
-@@ -515,20 +377,6 @@ async Task Start(int request,string model,bool gaming,bool card,CancellationToke
+@@ -517,20 +377,6 @@ async Task Start(int request,string model,bool gaming,bool card,CancellationToke
  
      void RetireFailedStartup(int expected){lock(lifecycle)if(generation==expected)StopWorker();}
  
@@ -202,7 +204,7 @@ index 78d3b7f..32ea9ae 100644
      async Task StartCore(int request,string model,bool gaming,bool card,CancellationToken ct,StartupTrace trace)
      {
          string runtime=ModelStore.EngineRuntimeDirectory;
-@@ -550,11 +398,8 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
+@@ -552,11 +398,8 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
              lock(lifecycle)if(request==generation && percent>integrity)Volatile.Write(ref integrity,percent);
          }
          var verification=Stopwatch.StartNew();
@@ -215,7 +217,7 @@ index 78d3b7f..32ea9ae 100644
          finally{trace.VerificationMs=verification.Elapsed.TotalMilliseconds;}
          using var modelPin=pinnedModel;
          if(modelPin is null)
-@@ -572,12 +417,22 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
+@@ -574,12 +417,22 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
          int? reported=null,budget=null;
          string adapter="";
          var hardwareDiscovery=Stopwatch.StartNew();
@@ -244,7 +246,7 @@ index 78d3b7f..32ea9ae 100644
          ct.ThrowIfCancellationRequested();
          bool crowded=device!="none" && GraphicsPause.Crowded(AdapterBudget.Limit(reported,budget));
          if(crowded)device="none";
-@@ -628,13 +483,10 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
+@@ -630,13 +483,10 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
          }}catch{trace.EngineReadyMs=engineReady.Elapsed.TotalMilliseconds;throw;}
          http.DefaultRequestHeaders.Authorization = new("Bearer",key);
          var elapsed = Stopwatch.StartNew();
@@ -260,7 +262,7 @@ index 78d3b7f..32ea9ae 100644
              if(process != worker) throw new OperationCanceledException();
              try
              {
-@@ -648,7 +500,6 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
+@@ -650,7 +500,6 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
                      long size=0;
                      lock(lifecycle)if(request==generation && device!="none")size=placed.Bytes;
                      if(size>0)CardWatch.Placed(adapter,size,cardFree);
@@ -268,7 +270,7 @@ index 78d3b7f..32ea9ae 100644
                      return;
                  }
              }
-@@ -660,7 +511,6 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
+@@ -662,7 +511,6 @@ async Task StartCore(int request,string model,bool gaming,bool card,Cancellation
              if(request!=generation)throw new OperationCanceledException(ct);
              StopWorker();
          }
@@ -276,7 +278,7 @@ index 78d3b7f..32ea9ae 100644
          if(PortOwner.IsOther(port,workerId,launched))throw new PortTakenException();
          // Trying the card again for every request would load and fail in a loop.
          if(device!="none"){GraphicsGuard.EngineLost();throw new IOException(GraphicsGuard.Stopped);}
-@@ -713,29 +563,15 @@ internal Task<string> FastPick(string instructions,string prompt,string grammar,
+@@ -715,29 +563,15 @@ internal Task<string> FastPick(string instructions,string prompt,string grammar,
      async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,string? screen=null,bool pick=false)
      {
          bool adaptive=Online==null && Profile=="Balanced";
@@ -309,7 +311,7 @@ index 78d3b7f..32ea9ae 100644
              for(int again=0;;again++){
                  if(Online==null)wanted=Suited(chosen);
                  // Tried on 2026-12-30: 4B says yes to any name that shares a word.
-@@ -744,7 +580,6 @@ async Task<string> Generate(string prompt, string? picture, Action<string> strea
+@@ -746,7 +580,6 @@ async Task<string> Generate(string prompt, string? picture, Action<string> strea
                  try{
                      var answer=await GenerateCore(prompt,picture,words=>{begun=true;stream(words);},token,planner,route,localFrame,wanted,offlineOnly,windows,screen);
                      if(Online==null)Health.Worked();
@@ -317,7 +319,7 @@ index 78d3b7f..32ea9ae 100644
                      return answer;
                  }
                  // The model had to move while it answered. Words that are already out can't be taken back.
-@@ -752,13 +587,6 @@ async Task<string> Generate(string prompt, string? picture, Action<string> strea
+@@ -754,13 +587,6 @@ async Task<string> Generate(string prompt, string? picture, Action<string> strea
                      if(begun)throw new IOException("Another program needed the graphics card, so I had to stop that answer.",e);
                      if(again>=2)throw;
                  }
@@ -331,7 +333,7 @@ index 78d3b7f..32ea9ae 100644
                  // The driver had a problem during this request. Nobody has to ask again: the same question goes to the processor, once.
                  catch(Exception e)when(Online==null && !token.IsCancellationRequested && !paused && GraphicsGuard.Paused && e is not IncompleteReplyException){
                      if(begun)throw new IOException(GraphicsGuard.Stopped+" I had to stop that answer.",e);
-@@ -776,12 +604,10 @@ async Task<string> Generate(string prompt, string? picture, Action<string> strea
+@@ -778,12 +604,10 @@ async Task<string> Generate(string prompt, string? picture, Action<string> strea
                      }
                      lock(lifecycle)if(running==0)Release("resting after repeated failures");
                      _=ComeBack();
@@ -346,7 +348,7 @@ index 78d3b7f..32ea9ae 100644
      }
  
      // Keep the latest exchange even when it alone is over the budget. Each half
-@@ -840,9 +666,6 @@ sealed class ScreenUrlWriter : System.Text.Json.Serialization.JsonConverter<Scre
+@@ -842,9 +666,6 @@ sealed class ScreenUrlWriter : System.Text.Json.Serialization.JsonConverter<Scre
              writer.WriteStringValueSegment(remaining,true);
          }
      }
@@ -356,7 +358,7 @@ index 78d3b7f..32ea9ae 100644
      async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,bool windows=false,string? screen=null)
      {
          var remote=Online;
-@@ -871,10 +694,10 @@ async Task<string> GenerateCore(string prompt,string? picture,Action<string> str
+@@ -873,10 +694,10 @@ async Task<string> GenerateCore(string prompt,string? picture,Action<string> str
          bool CurrentRequest()=>ReferenceEquals(remote,Online) && (send || Volatile.Read(ref generation)==requestGeneration);
          if(!CurrentRequest())throw new OperationCanceledException("Provider changed.");
          using var progress=new BrainProgress(context,stream,token,CurrentRequest);

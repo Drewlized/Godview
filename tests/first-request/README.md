@@ -33,6 +33,10 @@ A game in a window that uses little of the card is not noticed.
 
 The model is loaded on the card 12 times, with 15 seconds of rest in between, a break of two minutes after every one or two parts, and no new part before the card is at 65 degrees or less. After a lost engine GODVIEW itself answers on the processor for a while, so those numbers are from the processor. That is what it really does.
 
+## Reading the result
+
+`TIME` lines are the seconds. `STATE` lines say what the engine did after a loss. On GitHub's computers without a graphics card, `USED` lines name what took the processor; on a real PC no program names are written. One slow number among good ones usually means that another program was busy, so compare the lowest numbers first.
+
 ## Parts
 
 - `Program.cs` measures through the app's own `Brain.cs`. `Watch.cs` holds every reason to stop. `run.ps1` starts the parts one after the other.

@@ -368,6 +368,8 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     Check(await Soon(()=>Engine.Asked==asked+3),"after one failed reading the rules are read again, before anybody asks, "+(Engine.Asked-asked));brain.Rules=null;
     await Card();Brain.AgainMs=300;brain.Listening=()=>true;GraphicsGuard.Pause.Report(Bad);await Soon(()=>brain.Ready);before=Loads();Engine.Behave("fail to load");Engine.End();
     await Soon(()=>Loads()==before+1);Engine.Behave("ok");Check(await Soon(()=>brain.Ready) && Loads()==before+2,"a lost engine that fails to start once is started again, "+(Loads()-before));
+    Brain.AgainMs=600;before=Loads();Engine.Behave("fail to load");Engine.End();await Soon(()=>Loads()==before+1);await Task.Delay(300);brain.Release();Engine.Behave("ok");await Task.Delay(1200);
+    Check(Loads()==before+1 && !brain.Ready,"but not when it was closed on purpose in between, "+(Loads()-before));Brain.AgainMs=300;
     await Card();
 
     // A short rest after three failures.

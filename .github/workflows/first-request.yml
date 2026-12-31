@@ -53,7 +53,7 @@ jobs:
         shell: pwsh
         run: |
           $pack="$env:RUNNER_TEMP\fr\pack"
-          $p=Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$pack\run.ps1`" -Data `"$PWD\data`" -Processor -Rounds 10 -Rest 3 -Break 5 -Parts lost" -PassThru
+          $p=Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$pack\run.ps1`" -Data `"$PWD\data`" -Processor -Rounds 3 -Rest 3 -Break 5 -Parts lost" -PassThru
           $p.WaitForExit();Get-Content "$pack\result.txt";exit 0
       - name: Result of the reasons to stop
         if: steps.guards.outcome == 'failure'

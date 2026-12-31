@@ -247,8 +247,10 @@ internal sealed class Brain : IDisposable
                 Debug.WriteLine(e);
                 // Nobody would notice before the next question. One more try, unless the files are the problem.
                 if(again || e is OperationCanceledException or FileNotFoundException or InvalidDataException or UnauthorizedAccessException)return;
+                int seen=Volatile.Read(ref generation);
                 await Task.Delay(AgainMs).ConfigureAwait(false);
-                if(!Ready)BeReady(true);
+                // Closed on purpose meanwhile, for a game or another model: it stays closed.
+                if(seen==Volatile.Read(ref generation) && !Ready)BeReady(true);
             }
         });
     }
