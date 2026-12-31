@@ -410,7 +410,7 @@ public static partial class Desktop{
             if(target==null || !ReferenceEquals(target.Step,step) || target.At!=at || target.Window!=active)return false;
             string act=step.Do switch{KnownDo.Key=>"key",KnownDo.Fill=>"type",KnownDo.Double=>"double",KnownDo.Right=>"right",_=>"click"};
             if(host.Refuse?.Invoke(act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text) is {} limit)throw new FastStop(limit);
-            bool near=false,sent=false;
+            bool near=false,sent=false,mouse=step.Do is KnownDo.Double or KnownDo.Right;
             using var clear=await host.Uncover(token).ConfigureAwait(false);
             await host.Checkpoint(token).ConfigureAwait(false);
             void Gate(bool dispatched){
@@ -442,6 +442,9 @@ public static partial class Desktop{
                         }:Gate,token);
                     }
                     else if(step.Do is KnownDo.Double or KnownDo.Right)MouseAct(target.Window,act,target.Id,"",token,Gate,target.View,host.RequireReady);
+                    else if(step.Do==KnownDo.Press && target.Menu && target.Above==null && SubmenuNeedsMouse(target.Window,target.Id)){
+                        mouse=true;OpenSubmenu(target.Window,target.Id,token,Gate,target.View,host.RequireReady);
+                    }
                     else if(target.Above!=null){
                         // Still the same one at the same place, right before it is chosen.
                         if(Above(step,at) is not {} still || !Automation.Compare(still,target.Above))throw Error("That control moved or changed, so I stopped.");
@@ -463,7 +466,7 @@ public static partial class Desktop{
             var after=measure();
             // The real mouse moved for these, and MouseAct watched the person itself.
             // Keys were measured when they were sent.
-            if(step.Do is not (KnownDo.Double or KnownDo.Right))idle.RequireInput(after,true);
+            if(!mouse)idle.RequireInput(after,true);
             idle=after;
             host.Did?.Invoke(Looking?"look":act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text);
             return true;

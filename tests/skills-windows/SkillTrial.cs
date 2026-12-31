@@ -146,6 +146,7 @@ internal static class SkillTrial{
         int Tabs(Scene s)=>s.Items.Count(i=>i.Kind=="TabItem");
         return p[0] switch{
             "new"=>now.Items.Any(i=>Named(i,v)) && !was.Items.Any(i=>Named(i,v)),
+            "tree"=>now.Items.Any(i=>i.Kind=="TreeItem" && Named(i,v)) && !was.Items.Any(i=>i.Kind=="TreeItem" && Named(i,v)),
             "on"=>now.Items.Any(i=>Named(i,v) && (i.State.Contains("[On]") || i.State.Contains("[Selected]"))),
             "off"=>now.Items.Any(i=>Named(i,v)) && !now.Items.Any(i=>Named(i,v) && (i.State.Contains("[On]") || i.State.Contains("[Selected]"))),
             "value"=>now.Items.Any(i=>Named(i,v.Split('=')[0]) && i.State.Contains("="+v.Split('=',2)[1],StringComparison.OrdinalIgnoreCase)),
