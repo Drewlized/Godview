@@ -37,7 +37,8 @@ internal static partial class EverydayTrial{
         var random=new Random(seed);
         foreach(string n in quick.Where(n=>!Desktop.OrdinaryClick("Button",n,"click "+n.ToLowerInvariant())).Concat(links.Where(n=>!Desktop.OrdinaryClick("Hyperlink",n,"click "+n.ToLowerInvariant()))).Concat(asks.Where(n=>Desktop.OrdinaryClick("Button",n,"click "+n.ToLowerInvariant()))))Log("NAME in the wrong list: "+n);
         string[] places=part=="pages"?["Edge","Chrome"]:["older window","newer window"];
-        for(int round=0;round<rounds && time.Elapsed.TotalMinutes<minutes;round++)foreach(string place in places)foreach(string kind in kinds){
+        if(part=="real"){await Real(all,stops,random,()=>time.Elapsed.TotalMinutes<minutes);memory=process.PrivateMemorySize64;handles=process.HandleCount;}
+        else for(int round=0;round<rounds && time.Elapsed.TotalMinutes<minutes;round++)foreach(string place in places)foreach(string kind in kinds){
             if(time.Elapsed.TotalMinutes>=minutes)break;
             try{
                 using var ground=new Ground(place,kind,random.Next());
@@ -94,8 +95,9 @@ internal static partial class EverydayTrial{
     }
 
     // The same way as in the program: is it a list, then the plan, then the loop. One reading serves until the first press.
+    static List<string> lastPressed=[];
     static async Task<(FastResult? Result,List<long> At,long End,string Said)> Go(nint h,string request,CancellationToken token,List<long>? told=null){
-        var at=told??[];var pressed=new List<string>();FastScreen? seen=null;var time=Stopwatch.StartNew();
+        var at=told??[];var pressed=lastPressed=new List<string>();FastScreen? seen=null;var time=Stopwatch.StartNew();
         Desktop.FastDesk? desk=null;
         FastMay Judge(SecondCheck.Step s){
             var found=SecondCheck.Examine(request,s,pressed);
@@ -113,7 +115,7 @@ internal static partial class EverydayTrial{
     }
 
     static async Task<Outcome> Ask(Ground ground,Random random){
-        var (request,want,okay)=Words(random,ground.Web,ground.Kind=="scrolled"?1:2);
+        var (request,want,okay)=Words(random,ground.Web);
         ground.InFront();int before=ground.Count();
         await Task.Delay(random.Next(20,600));
         using var limit=new CancellationTokenSource(45_000);
