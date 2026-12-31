@@ -1,0 +1,31 @@
+name: Google Sheets on a made-up page
+on:
+  push:
+    branches: [windows-tests/google-sheets]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-google-sheets
+  cancel-in-progress: true
+jobs:
+  sheet:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        env:
+          GODVIEW_TRIAL: sheet
+        run: |
+          # Every window here is an administrator window, so that one check is off for the trial.
+          foreach ($c in @(@('Desktop.cs','out int elevated,4,out _) && elevated==0','out int elevated,4,out _) && elevated>=0'),@('WindowReason.cs','elevated!=0?Refusal.Administrator','elevated<0?Refusal.Administrator'))) {
+            $p = "src/$($c[0])"; $s = [IO.File]::ReadAllText("$PWD/$p"); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText("$PWD/$p", $s.Replace($c[1], $c[2]))
+          }
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          pwsh -NoProfile -File tests/ExplorerTrial.ps1 -OnThisScreen 2>&1
+          exit $LASTEXITCODE

@@ -62,6 +62,7 @@ public partial class Popup
         }
         void Reply(){if(live==null || mic.IsCancellationRequested){mic=new();live=mic;}}
         try{
+            if(Environment.GetEnvironmentVariable("GODVIEW_TRIAL")=="sheet"){await SheetPart(Is,x=>log.WriteLine("NOTE "+x),Turn,()=>Fresh());return;}
             Directory.CreateDirectory(root);
             foreach(string n in new[]{"one.txt","two.txt","keep.txt","report.pdf"})File.WriteAllText(At(n),n);
             Directory.CreateDirectory(At("Old/deep"));File.WriteAllText(At("Old/deep/inside.txt"),"inside");

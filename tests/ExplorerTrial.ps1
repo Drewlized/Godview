@@ -17,6 +17,8 @@ New-Item -ItemType Directory -Path $work | Out-Null
 Get-ChildItem (Join-Path $project 'src') -File | Copy-Item -Destination $work
 Copy-Item "$PSScriptRoot/ExplorerTrial.cs" $work
 Copy-Item "$PSScriptRoot/AcrossTrial.cs" $work
+Copy-Item "$PSScriptRoot/SheetTrial.cs" $work
+Copy-Item "$PSScriptRoot/made-up-pages/sheet.html" $work
 # The sheet is the stand-in of the other tests, because these computers have no Excel.
 [IO.File]::WriteAllText("$work/TrialSheets.cs","using System;using System.Collections.Generic;using System.IO;using System.Linq;"+[IO.File]::ReadAllText("$PSScriptRoot/direct-apps/Fakes.cs"))
 $code=@{}
@@ -38,7 +40,7 @@ Set-Once 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'public sta
 Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Task.CompletedTask;Task RealPrepare()=>'
 foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
     $s=Get-Code $file.Name
-    if($file.Name -notin 'ExplorerTrial.cs','AcrossTrial.cs','TrialSheets.cs'){
+    if($file.Name -notin 'ExplorerTrial.cs','AcrossTrial.cs','SheetTrial.cs','TrialSheets.cs'){
         $s=$s.Replace('Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)','System.IO.Path.GetFullPath("ONLY-FIXTURE")')
         # Opening a folder or a PDF is part of the trial.
         if($file.Name -ne 'WatchForEyes.cs'){$s=[regex]::Replace($s,'(?<![\w.])(?:System\.Diagnostics\.)?Process\.Start\(','ExplorerProbe.NoStart(')}

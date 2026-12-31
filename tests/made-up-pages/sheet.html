@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>Budget - Google Sheets</title>
+<!-- A made-up sheet for tests. It behaves the way the real page did on Windows: the same names of its parts, copies in HTML, pasted lines, its own undo. -->
+<style>body{font:14px Arial;margin:8px}table{border-collapse:collapse}td{border:1px solid #ccc;min-width:90px;height:20px;padding:2px}td.on{background:#d3e3fd}#waffle-rich-text-editor{position:absolute;left:-9999px;width:10px;height:10px}</style>
+<div role="menubar">File Edit View</div>
+<input id="t-name-box" class="jfk-textinput waffle-name-box" autocomplete="off" value="A1">
+<div id="t-formula-bar-input"><div id="line" class="cell-input" contenteditable="true" role="textbox" aria-label="Formula bar" style="min-width:300px;border:1px solid #ccc"></div></div>
+<div id="waffle-rich-text-editor" class="cell-input" contenteditable="true" role="textbox"></div>
+<table id="grid"></table><p id="log"></p>
+<script>
+const ROWS=40,COLS=8,q=new URLSearchParams(location.search),look=q.has('look');let cells={},undo=[],redo=[],sel=[1,1,1,1];
+'Item|Price|Shop/Pen|2.5|North/Desk|150|South/Lamp|30|North'.split('/').forEach((r,i)=>r.split('|').forEach((v,j)=>cells[(i+1)+','+(j+1)]=v));
+const $=id=>document.getElementById(id),box=$('t-name-box'),ed=$('waffle-rich-text-editor'),L=c=>String.fromCharCode(64+c),raw=(r,c)=>cells[r+','+c]??'';
+const parse=s=>{const m=/^([A-Z])(\d+)(?::([A-Z])(\d+))?$/.exec(s.toUpperCase());if(!m)return null;const a=[+m[2],m[1].charCodeAt(0)-64,+(m[4]??m[2]),(m[3]??m[1]).charCodeAt(0)-64];return a[2]>ROWS||a[3]>COLS||a[0]<1?null:a};
+const text=n=>String(Math.round(n*1e6)/1e6);
+function show(r,c){const v=raw(r,c);if(v[0]=="'")return v.slice(1);if(v[0]!='=')return v;let m=/^=(SUM|AVERAGE)\((\w+:\w+)\)$/.exec(v);
+ if(m){const a=parse(m[2]);let all=[];for(let y=a[0];y<=a[2];y++)for(let x=a[1];x<=a[3];x++)if(show(y,x)!=='')all.push(+show(y,x)||0);const s=all.reduce((p,n)=>p+n,0);return text(m[1]=='SUM'?s:s/all.length)}
+ m=/^=(\w+)\*([\d.]+)$/.exec(v);if(m&&parse(m[1])){const a=parse(m[1]);return text(+show(a[0],a[1])*+m[2])}return '#ERROR!'}
+const name=()=>L(sel[1])+sel[0]+(sel[0]==sel[2]&&sel[1]==sel[3]?'':':'+L(sel[3])+sel[2]);
+function draw(){$('grid').innerHTML=[...Array(ROWS)].map((_,i)=>'<tr>'+[...Array(COLS)].map((_,j)=>{const on=i+1>=sel[0]&&i+1<=sel[2]&&j+1>=sel[1]&&j+1<=sel[3];return `<td class="${on?'on':''}"></td>`}).join('')+'</tr>').join('');
+ [...$('grid').rows].forEach((r,i)=>[...r.cells].forEach((c,j)=>c.textContent=show(i+1,j+1)));box.value=name();$('line').textContent=raw(sel[0],sel[1])}
+function change(f){if(look)return;undo.push({...cells});redo=[];f();for(const k in cells)if(cells[k]==='')delete cells[k];draw()}
+const each=f=>{for(let r=sel[0];r<=sel[2];r++)for(let c=sel[1];c<=sel[3];c++)f(r,c)};
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+box.addEventListener('focus',()=>box.select());
+box.addEventListener('keydown',e=>{if(e.key=='Enter'){const a=parse(box.value);if(a)sel=a;draw();ed.focus();e.preventDefault()}if(e.key=='Escape'){draw();ed.focus()}});
+ed.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(e.ctrlKey&&k=='j'){box.focus();e.preventDefault()}
+ else if(e.ctrlKey&&k=='end'){sel=[ROWS,COLS,ROWS,COLS];draw();e.preventDefault()}
+ else if(e.ctrlKey&&k=='z'){if(undo.length){redo.push(cells);cells=undo.pop();draw()}e.preventDefault()}
+ else if(e.ctrlKey&&k=='y'){if(redo.length){undo.push(cells);cells=redo.pop();draw()}e.preventDefault()}
+ else if(e.ctrlKey&&k=='d'){change(()=>{for(let r=sel[0]+1;r<=sel[2];r++)for(let c=sel[1];c<=sel[3];c++)cells[r+','+c]=raw(sel[0],c).replace(/([A-Z])(\d+)/g,(_,x,n)=>x+(+n+r-sel[0]))});e.preventDefault()}
+ else if(k=='delete'){change(()=>each((r,c)=>{delete cells[r+','+c]}));e.preventDefault()}
+ else if(!e.ctrlKey&&k.length==1)e.preventDefault()});
+document.addEventListener('copy',e=>{if(document.activeElement!=ed)return;let h='<style type="text/css"><!--td {border: 1px solid #cccccc;}--></style>',t=[];
+ if(sel[0]==sel[2]&&sel[1]==sel[3]){t=[show(sel[0],sel[1])];h+='<span data-sheets-root="1">'+esc(t[0])+'</span>'}
+ else{h='<google-sheets-html-origin>'+h+'<table data-sheets-root="1"><colgroup><col width="120"/></colgroup><tbody>';for(let r=sel[0];r<=sel[2];r++){const row=[];for(let c=sel[1];c<=sel[3];c++)row.push(show(r,c));t.push(row.join('\t'));h+='<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>'}h+='</tbody></table>'}
+ e.clipboardData.setData('text/plain',t.join('\n'));e.clipboardData.setData('text/html',h);e.preventDefault()});
+document.addEventListener('paste',e=>{if(document.activeElement!=ed)return;const lines=e.clipboardData.getData('text/plain').replace(/\r/g,'').split('\n');e.preventDefault();
+ change(()=>lines.forEach((l,i)=>l.split('\t').forEach((v,j)=>{if(/^".*"$/.test(v))v=v.slice(1,-1).replace(/""/g,'"');cells[(sel[0]+i)+','+(sel[1]+j)]=v})))});
+document.addEventListener('mousedown',e=>{const c=e.target.closest('#grid td');if(c){sel=[c.parentNode.rowIndex+1,c.cellIndex+1,c.parentNode.rowIndex+1,c.cellIndex+1];draw();ed.focus();e.preventDefault()}});
+sel=[2,1,2,1];draw();ed.focus();
+</script>
