@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
@@ -20,14 +21,15 @@ internal static class ShowsOnly
                 "Navigation pane","Compact view","Item check boxes","File name extensions","Hidden items","Properties"]),
             ("Button",["Add New Tab"])],
         ["chrome"]=[
-            ("MenuItem",["More tools","Extensions","Manage extensions","Bookmarks and lists","Show all bookmarks","Performance","Reading mode","Task manager","Customize Chrome"]),
+            ("MenuItem",["More tools","Extensions","Manage extensions","Bookmarks and lists","Show all bookmarks","Show bookmarks in side panel","Performance","Reading mode","Task manager","Customize Chrome"]),
             ("Button",["Chrome"])],
         ["firefox"]=[
             ("Button",["Firefox","Open application menu","More tools","Extensions","Extensions and themes","Customize toolbar","Task manager"])]};
     // The pages of OBS's settings. In its main window a list entry can be a scene, and that may be live.
     static readonly string[] pages=["General","Appearance","Stream","Output","Audio","Video","Hotkeys","Accessibility","Advanced"];
 
-    static string Plain(string name)=>name.Trim().TrimEnd('…','.').TrimEnd();
+    // A menu entry can carry its shortcut in its name, such as "Task manager Shift+Esc".
+    static string Plain(string name)=>Regex.Replace(name.Trim(),@"\s+(?:(?:Ctrl|Alt|Shift)\+)+[A-Za-z0-9]{1,8}$","",RegexOptions.CultureInvariant).TrimEnd('…','.').TrimEnd();
     /// <summary>By name alone. <paramref name="title"/> is null while the window is not known yet.</summary>
     internal static bool Named(string program,string role,string name,string? title){
         name=Plain(name);
