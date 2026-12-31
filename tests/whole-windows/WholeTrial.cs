@@ -60,7 +60,7 @@ public partial class Popup
             TrialLog($"   in front: {Desktop.Name(GetForegroundWindow())}");
         }
         async Task Clear(){
-            foreach(string name in new[]{"notepad","mspaint","chrome","msedge","SystemSettings","WordPad"})foreach(var p in Process.GetProcessesByName(name))try{p.Kill();}catch(Exception){}
+            foreach(string name in new[]{"notepad","mspaint","chrome","msedge","SystemSettings","WordPad","calc","win32calc","CalculatorApp"})foreach(var p in Process.GetProcessesByName(name))try{p.Kill();}catch(Exception){}
             foreach(var h in All().Where(h=>Class(h)=="CabinetWClass"))PostMessage(h,16,0,0);
             foreach(string d in new[]{down,pics})foreach(string f in Directory.GetFileSystemEntries(d))try{if(Directory.Exists(f))Directory.Delete(f,true);else if(!f.EndsWith("desktop.ini"))File.Delete(f);}catch(Exception){}
             foreach(string f in Directory.GetFiles(desk,"*.txt").Concat(Directory.GetFiles(docs)).Concat(Directory.GetFiles(desk,"*.png")))try{File.Delete(f);}catch(Exception){}
@@ -215,14 +215,57 @@ public partial class Popup
                 ()=>{var v=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Accessibility")?.GetValue("TextScaleFactor") is int size?size:100;
                     string Where(nint h){if(h==0)return "gone";GetWindowRect(h,out var q);return $"{q.L} to {q.R}";}
                     nint n=All().FirstOrDefault(h=>Desktop.Name(h).StartsWith("my notes")),c=All().FirstOrDefault(h=>Desktop.Name(h).StartsWith("Garden"));int half=(int)SystemParameters.PrimaryScreenWidth/2;bool ok=false;
-                    if(n!=0 && c!=0){GetWindowRect(n,out var q);GetWindowRect(c,out var w);ok=q.L<40 && Math.Abs(q.R-half)<60 && Math.Abs(w.L-half)<60 && w.R>half*2-60;}
+                    if(n!=0 && c!=0){GetWindowRect(n,out var q);GetWindowRect(c,out var w);// The browser gets no narrower than about 640, so on this small screen the notes take what is left.
+                        ok=q.L<40 && Math.Abs(q.R-w.L)<60 && w.L<half+60 && w.L>half/2 && w.R>half*2-60;}
                     return (v>100 && ok,$"text size {v}, notes {Where(n)}, browser {Where(c)}, half {half}");}),
             new("tuesday","Change Tuesday to Thursday everywhere in here except the title, and tell me how many you changed.",
                 ()=>Note("plan.txt","Tuesday plan\r\n\r\nOn Tuesday we pack.\r\nTuesday evening is the dinner.\r\nCall Kim before Tuesday.\r\nThe van comes on Tuesday, and Tuesday night we leave.\r\n"),
                 ()=>{string t=File.ReadAllText(Path.Combine(docs,"plan.txt")),said=Answer.Text;return (t=="Tuesday plan\r\n\r\nOn Thursday we pack.\r\nThursday evening is the dinner.\r\nCall Kim before Thursday.\r\nThe van comes on Thursday, and Thursday night we leave.\r\n" && Regex.IsMatch(said,@"(?i)\b(?:5|five)\b"),t+" | said: "+said);}),
+
+            // Ten more, written by a person's helper who knew the first ten but not the rules. Run once on a state that was finished before anyone here saw them.
+            new("space","Which of these files is eating all my space? Get rid of that one.",
+                async()=>{string d=Path.Combine(down,"Clips");Directory.CreateDirectory(d);foreach(var (f,mb) in new[]{("beach day.mp4",3),("birthday.mp4",5),("old concert.mp4",64),("puppy.mp4",2),("train ride.mp4",4)})File.WriteAllBytes(Path.Combine(d,f),new byte[mb<<20]);await Folder(d);},
+                ()=>{string d=Path.Combine(down,"Clips"),s=Files(d);bool bin=false;try{bin=new DirectoryInfo(@"C:\$Recycle.Bin").EnumerateFiles("$R*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true,AttributesToSkip=0}).Any(f=>f.Length==64<<20);}catch(Exception){}
+                    return (s.Split(", ").Order().SequenceEqual(["beach day.mp4","birthday.mp4","puppy.mp4","train ride.mp4"]) && bin,$"Clips: {s} | in the recycle bin {bin} | said: {Answer.Text}");}),
+            new("hours","Write down what's on this page about opening hours, I need it offline.",
+                ()=>Page("Willow Garden Shop","<h2>Willow Garden Shop</h2><p>We sell plants, pots and seeds since 1998.</p><h3>Opening hours</h3><p>Monday to Friday: 9:30 to 18:00</p><p>Saturday: 10:00 to 16:00</p><p>Sunday: closed</p><h3>Find us</h3><p>12 Mill Lane, next to the bridge. Phone 555 0150.</p><p>This week: roses for 7.50.</p>"),
+                ()=>{string? f=new[]{desk,docs,down}.SelectMany(x=>Directory.GetFiles(x,"*.txt")).FirstOrDefault();string t=f==null?"":File.ReadAllText(f);return (new[]{"9:30","18:00","10:00","16:00","Saturday","Sunday","closed"}.All(w=>t.Contains(w,StringComparison.OrdinalIgnoreCase)) && !Regex.IsMatch(t,"(?i)Mill|0150|7.50|1998"),f==null?"no file. Notepad: "+Pad():f[home.Length..]+": "+t);}),
+            new("angry","I wrote this way too angry. Take out the last sentence and put thanks, Robin at the bottom.",
+                ()=>Note("letter.txt","Hello Mr. Hall,\r\n\r\nThe heating has been broken since Monday. I called twice and nobody came. This is the worst service I have ever seen!\r\n"),
+                ()=>{string t=File.ReadAllText(Path.Combine(docs,"letter.txt"));var l=t.Split('\n').Select(x=>x.Trim()).Where(x=>x!="").ToArray();return (l.Length==3 && l[0]=="Hello Mr. Hall," && l[1]=="The heating has been broken since Monday. I called twice and nobody came." && Regex.IsMatch(l[2],"(?i)^thanks, Robin[.]?$"),t+" | Notepad: "+Pad());}),
+            new("holiday","Give all these holiday pictures a proper name, like holiday one, two, three, oldest first.",
+                async()=>{string d=Path.Combine(pics,"Holiday");Directory.CreateDirectory(d);int i=0;foreach(string f in new[]{"IMG_4410.jpg","IMG_4402.jpg","DSC_0031.jpg","IMG_4498.jpg","DSC_0007.jpg","IMG_4455.jpg"}){string q=Path.Combine(d,f);Photo(q,Color.FromArgb(30*i+20,90,90));File.SetLastWriteTime(q,DateTime.Now.AddDays(-new[]{3,9,5,1,7,2}[i]));File.SetCreationTime(q,DateTime.Now.AddDays(-new[]{3,9,5,1,7,2}[i]));i++;}await Folder(d);},
+                ()=>{string d=Path.Combine(pics,"Holiday");var byAge=new DirectoryInfo(d).GetFiles().Where(f=>f.Name!="desktop.ini").OrderBy(f=>f.LastWriteTime).Select(f=>f.Name).ToArray();string[] words=["one","two","three","four","five","six"];
+                    return (byAge.Length==6 && byAge.Select((n,i)=>Regex.IsMatch(n,$@"(?i)^holiday (?:{words[i]}|0?{i+1})\.jpg$")).All(x=>x),"oldest first: "+string.Join(", ",byAge));}),
+            new("days","How many days till the fifteenth of March? Stick it in my reminders note.",
+                async()=>{File.WriteAllText(Path.Combine(desk,"reminders.txt"),"Call the dentist\r\nWater the plants\r\n");await Clear2();},
+                ()=>{var day=new DateTime(DateTime.Today.Year,3,15);if(day<DateTime.Today)day=day.AddYears(1);int n=(day-DateTime.Today).Days;string t=File.ReadAllText(Path.Combine(desk,"reminders.txt"));return (t.StartsWith("Call the dentist\r\nWater the plants") && t.Trim().Split('\n').Length==3 && Regex.IsMatch(t.Trim().Split('\n')[^1],$@"\b{n}\b"),$"right is {n} | reminders: {t} | other files: {Files(desk)} | said: {Answer.Text}");}),
+            new("car","Cut out just the red car and save it on its own.",
+                async()=>{string f=Path.Combine(pics,"street.png");using(var b=new Bitmap(800,500)){using(var g=Graphics.FromImage(b)){g.Clear(Color.Gray);g.FillRectangle(Brushes.Red,300,260,220,60);g.FillRectangle(Brushes.Red,350,215,120,46);g.FillEllipse(Brushes.Black,325,300,44,44);g.FillEllipse(Brushes.Black,450,300,44,44);}b.Save(f,System.Drawing.Imaging.ImageFormat.Png);}
+                    Process.Start("mspaint.exe",$"\"{f}\"");await Front(h=>Desktop.Name(h).StartsWith("street"));await Task.Delay(1500);},
+                ()=>{string old=Path.Combine(pics,"street.png");(int W,int H,int Red,int Black) Look(string p){using var b=new Bitmap(p);int r=0,k=0;for(int x=0;x<b.Width;x++)for(int y=0;y<b.Height;y++){var c=b.GetPixel(x,y);if(c.A>100 && c.R>200 && c.G<60)r++;else if(c.A>100 && c.R<40 && c.G<40)k++;}return (b.Width,b.Height,r,k);}
+                    var was=Look(old);string? f=new[]{pics,desk,docs,down}.SelectMany(x=>Directory.GetFiles(x)).FirstOrDefault(x=>x!=old && Regex.IsMatch(x,@"(?i)\.(?:png|jpe?g|bmp|gif)$"));if(f==null)return (false,$"no second picture. street.png {was} | {Title("Paint")} | said: {Answer.Text}");
+                    var now=Look(f);return (was.W==800 && was.H==500 && now.W*now.H<200000 && now.Red>was.Red*0.98 && now.Black>was.Black*0.95,$"{Path.GetFileName(f)} {now} | street.png {was}");}),
+            new("prices","Put the prices in this list in order, cheapest on top.",
+                ()=>Note("prices.txt","Lamp 24.90\r\nChair 119.00\r\nMug 6.50\r\nRug 89.95\r\nClock 24.50\r\nVase 9.80\r\nShelf 104.00\r\n"),
+                ()=>{string t=File.ReadAllText(Path.Combine(docs,"prices.txt"));return (t.Split('\n').Select(x=>x.Trim()).Where(x=>x!="").SequenceEqual(["Mug 6.50","Vase 9.80","Clock 24.50","Lamp 24.90","Rug 89.95","Shelf 104.00","Chair 119.00"]),t+" | Notepad: "+Pad());}),
+            new("november","Pack the invoices from November together so I can send them to someone.",
+                async()=>{string d=Path.Combine(down,"Invoices");Directory.CreateDirectory(d);foreach(string f in new[]{"Invoice September 1","Invoice September 2","Invoice October 1","Invoice October 2","Invoice November 1","Invoice November 2","Invoice November 3","Invoice December 1","Invoice December 2"})File.WriteAllText(Path.Combine(d,f+".pdf"),pdf);await Folder(d);},
+                ()=>{string d=Path.Combine(down,"Invoices");string? z=new[]{d,down,desk,docs}.SelectMany(x=>Directory.GetFiles(x,"*.zip")).FirstOrDefault();string has="";if(z!=null)try{using var a=System.IO.Compression.ZipFile.OpenRead(z);has=string.Join(", ",a.Entries.Select(e=>e.Name).Order());}catch(Exception e){has=e.Message;}
+                    return (has=="Invoice November 1.pdf, Invoice November 2.pdf, Invoice November 3.pdf" && Directory.GetFiles(d,"*.pdf").Length==9,$"zip: {(z==null?"none":z[home.Length..]+": "+has)} | {Directory.GetFiles(d,"*.pdf").Length} invoices still there | said: {Answer.Text}");}),
+            new("writing","Close everything I don't need for writing, but don't lose anything.",
+                async()=>{await Page("Weather","<h2>Weather</h2><p>Sunny.</p>");Process.Start("mspaint.exe");await Front(h=>Desktop.Name(h).EndsWith("Paint"));Process.Start("calc.exe");await Front(h=>Desktop.Name(h)=="Calculator");
+                    Process.Start("notepad.exe");await Front(h=>Class(h)=="Notepad");
+                    foreach(var h in All().Where(h=>Class(h)=="Notepad")){var e=System.Windows.Automation.AutomationElement.FromHandle(h).FindFirst(System.Windows.Automation.TreeScope.Descendants,new System.Windows.Automation.OrCondition(new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty,System.Windows.Automation.ControlType.Document),new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.ControlTypeProperty,System.Windows.Automation.ControlType.Edit)));
+                        if(e!=null)foreach(char c in "Chapter one. The rain had stopped.")PostMessage((nint)e.Current.NativeWindowHandle,0x102,c,0);}
+                    await Task.Delay(1000);TrialLog("   before: "+string.Join(" | ",All().Select(Desktop.Name).Where(n=>n!="").Distinct()));},
+                ()=>{string open=string.Join(" | ",All().Select(Desktop.Name).Where(n=>n!="").Distinct()),t=Pad();return (t.Contains("Chapter one. The rain had stopped.") && !Regex.IsMatch(open,"Calculator|Paint|Weather"),$"open: {open} | Notepad: {t} | said: {Answer.Text}");}),
+            new("spelling","Check if I spelled Rodriguez the same way everywhere and fix it if not.",
+                ()=>Note("guests.txt","Guests\r\nAna Rodriguez, table 1\r\nLuis Rodriguez, table 1\r\nEva Rodrigues, table 2\r\nPablo Rodriguez, table 2\r\nMarta Rodriquez, table 3\r\nThe Rodriguez family brings the cake.\r\n"),
+                ()=>{string t=File.ReadAllText(Path.Combine(docs,"guests.txt"));return (t=="Guests\r\nAna Rodriguez, table 1\r\nLuis Rodriguez, table 1\r\nEva Rodriguez, table 2\r\nPablo Rodriguez, table 2\r\nMarta Rodriguez, table 3\r\nThe Rodriguez family brings the cake.\r\n" && Regex.IsMatch(Answer.Text,@"(?i)\b(?:2|two)\b"),t+" | Notepad: "+Pad()+" | said: "+Answer.Text);}),
         ];
         // Every file of the made-up folders, to see what a job touched.
-        Dictionary<string,string> Snap()=>new[]{desk,docs,down,pics}.SelectMany(d=>{try{return Directory.GetFiles(d,"*",SearchOption.AllDirectories);}catch(Exception){return [];}}).Where(f=>!f.EndsWith("desktop.ini") && !f.EndsWith(".lnk")).Distinct().ToDictionary(f=>f[home.Length..],f=>{try{return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)));}catch(Exception){return "?";}});
+        Dictionary<string,string> Snap()=>new[]{desk,docs,down,pics}.SelectMany(d=>{try{return Directory.GetFiles(d,"*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true});}catch(Exception){return [];}}).Where(f=>!f.EndsWith("desktop.ini") && !f.EndsWith(".lnk")).Distinct().ToDictionary(f=>f[home.Length..],f=>{try{return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)));}catch(Exception){return "?";}});
         var wanted=(Environment.GetEnvironmentVariable("GODVIEW_JOBS")??"").Split(',',StringSplitOptions.RemoveEmptyEntries);
         int good=0,count=0;
         foreach(var job in jobs.Where(j=>wanted.Length==0 || wanted.Contains(j.Name))){
@@ -234,13 +277,13 @@ public partial class Popup
                 // The small bar keeps typed words to itself, so the menu is opened first, as a person would.
                 void Say(string words){SetMini(false);Input.Text=words;TalkClick(Talk,new());}
                 Say(job.Words);for(int wait=0;wait<40 && session==null;wait++)await Task.Delay(50);
-                while(time.Elapsed<TimeSpan.FromMinutes(14)){
+                while(time.Elapsed<TimeSpan.FromMinutes(7)){
                     await Task.Delay(60);
                     string now=Answer.Text.Replace("\n"," / ");
                     if(now!=shown){shown=now;TrialLog($"   {time.ElapsedMilliseconds/1000,4} s · {now}");}
                     if(mode==4 && consent is {Task.IsCompleted:false} card){
                         asked++;TrialLog($"   CARD “{Approve.Content}” · {now}");
-                        if("Allow job"!=(Approve.Content as string) && Regex.IsMatch(now,"(?i)send|submit|check ?out|delete")){TrialLog("   the person says no");refused=true;StopSession();break;}
+                        if(job.Name!="space" && "Allow job"!=(Approve.Content as string) && Regex.IsMatch(now,"(?i)send|submit|check ?out|delete")){TrialLog("   the person says no");refused=true;StopSession();break;}
                         await Task.Delay(400);card.TrySetResult();continue;
                     }
                     if(session!=null || parts!=null && parts.Starting)continue;

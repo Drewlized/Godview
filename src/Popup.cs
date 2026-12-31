@@ -1125,6 +1125,9 @@ public partial class Popup : Window
                 }
             }
             else if(orbitMark!=null){State(2,"Acting");answer=await Desktop.RenderMark(orbitMark,token);read=false;}
+            else if(!check && !conversationOnly && request==0 && (DraftEvidence.IsDraft(q) && !WholeJob.FromNote(q) || DrewOrbit.Art.Prompt(q)!=null) && await PlanTurn(q,target,token,traceId) is string plainly){
+                TraceStep("plain steps");answer=plainly;
+            }
             else if(!check && !conversationOnly && DraftEvidence.IsDraft(q) && !Intent.IsDiscussion(q)){
                 answer=await (LongerJobs.On && WholeJob.Several(q)?WholeTurn(q,target,token,traceId):Operate(q,target,token,traceId));
             }
@@ -1562,8 +1565,9 @@ public partial class Popup : Window
         // "Open Notepad, write a list and save it": the ordinary steps in between get one yes.
         bool whole=LongerJobs.On && Navigate.IsChecked==true && intended==null && WholeJob.Several(goal);
         var saving=whole?WholeJob.Save(goal):null;
-        int missed=0,again=0;bool firstUsed=false;
+        int missed=0,again=0;bool firstUsed=false;string typed="";
         if(whole)job.Began(h,Desktop.JobApp(h));
+        job.Taken=whole && evidence==null && intended==null?pressed:null;
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
         // "Double-click this" is bound to where the person pointed, like "click this".
         bool atPoint=Desktop.AtPointer(goal) || gesture is {Pointed:true};
@@ -1587,6 +1591,11 @@ public partial class Popup : Window
             if(atPoint && steps.Count==0)anchor?.CheckClick(h);
             await TaskCheckpoint(token);
             async Task<Proposal> Plan(){
+                // The last thing asked for was to write, and it stands there. Asking the model whether that is all takes as long as writing it did.
+                if(whole && evidence==null && typed!="" && steps.Count(s=>s.StartsWith("Type “"))==1 && WholeJob.EndsWithWriting(goal,typed) && await Task.Run(()=>WholeJob.Stands(Desktop.PageWords(h),typed),token)){
+                    Flow(traceId,"written, nothing left");idle.RequireUnchanged();
+                    return new("done",$"I wrote “{typed.Replace("\n",", ")}”.",0,0);
+                }
                 Proposal next;bool used=firstUsed;firstUsed=true;
                 using(var view=await ClearView.Begin(this,h,token))
                     try{next=i==from && first is {} given && !used?given:i==from+1 && then is {} second && steps.Count==from+1?second:await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
@@ -1882,6 +1891,7 @@ public partial class Popup : Window
             var afterDispatch=Desktop.Measure();
             if(independentDispatch || plan.Mouse)idle.RequireInput(afterDispatch,true);
             idle=afterDispatch;
+            if(act=="type")typed=value;else typed="";
             steps.Add(desc);job.Did(act,desc);job.Stepped(act,WholeJob.Lasts(act,desc),h,Desktop.StillOpen);
             if(whole && act=="type")job.Worked(h,Desktop.JobApp(h),Desktop.Saves(h));
             else if(whole && act=="click" && desc.StartsWith("Click TabItem ",StringComparison.Ordinal))job.Turned(h);
