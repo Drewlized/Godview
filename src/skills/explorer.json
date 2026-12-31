@@ -28,6 +28,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["File name extensions"], "role": "MenuItem", "on": true}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then File name extensions.",
       "source": "page",
       "checked": "page",
@@ -44,6 +45,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["File name extensions"], "role": "MenuItem", "on": false}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then File name extensions to remove the check.",
       "source": "page",
       "checked": "page",
@@ -61,6 +63,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Hidden items"], "role": "MenuItem", "on": true}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Hidden items.",
       "source": "page",
       "checked": "page",
@@ -77,6 +80,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Hidden items"], "role": "MenuItem", "on": false}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Hidden items to remove the check.",
       "source": "page",
       "checked": "page",
@@ -94,6 +98,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Item check boxes"], "role": "MenuItem", "on": true}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Item check boxes.",
       "source": "page",
       "checked": "page",
@@ -110,6 +115,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Item check boxes"], "role": "MenuItem", "on": false}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Item check boxes to remove the check.",
       "source": "page",
       "checked": "page",
@@ -127,6 +133,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Navigation pane"], "role": "MenuItem", "on": true}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Navigation pane.",
       "source": "page",
       "checked": "page",
@@ -143,6 +150,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Navigation pane"], "role": "MenuItem", "on": false}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Navigation pane to remove the check.",
       "source": "page",
       "checked": "page",
@@ -161,6 +169,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "press", "name": ["Compact view"], "role": "MenuItem", "then": {"unsure": true}}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Compact view. Do it again to go back.",
       "source": "page",
       "checked": "page"
@@ -195,8 +204,7 @@
       "how": "View > Details pane.",
       "source": "keys",
       "checked": "page",
-      "undo": "Alt+Shift+P",
-      "tested": "github"
+      "undo": "Alt+Shift+P"
     },
     {
       "id": "explorer.view-extra-large",

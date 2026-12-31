@@ -375,6 +375,7 @@ internal static class SkillTrial{
         var front=Desktop.SkillPlace(h);
         if(SkillFinder.Find(row.Words,front) is not {} found){Log("  no skill found, in front: "+string.Join(",",front));return "WRONG";}
         if(found.Skill.Id!=row.Id || found.Mode!=SkillMode.Do){Log($"  found {found.Mode} {found.Skill.Id}");return "WRONG";}
+        LongerJobs.On=found.Skill.UsesMouse;
         SetCursorPos(1000,745);
         var was=Look(process[row.App]);
         var asked=new List<string>();string ran="page";

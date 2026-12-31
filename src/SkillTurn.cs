@@ -80,6 +80,8 @@ public partial class Popup
         // Looked for among all of them, so that a request for an unproven one is not taken for its neighbour.
         if(SkillFinder.Find(q,front) is not {} found || !SkillBook.Ready(found.Skill,found.Mode))return null;
         var skill=found.Skill;
+        // The person decides in Settings whether their mouse may be borrowed.
+        if(skill.UsesMouse && !LongerJobs.On && found.Mode!=SkillMode.Explain)return null;
         string app=SkillApps.Find(found.App)!.Name;
         Flow(traceId,"skill "+skill.Id);
         if(found.Mode==SkillMode.Explain)return SkillReply.Explain(skill,app);
