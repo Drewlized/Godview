@@ -197,6 +197,7 @@ public partial class Popup : Window
         State(0);
         Apps.WarmUp();
         if(check){ShowInTaskbar=false;await Verify();return;}
+        _=Task.Run(()=>SkillFinder.Possible("get ready")); // Reads the skills now, so the first request doesn’t wait for it.
         ModelDownloads.Installed+=OnInstalled;
         Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
         RefreshSpeechStatus();
