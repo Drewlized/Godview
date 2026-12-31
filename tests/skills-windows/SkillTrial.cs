@@ -281,7 +281,7 @@ internal static class SkillTrial{
     }
     static int profile;static bool drawn;static Process? obs;
     static string Url(string page)=>"file:///"+Path.Combine(Files,page).Replace('\\','/');
-    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity",["npp"]="notepad++",["calculator"]="applicationframehost",["mediaplayer"]="applicationframehost",["snipping"]="snippingtool",["notepad"]="notepad",["paint"]="mspaint",["photos"]="photos"};
+    static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity",["npp"]="notepad++",["handbrake"]="handbrake",["calculator"]="applicationframehost",["mediaplayer"]="applicationframehost",["snipping"]="snippingtool",["notepad"]="notepad",["paint"]="mspaint",["photos"]="photos"};
     // The programs that come with Windows 11: how they start, the program to end, and their window.
     static readonly Dictionary<string,(string Id,string Ends,string Title)> store=new(){["calculator"]=("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App","calculatorapp","^Calculator$"),["mediaplayer"]=("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic","microsoft.media.player","Media Player$"),["snipping"]=("Microsoft.ScreenSketch_8wekyb3d8bbwe!App","snippingtool","Snipping Tool"),
         ["notepad"]=("Microsoft.WindowsNotepad_8wekyb3d8bbwe!App","notepad","Notepad$"),["paint"]=("Microsoft.Paint_8wekyb3d8bbwe!App","mspaint","Paint$"),["photos"]=("Microsoft.Windows.Photos_8wekyb3d8bbwe!App","photos","Photos|Photo Viewer|made-up")};
@@ -315,11 +315,21 @@ internal static class SkillTrial{
         }else if(row.App=="audacity"){
             CloseAll(name);
             string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Audacity\audacity.exe");
+            // It was stopped, so it would ask about the project from before. Its questions at the start hold everything else back.
+            try{Directory.Delete(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Audacity\SessionData"),true);}catch(IOException){}
             using(Process.Start(new ProcessStartInfo(file,first=="-"?"":"\""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
-            h=Wait(name,first=="-"?"^Audacity":"^tone",[],60000);Thread.Sleep(first=="-"?2500:4000);
+            for(int i=0;i<40 && !Windows(name).Any(w=>Regex.IsMatch(Desktop.Name(w),first=="-"?"^Audacity$":"^tone"));i++){
+                foreach(nint w in Windows(name).Where(w=>Regex.IsMatch(Desktop.Name(w),"^App updates|Crash Recovery|^Welcome")))PostMessage(w,0x10,0,0);
+                Thread.Sleep(700);
+            }
+            h=Wait(name,first=="-"?"^Audacity":"^tone",[],20000);Thread.Sleep(first=="-"?2500:4000);
             // Its greeting and its question about updates are windows of their own.
             foreach(nint w in Windows(name).Where(w=>w!=h)){Log("  closed first: "+Desktop.Name(w));PostMessage(w,0x10,0,0);}
             Thread.Sleep(500);
+        }else if(row.App=="handbrake"){
+            CloseAll(name);
+            using(Process.Start(new ProcessStartInfo(Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\HandBrake\HandBrake.exe"),first=="-"?"":"\""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
+            h=Wait(name,"HandBrake",[],60000);Thread.Sleep(first=="-"?3000:7000);SetWindowPos(h,0,0,0,1100,720,4);Thread.Sleep(600);
         }else if(row.App=="npp"){
             CloseAll(name);opened=first;
             File.WriteAllText(Path.Combine(Files,"lines.txt"),"pear\r\napple\r\n\r\nbanana\r\napple");File.WriteAllText(Path.Combine(Files,"blanks.txt"),"\tpear   \r\napple");File.WriteAllText(Path.Combine(Files,"ansi.txt"),"caf\u00e9 pear apple caf\u00e9",Encoding.Latin1);
@@ -462,6 +472,8 @@ internal static class SkillTrial{
     static async Task<string> One(Row row){
         Log($"--- {row.App} {row.Id}: “{row.Words}” at {clock.Elapsed:mm\\:ss}");
         nint h=Open(row);
+        // "refuse:" in front of a skill: something lies over its control, so it has to stop, and the expectations say what is still there.
+        bool refuse=row.Id.StartsWith("refuse:");if(refuse)row=row with{Id=row.Id[7..]};
         string app=SkillBook.All.Single(s=>s.Id==row.Id).Apps.Contains(row.App)?row.App:row.Id.Split('.')[0];
         var front=Desktop.SkillPlace(h);
         if(SkillFinder.Find(row.Words,front) is not {} found){Log("  no skill found, in front: "+string.Join(",",front));return "WRONG";}
@@ -512,6 +524,7 @@ internal static class SkillTrial{
         }
         // Leaves menus and dialogs, whatever happened.
         for(int i=0;i<2;i++)Press("Esc");
+        if(refuse)return good && !ran.StartsWith("finished")?"PROVEN":"WRONG";
         // A last step that is the person's own ends there, and that is right.
         bool carried=found.Skill.Steps.Length==0 || ran.StartsWith("finished") || ran.StartsWith("Person") && found.Skill.Steps[^1].Do==KnownDo.Yours;
         return good?(carried?"PROVEN":"WRONG"):row.Expect.Length==0?(carried?"OPEN":"WRONG"):"WRONG";

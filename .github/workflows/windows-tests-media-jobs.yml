@@ -14,10 +14,10 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - {os: windows-2025, plan: "SkillTrial.ps1 -Show -New -Plan vlc"}
-          - {os: windows-2025, plan: "Look.ps1 -Program handbrake"}
-          - {os: windows-2025, plan: "SkillTrial.ps1 -Show -New -Plan explorer"}
-          - {os: windows-11-arm, plan: "SkillTrial.ps1 -Show -New -Plan win11"}
+          - {os: windows-2025, plan: "SkillTrial.ps1 -Show -New -Plan chrome"}
+          - {os: windows-2025, plan: "Look.ps1 -Program handbrake+edgeset+chromeset"}
+          - {os: windows-2025, plan: "SkillTrial.ps1 -Show -New -Plan handbrake"}
+          - {os: windows-2025, plan: "SkillTrial.ps1 -Show -New -Plan audacity"}
           - {os: windows-11-arm, plan: "SkillTrial.ps1 -Show -New -Plan win11b"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45

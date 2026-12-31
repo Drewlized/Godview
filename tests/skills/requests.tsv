@@ -267,7 +267,7 @@ word	show hidden files in File Explorer	explorer.hidden-on
 word	search youtube for cats	none
 excel	In Word, turn on track changes	word.track-on
 chrome	how do I turn on dark mode in Outlook	outlook.dark
-notepad	make the text bigger	none
+notepad	make the text bigger	notepad.zoom-in
 notepad	freeze the top row	none
 notepad	the word count is wrong	none
 notepad	open settings	none
@@ -898,3 +898,36 @@ gimp	pick up that color	gimp.color-picker
 gimp	oops undo that	gimp.undo
 gimp	fill it with the bucket	gimp.bucket
 gimp	turn it into a jpg	gimp.export
+handbrake	i want to crop this clip	handbrake.dimensions
+handbrake	can you sharpen my video	handbrake.filters
+handbrake	use a different video codec	handbrake.video
+handbrake	pick the audio tracks	handbrake.audio
+handbrake	put the subtitles on	handbrake.subtitles
+handbrake	show me the chapters	handbrake.chapters
+handbrake	change the movie title	handbrake.metadata
+handbrake	change the output format	handbrake.summary
+handbrake	make this video an mkv	handbrake.mkv
+handbrake	turn my movie into an mp4	handbrake.mp4
+handbrake	optimize this video for the web	handbrake.web
+handbrake	turn off web optimized	handbrake.web-off
+handbrake	leave out the chapter markers	handbrake.chapters-off
+handbrake	keep the chapters	handbrake.chapters-on
+handbrake	mirror this video	handbrake.flip
+handbrake	convert this video to 1080p	handbrake.fast-1080
+handbrake	use the best quality preset	handbrake.hq-1080
+handbrake	save this video in 720p	handbrake.fast-720
+handbrake	convert this clip to 480p	handbrake.fast-480
+handbrake	make this video small enough for discord	handbrake.discord
+handbrake	pick a video to convert	handbrake.open
+handbrake	open the preferences	handbrake.preferences
+handbrake	what is in the queue	handbrake.queue
+handbrake	show me the activity log	handbrake.log
+handbrake	put this video in the queue	handbrake.add
+handbrake	show me a preview	handbrake.preview
+handbrake	change where the video is saved	handbrake.where
+handbrake	start converting	handbrake.start
+handbrake	save these settings as my own preset	handbrake.save-preset
+handbrake	make this my default preset	handbrake.default-preset
+handbrake	undo my changes to the preset	handbrake.reload-preset
+handbrake	import an srt	handbrake.subtitle-import
+handbrake	is there a new version	handbrake.updates

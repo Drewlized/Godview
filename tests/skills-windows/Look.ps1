@@ -8,6 +8,8 @@ try{Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop}catc
 $A=[Windows.Automation.AutomationElement];$S=[Windows.Automation.TreeScope];$T=[Windows.Automation.ControlType];$any=[Windows.Automation.Condition]::TrueCondition
 $known=@{
     handbrake=@('HandBrake.HandBrake',"$env:ProgramFiles\HandBrake\HandBrake.exe","`"$env:PUBLIC\clip.y4m`"")
+    chromeset=@('',"$env:ProgramFiles\Google\Chrome\Application\chrome.exe",'--force-renderer-accessibility --no-first-run --no-default-browser-check chrome://settings/')
+    edgeset=@('',"${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",'--force-renderer-accessibility --no-first-run edge://settings/')
     '7zip'=@('7zip.7zip',"$env:ProgramFiles\7-Zip\7zFM.exe",'')
     reader=@('Adobe.Acrobat.Reader.64-bit',"$env:ProgramFiles\Adobe\Acrobat DC\Acrobat\Acrobat.exe",'')
     brave=@('Brave.Brave',"$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe",'about:blank')
@@ -27,8 +29,8 @@ function Put($e,$depth){
 }
 $script:left=0
 # A made-up video of ten seconds.
-$s=[IO.File]::Create("$env:PUBLIC/clip.y4m");$b=[Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W320 H240 F10:1 Ip A1:1 C420jpeg`n");$s.Write($b,0,$b.Length);$f=[Text.Encoding]::ASCII.GetBytes("FRAME`n");$half=[byte[]]::new(38400);[Array]::Fill($half,[byte]128)
-for($i=0;$i -lt 100;$i++){$y=[byte[]]::new(76800);[Array]::Fill($y,[byte](40+$i));$s.Write($f,0,6);$s.Write($y,0,76800);$s.Write($half,0,38400)};$s.Close()
+$film=[IO.File]::Create("$env:PUBLIC/clip.y4m");$b=[Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W320 H240 F10:1 Ip A1:1 C420jpeg`n");$film.Write($b,0,$b.Length);$f=[Text.Encoding]::ASCII.GetBytes("FRAME`n");$half=[byte[]]::new(38400);[Array]::Fill($half,[byte]128)
+for($i=0;$i -lt 100;$i++){$y=[byte[]]::new(76800);[Array]::Fill($y,[byte](40+$i));$film.Write($f,0,6);$film.Write($y,0,76800);$film.Write($half,0,38400)};$film.Close()
 function Tree($e,$depth,$max){
     if($script:left-- -le 0){return}
     Put $e $depth
@@ -49,7 +51,8 @@ foreach($key in $Program.Split('+')){
     if($arg){$p=Start-Process $exe $arg -PassThru}else{$p=Start-Process $exe -PassThru}
     Start-Sleep 20
     $name=[IO.Path]::GetFileNameWithoutExtension($exe)
-    foreach($w in Windows-Of $name){"=== window $($w.Current.ClassName)";$script:left=500;Tree $w 0 14}
+    foreach($w in Windows-Of $name){"=== window $($w.Current.ClassName)";$script:left=$(if($key -like '*set'){1500}else{500});Tree $w 0 $(if($key -like '*set'){45}else{14})}
+    if($key -like '*set'){Get-Process $name -ErrorAction SilentlyContinue|Stop-Process -Force;continue}
     $seen=@{}
     foreach($w in @(Windows-Of $name)){
         try{$menus=@($w.FindAll($S::Descendants,[Windows.Automation.PropertyCondition]::new($A::ControlTypeProperty,$T::MenuItem)))}catch{$menus=@()}

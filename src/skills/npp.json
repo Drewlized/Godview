@@ -17,7 +17,8 @@
       "do": "Sort the lines from A to Z",
       "say": [
         "sort [the|these|my] (lines|list|text|names|words|rows) [alphabetically|from a to z|a to z|in order]",
-        "(put|bring) [the|these|my] (lines|list|names|words) in [alphabetical] order"
+        "(put|bring) [the|these|my] (lines|list|names|words) in [alphabetical] order",
+        "(put|sort|bring|get|arrange|order) (these|the|my|all|all the|those) (lines|names|words|items|rows|list) (in|into|alphabetically|by) [alphabetical|the right|abc|a to z|the] [order|alphabet]"
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
@@ -69,7 +70,10 @@
       "id": "npp.duplicates",
       "do": "Remove lines that are there twice",
       "say": [
-        "(remove|get rid of|take out|clean up) [the|these|my] (duplicates|duplicate lines|double lines|repeated lines|lines that are there twice)"
+        "(remove|get rid of|take out|clean up) [the|these|my] (duplicates|duplicate lines|double lines|repeated lines|lines that are there twice)",
+        "(remove|delete|get rid of|take out|throw out|drop) (the|all|all the|these|any) (double|duplicate|duplicated|repeated|same|identical) (lines|rows|entries|ones)",
+        "(remove|delete|get rid of|take out|throw out|drop) (the|all|all the|any) lines that (are there twice|are the same|repeat|are double|appear twice|come twice)",
+        "(keep|leave) only one of each line"
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
@@ -87,7 +91,8 @@
       "id": "npp.empty",
       "do": "Remove empty lines",
       "say": [
-        "(remove|get rid of|take out|clean up) [the|these|my] (empty lines|blank lines|empty rows|blank rows)"
+        "(remove|get rid of|take out|clean up) [the|these|my] (empty lines|blank lines|empty rows|blank rows)",
+        "(remove|delete|get rid of|take out|throw out|drop) (the|all|all the|these|any) (empty|blank) (lines|rows)"
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
@@ -192,7 +197,8 @@
       "id": "npp.case-upper",
       "do": "Write it in upper case",
       "say": [
-        "(make|turn|change|convert|set|put|write) (this|it|the text|the selection|the selected text|everything) [to|into|in] (upper case|uppercase|capitals|capital letters|all caps)"
+        "(make|turn|change|convert|set|put|write) (this|it|the text|the selection|the selected text|everything) [to|into|in] (upper case|uppercase|capitals|capital letters|all caps)",
+        "(make|turn|put|change|write) (it|this|that|all of it|everything|the text|this text) [all] [in|into|to] (capital letters|capitals|upper case|uppercase|all caps|caps|big letters)"
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
@@ -210,7 +216,10 @@
       "id": "npp.case-lower",
       "do": "Write it in lower case",
       "say": [
-        "(make|turn|change|convert|set|put|write) (this|it|the text|the selection|the selected text|everything) [to|into|in] (lower case|lowercase|small letters)"
+        "(make|turn|change|convert|set|put|write) (this|it|the text|the selection|the selected text|everything) [to|into|in] (lower case|lowercase|small letters)",
+        "(make|turn|put|change|write) (it|this|that|all of it|everything|the text|this text) [all] [in|into|to] (small letters|lower case|lowercase|no capitals)",
+        "no (capitals|capital letters|caps|big letters) [please]",
+        "(make|turn|put) (it|this|that|the text|this text) [all] (small|without capitals)"
       ],
       "steps": [
         {"do": "press", "name": ["Edit"], "role": "MenuItem"},
@@ -400,7 +409,11 @@
       "do": "Find words in many files",
       "say": [
         "(find|search) [for] [something|text|words|a word] in (files|all files|many files|a folder|the folder|a whole folder)",
-        "+open((find in files))"
+        "+open((find in files))",
+        "(look|search) (through|in|inside) (all|every|all the|all my|many|several) (files|file|documents) [in a folder|in this folder|in the folder] [for] [a word|something|some text|text]",
+        "(find|look for|search for) (a word|something|text|some text) in (all|many|several|a lot of|all the|all my) files",
+        "(search|look|find something|find a word) [in|through|inside] [all] [of] [the|these|my] files (of|in) (a|this|the|one) folder",
+        "(search|look) (through|in) (a|this|the) whole folder [for a word|for something]"
       ],
       "steps": [
         {"do": "press", "name": ["Search"], "role": "MenuItem"},
@@ -416,7 +429,8 @@
       "do": "Go to a line",
       "say": [
         "(go|jump) to (a|a certain|another|a specific) line",
-        "+open((go to line|go to window))"
+        "+open((go to line|go to window))",
+        "(go|jump|take me|move) to (a|some|a certain|a specific|the right) line [number]"
       ],
       "steps": [
         {"do": "press", "name": ["Search"], "role": "MenuItem"},
@@ -466,7 +480,10 @@
       "say": [
         "+on((word wrap|line wrap|text wrapping))",
         "+off((word wrap|line wrap|text wrapping))",
-        "(wrap|unwrap) [the] (lines|text|long lines)"
+        "(wrap|unwrap) [the] (lines|text|long lines)",
+        "(wrap|break|fold) [the] [long] lines [so i can read them|so they fit|to fit the window|at the edge]",
+        "(the|these|my) lines (are too long|run off the screen|go off the screen|don't fit)",
+        "(stop|don't) [making me] (scroll sideways|scrolling sideways|scroll to the side)"
       ],
       "steps": [
         {"do": "press", "name": ["View"], "role": "MenuItem"},
@@ -483,7 +500,8 @@
       "do": "Show or hide spaces and line ends",
       "say": [
         "+show((all characters|invisible characters|hidden characters|spaces and tabs|whitespace|line endings))",
-        "+hide((all characters|invisible characters|hidden characters|spaces and tabs|whitespace|line endings))"
+        "+hide((all characters|invisible characters|hidden characters|spaces and tabs|whitespace|line endings))",
+        "(show|see|display) [me] [the|all|where the] [hidden|invisible] (tabs|spaces|tabs and spaces|spaces and tabs|characters|line ends|hidden characters|white space|whitespace) [are]"
       ],
       "steps": [
         {"do": "press", "name": ["View"], "role": "MenuItem"},
@@ -500,7 +518,8 @@
       "id": "npp.fold",
       "do": "Fold all code",
       "say": [
-        "(fold|collapse|close) (all|everything|all the code|all code|all blocks)"
+        "(fold|collapse|close) (all|everything|all the code|all code|all blocks)",
+        "(fold|collapse|close|hide) [up] (all|everything|all the code|all the functions|the code|all code|every function|all of it)"
       ],
       "steps": [
         {"do": "press", "name": ["View"], "role": "MenuItem"},
@@ -515,7 +534,8 @@
       "id": "npp.unfold",
       "do": "Unfold all code",
       "say": [
-        "(unfold|expand|open) (all|everything|all the code|all code|all blocks)"
+        "(unfold|expand|open) (all|everything|all the code|all code|all blocks)",
+        "(unfold|expand|open) [up] (all|everything|all the code|all the functions|the code|all code|every function|all of it) [again]"
       ],
       "steps": [
         {"do": "press", "name": ["View"], "role": "MenuItem"},
@@ -693,7 +713,9 @@
       "do": "Change colors and font",
       "say": [
         "(change|set|pick|choose) [the|my] (font|theme|colors|colours|style|syntax colors|font size)",
-        "+open((style configurator|themes))"
+        "+open((style configurator|themes))",
+        "(use|pick|choose|set|give me|switch to|change to|put on) (a|the|another|a different|a new) [dark|light|black] (theme|color scheme|colour scheme|look|style)",
+        "(change|set) (the|my) (colors|colours|look|theme)"
       ],
       "steps": [
         {"do": "press", "name": ["Settings"], "role": "MenuItem"},
@@ -740,7 +762,7 @@
       "id": "npp.record-macro",
       "do": "Record a macro",
       "say": [
-        "(start|begin) recording [a macro]",
+        "(start|begin) recording (a|my) macro",
         "record (a|my) macro"
       ],
       "steps": [

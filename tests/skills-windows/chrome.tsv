@@ -53,3 +53,14 @@ chrome	chrome.reading-mode	1	open reading mode	+Reading mode*
 chrome	chrome.side-bookmarks	1	show my bookmarks at the side	+Search bookmarks
 chrome	chrome.settings	1	open chrome settings	title:Settings
 chrome	chrome.performance	1	open chrome performance	title:Performance
+chrome	chrome.set-search	1	make DuckDuckGo the main search engine	title:Search engine
+chrome	chrome.set-startup	1	continue where I left off when Chrome starts	title:On startup
+chrome	chrome.set-passwords	1	show me my saved passwords	title:Autofill
+chrome	chrome.set-privacy	1	open the privacy settings	title:Privacy
+chrome	chrome.set-look	1	change my home page	title:Appearance
+chrome	chrome.set-languages	1	change the browser language	title:Languages
+chrome	chrome.set-downloads	1	change where my downloads go	title:Settings.*Downloads
+chrome	chrome.set-system	1	turn off hardware acceleration	title:System
+chrome	chrome.set-default	1	make Chrome my default browser	title:Default browser
+chrome	chrome.set-access	1	turn on live captions	title:Accessibility
+chrome	chrome.print	1	save this page as a PDF	+Destination
