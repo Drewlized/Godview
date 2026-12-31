@@ -164,6 +164,7 @@ internal sealed class ScreenNotes
         if(lines.Sum(l=>l.Length+5)>MostLetters)
             foreach(int i in Enumerable.Range(0,lines.Length).Where(i=>asked.Any(w=>lines[i].Contains(w,StringComparison.OrdinalIgnoreCase))))for(int k=i-2;k<=i+2;k++)Keep(k);
         for(int i=0;i<lines.Length;i++)Keep(i);
+        for(int i=0;i<lines.Length;i++)if(Lacking(i) is {Length:>0} lacks)lines[i]+=" | "+lacks;
         var text=new StringBuilder("Window: "+Short(Title)+"\n");
         bool? front=null;int pane=-1;bool side=false;
         foreach(int i in keep){
@@ -175,6 +176,26 @@ internal sealed class ScreenNotes
         if(keep.Count<lines.Length)text.Append($"({lines.Length-keep.Count} more rows are not listed.)\n");
         if(Hidden)text.Append("(A hidden password or a protected part was left out on purpose.)\n");
         return text.ToString();
+    }
+    // An empty cell says so. Otherwise the value of the row above seems to fill it.
+    string Lacking(int row){
+        var cells=Rows[row];
+        if(cells.Length<2 || cells.Any(p=>p.Kind!="Text"))return "";
+        for(int h=row-1;h>=0 && h>=row-40 && Rows[h][0].Pane==cells[0].Pane;h--){
+            // A wide gap ends the table.
+            if(Rows[h+1].Min(p=>p.Box.Top)-Rows[h].Max(p=>p.Box.Bottom)>Rows[h+1].Max(p=>p.Box.Height)*2)return "";
+            var heads=Rows[h];
+            if(heads.Length<4 || heads.Length<=cells.Length || heads.Any(p=>p.Kind!="Text" || p.Text.Length>24 || p.Text.Any(char.IsDigit)))continue;
+            // Only below headings that the other rows fill, and only one or two empty ones.
+            bool Filled(Piece head,Piece[] r)=>r.Any(p=>p.Box.Left<NextLeft(head) && p.Box.Right>head.Box.Left-6);
+            int NextLeft(Piece head)=>heads.Where(o=>o.Box.Left>head.Box.Left).Select(o=>o.Box.Left).DefaultIfEmpty(int.MaxValue).Min()-4;
+            var body=Rows.Skip(h+1).TakeWhile(r=>r[0].Pane==cells[0].Pane).ToArray();
+            var none=heads.Where(o=>!Filled(o,cells)).ToArray();
+            if(none.Length==0 || none.Length>(heads.Length>5?2:1) || Math.Abs(cells[0].Box.Left-heads[0].Box.Left)>14)return "";
+            none=none.Where(o=>body.Count(r=>r.Length>=heads.Length-2 && Filled(o,r))*2>body.Count(r=>r.Length>=heads.Length-2)).ToArray();
+            return none.Length==0?"":"("+string.Join(", ",none.Select(o=>"no "+o.Text))+")";
+        }
+        return "";
     }
     static string Short(string s)=>s.Length>600?s[..600]+"…":s;
     internal Piece? At(Point p)=>Pieces.Where(x=>x.Box.Contains(p)).OrderBy(x=>Size(x.Box)).FirstOrDefault()

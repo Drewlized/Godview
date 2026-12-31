@@ -95,6 +95,8 @@ internal static class ScreenFacts
             "today"=>(m.Value,today.Date,today.Date.AddDays(1)),_=>(m.Value,today.Date.AddDays(-1),today.Date)};
     }
     static readonly Regex Week7=new(@"\b(?<from>\d{1,2})\s?[–—-]\s?(?<to>\d{1,2}) (?<m>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: (?<y>\d{4}))?\b",I);
+    static readonly Regex Within=new(@"\b(?:within|in|net|after) (?<n>\d{1,3}) days\b",I);
+    static readonly Regex FullDate=new(@"\b\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*,? \d{4}\b",I);
     // "Monday next week" as a date, so that nobody has to count.
     internal static string Dates(string q,DateTime today,ScreenNotes? notes=null){
         var said=new List<string>();var week=today.Date.AddDays(-(((int)today.DayOfWeek+6)%7));
@@ -112,6 +114,12 @@ internal static class ScreenFacts
             else if(notes==null || !notes.Pieces.Any(p=>p.Text.Contains(m.Value,StringComparison.OrdinalIgnoreCase)))Tell(m.Value,today.Date.AddDays(m.Value.StartsWith("t",StringComparison.OrdinalIgnoreCase)?1:-1));
         }
         if(said.Count==0 && Regex.IsMatch(q,@"\bnext week\b",I))said.Add($"“Next week” is from {week.AddDays(7).ToString("d MMMM",CultureInfo.InvariantCulture)} to {week.AddDays(13).ToString("d MMMM",CultureInfo.InvariantCulture)}.");
+        // "Within 30 days of the invoice date": counted out.
+        if(notes!=null && Regex.IsMatch(q,@"\b(?:when|what day|by|latest|deadline|due|how long)\b",I) && notes.Pieces.Select(p=>Within.Match(p.Text)).FirstOrDefault(m=>m.Success) is {} within){
+            int days=int.Parse(within.Groups["n"].Value);
+            var from=notes.Pieces.SelectMany(p=>FullDate.Matches(p.Text)).Select(m=>Day(m.Value,today,true)).OfType<DateTime>().Distinct().ToArray();
+            if(days is >0 and <400 && from.Length is >0 and <5)said.AddRange(from.Select(d=>$"{days} days after {d.ToString("d MMMM yyyy",CultureInfo.InvariantCulture)} is {d.AddDays(days).ToString("dddd, d MMMM yyyy",CultureInfo.InvariantCulture)}."));
+        }
         return said.Count==0?"":string.Join(" ",said)+"\n";
     }
     static readonly Regex Open=new(@"^(?<t>\d{1,2}:\d\d)(?: ?[ap]m)?\W{0,3}\b(?<state>free|available|open|taken|booked|full|unavailable)\b",I);

@@ -12,7 +12,7 @@ internal static class ScreenQuestion
 {
     const RegexOptions I=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     // Said as a question or as a request to read or explain. Anything that asks for an action is left to the rest of Godview.
-    static readonly Regex Asking=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait)[, ]+)*(?:(?:can|could|would|will) you (?:please )?)?(?:i (?:have to|need to|must|gotta|want to|[’']ll) (?:[\p{L}’']+ ){1,4}?(?=(?:will|is|are|can|does|do) ))?(?:(?:by|until|till|since|from|in|at|on|for) (?=(?:when|what|which|whom?)\b))?(?:what|what[’']?s|who|who[’']?s|whose|which|when|when[’']?s|where|where[’']?s|why|how|is|are|does|do|did|was|were|has|have|am|should|will|can (?:i|we|they|it|this|that)|(?:the )?(?:cheapest|fastest|quickest|shortest|longest|newest|latest|oldest|nearest|closest|biggest|smallest|earliest|best)|give me (?:the|this|that|their|his|her|its|a summary)|read|explain|describe|summari[sz]e|tell me|translate|identify)\b",I);
+    static readonly Regex Asking=new(@"^(?:(?:hey|ok|okay|so|and|um|uh|please|orbit|godview|now|well|wait|oh|no|hm+|but|then|yo|ooh)[, ]+)*(?:if i (?:[\p{L}’']+ ){1,4}?(?=(?:which|what|when|will|is|how|can|do|who|where)\b))?(?:(?:can|could|would|will) you (?:please )?)?(?:i (?:have to|need to|must|gotta|want to|[’']ll) (?:[\p{L}’']+ ){1,4}?(?=(?:will|is|are|can|does|do) ))?(?:(?:by|until|till|since|from|in|at|on|for) (?=(?:when|what|which|whom?)\b))?(?:what|what[’']?s|who|who[’']?s|whose|which|when|when[’']?s|where|where[’']?s|why|how|is|are|does|do|did|was|were|has|have|am|should|will|can (?:i|we|they|it|this|that)|(?:the )?(?:cheapest|fastest|quickest|shortest|longest|newest|latest|oldest|nearest|closest|biggest|smallest|earliest|best)|give me (?:the|this|that|their|his|her|its|a summary)|read|explain|describe|summari[sz]e|tell me|translate|identify)\b",I);
     static readonly Regex Acting=new(@"\b(?:click|tap|press|open|close|launch|start|type|write|paste|scroll|switch|move|drag|delete|send|play|pause|turn (?:it|this|that) (?:on|off)|search|google|look up|create|make|draw|generate|remind|remember|set|install|uninstall|download it|minimi[sz]e|maximi[sz]e)\b",I);
     // "What happens if I press yes" and "where do I click" ask about an action. They don't ask for one.
     static readonly Regex AboutActing=new(@"\b(?:where (?:do|can|should|would) (?:i|you)|how (?:do|can|would|should) i|which (?:button|menu|tab|option|icon|one|setting)|what (?:happens|does|do|did|is|are|am|should|would)|what[’']s|why|should i|who|when|does (?:it|this|that)|is (?:it|this|that|the)|do i)\b",I);
@@ -34,11 +34,13 @@ internal static class ScreenQuestion
         return "The messages here are from "+string.Join(" and ",from.Distinct().Select(f=>f=="You"?"the person who asks (“You”)":f))+"."+string.Concat(missing.Select(n=>$" None is from {n}."))+" The newest message is the last one, and it counts when somebody changes a plan.\n";
     }
     internal enum Sort{No,Maybe,Yes}
+    // "What have I done to this picture so far" is about the picture.
+    static readonly Regex OwnPast=new(@"^(?:\W*(?:ok|okay|so|and|oh|now)\b)*\W*what (?:have|did) i\b",I);
     internal static Sort About(string q){
         q=q.Trim();
         // These are read off exactly, however they are asked.
         if(q.Length<200 && ScreenDirect.Asks(q) && !Next.IsMatch(q))return Sort.Yes;
-        if(q.Length is <5 or >300 || !Asking.IsMatch(q) || Elsewhere.IsMatch(q) || Sum.IsMatch(q) && !Here.IsMatch(q) || Next.IsMatch(q) || Request.IsMatch(q) && !OwnSteps.IsMatch(q))return Sort.No;
+        if(q.Length is <5 or >300 || !Asking.IsMatch(q) || Elsewhere.IsMatch(q) && !(OwnPast.IsMatch(q) && Here.IsMatch(q)) || Sum.IsMatch(q) && !Here.IsMatch(q) || Next.IsMatch(q) || Request.IsMatch(q) && !OwnSteps.IsMatch(q))return Sort.No;
         if(Acting.IsMatch(q) && !AboutActing.IsMatch(q))return Sort.No;
         if(Regex.IsMatch(q,@"^(?:(?:can|could|would|will) you|do you|are you|have you)\b",I) && !Regex.IsMatch(q,@"\b(?:read|explain|describe|summari[sz]e|tell me|give me|translate|see|seen|identify)\b",I))return Sort.No;
         if(Here.IsMatch(q))return Sort.Yes;
@@ -87,8 +89,10 @@ Then go on with answer| after yes, or with none| after no.
 
 """;
     // Explaining, summing up, reading out and comparing are about the whole text and need no single proof.
-    static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|weather|forecast|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|after|before|next(?! (?:week|month|year))|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work)|most|least|best|better|worst|worse|first|free|same|(?:cheap|fast|quick|short|long|new|old|late|near|close|big|small|large|high|low|early|earli|heavi|light|strong|dear)(?:er|r|est|st))\b",I);
-    internal static bool NeedsProof(string q,string facts)=>facts.Length==0 && !Whole.IsMatch(q) && !Look.IsMatch(q);
+    static readonly Regex Whole=new(@"\b(?:why|explain|summari[sz]e|summary|describe|translate|read|mean(?:s|ing)?|about|ignore|should|need to|have to|how (?:do|can|would|should) i|what (?:do|can|should) i|in short|weather|forecast|moaning|complain\w*|wrong|going on|happen(?:ed|ing|s)?|problem|error|(?:after|before) (?:\d|one\b|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|then)|by then|(?:after|next after) this (?:one|song|track)|next(?! (?:week|month|year))|will (?:it|they|he|she|this|that|we|i)|say(?:s|ing)?|said|told|difference|do(?:es)? (?:this|that|it) (?:do|work)|most|least|best|better|worst|worse|first|free|same|(?:cheap|fast|quick|short|long|new|old|late|near|close|big|small|large|high|low|early|earli|heavi|light|strong|dear)(?:er|r|est|st))\b",I);
+    // What was compared or added up exactly has its proof already.
+    static readonly Regex Exact=new(@"\b(?:total|altogether|sum|spent|spend|how many .{2,40} (?:here|in here|are there|in this)|how many (?:are|have|were) (?:still )?\w+|all of (?:these|them)|over|under|above|below|exceed\w*|more|less|fewer|fewest|longer|shorter|\w{3,}est|my next)\b",I);
+    internal static bool NeedsProof(string q,string facts)=>!(facts.Length>0 && Exact.IsMatch(q)) && !Whole.IsMatch(q) && !Look.IsMatch(q);
     internal sealed record Before(string Question,string Answer);
 
     internal static Step First(ScreenNotes notes,string q,Point? mouse,Before? before=null,DateTime? today=null,ScreenDirect.Seen? earlier=null){
@@ -110,7 +114,7 @@ Then go on with answer| after yes, or with none| after no.
         return new Ask(Rules,notes.Text(q)+Earlier(before)+Writers(notes,q)+facts+(points?$"The person points at: {under!.Line()}\n":"")+ScreenFacts.Dates(q,today??DateTime.Now,notes)+$"Today is {today??DateTime.Now:dddd, d MMMM yyyy}, and it is {today??DateTime.Now:HH:mm} now.\n"+(proof?Proof:"")+"Question: "+q,grammar,null,points?under!.Box:default,points?under!.Text:"");
     }
     // "How long till Emberfall is done" with Emberfall on the screen asks about the screen, also when the answer isn't there.
-    static bool Names(ScreenNotes notes,string q)=>Mine.IsMatch(q) || Owned(q).Any(w=>notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\b"+Regex.Escape(char.ToUpperInvariant(w[0])+w[1..].ToLowerInvariant())+@"\b"))) || Subject(q) is {Length:>0} words && words.Count(w=>notes.Title.Contains(w,StringComparison.OrdinalIgnoreCase) || notes.Pieces.Any(p=>p.Text.Contains(w,StringComparison.OrdinalIgnoreCase)))*2>words.Length;
+    static bool Names(ScreenNotes notes,string q)=>Mine.IsMatch(q) || Owned(q).Any(w=>notes.Pieces.Any(p=>Regex.IsMatch(p.Text,@"\b"+Regex.Escape(char.ToUpperInvariant(w[0])+w[1..].ToLowerInvariant())+@"\b"))) || Subject(q) is {Length:>0} words && words.Count(w=>notes.Title.Contains(w,StringComparison.OrdinalIgnoreCase) || notes.Pieces.Any(p=>p.Text.Contains(w,StringComparison.OrdinalIgnoreCase)))*2>=words.Length;
     // "Tomas's number" and, as it is often heard, "Dorrits number".
     static IEnumerable<string> Owned(string q)=>Regex.Matches(q,@"\b(\p{L}{3,}?)(?:[’']s|s[’']?|[’'])(?= \p{L})",I).Select(m=>m.Groups[1].Value).Where(w=>!Plainly.IsMatch(w));
     static readonly Regex Mine=new(@"\b(?:this|these|those|they|them|their|it|its|she|he|him|his|her|we|our)\b|\b(?:delivery|shipping|the (?:\w+ ){0,2}(?:number|password|price|address|e-?mail|size|file|folder|message|order|total|code|shop|store|meeting|reply|sender|subject|deadline|driver|appointment|parcel|package|ticket|bill|event|file))\b|\bwhat did \p{L}+ (?:reply|answer|say|write|send)\b|\bmy (?!name\b)|(?<!\b(?:how|what|where|when|why) (?:do|can|could|should|would|did) )\b(?:i|me|ive|i[’']ve)\b(?! (?:mean|think|guess|wonder)\b)(?<!\b(?:tell|show|give|teach) me)",I);

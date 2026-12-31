@@ -32,7 +32,7 @@ internal static class ScreenPanes
     }
     readonly record struct Gutter(int X,double Top,double Bottom){internal bool In(ScreenNotes.Piece p)=>Middle(p.Box)>=Top && Middle(p.Box)<=Bottom;}
     static Gutter? Best(List<ScreenNotes.Piece> set,Rectangle area){
-        (Gutter Cut,double Score)? best=null;
+        (Gutter Cut,double Score)? best=null;var tables=Tables(set);
         foreach(int x in set.Select(p=>p.Box.Right).Distinct()){
             // What runs across ends the gap. Between two of those there can be a gap from top to bottom.
             var ends=new List<double>{area.Top-1};
@@ -43,6 +43,7 @@ internal static class ScreenPanes
                 var band=set.Where(p=>Middle(p.Box)>ends[i] && Middle(p.Box)<ends[i+1]).ToArray();
                 var left=band.Where(p=>p.Box.Right<=x+1).ToArray();var right=band.Where(p=>p.Box.Right>x+1).ToArray();
                 if(left.Length<3 || right.Length<3 || right.Min(p=>p.Box.Left)-left.Max(p=>p.Box.Right)<10)continue;
+                if(tables.Any(t=>x>=t.From && x<t.To && ends[i]<t.Bottom && ends[i+1]>t.Top))continue;
                 var a=Lines(left);var b=Lines(right);
                 if(a.Length<3 || b.Length<3)continue;
                 double top=Math.Max(a[0].Top,b[0].Top),bottom=Math.Min(a.Max(r=>r.Bottom),b.Max(r=>r.Bottom));
@@ -63,6 +64,30 @@ internal static class ScreenPanes
             }
         }
         return best?.Cut;
+    }
+    // A name on two lines beside a row of numbers is still the first column of a table, though no line of it is level with the row.
+    // The headings tell: the first one stands above names, the others above cells, and each row of cells has a name beside it.
+    static List<(int From,int To,double Top,double Bottom)> Tables(List<ScreenNotes.Piece> set){
+        var found=new List<(int,int,double,double)>();
+        var lines=new List<List<ScreenNotes.Piece>>();
+        foreach(var p in set.OrderBy(p=>Middle(p.Box))){
+            if(lines.Count>0 && Math.Abs(Middle(lines[^1][0].Box)-Middle(p.Box))<=5)lines[^1].Add(p);else lines.Add([p]);
+        }
+        for(int h=0;h<lines.Count;h++){
+            var all=lines[h].OrderBy(p=>p.Box.Left).ToArray();
+            for(int first=0;first+3<all.Length;first++){
+                var heads=all[first..];
+                if(heads.Take(4).Any(p=>p.Kind!="Text" || p.Text.Length is <2 or >24 || p.Text.Any(char.IsDigit)))continue;
+                bool Cell(ScreenNotes.Piece p,ScreenNotes.Piece head)=>Math.Abs(p.Box.Left-head.Box.Left)<=14 || Math.Abs(p.Box.Right-head.Box.Right)<=14;
+                var rows=lines.Skip(h+1).Where(l=>heads.Skip(1).Count(o=>l.Any(p=>Cell(p,o)))>=3).ToArray();
+                if(rows.Length<3)continue;
+                double pitch=(Middle(rows[^1][0].Box)-Middle(rows[0][0].Box))/(rows.Length-1);
+                int named=rows.Count(l=>set.Any(p=>Math.Abs(p.Box.Left-heads[0].Box.Left)<=6 && Math.Abs(Middle(p.Box)-Middle(l[0].Box))<=Math.Min(pitch*.4,24)));
+                if(named<rows.Length*.8)continue;
+                found.Add((heads[0].Box.Left,heads[1].Box.Left,Middle(heads[0].Box)-1,rows[^1].Max(p=>p.Box.Bottom)));break;
+            }
+        }
+        return found;
     }
     static double Shared(ScreenNotes.Piece[] set){
         var lines=Lines(set);
