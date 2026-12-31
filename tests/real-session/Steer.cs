@@ -7,10 +7,10 @@ using System.Windows.Automation;
 static partial class Program{
     static bool InBox(){try{return Part("Input") is {} b && b.Current.HasKeyboardFocus;}catch(ElementNotAvailableException){return false;}}
     static void Keys(string words){foreach(char c in words){Press(c==' '?(ushort)0x20:(ushort)char.ToUpperInvariant(c));Thread.Sleep(35);}}
-    static void SteerByTyping(){
-        WithMind();
-        const string job="Get the garden list ready: use the list view and after that choose the map view";
-        int pause=3500;var given=new ConcurrentQueue<string>();
+    const string TwoSteps="Get the garden list ready: use the list view and after that choose the map view";
+    static int pause=3500;static readonly ConcurrentQueue<string> given=new();
+    static void TwoStepMind(){
+        WithMind();pause=3500;
         reply=(rules,words)=>{
             if(rules.Contains("task completion") || rules.Contains("every part"))return "{\"complete\":true,\"evidence\":\"Both views were pressed.\",\"missing\":\"\"}";
             if(!rules.Contains("You select ONE next step"))return "I can't.";
@@ -20,21 +20,38 @@ static partial class Program{
             Thread.Sleep(pause);
             return garden.Heard.Contains("Map view")?"{\"action\":\"done\",\"value\":\"Both views are ready.\",\"x\":0,\"y\":0}":Press("Map view");
         };
-        // The first step is done and GODVIEW thinks about the second one.
-        bool Working(string what){
-            Thread.Sleep(2500);garden.Heard="";while(given.TryDequeue(out _)){}
-            Ask(job);
-            if(Until(()=>garden.Heard=="List view;" && given.Count>=2,15000)){Thread.Sleep(300);return true;}
-            Check(false,what+": the job did not get to its second step: "+garden.Heard);Photo("steer-start");Log("no second step");return false;
+    }
+    // The first step is done and GODVIEW thinks about the second one.
+    static bool Working(string what){
+        Thread.Sleep(2500);garden.Heard="";File.Delete(said+".bar");while(given.TryDequeue(out _)){}
+        Ask(TwoSteps);
+        if(Until(()=>garden.Heard=="List view;" && given.Count>=2,15000)){Thread.Sleep(300);return true;}
+        Check(false,what+": the job did not get to its second step: "+garden.Heard);Photo("steer-start");Log("no second step");return false;
+    }
+    static void Ends(string what,string want,int ms=20000){
+        bool ok=Until(()=>garden.Heard==want,ms);Thread.Sleep(4500);ok&=garden.Heard==want;
+        Check(ok,$"{what}: pressed “{garden.Heard}”, wanted “{want}”. It says “{Words("Answer")}” “{Bar()}”");if(!ok){Photo("steer-end");Log("not as wanted");}
+    }
+    static string Bar(){try{return string.Join(" | ",File.ReadLines(said+".bar").TakeLast(4));}catch(IOException){return "";}}
+    // Ctrl + Alt + M while it works. Listening is switched on without sound, because this computer has no microphone.
+    static void Muting(){
+        TwoStepMind();
+        bool Listening(){File.WriteAllText(said+".listen","");bool ok=Until(()=>!File.Exists(said+".listen"),3000);Thread.Sleep(200);return ok;}
+        bool Mute(string what){Press(0x11,0x12,0x4D);bool ok=Until(()=>Bar().Contains("Mic off"),4000);Check(ok,what+": Ctrl + Alt + M switches the microphone off: “"+Bar()+"”");return ok;}
+        if(Working("muting") && Listening()){Mute("muting");Photo("muted");Ends("the job goes on without the microphone","List view;Map view;");}
+        if(Working("muted, then typed") && Listening() && Mute("muted, then typed")){
+            Press(0x11,0x12,0x49);if(Until(InBox,6000)){Keys("click the list view button");Press(0x0D);Ends("typing still works then","List view;Map view;List view;");}else Check(false,"the box did not open after muting");
         }
+        if(Working("muted, then stopped") && Listening() && Mute("muted, then stopped")){Press(0x1B);Ends("Esc still stops it then","List view;",1000);}
+        // Switching it on again fails here, because there is no microphone. The job must not care.
+        if(Working("on again") && Listening() && Mute("on again")){Press(0x11,0x12,0x4D);Ends("a microphone that can't be switched on doesn't end the job","List view;Map view;");}
+    }
+    static void SteerByTyping(){
+        TwoStepMind();
         bool Box(string what){
             Press(0x11,0x12,0x49);bool ok=Until(InBox,6000);
             Check(ok,what+": Ctrl + Alt + I opens the box while it works");if(!ok){Photo("steer-box");Log("no box");}
             return ok;
-        }
-        void Ends(string what,string want,int ms=20000){
-            bool ok=Until(()=>garden.Heard==want,ms);Thread.Sleep(4500);ok&=garden.Heard==want;
-            Check(ok,$"{what}: pressed “{garden.Heard}”, wanted “{want}”. It says “{Words("Answer")}”");if(!ok){Photo("steer-end");Log("not as wanted");}
         }
 
         if(Working("adding") && Box("adding")){
@@ -61,7 +78,7 @@ static partial class Program{
         // The shortcut at any moment of a job may hold it or stop it, but never press something twice or lose the box.
         int held=0,stopped=0,twice=0;pause=0;
         for(int i=0;i<12;i++){
-            Thread.Sleep(2200);garden.Heard="";Ask(job);Thread.Sleep(150+i*140);
+            Thread.Sleep(2200);garden.Heard="";Ask(TwoSteps);Thread.Sleep(150+i*140);
             Press(0x11,0x12,0x49);bool box=Until(InBox,4000);string at=garden.Heard;Thread.Sleep(900);
             if(garden.Heard!=at)twice++; // It went on under the open box.
             if(garden.Heard.Split(';').Count(x=>x=="List view")>1 || garden.Heard.Split(';').Count(x=>x=="Map view")>1)twice++;

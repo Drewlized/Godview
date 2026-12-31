@@ -14,11 +14,18 @@ internal class StartupHook{
         if(Environment.GetCommandLineArgs().Length>1)return; // "Quit" and the like only talk to the running program.
         // What the program answers, for the test to read. Its floating answer is a picture without words for other programs.
         new Thread(()=>{
-            Window? main=null;string was="?";
+            Window? main=null;string was="?",bar="?";
             for(;;Thread.Sleep(60))try{
                 var program=Application.Current;if(program==null)continue;
                 string now=was;
                 program.Dispatcher.Invoke(()=>{main??=program.MainWindow;if((main?.FindName("Answer") as System.Windows.Controls.TextBox)?.Text is string text)now=text;});
+                string line=bar;
+                program.Dispatcher.Invoke(()=>{
+                    if((main?.FindName("PillText") as System.Windows.Controls.TextBlock)?.Text is string t)line=t;
+                    // This computer has no microphone. The program is told that one is on, without any sound: only the switch is tried.
+                    if(File.Exists(said+".listen") && main?.GetType().Name=="Popup"){File.Delete(said+".listen");main.GetType().GetField("live",All)!.SetValue(main,new CancellationTokenSource());main.GetType().GetField("micMuted",All)!.SetValue(main,false);}
+                });
+                if(line!=bar){File.AppendAllText(said+".bar",line+"\n");bar=line;}
                 if(now!=was){File.WriteAllText(said+".new",now);File.Move(said+".new",said,true);was=now;}
             }catch(IOException){}catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
         }){IsBackground=true}.Start();
