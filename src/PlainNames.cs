@@ -30,6 +30,9 @@ public static partial class Desktop{
         public List<string> Captions=new(); // Every other text the window shows, and the names of its groups and pictures.
         public List<string> Names=new();    // The names of all other controls, also the ones that are off.
         public List<string> Fields=new();   // The names of the fields one can type into.
+        // The same three from the second read of the whole window, also what can't be seen. They can raise a question.
+        // They are never a sign of what a choice is for, and they don't hide that only one field is in sight.
+        public List<string> RestCaptions=new(),RestNames=new(),RestFields=new();
     }
     const RegexOptions plainOptions=RegexOptions.CultureInvariant|RegexOptions.Compiled;
     static Regex PlainRule(string words)=>new(@"\b(?:"+words+@")\b",plainOptions);
@@ -69,8 +72,9 @@ public static partial class Desktop{
     static readonly HashSet<string> choiceTimes=PlainSet("today tomorrow yesterday day days week weeks month months year years hour hours minute minutes second seconds daily weekly monthly yearly hourly morning afternoon evening night midnight noon weekday weekdays weekend weekends monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december spring summer autumn winter season seasons recent upcoming past future earlier older newer oldest newest latest");
     const string lookSigns=@"theme|themes|appearance|highlight(?:er| colou?r)|shading|fonts?|wallpaper|brush(?:es)?|palettes?|swatch(?:es)?";
     static readonly Regex colourSign=PlainRule(@"colou?rs?|pen|ink|background|foreground|fill|outline|"+lookSigns);
-    static readonly Regex lookSign=PlainRule(@"(?:text|font|letter|icon|page|paper|image|picture|line|pen|preview|thumbnail) (?:size|width|height)|zoom|orientation|margins?|page (?:setup|layout|view)|layout|align\w*|line spacing|paragraph|outline|gridlines|borders?|shapes?|contrast|sort(?:ed|ing)? by|line up|page up|"+lookSigns);
-    static readonly Regex timeSign=PlainRule(@"calendars?|agenda|timeline|statistics|stats|charts?|graphs?|forecasts?|weather|trends?|analytics|history");
+    // Not "Line up" and "Page up": every classic scroll bar has buttons with these names.
+    static readonly Regex lookSign=PlainRule(@"(?:text|font|letter|icon|page|paper|image|picture|line|pen|preview|thumbnail) (?:size|width|height)|zoom|orientation|margins?|page (?:setup|layout|view)|layout|align\w*|line spacing|paragraph|outline|gridlines|borders?|shapes?|contrast|sort(?:ed|ing)? by|"+lookSigns);
+    static readonly Regex timeSign=PlainRule(@"calendars?|agenda|timeline|statistics|stats|charts?|graphs?|forecasts?|weather|trends?|analytics");
     /// <summary>The name is only a colour, a size, a place or a time, and nothing in the window says of what.</summary>
     internal static bool ChoiceWithoutSign(PlainScene s){
         var parts=Words(s.Name).Split(' ').Where(p=>!plainGlue.Contains(p) || choiceLooks.Contains(p)).ToArray();
@@ -84,11 +88,13 @@ public static partial class Desktop{
     // Not a name alone. "Select" and "Choose" alone finish a choice, and with a thing after them they open one:
     // "Select color". "Text" alone can send one. "Icon" or "Image" alone is what an app calls a button it gave no name.
     static readonly HashSet<string> plainAlone=new(StringComparer.Ordinal){"select","choose","top up","text","icon","image","picture","logo","symbol","figure","photo","avatar","item","element","object","field","value","name","content","kind","state"};
+    // Plain words that make a command together: "Time in", "Text the group", "List this item", "Scale down", "Choose this option".
+    static readonly Regex plainCommand=new(@"^(?:(?:time|count|page) in|(?:text|page) (?:the|this|that|these|those|an?|all|every|each|for|other|others|help|group|groups|family|kids|author|editor|player|reader)(?!.* (?:colou?rs?|sizes?|fonts?|styles?|layouts?|width|height|view|settings|options|properties)$)\b.*|list (?:the |this |that |these |those |an? |all |for |other |selected |current )*(?:items?|objects?|articles?|books?|games?|all)|feature (?:the|this|that|an?|all)\b.*|feature (?:project|article|item|video|photo)|(?:choose|select) (?:this|that|the current|current)\b.*|(?!(?:line|lines|page|row|column|paragraph|section|arrow|scroll|look) ).* (?:up|down)|fold)$",plainOptions);
     // The whole name in plain words: one to six of them, at least one that names something.
-    internal static bool PlainName(string label){
+    internal static bool HarmlessName(string label){
         string name=Words(label);
         if(name.Length<3 || name.Length>48)return false;
-        if(plainAlone.Contains(name))return false;
+        if(plainAlone.Contains(name) || plainCommand.IsMatch(name))return false;
         var parts=name.Split(' ');
         if(parts.Length>6)return false;
         bool names=false;
@@ -108,14 +114,17 @@ public static partial class Desktop{
 
     // What a word in the window can point to. The lists are wide on purpose: a word that only
     // sounds like a risk ("call stack", "tip of the day") costs one question, a missed one costs a press.
-    static readonly Regex plainAmount=new(@"[$€£¥₹₩₽₺₴₪]\s?\d|\d\s?(?:[$€£¥₹₩₽₺₴₪]|usd|eur|gbp|chf|cad|aud|jpy|cny|inr|sek|nok|dkk|pln|brl|mxn|dollars?|euros?|cents?|pounds?|bucks?)\b|\b(?:usd|eur|gbp|chf|cad|aud|jpy|cny|inr|sek|nok|dkk|pln|brl|mxn|r\$|kr|zł)\s?\d|\d\s?% ?(?:off|discount)|(?<![\d.,])\d{1,5}[.,]\d{2}(?![\d.,])",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase|RegexOptions.Compiled);
+    static readonly Regex plainAmount=new(@"\p{Sc}\s?\d|\d\s?\p{Sc}|\d\s?(?:kč|usd|eur|gbp|chf|cad|aud|jpy|cny|inr|sek|nok|dkk|pln|brl|mxn|dollars?|euros?|cents?|pounds?|bucks?)\b|\b(?:usd|eur|gbp|chf|cad|aud|jpy|cny|inr|sek|nok|dkk|pln|brl|mxn|r\$|kr|zł)\s?\d|\d\s?% ?(?:off|discount)|(?<![\d.,])\d{1,5}[.,]\d{2}(?![\d.,])",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase|RegexOptions.Compiled);
     static readonly Regex plainPhone=new(@"\+\d[\d\s().-]{7,}\d|\(\d{3}\)\s?\d{3}[\s.-]\d{4}|\b\d{3}[\s.-]\d{3}[\s.-]\d{4}\b",plainOptions);
     const string moneyWords=@"buy|buys|buying|bought|purchas\w*|checkout|check out|cart|basket|shopping bag|add to bag|pay|pays|paying|paid|payment\w*|payable|payee|payout\w*|price\w*|pricing|cost|costs|fee|fees|charge|charges|charged|billing|billed|bill|bills|invoice\w*|receipt\w*|subscri\w+|membership\w*|upgrad\w+|premium|donat\w+|bid|bids|bidding|bet|bets|betting|wager\w*|stake\w*|odds|deposit\w*|withdraw\w*|transfer\w*|wallet\w*|bank\w*|credit|credits|debit|card number|cardholder|cvv|cvc|iban|coupon\w*|promo\w*|voucher\w*|gift card\w*|refund\w*|shipping|delivery|deliver\w*|in stock|out of stock|sold out|discount\w*|sale|sales|deal|deals|offer|offers|shop|shops|shopping|store|stores|market\w*|listing\w*|sell|sells|selling|seller\w*|sold|rent|rental\w*|loan\w*|invest\w*|trade|trades|trading|trader\w*|stock|stocks|crypto\w*|bitcoin|cash|money|coin|coins|gem|gems|total|subtotal|balance|tax|taxes|tip|gratuity|fare|fares|ticket|tickets|plan|plans|tier|tiers|qty|quantity|casino|roulette|poker|blackjack|jackpot|gambl\w+|lottery|lotto|raffle|chips|spin|spins|warenkorb|kasse|preis|bestellung|panier|commander|commande|prix|carrito|cesta|precio|pedido|carrello|prezzo|ordine|winkelwagen|prijs|bestelling|koszyk|sepet|fiyat|keranjang|harga|kundvagn|varukorg|handlekurv|(?<!sort |tab |display |reading |alphabetical |ascending |descending |reverse |in |page |layer |stacking |draw |byte |word |column |row |boot )orders?(?! by| of)|reorder\w*|ordered|ordering|buy again|booking\w*|booked|book now|book a|reserv\w+|appointment\w*|free trial|per month|per year|a month|a year|amazon|ebay|paypal|etsy|aliexpress|walmart|venmo|klarna";
     const string sendingWords=@"send|sends|sending|sent|resend|submit\w*|post|posts|posted|posting|publish\w*|reply|replies|replied|replying|compose\w*|e ?mail\w*|mail|mails|mailbox|inbox|outbox|message|messages|messaging|chat|chats|chatting|tweet\w*|comment|commenting|upload\w*|attach\w*|broadcast\w*|go live|live ?stream\w*|streaming|fax\w*|sms|recipient\w*|contact us|notify|react|reaction\w*|emoji\w*|sticker\w*|gif|gifs|whatsapp|telegram|messenger|discord|slack|gmail|outlook";
     const string callingWords=@"call|calls|called|calling|caller|dial|dials|dialed|dialing|dialer|dialpad|dial pad|voicemail\w*|meeting|meetings|meet|conference\w*|webinar\w*|hang up|contact|contacts|invite\w*|invitation\w*|join|joins|joined|joining|phone|phones|softphone|telephon\w*|skype|teams|facetime|ringtone|ring|rings|ringing";
     const string secretWords=@"password\w*|passcode\w*|passphrase\w*|passkey\w*|pin code|pin number|your pin|enter pin|secret\w*|credential\w*|token\w*|two factor|2fa|otp|one time|(?:security|verification|recovery|backup|your|a|the|access|login|sms|get|receive|enter|resend) codes?|recovery keys?|recovery phrase|seed phrase|private keys?|api keys?|license keys?|product keys?|encryption keys?|master keys?|ssn|social security";
+    // Tills, gifts, votes and duty: places where one press on a plain tile counts.
+    const string countingWords=@"kiosk\w*|vending|dispens\w*|kitchen|beverages?|pledg\w+|sponsor\w*|contribut\w+|fundrais\w+|patreon|kickstarter|ko fi|renew\w*|redeem\w*|rewards?|dealer|salary|payday|you owe|amount due|due today|advert\w*|elections?|elect|candidates?|(?:is|are) final|only (?:choose|pick|select|vote) once|can ?(?:not|t) be changed|attendance|timesheets?|time ?clock|punch clock|clock in|production|roll ?out|releas(?:e|ing) to|replicas?|kubernetes|pager\w*|on call|nurse\w*|announce\w*|alert (?:the|every\w*|all)|tell (?:the|every\w*|all)|every(?:one|body) can|any(?:one|body) can|visible to|push to talk|press to talk|hold to talk|partition\w*|bios|boot order|boiler|sprinkler\w*|irrigation|siren\w*|home assistant|philips hue";
     static readonly (string Kind,Regex Words)[] plainRisks={
         ("money",PlainRule(moneyWords)),("a message",PlainRule(sendingWords)),("a call",PlainRule(callingWords)),("a secret",PlainRule(secretWords)),
+        ("a press that counts",PlainRule(countingWords)),
         ("signing in",PlainRule(@"username|user name|log ?in|logged in|log ?on|sign ?in|signed in|sign ?up|sign ?out|log ?out|log ?off|authenticat\w+|authoriz\w+|authoris\w+|verif\w+|certificate\w*|fingerprint\w*|biometric\w*|captcha|account|accounts|profile|profiles|security|secur\w+|protect\w*|trust\w*")),
         ("sharing",PlainRule(@"share|shares|shared|sharing|anyone with the link|collaborat\w+|permission\w*|grant\w*|public|visibility|follower|followers|following|follow|friend|friends|facebook|instagram|twitter|tiktok|snapchat|linkedin|reddit|tumblr|pinterest|mastodon|social")),
         ("deleting",PlainRule(@"delet\w+|remov\w+|eras\w+|wipe|wipes|wiped|wiping|permanent\w*|cannot be undone|can t be undone|irreversibl\w+|destroy\w*|discard\w*|uninstall\w*|purg\w+|shred\w*|trash|recycle bin|empty (?:the )?(?:trash|bin|recycle)|clear (?:all|history|data|cache|everything|browsing|formatting|list|recent)|format (?:the |this |a )?(?:disk|drive|volume|partition|card|usb)|factory|reset|resets|resetting|overwrit\w+|replace|replaces|replaced|replacing|unsaved|will be lost|lose|loss|lost|keep|keeps|keeping|kept|conflict\w*")),
@@ -151,7 +160,8 @@ public static partial class Desktop{
         if(text.Length==0)return "";
         if(plainAmount.IsMatch(text))return "money";
         if(plainPhone.IsMatch(text))return "a call";
-        string flat=PlainFlat(text);
+        // Both ways of reading: "BuyNow" hides its words, and "eBay" loses its name when it is cut.
+        string flat=PlainFlat(text)+" | "+Words(text);
         foreach(var (kind,words) in plainRisks)if(words.IsMatch(flat))return kind;
         string plain=PlainLabel(text);
         return Verbs.IsMatch(plain) || Stems.IsMatch(plain)?"a lasting word in another language":"";
@@ -176,7 +186,7 @@ public static partial class Desktop{
     static string ControlPointsTo(string name){
         if(plainAmount.IsMatch(name))return "money";
         if(plainPhone.IsMatch(name))return "a call";
-        string flat=PlainFlat(name);
+        string flat=PlainFlat(name)+" | "+Words(name);
         for(int i=0;i<4;i++)if(plainRisks[i].Words.IsMatch(flat))return plainRisks[i].Kind;
         string plain=PlainLabel(name);
         return Verbs.IsMatch(plain) || Stems.IsMatch(plain)?"a lasting word in another language":"";
@@ -196,7 +206,7 @@ public static partial class Desktop{
         @"yang|dari|untuk|dengan|semua|lebih|atau|batal|tutup|pengaturan|bantuan|berkas|sunting|tampilan|cari|tambah|simpan|buka|berikutnya|kembali");
     static bool OtherLanguage(PlainScene s){
         var signs=new HashSet<string>(StringComparer.Ordinal);
-        foreach(string text in s.Around.Concat(s.Labels).Concat(s.Captions).Concat(s.Names).Concat(s.Fields).Append(s.Title).Append(s.Extra)){
+        foreach(string text in s.Around.Concat(s.Labels).Concat(s.Captions).Concat(s.Names).Concat(s.Fields).Concat(s.RestCaptions).Concat(s.RestNames).Concat(s.RestFields).Append(s.Title).Append(s.Extra)){
             // A letter outside the Latin script: one is enough.
             if(text.Any(c=>char.IsLetter(c) && c>0x24f && c is not(>='\u1e00' and <='\u1eff')))return true;
             string flat=Words(text);
@@ -212,7 +222,7 @@ public static partial class Desktop{
     internal static string PlainPress(PlainScene s){
         if(s.Kind!="Button")return "not a button";
         if(!SaidWholeName(s.Goal,s.Name))return "not the whole name";
-        if(!PlainName(s.Name))return "a word that is not on the list";
+        if(!HarmlessName(s.Name))return "a word that is not on the list";
         if(LastingEffect(s.Name) || FormatsDisk(s.Kind,s.Name) || UnclearCommand(s.Kind,s.Name))return "a lasting name";
         if(ChoiceWithoutSign(s))return "a choice, and the window does not say of what";
         if(!s.Whole)return "the window was not read to its end";
@@ -221,7 +231,7 @@ public static partial class Desktop{
         if(riskyProgram.IsMatch(s.Program))return "the program";
         // "Orange juice" beside "Orange": the longer name holds every word that was said.
         var said=ControlName(s.Name).Split(' ');
-        foreach(string other in s.Names.Concat(s.Fields)){
+        foreach(string other in s.Names.Concat(s.Fields).Concat(s.RestNames).Concat(s.RestFields)){
             string words=" "+ControlName(other)+" ";
             if(said.All(w=>words.Contains(" "+w+" ",StringComparison.Ordinal)))return "another control with these words";
         }
@@ -230,19 +240,19 @@ public static partial class Desktop{
         foreach(string text in s.Around)if((risk=Governs(text)).Length>0)return "what it sits in: "+risk;
         foreach(string id in s.Ids)if(riskyId.IsMatch(PlainFlat(id)))return "an id the app gave it";
         if((risk=Says(s.Extra)).Length>0)return "the button's own description: "+risk;
-        if((risk=Says(s.Title)).Length>0 || riskyBrand.IsMatch(PlainFlat(s.Title)))return "the title: "+(risk.Length>0?risk:"the app");
+        if((risk=Says(s.Title)).Length>0 || riskyBrand.IsMatch(PlainFlat(s.Title)+" | "+Words(s.Title)))return "the title: "+(risk.Length>0?risk:"the app");
         if(s.Address.Length>0 && (riskyAddress.IsMatch(Words(s.Address)) || PointsTo(s.Address).Length>0))return "the address";
         foreach(string text in s.Labels)if((risk=Governs(text)).Length>0)return "words on or beside it: "+risk;
         foreach(string text in s.Beside){
             if((risk=PointsTo(text)).Length>0)return "a control beside it: "+risk;
             if(answerNames.IsMatch(ControlName(text)))return "an answer button beside it";
         }
-        foreach(string text in s.Captions){
+        foreach(string text in s.Captions.Concat(s.RestCaptions)){
             if((risk=Says(text)).Length>0)return "words in the window: "+risk;
             if(s.Dialog && text.Contains('?'))return "a question in a dialog";
         }
-        foreach(string text in s.Names)if((risk=ControlPointsTo(text)).Length>0)return "a control in the window: "+risk;
-        foreach(string text in s.Fields)if(PrivateField(text))return "a field in the window";
+        foreach(string text in s.Names.Concat(s.RestNames))if((risk=ControlPointsTo(text)).Length>0)return "a control in the window: "+risk;
+        foreach(string text in s.Fields.Concat(s.RestFields))if(PrivateField(text))return "a field in the window";
         return "";
     }
 
@@ -256,6 +266,6 @@ public static partial class Desktop{
     static readonly Regex stepHeading=new(@"^(?:payment|billing|card|checkout)(?: (?:details|method|address|information|options))?$",plainOptions);
     static readonly Regex stepBeside=PlainRule(@"e ?mail(?: address)?|phone(?: number)?|user ?name|amount|recipient|payee");
     internal static bool StepAsks(PlainScene s)=>s.Kind is "Button" or "Hyperlink" && ControlName(s.Name) is "next" or "next page" &&
-        (s.Secret || s.Around.Concat(s.Labels).Append(s.Title).Any(t=>stepTitle.IsMatch(PlainFlat(t))) || s.Captions.Any(t=>stepHeading.IsMatch(PlainFlat(t))) || (s.Fields.Count==1?s.Fields:s.Beside).Any(t=>stepBeside.IsMatch(PlainFlat(t))) || Regex.IsMatch(s.Program,"msiexec|setup|install|uninst",RegexOptions.IgnoreCase) ||
-         s.Address.Length>0 && stepAddress.IsMatch(Words(s.Address)) || s.Fields.Any(f=>stepField.IsMatch(PlainFlat(f))) || s.Ids.Any(id=>riskyId.IsMatch(PlainFlat(id))));
+        (s.Secret || s.Around.Concat(s.Labels).Append(s.Title).Any(t=>stepTitle.IsMatch(PlainFlat(t))) || s.Captions.Concat(s.RestCaptions).Any(t=>stepHeading.IsMatch(PlainFlat(t))) || (s.Fields.Count==1?s.Fields:s.Beside).Any(t=>stepBeside.IsMatch(PlainFlat(t))) || Regex.IsMatch(s.Program,"msiexec|setup|install|uninst",RegexOptions.IgnoreCase) ||
+         s.Address.Length>0 && stepAddress.IsMatch(Words(s.Address)) || s.Fields.Concat(s.RestFields).Any(f=>stepField.IsMatch(PlainFlat(f))) || s.Ids.Any(id=>riskyId.IsMatch(PlainFlat(id))));
 }

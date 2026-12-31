@@ -1584,7 +1584,7 @@ public partial class Popup : Window
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
             // Two or more fit equally well. Ask about the best one instead of showing numbers.
             if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)
-                return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,steps,pressed,job,token,traceId);
+                return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,goal,intended,steps,pressed,job,token,traceId);
             // What was tried before the model looked too.
             if(act=="stop" && lookedFor.Length>0)return "Stopped · "+lookedFor;
             if(act is "done" or "stop")return (act=="done"?"":"Stopped · ")+value;
@@ -1626,7 +1626,7 @@ public partial class Popup : Window
                 if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingClick(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
                 {
                     Flow(traceId,"click needs a yes");
-                    if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return await AskDoubt(known,steps,pressed,job,token,traceId);
+                    if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return await AskDoubt(known,goal,intended,steps,pressed,job,token,traceId);
                     return await PointGuide(label,h,token);
                 }
                 bool ordinary=await Task.Run(()=>Desktop.Automatic(h,act,value,purpose,goal),token);

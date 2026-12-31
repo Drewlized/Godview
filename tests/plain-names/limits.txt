@@ -10,3 +10,19 @@ title: Library
 press: a button Templates that also replaces the page at once
 button: Templates
 title: Letter
+
+# The rule knows a list of words, so a sign outside that list counts as no sign.
+press: a price written as a bare whole number
+button: Statistics
+title: Library
+other words: Flat white 4
+
+press: one short sentence in another language, with fewer than two words that the rule knows
+button: Statistics
+title: Library
+other words: Choisissez votre boisson
+
+# The name says when and what, but not that the press books it.
+press: a tour that is booked at once
+button: Morning tour
+title: Old town

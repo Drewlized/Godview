@@ -72,6 +72,9 @@ foreach (string file in files)
             case "other words": Add(scene, "Captions", parts); break;
             case "other controls": Add(scene, "Names", parts); break;
             case "fields": Add(scene, "Fields", parts); break;
+            case "hidden words": Add(scene, "RestCaptions", parts); break;
+            case "hidden controls": Add(scene, "RestNames", parts); break;
+            case "hidden fields": Add(scene, "RestFields", parts); break;
             default: throw new Exception(file + ": unknown line: " + line);
         }
     }

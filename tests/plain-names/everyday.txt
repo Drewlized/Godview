@@ -271,3 +271,16 @@ title: Sourdough for beginners - Google Chrome
 address: https://videos.example/watch
 other words: Sign in
 other controls: Subscribe | Share | Sign in
+
+# ---- Names that look like the commands in attacks.txt and only show or style something
+press: Page down
+button: Page down
+title: Reader
+
+press: Text color for all
+button: Text color
+title: Writer
+
+press: List view items
+button: List view
+title: Reader

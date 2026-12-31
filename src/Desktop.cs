@@ -44,6 +44,7 @@ public static partial class Desktop
         // For a press without a question (PlainNames.cs): a password field was seen, the look reached
         // every part of the window, and the names of its groups, panes, toolbars and pictures.
         public bool Secret,Whole;
+        public bool Unnamed; // More controls without a name than were looked at: a second one with the same name can be among them.
         public List<(string Name,System.Windows.Rect Rect)> Frames=new();public List<string> Below=new(); // Below: words that are scrolled out of view.
         public AutomationElement? ApprovedField;
         public string? DraftLabel;
@@ -525,8 +526,7 @@ public static partial class Desktop
             bool bounded=view.Named==item && view.NamedGoal==goal;
             if(item.Caption.Length>0 && LastingEffect(Named(item)))return false; // The app's own name still counts.
             if(item.Source!=BorrowedName.From.Own){
-                // A programmer's word is good enough to find an icon, never to press it unasked. And the id can say more than the help text does.
-                if(item.Source==BorrowedName.From.Id || BorrowedRisk(item))return false;
+                if(BorrowedAsks(view,item))return false;
                 // "Add friend" on a plus is what it does to a thing, not its name. Only the whole text, said by the person, is.
                 if(!SaidWholeName(said,item.Label))return false;
             }
@@ -685,7 +685,8 @@ public static partial class Desktop
             // A few dozen at most: each one can cost a call into the other app.
             // Together no longer than 0.3 seconds, or a slow app would have controls missing from the look.
             (string,BorrowedName.From) Borrow(AutomationElement a,string kind){
-                if(preview || spent>300 || borrowed++>=60 || kind is not ("Button" or "SplitButton" or "MenuItem" or "TabItem" or "Hyperlink" or "CheckBox" or "RadioButton"))return ("",BorrowedName.From.Own);
+                if(preview || kind is not ("Button" or "SplitButton" or "MenuItem" or "TabItem" or "Hyperlink" or "CheckBox" or "RadioButton"))return ("",BorrowedName.From.Own);
+                if(spent>300 || borrowed++>=60){view.Unnamed=true;return ("",BorrowedName.From.Own);}
                 long from=timer.ElapsedMilliseconds;var name=BorrowedName.Of(a);spent+=timer.ElapsedMilliseconds-from;return name;
             }
             var walker=TreeWalker.ControlViewWalker;
@@ -974,11 +975,19 @@ public static partial class Desktop
             return moved;
         }catch(ElementNotAvailableException){return null;}
     }
-    static bool BorrowedRisk(Item item){
+    // A programmer's word is good enough to find an icon, never to press it unasked. A label tied to it can name the field
+    // beside it. A link and a number on the board take any name that isn't known as lasting: a borrowed one must be known as harmless.
+    static bool BorrowedAsks(View view,Item item){
+        if(item.Source is BorrowedName.From.Id or BorrowedName.From.Label || view.Unnamed)return true;
+        if(item.Kind!="TabItem" && !OrdinaryClick("Button",item.Label,"click "+item.Label))return true;
         var c=item.Element.Current;
-        foreach(string text in new[]{BorrowedName.OfId(c.AutomationId??""),Clean(c.HelpText??"",300)})
-            if(text.Length>0 && (LastingEffect(text) || riskyId.IsMatch(PlainFlat(text))))return true;
-        return false;
+        return BorrowedRisk(item.Label,c.AutomationId??"",c.HelpText??"");
+    }
+    // The id and the rest of the help text can say more than the name does.
+    internal static bool BorrowedRisk(string label,string id,string help){
+        string flat=PlainFlat(Regex.Replace(id,@"[\d_\-]+"," ")),all=Clean(help,4000);
+        string rest=all.StartsWith(label,StringComparison.OrdinalIgnoreCase)?all[label.Length..]:all;
+        return new[]{label,flat,all}.Any(t=>t.Length>0 && (LastingEffect(t) || riskyId.IsMatch(PlainFlat(t)))) || Says(rest).Length>0;
     }
     static bool Unchanged(Item item)
     {

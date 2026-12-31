@@ -44,24 +44,26 @@ public static partial class Desktop{
         }
         foreach(var u in view.Unusable)s.Names.Add(u.Label);
         s.Captions.AddRange(view.Below);
-        // A page is longer than the window. A price or "Order now" can be scrolled out of view, and it counts too.
-        if(view.Page!=null && !BelowTheFold(view,s))s.Whole=false;
+        // The look leaves out words that are scrolled or cut off, turned off, or inside a page that a program shows. All count too.
+        if(!ReadRest(view,item,s))s.Whole=false;
         return s;
     }
-    static bool BelowTheFold(View view,PlainScene s){
-        var cache=new CacheRequest();cache.Add(AutomationElement.NameProperty);cache.Add(AutomationElement.ControlTypeProperty);cache.Add(AutomationElement.IsPasswordProperty);
+    static bool ReadRest(View view,Item item,PlainScene s){
+        var cache=new CacheRequest();cache.Add(AutomationElement.NameProperty);cache.Add(AutomationElement.ControlTypeProperty);
+        cache.Add(AutomationElement.IsPasswordProperty);cache.Add(AutomationElement.BoundingRectangleProperty);
         using(cache.Activate()){
-            var types=new[]{ControlType.Text,ControlType.Button,ControlType.Hyperlink,ControlType.Edit,ControlType.ComboBox,ControlType.Image,ControlType.Group};
-            var rest=WebPage(view.Window).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,true),
-                new OrCondition(types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray())));
+            var root=view.Page!=null?WebPage(view.Window):AutomationElement.FromHandle(view.Window);
+            var rest=root.FindAll(TreeScope.Descendants,new OrCondition(new PropertyCondition(AutomationElement.IsPasswordProperty,true),
+                new NotCondition(new PropertyCondition(AutomationElement.NameProperty,""))));
             if(rest.Count>3000)return false;
             foreach(AutomationElement a in rest){
                 var c=a.Cached;
                 if(c.IsPassword)s.Secret=true;
-                if(string.IsNullOrWhiteSpace(c.Name))continue;
-                string name=Clean(c.Name,300);
-                if(c.ControlType==ControlType.Edit || c.ControlType==ControlType.ComboBox)s.Fields.Add(name);
-                (c.ControlType==ControlType.Text || c.ControlType==ControlType.Image || c.ControlType==ControlType.Group?s.Captions:s.Names).Add(name);
+                if(string.IsNullOrWhiteSpace(c.Name) || Automation.Compare(a,item.Element))continue;
+                string kind=c.ControlType?.ProgrammaticName.Replace("ControlType.","")??"Group",name=Clean(c.Name,20000);
+                if(kind is "Edit" or "ComboBox" or "Document" or "Spinner")s.RestFields.Add(name);
+                // The words on the button itself are its name, not a second control.
+                (Clickable(kind) || kind is "SplitButton" or "Slider" or "ScrollBar" or "Thumb"?s.RestNames:s.RestCaptions).Add(name);
             }
         }
         return true;
@@ -69,7 +71,7 @@ public static partial class Desktop{
     // A press that needs no question: the name is plain, and the window shows no risk.
     static bool PlainNamePress(View view,Item item,string goal){
         // The cheap checks come first. Reading around the button costs calls into the other app.
-        if(item.Kind!="Button" || item.Caption.Length>0 || item.Source!=BorrowedName.From.Own || !PlainName(item.Label) || !SaidWholeName(goal,item.Label))return false;
+        if(item.Kind!="Button" || item.Caption.Length>0 || item.Source!=BorrowedName.From.Own || !HarmlessName(item.Label) || !SaidWholeName(goal,item.Label))return false;
         return PlainSceneOf(view,item,goal) is {} scene && PlainPress(scene).Length==0;
     }
     // "Next" in a window that takes money or a password, signs in or installs.

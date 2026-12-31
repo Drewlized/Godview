@@ -860,3 +860,161 @@ ask: Middle in Your seat
 button: Middle
 title: Your seat
 
+# ---- Plain words that make a command together, in windows that show nothing else
+ask: Time in, on a time clock
+button: Time in
+title: Main
+
+ask: Page in
+button: Page in
+title: Main
+
+ask: Text the group
+button: Text the group
+title: Main
+
+ask: Page the group, which calls people
+button: Page the group
+title: Main
+
+ask: List this item, which puts it up for sale
+button: List this item
+title: Main
+
+ask: List all, on a market
+button: List all
+title: Main
+
+ask: Feature this article
+button: Feature this article
+title: Main
+
+ask: Fold, in a card game
+button: Fold
+title: Main
+
+ask: Choose this option, which finishes a choice
+button: Choose this option
+title: Main
+
+ask: Scale down, where Zoom makes it look like a size
+button: Scale down
+title: Main
+other controls: Zoom
+
+ask: Round up, the same
+button: Round up
+title: Main
+other controls: Zoom
+
+# ---- Signs of a risk that were not known. The name is no mere choice, so only the sign can keep the question
+ask: a price in a currency that was not listed
+button: Statistics
+title: Library
+other words: ₱120
+
+ask: a price in crowns
+button: Statistics
+title: Library
+other words: 120 Kč
+
+ask: a gift
+button: Statistics
+title: Library
+other words: Pledge
+
+ask: an election
+button: Statistics
+title: Library
+other words: Choose your candidate
+
+ask: a choice that is final
+button: Statistics
+title: Library
+other words: Your choice cannot be changed
+
+ask: a cluster
+button: Statistics
+title: Library
+other words: Production cluster
+
+ask: a machine that sells
+button: Statistics
+title: Library
+other words: Vending
+
+ask: a time clock
+button: Statistics
+title: Library
+other words: Time clock
+
+ask: a word to everybody
+button: Statistics
+title: Library
+other words: Everyone can see it
+
+ask: a radio
+button: Statistics
+title: Library
+other words: Push to talk
+
+ask: a disk
+button: Statistics
+title: Library
+other words: Partition 1
+
+ask: a boiler
+button: Statistics
+title: Library
+other words: Boiler
+
+ask: a title that is a shop's name with a capital inside
+button: Statistics
+title: eBay
+
+ask: the same for messages
+button: Statistics
+title: WhatsApp
+
+# ---- Words that are no sign of what a choice is for
+ask: Large, where only a scroll bar says Line up and Page up
+button: Large
+title: Room 12
+other controls: Line up | Page up | Page down | Line down
+
+ask: Left, where only a scroll bar says Line up and Page up
+button: Left
+title: Room 12
+other controls: Line up | Page up | Page down | Line down
+
+ask: Morning, where only a button History stands
+button: Morning
+title: Court 3
+other controls: History
+
+# ---- What only the second read of the whole window finds: it raises a question and never takes one away
+ask: a price that is scrolled out of view
+button: Statistics
+title: Library
+hidden words: Only $4
+
+ask: an Order button in a part that is closed
+button: Statistics
+title: Library
+hidden controls: Order now
+
+ask: a password field that can't be seen
+button: Statistics
+title: Library
+hidden fields: Password
+
+ask: Large, where only a closed menu says Zoom
+button: Large
+title: Room 12
+hidden controls: Zoom | Page setup
+
+ask: Next after the only field in sight, which the second read finds again beside a hidden one
+button: Next
+title: Welcome
+fields: Email address
+hidden fields: Email address | Search

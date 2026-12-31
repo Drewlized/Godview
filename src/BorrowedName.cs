@@ -36,6 +36,12 @@ internal static class BorrowedName{
         return text.Length is >1 and <=40 && text.Split(' ').Length<=5 && text.Any(char.IsLetter) && !Regex.IsMatch(text,@"[.!?;]|https?:")?text:"";
     }
 
+    /// <summary>The one name inside a button. Every word and picture there counts, also a price or a sentence that is no name: "Orange" beside "$3.50" gives nothing.</summary>
+    internal static string OfInside(string[] names){
+        var all=names.Select(n=>n.Trim()).Where(n=>n.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        return all.Length==1?OfHelp(all[0]):"";
+    }
+
     internal static void Cache(CacheRequest cache){
         cache.Add(AutomationElement.HelpTextProperty);cache.Add(AutomationElement.AutomationIdProperty);
     }
@@ -49,9 +55,10 @@ internal static class BorrowedName{
             var inside=new List<string>();int looked=0;
             for(var kid=TreeWalker.RawViewWalker.GetFirstChild(control);kid!=null && looked++<6;kid=TreeWalker.RawViewWalker.GetNextSibling(kid)){
                 var k=kid.Current;
-                if((k.ControlType==ControlType.Image || k.ControlType==ControlType.Text) && OfHelp(k.Name??"") is {Length:>0} name)inside.Add(name);
+                if(!string.IsNullOrWhiteSpace(k.Name))inside.Add(k.Name);
+                if(looked==6 && TreeWalker.RawViewWalker.GetNextSibling(kid)!=null)inside.AddRange(["more","parts"]); // Not all of it was read.
             }
-            if(inside.Distinct(StringComparer.OrdinalIgnoreCase).Count()==1)return (inside[0],From.Inside);
+            if(OfInside(inside.ToArray()) is {Length:>0} within)return (within,From.Inside);
             if(inside.Count==0 && control.GetCurrentPropertyValue(AutomationElement.LabeledByProperty) is AutomationElement label && OfHelp(label.Current.Name??"") is {Length:>0} tied)return (tied,From.Label);
             return OfId(c.AutomationId??"") is {Length:>0} id?(id,From.Id):("",From.Own);
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException){return ("",From.Own);}
