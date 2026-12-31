@@ -1157,6 +1157,28 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
             }
             Assert(!typeof(InvalidOperationException).IsAssignableFrom(typeof(InputTakeoverException)),
                 "Loops that retry transient reads cannot swallow a takeover");
+            using(var reconnectMic=new CancellationTokenSource()){
+                var priorMic=live;
+                live=reconnectMic;
+                string priorText=heard;
+                try{
+                    long oldAttempt=Interlocked.Increment(ref captureAttempt);
+                    int publishedUpdates=0;
+                    var delayedGap=PostCaptureUpdate(oldAttempt,reconnectMic,()=>{publishedUpdates++;Lagging(0,320);});
+                    long newAttempt=Interlocked.Increment(ref captureAttempt);
+                    heard="replacement speech";
+                    await delayedGap;
+                    Assert(publishedUpdates==0 && heard=="replacement speech",
+                        "A retired microphone gap cannot discard replacement speech");
+                    await PostCaptureUpdate(newAttempt,reconnectMic,()=>publishedUpdates++);
+                    var delayedReady=PostCaptureUpdate(newAttempt,reconnectMic,()=>publishedUpdates++);
+                    reconnectMic.Cancel();
+                    await delayedReady;
+                    Assert(publishedUpdates==1,"Only the current microphone attempt reports readiness");
+                }finally{
+                    live=priorMic;heard=priorText;Interlocked.Increment(ref captureAttempt);
+                }
+            }
             // Drive the real request loop. Pointer state is unreadable on a private
             // desktop, so the real input guard fails closed on the begun request.
             // Compare it with an ordinary failure, which keeps its follow-up.
