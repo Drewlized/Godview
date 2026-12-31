@@ -44,10 +44,13 @@ public static partial class Desktop {
     static void PressThrough(IntPtr host,Action press,CancellationToken token){
         GetWindowThreadProcessId(host,out var pid);
         var before=WindowsOfProcess(pid);
-        var work=Task.Run(press);
+        // Said stop before it began: then nothing is pressed.
+        var work=Task.Run(press,token);
         while(true){
-            try{if(work.Wait(30))return;}catch(AggregateException e){System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e.InnerException??e);}
-            if(IsWindowEnabled(host) && !WindowsOfProcess(pid).Except(before).Any() && !token.IsCancellationRequested)continue;
+            bool opened=!IsWindowEnabled(host) || WindowsOfProcess(pid).Except(before).Any();
+            // A tooltip can come up too. A press that failed still gets a moment to say so.
+            try{if(work.Wait(opened?200:30))return;}catch(AggregateException e){System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e.InnerException??e);}
+            if(!opened && !token.IsCancellationRequested)continue;
             _=work.ContinueWith(t=>_=t.Exception,TaskContinuationOptions.OnlyOnFaulted);
             token.ThrowIfCancellationRequested();return;
         }

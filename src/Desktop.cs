@@ -824,7 +824,7 @@ public static partial class Desktop
     }
     internal static bool ReceivesNow(AutomationElement node,Point p){
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
-        TopAt(p);
+        TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
@@ -1120,7 +1120,7 @@ public static partial class Desktop
                 if(tools.Length>0){ranked=tools.Select(i=>(i,score:4)).ToArray();high=4;}
             }
             // "The red color" is the entry Red.
-            if(high<4 && Regex.Match(label,"^(.{2,}) colou?r$") is {Success:true} shade){
+            if(high<4 && Regex.Match(label,"^((?:(?:light|dark|bright|pale|deep) )?(?:red|orange|yellow|green|blue|purple|violet|indigo|pink|brown|black|white|gr[ae]y|gold|silver|turquoise|teal|cyan|magenta|lime|navy|maroon|olive|beige|lavender|rose|tan)) colou?r$") is {Success:true} shade){
                 var shades=view.Items.Where(i=>i.Kind is "Button" or "RadioButton" or "ListItem" or "MenuItem" && ControlName(Named(i))==shade.Groups[1].Value).ToArray();
                 if(shades.Length>0){ranked=shades.Select(i=>(i,score:4)).ToArray();high=4;}
             }
