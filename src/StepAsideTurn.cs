@@ -48,7 +48,14 @@ public partial class Popup
         try{
             var work=ask(stop.Token);
             if(seen)LookSeen();
-            if(await Task.WhenAny(work,mine.Leave.Task)==work && !mine.Left)return await work;
+            if(await Task.WhenAny(work,mine.Leave.Task)==work && !mine.Left){
+                // A simple request already waits and would cover the answer at once. It goes first, then the answer comes.
+                if(!work.IsCompletedSuccessfully || aside!=null || session==null || mode!=2 || token.IsCancellationRequested || pausedTask!=null || possibleStop!=null || pendingTurns.Count!=1 ||
+                    !pendingTurns.TryPeek(out var next) || !StepAside.Simple(next.words))return await work;
+                mine.Left=true;look=null;aside=mine;Flow(phrase,"answer kept until after a short request");
+                EndTurn();
+                _=Dispatcher.BeginInvoke(ContinueSpeech);
+            }
             _=AnswerLater(mine,work,later);
             throw new OperationCanceledException(token);
         }finally{if(look==mine)look=null;}
