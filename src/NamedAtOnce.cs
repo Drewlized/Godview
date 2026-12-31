@@ -11,7 +11,7 @@ namespace DrewOrbit;
 /// </summary>
 internal static class NamedAtOnce
 {
-    internal static bool On=false;
+    internal static bool On=true;
 
     /// <summary>For the walk through menus: the entry was said by its name, and it only changes the view or goes back with one Undo.</summary>
     internal static bool Covers(string label,MenuRequest ask)=>On && !ask.Guessed && !ask.OwnWords &&
