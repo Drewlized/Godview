@@ -18,6 +18,8 @@ internal sealed class Streaming : IDisposable
     /// <summary>The microphone is set so high that the tops of the sound are cut off. At most once in ten minutes.</summary>
     internal readonly ExactWords Exact=new(Voice.ReadSoFar);
     internal Action? TooLoud;
+    /// <summary>The microphone is set so low that no words are left in the sound. With its name.</summary>
+    internal Action<string>? TooSoft;
     /// <summary>Reading is more than three seconds behind, had to leave sound out, or has caught up again. Milliseconds waiting and left out. Runs on the reading thread.</summary>
     internal Action<int,int>? Lag;
     internal AutoLevel? Level;
@@ -379,6 +381,7 @@ internal sealed class Streaming : IDisposable
                 if(!health.Observe(block,Environment.TickCount64))
                     throw new IOException("Microphone audio was interrupted.");
                 var current=Volatile.Read(ref engine);
+                if(current!=null && health.TooSoft(block,gain,Environment.TickCount64))current.TooSoft?.Invoke(index<0?"":deviceName);
                 current?.Observe?.Invoke(block);
                 queue.Add(block,voice.OutputReference.Position,removes?RoomSound.Moment:0);
             }
