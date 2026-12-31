@@ -147,9 +147,16 @@ internal sealed class DictationTypist(IDictationBox box)
             // When the person did something, every blank and line end counts. Otherwise the app draws them in its own way.
             if(there!=null && (Exact(there,shown,back+12) || !hands && Same(there,shown,Math.Max(40,back+12))))return true;
             if(there==was)still++;else{still=0;was=there;}
-            if(i>=250 || still>=(there is null or "" && !hands?250:15))return false;
+            // Everything but the last letters is there and nobody touched anything: a busy browser is still drawing them.
+            if(i>=250 || still>=(!hands && (there is null or "" || Coming(there,shown))?250:15))return false;
             System.Threading.Thread.Sleep(20);
         }
+    }
+    /// <summary>What stands there is the typed text without its last letters.</summary>
+    internal static bool Coming(string there,string typed){
+        const int Least=24,Most=160;string a=Even(there,true),b=Even(typed,true);if(a.Length<Least)return false;
+        string end=a[^Least..];int at=b.LastIndexOf(end,StringComparison.Ordinal);
+        return at>=0 && at+Least<b.Length && b.Length-at-Least<=Most;
     }
     // An app that never shows the text as it was typed is not worth waiting for each time.
     int patience=75,fresh=40,ahead=60;bool told,hands;

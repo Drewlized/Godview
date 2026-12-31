@@ -14,7 +14,7 @@ internal sealed class NearVoice
     // The soft start and end of the person's own words lie within a quarter second of a loud part of them.
     const int Own=8;readonly bool[] own=new bool[160];
     readonly float[] top=new float[6];int blocks;
-    double before,rested=1,earlier,settled;int hold,loudRun;bool behind,alone,along;int started;double peak;
+    double before,rested=1,earlier,settled;int hold,loudRun;bool behind,alone,along,lone,soon;int started;double peak;
     /// <summary>The person's usual loudness, or 0 while it isn't known.</summary>
     internal Func<float>? Usual;
     // While another app plays sound, a softer voice after a pause may be its video. Once the person's loudness is known,
@@ -26,7 +26,7 @@ internal sealed class NearVoice
     double video;
     bool Known=>(Usual?.Invoke()??0)>0;
     // One person talks in a room that was still before them. A voice far below the known loudness is somebody else.
-    bool Alone=>alone && !(Known && blocks>=top.Length && top[^1]<Usual!()*.35);
+    bool Alone=>alone && !(blocks>=top.Length && (Known && top[^1]<Usual!()*.35 || soon && top[^1]<before*.35));
     /// <summary>Another app plays sound, so a softer voice after a pause may be the video that goes on.</summary>
     internal Func<bool>? Playing;
     /// <summary>This PC's own sound is being taken out of the microphone. Bits of it stay, too few to look like a voice.</summary>
@@ -99,6 +99,14 @@ internal sealed class NearVoice
                 for(int j=n-1-Own;j>=0 && seen<32;j--,seen++){float r=recent[(oldest+j)%recent.Length];low=Math.Min(low,r);high=Math.Max(high,r);if(r<=Math.Max(.0015,voice*.02))still++;}
                 // Silence, or a fan or a hum, which stays the same. Talk rises and falls.
                 alone=seen>=8 && (still>=seen*.85 || high<=low*2 && high<rms*.35);
+                // The person was alone in the last sentence, and the short pause since then was still. Then they still are.
+                // Without this, the soft end of a sentence soon after another one looked like somebody behind them.
+                if(!alone && lone && started==blocks){
+                    int k=n-2,on=0;while(k>=0 && on<3 && !Quiet(k)){k--;on++;}
+                    int rest=0;while(k>=0 && rest<6 && Quiet(k)){k--;rest++;}
+                    alone=soon=rest>=6;
+                }
+                bool Quiet(int j)=>recent[(oldest+j)%recent.Length]<=Math.Max(.0015,voice*.02);
                 along=Playing?.Invoke()==true;if(along && !Known)alone=false;peak=rms;
             }else if(blocks-started<=8)peak=Math.Max(peak,rms);
         }
@@ -223,6 +231,7 @@ internal sealed class NearVoice
     }
     /// <summary>The sentence is over.</summary>
     internal void End(bool said){
+        if(said)lone=Alone;
         if(said && blocks>=top.Length){
             double mark=top[^1];
             // Twice as loud as the last sentence that set the loudness: remember that one. Three loud ones in a row,
@@ -234,6 +243,6 @@ internal sealed class NearVoice
             if(mark>before*Kept){before=nearer?Math.Max(mark,before*.5):mark;rested=1;settled=mark;}
         }
         if(said){video=0;apart=0;}
-        nearer=false;Array.Clear(top);blocks=0;alone=false;started=0;peak=0;remains=fresh=false;
+        nearer=false;Array.Clear(top);blocks=0;alone=soon=false;started=0;peak=0;remains=fresh=false;
     }
 }

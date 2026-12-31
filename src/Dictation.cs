@@ -86,7 +86,7 @@ internal sealed class Dictation(string behind,Func<float[],Reading> read,Func<st
     static readonly Regex scratch=new(@"^(?:no )?(?:scratch|delete|undo|strike|erase|remove) (?:that|this)(?: please| last (?:part|sentence|bit))?$|^(?:scratch|delete|undo|strike|erase|remove) (?:the|that) last (?:part|sentence|bit|line)$",Any);
     // "I meant it", "I meant every word" and "I meant to call you" change nothing.
     const string NoSwap=@"(?!(?:it|well|every\w*|what)\b|to (?!(?:the|an?|my|your|say)\b|(?-i:\p{Lu})))";
-    static readonly Regex meant=new(@"^(?:(?:oh|no|wait|sorry|oops|actually)[, ]+)*i mean?t(?: to say)?[, ]+"+NoSwap+@"(?<new>.+)$|^(?:(?:oh|no|wait|sorry|oops)[, ]+)+(?:i mean[, ]+|make (?:it|that)[, ]+)?(?<unsure>.+)$",Any);
+    static readonly Regex meant=new(@"^(?:(?:oh|no|wait|sorry|oops|actually)[, ]+)*i mean?t(?: to say)?[, ]+"+NoSwap+@"(?<new>.+)$|^(?:(?:oh|no|wait|sorry|oops)[, ]+)+(?:i mean[, ]+|make (?:it|that)[, ]+|i['’]?m in[, ]+(?=(?:(?:at|on|in) )?[^ ]+$))?(?<unsure>.+)$",Any);
     internal static bool IsCorrection(string text)=>Plain(text) is var p && (scratch.IsMatch(p) || DictationEdit.Is(p) || Regex.IsMatch(p,@"^(?:(?:oh|no|wait|sorry|oops|actually) )*i meant (?:to say )?"+NoSwap,Any));
     /// <summary>The quick reader often hears "I meant" as "I mean" or "I'm in". The careful one decides.</summary>
     internal static bool MayCorrect(string text)=>Plain(text) is var p && p.Split(' ').Length<=14 && (IsCorrection(p) || Regex.IsMatch(p,@"^(?:oh|no|know|now|not|wait|sorry|oops|actually|scratch|i mean|i meant|make (?:it|that))\b",Any));

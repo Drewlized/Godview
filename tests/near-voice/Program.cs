@@ -37,6 +37,19 @@ Check(word.Length<45*512 && first.N.CutBefore>100*512,"one loud word at the end:
 Check(first.N.Loud is >4 and <=16 && first.N.CutAfter>=137*512,"and it counts as one short word ("+first.N.Loud+" blocks)");
 var fading=Room(20).Concat(Talk(60,.1f,3,5)).Concat(Talk(60,.05f,4,5)).Concat(Room(20)).ToArray();var fade=Play(fading);
 Check(fade.N.Mine(fading).Length==fading.Length && fade.N.Loud==0,"one person who gets quieter stays whole");
+// Somebody dictates: one sentence, a pause of a third of a second, and a second sentence with a soft end.
+(int Kept,int Of,bool Behind) Second(float[] pause,float[] next,float[]? under=null){
+    var one=Room(60).Concat(Talk(60,.09f,3)).Concat(pause).ToArray();var two=next.Concat(Room(12)).ToArray();var all=one.Concat(two).ToArray();if(under!=null)all=Add(all,under);
+    var n=new NearVoice{Usual=()=>0};bool behind=false;
+    for(int i=0;i+512<=all.Length;i+=512){
+        if(i==one.Length){n.Mine(all[..i]);n.End(true);}
+        var b=all[i..(i+512)];double q=0;foreach(float v in b)q+=v*v;n.Hear(b,Math.Sqrt(q/512));if(i>=one.Length)behind|=n.Behind;}
+    return (n.Mine(all[one.Length..]).Length/512,two.Length/512,behind);
+}
+var tail=Talk(60,.09f,4).Concat(Talk(50,.034f,8)).ToArray();
+var whole=Second(Room(11),tail);Check(whole.Kept==whole.Of && !whole.Behind,"dictation: the soft end of the next sentence stays ("+whole.Kept+" of "+whole.Of+" blocks)");
+var answer=Second(Room(11),Talk(60,.02f,8));Check(answer.Kept<answer.Of/2,"a much softer voice right after the person isn't theirs ("+answer.Kept+" of "+answer.Of+" blocks)");
+var began=Second(Room(11),tail,Room(125).Concat(Talk(128,.025f,12)).ToArray());Check(began.Behind,"a video that begins in the pause is noticed");
 // A loud scene, five seconds of quiet, and then a long request at the person's normal loudness.
 (int Kept,int All) After(float[] pause,bool playing,float usual=0){
     var n=new NearVoice{Usual=()=>usual,Playing=()=>playing};var loud=Talk(100,.12f,3,5);var ask=Talk(120,.03f,4,7);

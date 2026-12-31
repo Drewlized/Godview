@@ -234,6 +234,16 @@ foreach(var (old,now,rest) in new[]{("Drop the books of the","Drop the books at 
 {var d=new Dictation("",x=>new(x[0]==0?"I am coming at six.":"No, I met at seven.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I MEANT AT SEVEN");Is(d.Text,"I am coming at seven.","I met, for I meant");}
 {var d=new Dictation("",x=>new(x[0]==0?"I am coming at six.":"No, I met at seven.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I'M IN SEVEN");Is(d.Text,"I am coming at seven.","both readers miss I meant");}
 {var d=new Dictation("",x=>new(x[0]==0?"I was there.":"No, I met Peter.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I MET PETER");Is(d.Text,"I was there. No, I met Peter.","I met stays");}
+// Both readers hear "I'm in" for "I meant". Only a month, a day or a number in the place of another one is a correction.
+foreach(var (one,two,want) in new[]{("We would like to come and visit you in July.","No, I'm in August.","We would like to come and visit you in August."),("See you on Monday.","No, I'm in Tuesday.","See you on Tuesday."),
+    ("Are you there in July?","No, I'm in August.","Are you there in July? No, I'm in August."),("We visit you in July.","No, I'm in Berlin.","We visit you in July. No, I'm in Berlin."),("We visit you in July.","I'm in August.","We visit you in July. I'm in August."),
+    ("Are you at home?","No, I'm in the office until 5.","Are you at home? No, I'm in the office until 5.")})
+    {var d=new Dictation("",x=>new(x[0]==0?one:two,[],[]));d.Finish([0f]);d.Finish([1f],"NO I'M IN AU");Is(d.Text,want,"I'm in: "+two);}
+// Chrome was busy and drew the last letters 1.5 seconds late. The change waits for them.
+{var b=new Stall();var t=new DictationTypist(b);t.Update("They learn quickly. Ly my boss ask me if I want");b.Stop(1500);t.Update("They learn quickly. My boss asked me if I want");
+    Is(b.All,"They learn quickly. My boss asked me if I want","letters that are drawn late");Is(t.Locks+"/"+t.Kept,"0/0","nothing was left out");}
+{var b=new Stall();var t=new DictationTypist(b);t.Update("They learn quickly. Ly my boss ask me if I want");b.Stop(9000);b.Hand=true;var w=System.Diagnostics.Stopwatch.StartNew();t.Update("They learn quickly. My boss asked me if I want");
+    True(w.ElapsedMilliseconds<3000 && t.Kept==1,"no long wait when the person did something ("+w.ElapsedMilliseconds+" ms)");}
 // What the person typed or selected themselves never goes, whoever is faster.
 foreach(bool draws in new[]{false,true})foreach(string typed in new[]{"AB"," ","\n\n","  ","."}){
     Fake Box()=>new("Mine. ",!draws){Draws=draws};string kind=(draws?"Google Docs":"a box")+", “"+typed.Replace("\n","⏎")+"”";
@@ -266,6 +276,13 @@ foreach(var (one,two,want) in new[]{("We meet in June.","Not June, July.","We me
 }
 Console.WriteLine($"{passed} passed, {failed} failed");
 if(failed>0)Environment.Exit(1);
+// Shows everything but the last letters for a while.
+sealed class Stall:IDictationBox{
+    long until;internal string All="";internal bool Hand;internal void Stop(int ms)=>until=Environment.TickCount64+ms;
+    public string? Before(int most){string s=Environment.TickCount64<until?All[..^18]:All;return s[Math.Max(0,s.Length-most)..];}
+    public bool Touched()=>Hand;public bool? Selected=>false;
+    public bool Write(string gone,string words){if(Hand && gone!="")return false;All=All[..^gone.Length]+words;return true;}
+}
 sealed class Slow(int late):IDictationBox{
     readonly List<(long At,string Text)> shown=[(0,"")];
     public string? Before(int most){string s=shown.Last(x=>x.At<=Environment.TickCount64).Text;return s[Math.Max(0,s.Length-most)..];}
