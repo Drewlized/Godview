@@ -23,7 +23,7 @@ public static partial class Desktop
             var view=RequireView(h);string process=ProcessName(view.Pid);
             if(act=="click"){
                 if(ResolveItem(h,value,0,0) is not {} item || !Unchanged(item))return (JobStep.Ask,"no single control");
-                return (LastingEffect(Named(item)) || DraftEvidence.Commit("click",value,Named(item))?JobStep.Ask:JobStep.Go,"");
+                return (LastingEffect(Named(item)) || UnclearCommand(item.Kind,Named(item)) || DraftEvidence.Commit("click",value,Named(item))?JobStep.Ask:JobStep.Go,"");
             }
             if(act is not ("type" or "key"))return (JobStep.Ask,"");
             var f=AutomationElement.FocusedElement;
@@ -155,6 +155,11 @@ public static partial class Desktop
             InspectFor(h,goal,out _);
             return RequireView(h).Items.Any(i=>i.Kind=="Edit" && Val(i.Element).Trim()==text);
         }catch(Exception e)when(TextGone(e)){return false;}
+    }
+    /// <summary>The buttons and choices of the view that was read last.</summary>
+    internal static (string Kind,string Label)[] Offered(IntPtr h){
+        try{return RequireView(h).Items.Where(i=>i.Kind is "Button" or "CheckBox" or "RadioButton").Select(i=>(i.Kind,Shown(i))).ToArray();}
+        catch(Exception e)when(TextGone(e)){return [];}
     }
     /// <summary>The window in front stays the same for a moment. While a menu closes or a program ends, Windows changes it by itself.</summary>
     internal static async System.Threading.Tasks.Task FrontSettles(CancellationToken token){

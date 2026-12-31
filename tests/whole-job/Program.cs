@@ -187,6 +187,16 @@ foreach(var (q,want) in new[]{("Write a reply that says I can come on Friday at 
     Check(One("Reply",q)==want,"Reply: "+q+" gave "+One("Reply",q));
 foreach(var (box,fits) in new[]{("Type a message to Anna",true),("Reply to Anna",true),("Add a comment to this post",true),("Message",true),("Email body",true),("Reply",true),("To",false),("Name",false),("Subject",false),("Search messages",false),("E-mail:",false),("Reply-to address",false),("Quantity",false)})
     Check((bool)Call("WholeJob","AnswerName",box)! == fits,"A box for a reply: "+box);
+string[] Left(string goal,string[] pressed,params (string,string)[] shown)=>(string[])Call("WholeJob","StillNamed",goal,shown,pressed)!;
+const string mug="Choose the color green on this page, tick gift wrap and then press Add note";
+var page=new[]{("Button","More options"),("RadioButton","Green"),("RadioButton","Black"),("CheckBox","Gift wrap"),("Button","Add note"),("Button","Close")};
+Check(Left(mug,["More options","Green"],page).SequenceEqual(["Gift wrap","Add note"]),"what is still missing on the page");
+Check(Left(mug,["More options","Green","Gift wrap","Add note"],page).Length==0,"nothing is missing at the end");
+Check(Left("Tick gift wrap, but don't press add note",[],page).SequenceEqual(["Gift wrap"]),"what the person said not to do is never called missing");
+Check(!Left("Tick gift wrap and don't press add note, then choose green",[],page).Contains("Add note"),"nor when the not stands in the middle");
+Check(Left("Open Notepad and add a line",[],("Button","Open"),("Button","Add")).Length==0,"a verb is not a button");
+string? Other(string goal,string label)=>(string?)Call("WholeJob","OtherOption",goal,"RadioButton",label,page);
+Check(Other(mug,"Black")=="Green" && Other(mug,"Green")==null && Other("Choose a color and tick gift wrap","Black")==null,"black does not replace the green that was asked for");
 Check(Is("Write a reply that says I can come on Friday at 6, but don't send it"),"a reply for the box in front is a job");
 string Lines(params string[] l)=>string.Join("\n",l.Select(x=>"Text: "+x));
 string? Low(string goal,string lines)=>(string?)Call("WholeJob","Cheapest",goal,lines);

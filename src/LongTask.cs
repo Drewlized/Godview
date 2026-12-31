@@ -160,6 +160,9 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     /// <summary>Something the planner has to know about a step that was not taken.</summary>
     internal void Tell(string text)=>told=text;
     /// <summary>What was pressed in this job, each once.</summary>
+    readonly HashSet<string> once=[];
+    /// <summary>True the first time only.</summary>
+    internal bool Once(string what)=>once.Add(what);
     internal string Pressed=>string.Join(", ",steps.Where(s=>s.Act=="click").Select(s=>Regex.Match(s.Text,"“(.*?)”").Value).Where(s=>s!="").Distinct());
     /// <summary>The steps so far, for the planner. A step that showed no result says so.</summary>
     internal List<string> Log(){
