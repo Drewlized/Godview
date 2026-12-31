@@ -1,0 +1,23 @@
+name: First start of the default browser
+on:
+  push:
+    branches: ["windows-tests/browser-first-window"]
+permissions:
+  contents: read
+jobs:
+  first:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [results, home]
+        copy: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $r='https://www.youtube.com/results?search_query=music';$h='https://www.youtube.com/'
+          if('${{ matrix.order }}' -eq 'results'){./tests/windows-trial/first-start/first-start.ps1 $r $h}else{./tests/windows-trial/first-start/first-start.ps1 $h $r}
