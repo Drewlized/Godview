@@ -96,6 +96,12 @@ foreach(var (hertz,every,slow) in new[]{(60,1,2),(75,1,2),(100,1,3),(120,2,4),(1
     Check(!OrbSight.Hidden(Is(true,2,true,true)) && !OrbSight.Busy(Is(true,2,false,true)),"talking to it over a film still moves, and presentation mode alone changes nothing");
 }
 
+// The clocks of the window at rest.
+Check(RestPace.Dock(3,true,0)==60 && RestPace.Dock(3,true,1999)==60 && RestPace.Dock(3,true,2000)==250,"with several displays the small bar follows the mouse at once, and looks four times a second while the mouse rests");
+Check(RestPace.Dock(1,true,0)==1000 && RestPace.Dock(3,false,0)==1000,"with one display, or as a window, nothing has to follow the mouse");
+Check(RestPace.Clock(true,false)==240 && RestPace.Clock(false,true)==240 && RestPace.Clock(false,false)==1000,"quick while something goes on or words stand under the bar, slow otherwise");
+Check(RestPace.Eye(false,0)==80 && RestPace.Eye(false,5000)==200 && RestPace.Eye(true,0)==1000,"the eye sees a moving mouse at once and looks around less while it rests or can't be seen");
+
 // Sound levels come from another thread. The last one must always be drawn.
 for(int round=0;round<3000;round++){
     var posts=new System.Collections.Concurrent.ConcurrentQueue<Action>();
