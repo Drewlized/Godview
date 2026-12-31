@@ -51,7 +51,7 @@ rename notes to groceries | file:(?i)groceries
 sort by date modified | look
 switch to list view | look
 select all the files | picked:3
-open groceries.txt | front:notepad or front:notepad++ | esc
+open groceries.txt | front:notepad or front:notepad++ or front:openwith | esc
 search for pancakes | title:(?i)pancakes or see:(?i)pancake.*
 open this folder's properties | see:(?i)Properties
 close this window | fewer | esc

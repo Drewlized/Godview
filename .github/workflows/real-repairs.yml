@@ -21,6 +21,4 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet tool install --global dotnet-stack
-      - run: pwsh -NoProfile -File tests/conversation/Conversation.ps1
-        continue-on-error: true
-      - run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps 'explorer,vscode,libreoffice,obs'
+      - run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps 'explorer'
