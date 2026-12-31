@@ -29,6 +29,7 @@ public static partial class Desktop
         uint pid=Check(h);
         if(IsIconic(h))return null;
         if(ask.Point==null && ask.Near=="" && ClosedMenu(h,pid,ask,agreed,ct,guard) is {} quick)return quick;
+        if(ask.Point==null && ask.Near=="" && !Browser(h) && !PageApp(h) && OlderMenu(h,pid,ask,agreed,ct,guard) is {} older)return older;
         using var walk=new MenuTrip(h,pid,ask,agreed,ct,guard);
         return walk.Run();
     }
