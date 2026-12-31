@@ -23,6 +23,8 @@ public partial class Popup{
             // One whole request. The question is the text that was shown, or nothing.
             async Task<(string Answer,string Asked,string Pressed,long Ms)> Request(string goal,bool yes=true,bool automatic=true,Func<Task>? whenAsked=null){
                 Navigate.IsChecked=automatic;
+                // The made-up model changes its mind about the same picture between two tests. The real one doesn't.
+                if(!Remembers)SmallIcon.Forget();
                 for(int i=0;i<20 && Desktop.Target(0)!=h;i++){try{Desktop.FrontForTest(h);}catch(InvalidOperationException){}await Task.Delay(100);}
                 int before=IconPress.Pressed().Length;string asked="";
                 using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(40));
@@ -42,6 +44,7 @@ public partial class Popup{
             }
             void Is(bool ok,string what,(string Answer,string Asked,string Pressed,long Ms) r)=>
                 IconPress.Check(ok,what,$"answer «{r.Answer}», question «{r.Asked.ReplaceLineEndings(" ")}», pressed «{r.Pressed}», {r.Ms} ms");
+            if(Timed){await TimeRequests(goal=>Request(goal));return;}
             foreach(string name in new[]{"moon","bug","gear"}){
                 var r=await Request($"click the {name} icon");Is(r.Pressed==name && r.Asked=="" && r.Answer.Contains(name+" icon”, and the window changed"),$"“Click the {name} icon” presses it once without a question",r);}
             var one=await Request("click the star icon");Is(one.Pressed=="star" && one.Asked.Contains("star"),"Two stars: asks, and a yes presses one",one);
@@ -71,6 +74,10 @@ public partial class Popup{
             one=await Request("click the moon icon",automatic:false,whenAsked:()=>Order("swap"));Is(one.Pressed=="" && one.Asked!="","The icon changed while the question was open: a yes presses nothing",one);await Order("swap");
             one=await Request("click the rocket icon");Is(one.Pressed=="" && one.Asked=="" && one.Answer.Contains("can’t see"),"An icon that isn't there: says so",one);
             one=await Request("click the trash can icon",yes:false);Is(one.Pressed=="","The trash can isn't pressed by itself",one);
+            var hand=System.Windows.Forms.Cursor.Position;
+            Took.Listener=step=>{if(step=="window watched")System.Windows.Forms.Cursor.Position=new(hand.X+180,hand.Y+140);};
+            try{one=await Request("click the moon icon");}finally{Took.Listener=null;}
+            Is(one.Pressed=="" && one.Asked=="","A hand moves the mouse after the last reading and before the click: nothing pressed",one);System.Windows.Forms.Cursor.Position=hand;
             await Order("risky");one=await Request("click the moon icon");Is(one.Pressed=="","The word Delete beside the icon: nothing pressed",one);await Order("calm");
             one=await Request("click the moon icon");Is(one.Pressed=="moon" && one.Asked=="","Afterwards the same request works again",one);
         }catch(Exception e){IconPress.Check(false,"The requests ran to the end",e.ToString());}

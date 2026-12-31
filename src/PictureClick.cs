@@ -15,39 +15,81 @@ namespace DrewOrbit;
 // is shown and approved on its own, then checked again right before one ordinary click.
 public static partial class Desktop
 {
-    internal sealed record DrawnSpot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null,bool Plain=false);
+    internal sealed record DrawnSpot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null,bool Plain=false,long At=0,string Around="");
     const string RiskySpot="That could change, send or pay for something, or it asks for something private. Please click it yourself.";
     internal const string SpotChanged="That spot looks different now. I didn’t click. Please ask again.";
     static DrawnSpot Refused(string why)=>new("",0,0,"",[],"",why);
 
+    // The words last read around a spot, for exactly these pixels. A single changed pixel means reading again.
+    // They live from the look to the click and never leave the memory.
+    sealed record WordsThere(string Pixels,Task<List<DetailReader.Word>> Words);
+    static WordsThere? wordsThere;
+    // The words of the whole window in exactly this picture, from the look for the name to the press. Used once.
+    internal static (string Image,List<DetailReader.Word> Words)? WordsOfWindow{get;set;}
+    static async Task<List<DetailReader.Word>> AroundSpot(Bitmap picture,Rectangle near,CancellationToken token){
+        // Twice the size reads small button text better. The word places count in that size.
+        var crop=new Bitmap(near.Width*2,near.Height*2,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+        using(var g=Graphics.FromImage(crop)){
+            g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            g.DrawImage(picture,new Rectangle(Point.Empty,crop.Size),near,GraphicsUnit.Pixel);
+        }
+        string pixels=near+" "+Convert.ToHexString(DetailReader.Fingerprint(crop,token));
+        async Task<List<DetailReader.Word>> Read(){
+            using(crop){
+                using var limit=new CancellationTokenSource(3000);
+                var words=new List<DetailReader.Word>();
+                await DetailReader.Read(crop,"",limit.Token,false,words).ConfigureAwait(false);
+                return words;
+            }
+        }
+        var known=wordsThere;
+        if(SmallIcon.Together && known?.Pixels==pixels && !known.Words.IsFaulted && !known.Words.IsCanceled){
+            crop.Dispose();return await known.Words.WaitAsync(token).ConfigureAwait(false);
+        }
+        var reading=Read();wordsThere=new(pixels,reading);
+        return await reading.WaitAsync(token).ConfigureAwait(false);
+    }
+    static Rectangle AroundSpot(Bitmap picture,int x,int y){
+        var at=PicturePoint(picture,x,y);
+        return Rectangle.Intersect(new Rectangle(at.X-260,at.Y-90,520,180),new Rectangle(Point.Empty,picture.Size));
+    }
+    internal static async Task ReadAhead(string image,int x,int y,CancellationToken token){
+        using var bytes=new MemoryStream(Convert.FromBase64String(image));using var picture=new Bitmap(bytes);
+        await AroundSpot(picture,AroundSpot(picture,x,y),token).ConfigureAwait(false);
+    }
+
+    // The same pixels as were read, at their own size. Only a hash is kept.
+    static string PixelsAround(Bitmap picture,int x,int y,CancellationToken token){
+        var near=AroundSpot(picture,x,y);
+        using var part=picture.Clone(near,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+        return near+" "+Convert.ToHexString(DetailReader.Fingerprint(part,token));
+    }
+    // Nothing that was read stays longer than its request.
+    internal readonly struct WordsForOneRequest:IDisposable{public void Dispose(){wordsThere=null;WordsOfWindow=null;}}
+
     internal static async Task<DrawnSpot> ReadSpot(IntPtr h,int x,int y,string goal,CancellationToken token){
+        var before=WordsOfWindow;WordsOfWindow=null;
         var view=RequireView(h);
         var point=ImagePoint(view.Bounds,x,y);
         if(Risky(goal) || Risky(DirectLabel(goal)))return Refused(RiskySpot);
         if(TopAt(point)!=h)return Refused(Covering(h,point,"That spot"));
         if(UnderSpot(point) is string problem)return Refused(problem);
-        string image=Operator.Capture(h,true);
+        string image=Operator.Capture(h,true);long at=Environment.TickCount64;
         var words=new List<DetailReader.Word>();
-        byte[] patch;
+        byte[] patch;string around;
         PointF middle;
         using(var bytes=new MemoryStream(Convert.FromBase64String(image)))
         using(var picture=new Bitmap(bytes)){
-            patch=Patch(picture,x,y);
+            patch=Patch(picture,x,y);around=PixelsAround(picture,x,y,token);
             if(PictureSpot.Empty(patch))return Refused("I can’t see anything to click there. Please click it yourself.");
-            var at=PicturePoint(picture,x,y);
-            var near=Rectangle.Intersect(new Rectangle(at.X-260,at.Y-90,520,180),new Rectangle(Point.Empty,picture.Size));
-            middle=new(at.X-near.X,at.Y-near.Y);
-            // Twice the size reads small button text better. Word places are halved again below.
-            using var crop=new Bitmap(near.Width*2,near.Height*2,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
-            using(var g=Graphics.FromImage(crop)){
-                g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
-                g.DrawImage(picture,new Rectangle(Point.Empty,crop.Size),near,GraphicsUnit.Pixel);
-            }
+            var here=PicturePoint(picture,x,y);
+            var near=AroundSpot(picture,x,y);
+            middle=new(here.X-near.X,here.Y-near.Y);
             try{
                 using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
                 limit.CancelAfter(3000);
-                await DetailReader.Read(crop,"",limit.Token,false,words).ConfigureAwait(false);
+                words.AddRange(await AroundSpot(picture,near,limit.Token).ConfigureAwait(false));
             }catch(Exception)when(!token.IsCancellationRequested){
                 // Without the words I can't tell a harmless button from a risky one.
                 return Refused("I couldn’t read what is there, so I left it alone. Please click it yourself.");
@@ -68,11 +110,12 @@ public static partial class Desktop
                 using var picture=new Bitmap(bytes);
                 using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
                 limit.CancelAfter(3000);
-                await DetailReader.Read(picture,"",limit.Token,false,all).ConfigureAwait(false);
+                if(SmallIcon.Together && before is {} same && same.Image==image)all=same.Words;
+                else await DetailReader.Read(picture,"",limit.Token,false,all).ConfigureAwait(false);
                 plain=!Intent.IsDiscussion(goal) && PictureSpot.Plain(label,wanted,all.Select(w=>(w.Text,w.Bounds)).ToArray(),PicturePoint(picture,x,y));
             }catch(Exception)when(!token.IsCancellationRequested){} // Then the question stays.
         }
-        return new(view,x,y,image,patch,label,Plain:plain);
+        return new(view,x,y,image,patch,label,Plain:plain,At:at,Around:around);
     }
     static bool Risky(string text)=>text.Length>0 && (LastingEffect(text) || Protected.IsMatch(text));
 
@@ -138,11 +181,17 @@ public static partial class Desktop
         if(InputHeld() || !before.SameInput(start))throw new InputTakeoverException("New input stopped the task before activation.");
         var point=ImagePoint(Bounds(h),spot.X,spot.Y);
         if(TopAt(point)!=h)throw Error(Covering(h,point,"That spot"));
-        AnnounceIndependent(point,token);
-        // The slow questions come first: the words there, and what the app says about the place.
-        var again=ReadSpot(h,spot.X,spot.Y,"",token).GetAwaiter().GetResult();
+        // The slow questions come first: the words there, and what the app says about the place. The arrow glides meanwhile.
+        var reading=SmallIcon.Together?Task.Run(()=>ReadSpot(h,spot.X,spot.Y,"",token),token):null;
+        _=reading?.ContinueWith(t=>t.Exception,TaskScheduler.Default);
+        AnnounceIndependent(point,token);Took.Note("arrow arrived");
+        var again=(reading??ReadSpot(h,spot.X,spot.Y,"",token)).GetAwaiter().GetResult();
+        wordsThere=null;
         if(again.Problem!=null)throw Error(again.Problem);
         if(again.Label!=spot.Label)throw Error(SpotChanged);
+        // The arrow may have taken longer than that. What the app says is asked in an instant, so it is asked once more.
+        if(reading!=null && UnderSpot(point) is string turned)throw Error(turned);
+        Took.Note("spot read again");
         ready();
         token.ThrowIfCancellationRequested();
         InspectionGuard.RequireSame(spot.View,RequireView(h));
@@ -150,11 +199,22 @@ public static partial class Desktop
         // that picture and one right before the click, show that nothing moved in meanwhile.
         using var own=OwnOverlay.LeaveOut();
         byte[] settled;
+        // The words were read while the arrow was on its way. Any pixel around the spot that is different now means reading them once more.
+        bool readAfter=reading==null;
         for(int i=0;;i++){
             var first=OnScreen(point);
             using(var bytes=new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))))
-            using(var picture=new Bitmap(bytes))
+            using(var picture=new Bitmap(bytes)){
                 if(!PictureSpot.Same(spot.Patch,Patch(picture,spot.X,spot.Y)))throw Error(SpotChanged);
+                if(!readAfter)readAfter=PixelsAround(picture,spot.X,spot.Y,token)==again.Around;
+            }
+            if(!readAfter){
+                readAfter=true;i--;
+                var late=ReadSpot(h,spot.X,spot.Y,"",token).GetAwaiter().GetResult();
+                if(late.Problem!=null)throw Error(late.Problem);
+                if(late.Label!=spot.Label)throw Error(SpotChanged);
+                Took.Note("read once more");continue;
+            }
             token.ThrowIfCancellationRequested();
             if(PictureSpot.Same(first,OnScreen(point))){settled=first;break;}
             if(i==2)throw Error("That spot keeps changing, so I didn’t click. Please click it yourself.");
@@ -174,6 +234,7 @@ public static partial class Desktop
         uint sent=SendSpot(3,inputs,Marshal.SizeOf<SpotInput>());
         if(sent==2)SendSpot(1,[inputs[2]],Marshal.SizeOf<SpotInput>());
         if(sent!=3)throw Error("Windows blocked that click.");
+        Took.Note("clicked");
         // The app reads the click after this returns. Then give the mouse back where it was.
         token.WaitHandle.WaitOne(90);
         if(GetCursorPos(out var now) && Math.Abs(now.X-point.X)<=1 && Math.Abs(now.Y-point.Y)<=1)PlaceCursor(start.Cursor.X,start.Cursor.Y);

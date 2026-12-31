@@ -359,6 +359,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             try
             {
                 if(pointer){Desktop.InspectPointer(h);tree="";}else tree=Desktop.InspectFor(h,goal,out seen);
+                Took.Note("controls read");
                 token.ThrowIfCancellationRequested();
                 if(pointer)
                 {
@@ -395,7 +396,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                     tree=Desktop.InspectFor(h,goal,out seen);
                 }
                 if(direct==null)
-                    try { image=Capture(h); } catch(InvalidOperationException e) { unseen=e.Message; }
+                    try { Took.Note("no control has that name");image=Capture(h);Took.Note("window copied"); } catch(InvalidOperationException e) { unseen=e.Message; }
                     // Windows refuses to copy a locked or protected desktop.
                     catch(System.ComponentModel.Win32Exception) { unseen="Windows did not allow a picture of this window."; }
             }
@@ -415,9 +416,19 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         evidence?.Observe(observed.tree);
         if(observed.direct!=null)return observed.direct;
         if(!sequence && steps.Count==0 && observed.image!=null && Locate!=null && Desktop.DirectLabel(goal)!=""){
-            var location=SmallIcon.Placed(goal)!=null?null:await Task.Run(()=>Locate(h,goal,observed.image,token),token);
-            if(location!=null)return location;
-            if(await SmallIcon.Find(brain,h,goal,observed.image,observed.seen,token) is {} spot)return spot;
+            var words=SmallIcon.Placed(goal)!=null?Task.FromResult<Proposal?>(null):Task.Run(()=>Locate(h,goal,observed.image,token),token);
+            // Reading every word in the window takes the processor a while, and the look for an icon is work for the graphics
+            // card. So both go at once. The words still decide: when they find it, the other one ends.
+            using var both=CancellationTokenSource.CreateLinkedTokenSource(token);
+            var icon=SmallIcon.Together?SmallIcon.Find(brain,h,goal,observed.image,observed.seen,both.Token,words):null;
+            try{
+                var location=await words;Took.Note("words in the window read");
+                if(location!=null)return location;
+                if(await (icon??SmallIcon.Find(brain,h,goal,observed.image,observed.seen,token)) is {} spot)return spot;
+            }finally{
+                both.Cancel();
+                _=icon?.ContinueWith(t=>t.Exception,TaskScheduler.Default);
+            }
         }
         if((steps.Count==0 || steps[^1].StartsWith("Click TabItem ",StringComparison.OrdinalIgnoreCase)) && TabStep(goal,observed.seen.Items,steps.Count) is {} local)
             return local with { View=observed.seen.View };
