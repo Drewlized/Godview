@@ -76,6 +76,11 @@ Check(string.Join(",",new DirectoryInfo(Path.Combine(root,"pictures/Holiday")).G
 Fresh();foreach(string f in new[]{"October 1","November 1","November 2","November 3","December 1"})Put($"downloads/Invoices/Invoice {f}.pdf");
 told=Do("Pack the invoices from November together so I can send them to someone.",Files("zip","all PDFs from November",to:"",name:"November Invoices"),"downloads/Invoices");
 using(var z=System.IO.Compression.ZipFile.OpenRead(Path.Combine(root,"downloads/Invoices/November Invoices.zip")))Check(string.Join(",",z.Entries.Select(e=>e.Name).Order())=="Invoice November 1.pdf,Invoice November 2.pdf,Invoice November 3.pdf" && Directory.GetFiles(Path.Combine(root,"downloads/Invoices"),"*.pdf").Length==5,"the November ones: "+told);
+foreach(string which in new[]{"all invoices from November","invoices from November","all files from November"}){
+    File.Delete(Path.Combine(root,"downloads/Invoices/Again.zip"));told=Do("Pack the invoices from November together",Files("zip",which,to:"",name:"Again"),"downloads/Invoices");
+    Check(File.Exists(Path.Combine(root,"downloads/Invoices/Again.zip")) && System.IO.Compression.ZipFile.OpenRead(Path.Combine(root,"downloads/Invoices/Again.zip")) is var again && again.Entries.Count==3,which+": "+told);
+}
+Check(Do("Pack the bills together",Files("zip","all bills",to:"",name:"B"),"downloads/Invoices").StartsWith("SAID") && !File.Exists(Path.Combine(root,"downloads/Invoices/B.zip")),"a word that no name has picks nothing");
 
 // The largest file asks with its name and size, and nothing happens before the answer.
 Fresh();Put("downloads/Clips/a.mp4",3000000);Put("downloads/Clips/b.mp4",9000000);Put("downloads/Clips/c.mp4",100);

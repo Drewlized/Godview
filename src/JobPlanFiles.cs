@@ -173,7 +173,14 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
         string month=Regex.Match(which,@"\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b",RegexOptions.IgnoreCase).Value;
         if(month!="" && Where(s.In).Folder is {} look && Directory.EnumerateFiles(look).Take(5000).Any(f=>Regex.IsMatch(Path.GetFileName(f),@"(?<!\p{L})"+month+@"(?!\p{L})",RegexOptions.IgnoreCase)))
             which=Regex.Replace(Regex.Replace(which,@"\b(?:from|of|in|for|dated)?\s*(?:\b(?:the month of )?)"+month+@"\b"," ",RegexOptions.IgnoreCase),@"\s+"," ").Trim()+" with "+month.ToLowerInvariant();
-        if(ExplorerRequest.Set(which,now) is not {} set)return DirectStep.Say($"I can’t tell which files “{s.Which}” means.");
+        var set=ExplorerRequest.Set(which,now);
+        // "All invoices" is no kind of file. It is a word in the names, or the name of the folder they are in.
+        if(set==null && Regex.Match(which,@"^(?:all )?(?:the |my )?(?<what>\p{L}{3,}?)s?(?: with (?<month>\p{L}+))?$",RegexOptions.IgnoreCase) is {Success:true} word && Where(s.In).Folder is {} inside && Regex.IsMatch(goal,@"\b"+word.Groups["what"].Value,RegexOptions.IgnoreCase)){
+            string what=word.Groups["what"].Value;bool names=Directory.EnumerateFiles(inside).Take(5000).Any(f=>FileRequest.Has(Path.GetFileName(f),what));
+            if(names || Path.GetFileName(inside).Contains(what,StringComparison.OrdinalIgnoreCase) && word.Groups["month"].Success)
+                set=new("all"){Terms=[..new[]{names?what:"",word.Groups["month"].Value}.Where(t=>t!="")]};
+        }
+        if(set==null)return DirectStep.Say($"I can’t tell which files “{s.Which}” means.");
         var (folder,why)=Where(set.Place!=""?set.Place:s.In);
         if(folder==null)return DirectStep.Say(why);
         set=set with{Place=""};

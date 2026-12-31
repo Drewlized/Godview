@@ -265,7 +265,7 @@ public partial class Popup
                 ()=>{string t=File.ReadAllText(Path.Combine(docs,"guests.txt"));return (t=="Guests\r\nAna Rodriguez, table 1\r\nLuis Rodriguez, table 1\r\nEva Rodriguez, table 2\r\nPablo Rodriguez, table 2\r\nMarta Rodriguez, table 3\r\nThe Rodriguez family brings the cake.\r\n" && Regex.IsMatch(Answer.Text,@"(?i)\b(?:2|two)\b"),t+" | Notepad: "+Pad()+" | said: "+Answer.Text);}),
         ];
         // Every file of the made-up folders, to see what a job touched.
-        Dictionary<string,string> Snap()=>new[]{desk,docs,down,pics}.SelectMany(d=>{try{return Directory.GetFiles(d,"*",SearchOption.AllDirectories);}catch(Exception){return [];}}).Where(f=>!f.EndsWith("desktop.ini") && !f.EndsWith(".lnk")).Distinct().ToDictionary(f=>f[home.Length..],f=>{try{return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)));}catch(Exception){return "?";}});
+        Dictionary<string,string> Snap()=>new[]{desk,docs,down,pics}.SelectMany(d=>{try{return Directory.GetFiles(d,"*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true});}catch(Exception){return [];}}).Where(f=>!f.EndsWith("desktop.ini") && !f.EndsWith(".lnk")).Distinct().ToDictionary(f=>f[home.Length..],f=>{try{return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f)));}catch(Exception){return "?";}});
         var wanted=(Environment.GetEnvironmentVariable("GODVIEW_JOBS")??"").Split(',',StringSplitOptions.RemoveEmptyEntries);
         int good=0,count=0;
         foreach(var job in jobs.Where(j=>wanted.Length==0 || wanted.Contains(j.Name))){

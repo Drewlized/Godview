@@ -246,6 +246,8 @@ internal static class JobPlan
                     case "replace":{
                         string from=Say(e,"from"),to=Say(e,"to");
                         if(from=="")return No("Nothing to replace was named.");
+                        // It would change nothing and then say that it did.
+                        if(from==to)return No("From and to are the same. To correct a word that is misspelled in places use same_spelling.");
                         // The model rewrites a whole text this way. That is a new note when it has a name, and otherwise nobody asked to lose the old one.
                         if(from.Contains('\n') || from.Length>200){
                             if(name=="" || Copied(to)!=null)return No("For a whole text use new_note with a name.");
