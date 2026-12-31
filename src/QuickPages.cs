@@ -179,9 +179,11 @@ internal sealed partial record QuickPage(string Url,string Name,string Say)
     static readonly Dictionary<string,(string Name,string Url)> Shops=new(StringComparer.OrdinalIgnoreCase){
         ["amazon"]=("Amazon","https://www.amazon.com/s?k="),["ebay"]=("eBay","https://www.ebay.com/sch/i.html?_nkw="),["walmart"]=("Walmart","https://www.walmart.com/search?q="),["etsy"]=("Etsy","https://www.etsy.com/search?q="),
         ["best buy"]=("Best Buy","https://www.bestbuy.com/site/searchpage.jsp?st="),["target"]=("Target","https://www.target.com/s?searchTerm="),["reddit"]=("Reddit","https://www.reddit.com/search/?q="),["netflix"]=("Netflix","https://www.netflix.com/search?q="),
-        ["imdb"]=("IMDb","https://www.imdb.com/find/?q="),["pinterest"]=("Pinterest","https://www.pinterest.com/search/pins/?q="),["github"]=("GitHub","https://github.com/search?q="),["twitch"]=("Twitch","https://www.twitch.tv/search?term="),
+        ["wikipedia"]=("Wikipedia","https://en.wikipedia.org/w/index.php?search="),["imdb"]=("IMDb","https://www.imdb.com/find/?q="),["pinterest"]=("Pinterest","https://www.pinterest.com/search/pins/?q="),["github"]=("GitHub","https://github.com/search?q="),["twitch"]=("Twitch","https://www.twitch.tv/search?term="),
         ["steam"]=("Steam","https://store.steampowered.com/search/?term="),["tiktok"]=("TikTok","https://www.tiktok.com/search?q="),["twitter"]=("X","https://x.com/search?q="),
         ["google images"]=("Google Images","https://www.google.com/search?udm=2&q="),["google maps"]=("Google Maps","https://www.google.com/maps/search/?api=1&query="),["google news"]=("Google News","https://news.google.com/search?q=")};
+    /// <summary>A shop or site with a search page of its own.</summary>
+    internal static bool Searches(string site)=>Shops.ContainsKey(site);
     static QuickPage? Site(string s)
     {
         string site="(?<s>"+string.Join("|",Shops.Keys)+")";

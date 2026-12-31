@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum PartKind{App,Site,Folder,Settings,File,Control,Sound,Windows,Named,Front,Close,Type,Key,Scroll,Browse,Video,Search,Wait,Picture,Pointer,Copy,Quick}
+internal enum PartKind{App,Site,Folder,Settings,File,Control,Sound,Windows,Named,Front,Close,Type,Key,Scroll,Browse,Video,Search,Wait,Picture,Pointer,Copy,Quick,Files,Step,Ask,Start}
 
 /// <summary>One part of a longer sentence. Name is the app, site or folder that it opens.</summary>
 internal sealed record SentencePart(string Text,PartKind Kind,string Name="")
@@ -13,7 +13,7 @@ internal sealed record SentencePart(string Text,PartKind Kind,string Name="")
     /// <summary>Afterwards another window is in front.</summary>
     internal bool Opens=>Kind is PartKind.App or PartKind.Site or PartKind.Folder or PartKind.Settings or PartKind.File;
     /// <summary>It acts on whatever window is in front, so that has to be the right one.</summary>
-    internal bool NeedsFront=>Kind is PartKind.Front or PartKind.Close or PartKind.Type or PartKind.Key or PartKind.Scroll or PartKind.Browse or PartKind.Video or PartKind.Copy;
+    internal bool NeedsFront=>Kind is PartKind.Front or PartKind.Close or PartKind.Type or PartKind.Key or PartKind.Scroll or PartKind.Browse or PartKind.Video or PartKind.Copy or PartKind.Step or PartKind.Ask;
 }
 
 /// <summary>
@@ -551,6 +551,8 @@ internal static partial class SeveralThings
         // "Close Word" is done when Word was never open.
         if(part.Kind==PartKind.Named && Regex.IsMatch(part.Text,@"\b(?:close|quit|exit|shut)\b",Loose) && Regex.IsMatch(text,@"^[^.]{1,60} isn.t open\.$",Loose))return false;
         // Opening is asked of Windows. A remark about where the window went does not undo it.
+        // The answer to a question may say "it won't rain". Only GODVIEW's own "I can't" ends the job.
+        if(part.Kind==PartKind.Ask)return Regex.IsMatch(text,@"^(?:stopped\b|i (?:can|could|did)(?: ?n.t| not|not)\b)",Loose);
         if(part.Opens && Regex.IsMatch(text,@"^(?:opening|opened|brought|showing)\b",Loose))return false;
         if(part.Kind is PartKind.Wait or PartKind.Windows)return !Regex.IsMatch(text,@"^(?:i.ll (?:ring|remind)|timer set|“” timer set|here.s the desktop|i brought)\b",Loose) && failed.IsMatch(text);
         return failed.IsMatch(text);

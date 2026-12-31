@@ -22,6 +22,12 @@ sealed class App
     }
     internal Type T(string name) => app.GetType("DrewOrbit." + name, true)!;
     internal bool Has(string type, string method) => app.GetType("DrewOrbit." + type)?.GetMethods(Any).Any(m => m.Name == method) == true;
+    /// <summary>A record of the app by its first values. What was added behind them since keeps its default.</summary>
+    static object Make(Type type, params object?[] a)
+    {
+        var c = type.GetConstructors(Any).OrderByDescending(x => x.GetParameters().Length).First(x => x.GetParameters().Length >= a.Length && x.GetParameters().Length > 1);
+        return c.Invoke([.. a, .. c.GetParameters().Skip(a.Length).Select(p => p.HasDefaultValue ? p.DefaultValue : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null)]);
+    }
     /// <summary>A static rule of the app, by name. Missing arguments take the rule's own defaults.</summary>
     internal object? Call(string type, string name, params object?[] a)
     {
@@ -37,7 +43,7 @@ sealed class App
     {
         if (!Has("Operator", steps == null ? "NamedStep" : rule)) return 0;
         var type = T("SeenControl");
-        var rows = controls.Select((c, i) => Activator.CreateInstance(type, i + 1, c.Kind, c.Label, c.Selected)!).ToArray();
+        var rows = controls.Select((c, i) => Make(type, i + 1, c.Kind, c.Label, c.Selected)).ToArray();
         var list = Array.CreateInstance(type, rows.Length);
         rows.CopyTo(list, 0);
         return (steps == null ? Call("Operator", "NamedStep", goal, list) : Call("Operator", rule, goal, list, steps)) is { } step ? int.Parse((string)Get(step, "Value")!) : 0;
@@ -61,6 +67,25 @@ sealed class App
             prompt = doubts.Length == 0 ? "" : Text("FastPlanning", "Prompt", goal, screen, draft), grammar = doubts.Length == 0 ? "" : Text("FastPlanning", "Grammar", draft)
         };
     }
+    /// <summary>A job taken apart in the order of Popup.SplitRequest: text, kind and name of each part. Null when it stays one request.</summary>
+    internal (string Text, string Kind, string Name)[]? JobParts(string goal, string[] apps)
+    {
+        if (app.GetType("DrewOrbit.JobParts") == null) return null;
+        Func<string, string?> name = q => System.Text.RegularExpressions.Regex.Match(Text("Actions", "CommandText", q), "(?i)^(?:open(?: up)?|launch|start|switch to) (?:the |my )?(.+?)(?: app)?$") is { Success: true } m ? apps.FirstOrDefault(a => a.EndsWith(m.Groups[1].Value, StringComparison.OrdinalIgnoreCase)) : null;
+        var part = T("SentencePart");
+        var words = System.Linq.Expressions.Expression.Parameter(typeof(string));
+        var know = System.Linq.Expressions.Expression.Lambda(typeof(Func<,>).MakeGenericType(typeof(string), part), System.Linq.Expressions.Expression.Call(T("SeveralThings").GetMethod("Know", Any)!, words, System.Linq.Expressions.Expression.Constant(name)), words).Compile();
+        var found = Call("SeveralThings", "Read", goal, name) ?? (Call("JobParts", "Read", goal, know, new DateTime(2026, 12, 31, 12, 0, 0)) is { } plan ? Get(plan, "Parts") : null);
+        return (found as Array)?.Cast<object>().Select(p => Call("JobParts", "Direct", p)!).Select(p => ((string)Get(p, "Text")!, Get(p, "Kind")!.ToString()!, (string)Get(p, "Name")!)).ToArray();
+    }
+    /// <summary>What a request about files means: the verb, which files, and where they go.</summary>
+    internal string FileJob(string text)
+    {
+        if (Call("ExplorerRequest", "Read", text, Enum.Parse(T("FrontApp"), "Other"), new DateTime(2026, 12, 31, 12, 0, 0)) is not { } job) return "";
+        var set = Get(job, "Items");
+        string[] says = [Get(job, "Verb")!.ToString()!, .. (string[])Get(job, "Names")!, .. set == null ? [(string)Get(job, "Place")!] : new[] { (string)Get(set, "Which")!, (string)Get(set, "Name")!, (string)Get(set, "Kind")!, string.Join(",", (string[])Get(set, "Terms")!), (string)Get(set, "Order")!, (string)Get(set, "Place")! }, (string)Get(job, "Dest")!];
+        return string.Join(" ", says.Where(x => x != ""));
+    }
     internal string Field(string type, string name) => (string)T(type).GetField(name, Any)!.GetValue(null)!;
     internal static object? Get(object o, string name) => o.GetType().GetProperty(name, Any)?.GetValue(o) ?? o.GetType().GetField(name, Any)?.GetValue(o);
 
@@ -75,6 +100,8 @@ sealed class App
             else type.GetProperty(name, Any)!.SetValue(brain, value);
         }
         ((Task)T("GraphicsGuard").GetProperty("Started", Any)!.GetValue(null)!).Wait();
+        // The clock that stands still while the PC sleeps belongs to Windows.
+        if (!OperatingSystem.IsWindows()) foreach (var clock in T("EngineRest").GetFields(Any).Where(f => f.IsStatic && f.FieldType == typeof(Func<long>))) clock.SetValue(null, () => Environment.TickCount64);
         Set("Profile", "Manual"); Set("Model", model); Set("ActiveModel", model);
         Set("client", new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromMinutes(10) });
         Set("process", Process.GetCurrentProcess());
@@ -85,7 +112,7 @@ sealed class App
     internal async Task<string> Plan(object brain, string goal, string apps, string tree, string? image, List<string> steps)
     {
         var m = T("Operator").GetMethod("PlanStep", Any)!;
-        return await (Task<string>)m.Invoke(null, [brain, goal, apps, tree, image, steps, CancellationToken.None, null, null])!;
+        return await (Task<string>)m.Invoke(null, [brain, goal, apps, tree, image, steps, CancellationToken.None, .. m.GetParameters().Skip(7).Select(p => p.DefaultValue)])!;
     }
     /// <summary>Brain.Plan with the caller's own instructions, as Operator.Next uses it for its check of a repeated click.</summary>
     internal async Task<string> Check(object brain, string instructions, string prompt, string goal) =>

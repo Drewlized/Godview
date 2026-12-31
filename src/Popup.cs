@@ -1013,6 +1013,11 @@ public partial class Popup : Window
                 recentPage=priorPage;restoredLinks=contextLinks;
                 TraceStep("local appearance");
             }
+            // The question at the end of a job is about the page that the job opened.
+            else if(mine && !check && !conversationOnly && request==0 && PartIs(PartKind.Ask)){
+                answer=await ScreenAnswer(q,target,null,speechTurn,token,traceId) ?? await Understand(q,target,1,speechTurn,token,null,traceId);
+                read=true;TraceStep("question of a job");
+            }
             // "How do I open my history?" Only words come back, and nothing is touched.
             else if(!check && !conversationOnly && request==0 && await SkillHow(q,target,token) is string how){
                 answer=how;read=true;TraceStep("skill explained");
@@ -1499,7 +1504,10 @@ public partial class Popup : Window
             else
             {
                 waitsForAi=true;Thread(q,brain.Ready?"Thinking…":"Loading local AI…");
-                answer=await Understand(q,target,request,speechTurn,token,point,traceId);
+                // A step of a job is for the window in front. Sorting it anew could make small talk or a search of it.
+                bool step=mine && request==0 && !check && !conversationOnly && PartIs(PartKind.Step) && target!=0;
+                if(step){Attach(2);TraceStep("step of a job");}
+                answer=step?await JobStep(q,target,token,traceId):await Understand(q,target,request,speechTurn,token,point,traceId);
             }
             }
             token.ThrowIfCancellationRequested();

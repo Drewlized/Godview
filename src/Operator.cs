@@ -620,6 +620,8 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         {
             repeated=job?.Changed==true;
             if(await Finished(brain,goal,steps,observed.tree,token) is {} seen)return await Ends(seen);
+            // "Play the first song" is one press. A second look for something to press would start another song.
+            if(StepWords.OnePlay(goal))return MaybeAll(steps[^1]);
             // The model lost its place in a longer request. Say once which part is behind it.
             if(evidence==null && NamedLeft(goal,observed.seen.Items,steps) is {} left)return left with { View=observed.seen.View };
             obj=default;
@@ -635,6 +637,8 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         if(!several && action=="done" && evidence==null && steps.Count>0 && job?.Changed==false)return await Ends(value);
         // A small model writes a list on one line. In an editor every thing gets its own.
         if(action=="type" && LongerJobs.On && WholeJob.Several(goal) && Desktop.PageWords(h)!=null)value=WholeJob.ListLines(goal,value);
+        // The words already stand in the search box, and the model wants to type them once more. What is missing is Enter, checked like every other key.
+        if(evidence==null && action=="type" && steps.Count>1 && steps[^1].StartsWith("Type “"+value+"” in ",StringComparison.Ordinal) && StartsSearch(goal,steps))return new Proposal("key","Enter",0,0);
         // Make the edit target explicit when a model skipped the focus step.
         if(action=="type" && (steps.Count==0 || !steps[^1].StartsWith("Click Edit ")))
         {

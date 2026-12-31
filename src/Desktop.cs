@@ -409,6 +409,8 @@ public static partial class Desktop
         if(Uncounted(label) is var bare && bare!=label && !LastingEffect(label) && !UnclearCommand(kind,label) && OrdinaryClick(kind,bare,goal,pointed,toggle))return true;
         if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t)\b"))return false;
         if(kind=="Button" && Words(label) is ("captions" or "subtitles" or "theater mode" or "sidebar") && Mentions(goal,label))return true;
+        // "Enable shuffle" and "Turn off captions": the same button turns it back at once.
+        if(kind=="Button" && StepWords.PlaysOnly.IsMatch(PlainLabel(label)) && (pointed || DirectLabel(goal)==ControlName(label)))return true;
         if(kind=="Button" && PlaybackLabel(label) is {Length:>0} media && (pointed || PlaybackRequest(goal)==media))return true;
         if(HarmlessControl(kind,label) && (pointed || DirectLabel(goal)==ControlName(label) || Mentions(goal,ControlName(label))))return true;
         if(FormatsDisk(kind,label))return false;
@@ -486,7 +488,7 @@ public static partial class Desktop
     // "Search recipes", "Search all notes", "Filter plants": the box searches what is in front. An address bar, a replace box
     // and a search for people to add are something else.
     static readonly Regex OwnSearch=new(@"^(?:search|find|filter)(?: (?!(?:or|and|address|url|website|friends|replace|with|by|buy|sell|to)\b)\p{L}+){1,3}$",RegexOptions.CultureInvariant);
-    internal static bool SearchField(string name)=>OwnSearch.IsMatch(Words(name)) || Regex.IsMatch(Words(name),@"^(?:search|find|filter|type here to search|type to search)(?: box| field| text| input| bar| this page| in page| in document| by name| this folder| youtube| music| videos| settings| apps| files| messages| the web| library| history| tabs| results| bookmarks| mail| e mail| email| emails| inbox| mailbox| conversations| chats| contacts| people| photos| notes| documents| playlists| songs| products| store| this site| site| all| in settings| for settings| in this folder)?$");
+    internal static bool SearchField(string name)=>OwnSearch.IsMatch(Words(name)) || Words(name) is "what do you want to play" or "what do you want to listen to" or "what do you want to watch" || Regex.IsMatch(Words(name),@"^(?:search|find|filter|type here to search|type to search)(?: box| field| text| input| bar| this page| in page| in document| by name| this folder| youtube| music| videos| settings| apps| files| messages| the web| library| history| tabs| results| bookmarks| mail| e mail| email| emails| inbox| mailbox| conversations| chats| contacts| people| photos| notes| documents| playlists| songs| products| store| this site| site| all| in settings| for settings| in this folder)?$");
     internal static bool SearchRequested(string name,string terms,string goal)
     {
         if(terms.Length is <2 or >180 || !SearchField(name) || Sensitive(terms) ||

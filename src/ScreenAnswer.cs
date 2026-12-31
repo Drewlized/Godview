@@ -116,7 +116,7 @@ public partial class Popup
     async Task<bool> EarlyAnswerHolds()=>earlyAnswer is {} early && (await early.Work is {Other:false} || !ReferenceEquals(early,earlyAnswer));
     bool AsksAboutScreen(string q){
         if(brain.Online!=null || Navigate==null)return false;
-        if(ScreenFollowUp(q))return true;
+        if(ScreenFollowUp(q) || PartIs(PartKind.Ask))return true;
         if(ScreenQuestion.About(q)==ScreenQuestion.Sort.No || Intent.MicCheck(q) || AssistantAddress.Discussion(q))return false;
         string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
         // These have their own exact answers.

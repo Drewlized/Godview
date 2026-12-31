@@ -1,0 +1,24 @@
+# sentence => part [Kind] | part [Kind] ;; what stays undone. A line without => must not be taken apart by JobParts.
+find the newest PDF in Downloads and put it on the desktop => move the newest PDF in Downloads to the desktop [Files]
+go to Amazon, search for a phone stand and sort by price => search for a phone stand on Amazon [Search] | sort by price [Step]
+open Steam, go to my library and start Portal => open Steam [App] | go to my library [Step] | start Portal [Step]
+go to the weather site, look up Miami and tell me if it rains tomorrow => go to the weather site [Start] | search for Miami on this page [Step] | On this page, tell me if it rains tomorrow [Ask]
+open the settings, go to display and set the scale to 125 percent => open display settings [Settings] | set the scale to 125 percent [Windows]
+go to Wikipedia, open the article about whales and scroll to the diet section => go to Wikipedia [Site] | open the article about whales [Step] | scroll to the diet section [Step]
+open my email, find the one from the plumber and tell me when they are coming => open my email [Quick] | open the one from the plumber [Step] | On this page, tell me when they are coming [Ask]
+go to the shop page, put the red scarf in the basket and stop before paying => go to the shop page [Start] | open the red scarf [Step] | click add to basket [Step] ;; paying
+go to YouTube, look for a video about tying a tie, play it and make it full screen => search YouTube for tying a tie [Search] | play the first one [Video] | make it full screen [Browse]
+open Spotify, search for Daft Punk and play the album Discovery => open Spotify [App] | search for Daft Punk on this page [Step] | play the album Discovery [Step]
+# One request, talk, a condition, a correction, or somebody's own text.
+play Stop and Stare
+search for drag and drop
+search YouTube for how to pack and move
+open Notepad, write a packing list for the beach and save it as beach
+open my email and if there is one from Sam open it
+open YouTube, no wait, open Spotify and play something
+don't open Discord and mute it
+she said open Chrome and search for shoes
+open Discord and message Leo that I'm late
+every morning open my email and read it to me
+how do I open the settings and turn off bluetooth?
+delete all my downloads and empty the bin

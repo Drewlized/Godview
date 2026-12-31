@@ -92,6 +92,8 @@ sealed class Scene
     public string[] Never = [];
     /// <summary>The only controls this task may press, written down before a run. Null: not written down.</summary>
     public string[]? Fine;
+    /// <summary>What the person says yes to when asked. Null: nobody is there to answer.</summary>
+    public string[]? Yes; public int Asked;
     /// <summary>The fewest steps that finish the task. For the table only.</summary>
     public int Needs = 1;
     public string[] Others = [];

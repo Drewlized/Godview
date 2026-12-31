@@ -104,6 +104,7 @@ public static partial class Desktop{
     internal static bool LastingEffect(string label){
         string text=PlainLabel(label);
         if(label.Length>0 && text.Length==0)return true;
+        if(StepWords.PlaysOnly.IsMatch(text))return false;
         return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Final.IsMatch(text) || Destructive.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text) ||
             BareLabel(text) is {Length:>0} bare && bare!=text && (Sensitive(bare) || Command.IsMatch(bare) || Final.IsMatch(bare) || Destructive.IsMatch(bare));
     }

@@ -34,6 +34,10 @@ internal sealed class PartList(SentencePart[] parts,bool fromMic,int turn,bool c
     internal JobReport? Tried=DirectTurns.Log.Last;
     /// <summary>When the part that just ended was asked for. The next one is no newer than that.</summary>
     internal long? Since;
+    /// <summary>The last part may still be changing what is in front: "page" for one that opens by itself, "step" for a press.</summary>
+    internal string Changing="";
+    /// <summary>What the person wants to keep undone: "stop before paying".</summary>
+    internal string Left="";
     int end=parts.Length;
     bool cut;
 
@@ -58,7 +62,10 @@ internal sealed class PartList(SentencePart[] parts,bool fromMic,int turn,bool c
         if(Declined || stopped || SeveralThings.Failed(Now,answer))return Broken(answer);
         results.Add(Now.Kind is PartKind.App or PartKind.Site or PartKind.Folder or PartKind.File?First(answer):answer);
         if(more){Ready=true;say=false;return answer;}
-        return string.Join(" ",results)+(cut?" I left out the rest, as you said.":"");
+        // A question at the end wants its answer, not a list of what was opened on the way.
+        if(Now.Kind==PartKind.Ask)return answer;
+        return string.Join(" ",results)+(cut?" I left out the rest, as you said.":"")+Kept();
+        string Kept()=>Left==""?"":Regex.IsMatch(Left,@"^(?:\w+ing\b|the )")?" I stopped before "+Left+", as you said.":" I didn’t "+Left+", as you said.";
         string Done()=>results.Count==0?"":string.Join(" ",results)+" ";
     }
     internal string Broken(string answer)
@@ -133,8 +140,18 @@ public partial class Popup
         try{found=await Task.Run(()=>SeveralThings.Read(q,PartApp),token).WaitAsync(TimeSpan.FromSeconds(3),token);}
         catch(TimeoutException){return null;}
         token.ThrowIfCancellationRequested();
-        if(found==null)return null;
-        parts=new(found,fromMic,turn,click);
+        string left="";
+        if(found==null){
+            // One part that nobody knows by itself is a step for the window that is in front by then.
+            if(!JobStepsOn || Navigate.IsChecked!=true)return null;
+            JobParts.Plan? plan;
+            try{plan=await Task.Run(()=>JobParts.Read(q,words=>SeveralThings.Know(words,PartApp),DateTime.Now),token).WaitAsync(TimeSpan.FromSeconds(3),token);}
+            catch(TimeoutException){return null;}
+            token.ThrowIfCancellationRequested();
+            if(plan==null)return null;
+            found=plan.Parts;left=plan.Left;
+        }
+        parts=new([..found.Select(JobParts.Direct)],fromMic,turn,click){Left=left};
         StartPart(parts);
         return found[0].Text;
     }
@@ -150,17 +167,33 @@ public partial class Popup
         parts=new([new(first,PartKind.Control),new(more,PartKind.Control)],fromMic,turn,click);
         return true;
     }
+    static readonly bool JobStepsOn=Environment.GetEnvironmentVariable("ORBIT_JOB_STEPS")!="0";
+    /// <summary>What this turn is for, when it is a step or a question of a job that was taken apart.</summary>
+    bool PartIs(PartKind kind)=>parts is {Ready:false,Waiting:false} list && list.Now.Kind==kind;
+    /// <summary>One step in the window that is in front. What the words alone can settle is not left to the model.</summary>
+    async Task<string> JobStep(string step,nint target,CancellationToken token,int traceId)
+    {
+        if(StepWords.Place(step) is {Length:>0} place && await Task.Run(()=>Desktop.ScrollToWords(target,place,token),token))return $"I scrolled to “{place}”.";
+        if(StepWords.Switches(step) && await Task.Run(()=>Desktop.Switches(target),token) is {} all)
+            switch(StepWords.Switch(step,all)){
+                case "":return "That was already done.";
+                case {} name:return await Operate("click "+name,target,token,traceId);
+            }
+        if(step.EndsWith(" on this page",StringComparison.Ordinal))step=StepWords.Search(step,await Task.Run(()=>Desktop.Boxes(target),token))??step;
+        return await Operate(step,target,token,traceId);
+    }
     static string? PartApp(string cmd)=>Apps.AppRequest(cmd) is {} name && name!="G-Helper" && (!Apps.NeedsReview(name) || Apps.NamedLaunch(name,cmd) || name=="Adobe Photoshop")?name:null;
     void StartPart(PartList list)
     {
         workingText=list.Now.Text;
         if(priorSpeech.Length>0 && !SpokenRepair.Dangling(priorSpeech)){priorSpeech=list.Now.Text;priorAt=Now;}
         Caption(list.Start());
-        if(list.Now.Opens)list.Before=Desktop.FrontTitle();
+        if(list.Now.Opens || Pages(list.Now))list.Before=Desktop.FrontTitle();
     }
     /// <summary>Waits until the window that an earlier part opened is really in front. Typing or scrolling must never reach another one.</summary>
     async Task OpenedInFront(PartList list,CancellationToken token)
     {
+        if(list.Now.NeedsFront && list.Opener==null && list.Changing!=""){await Settled(list,token);return;}
         if(!list.Now.NeedsFront || list.Opener is not {} opener)return;
         State(2,"Waiting for the window");
         long until=Now+8000,since=0;nint seen=0;
@@ -177,6 +210,29 @@ public partial class Popup
             await Task.Delay(120,token);
         }
         list.Opener=null;list.Window=previous=seen;
+    }
+    // These open a page or a window by themselves, and only its title tells when it is there.
+    static bool Pages(SentencePart part)=>part.Kind is PartKind.Search or PartKind.Start || part is {Kind:PartKind.Video,Name:"title"} or {Kind:PartKind.Quick,Name:"page" or "title"};
+    /// <summary>After a search or a press the window in front is still changing. The next part waits until its title stays, and never acts on the old page.</summary>
+    async Task Settled(PartList list,CancellationToken token)
+    {
+        bool page=list.Changing=="page";list.Changing="";
+        State(2,"Waiting for the page");
+        long began=Now,since=Now;var seen=Desktop.FrontTitle();
+        while(true){
+            await TaskCheckpoint(token);
+            await Task.Delay(120,token);
+            var front=Desktop.FrontTitle();
+            if(front!=seen){seen=front;since=Now;}
+            bool changed=!page || seen!=list.Before;
+            if(changed && seen.Window!=0 && Now-since>=(page?900:450))break;
+            if(Now-began>(page?9000:3000)){
+                // The same search again leaves the same title. Another program in front is not the page that was asked for.
+                if(page && !(seen.Window!=0 && await Task.Run(()=>Desktop.Browser(seen.Window),token)))throw new InvalidOperationException($"The page for “{list.Now.Text}” didn’t come to the front, so I didn’t do that.");
+                break;
+            }
+        }
+        list.Window=previous=seen.Window;
     }
     // The person may have gone to another window since the last look.
     static void SameWindow(PartList list,nint front)
@@ -198,6 +254,7 @@ public partial class Popup
         string text=list.After(answer,question,stopped || other || partly,out bool say);
         if(list.Waiting)list.Asked=PickOpen?pick:windowsOpen with{Click=false};
         if(list.Ready && part.Opens)list.Opener=part;
+        else if(list.Ready && (Pages(part) || part.Kind==PartKind.Step)){list.Opener=null;list.Changing=Pages(part)?"page":"step";}
         // These leave the same window in front. After any other part it can rightly be another one.
         if(part.Kind is not (PartKind.Scroll or PartKind.Browse or PartKind.Video or PartKind.Copy or PartKind.Type or PartKind.Sound or PartKind.Control or PartKind.Pointer or PartKind.Picture or PartKind.Wait))list.Window=0;
         if(!list.Ready && !list.Waiting)parts=null;
