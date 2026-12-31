@@ -102,12 +102,7 @@ jobs:
         run: |
           $configs = @(Get-ChildItem artifacts/explorer/*.runtimeconfig.json)
           if ($configs.Count -ne 1) { throw 'Expected one Explorer harness' }
-          $harness = $configs[0].FullName -replace '\.runtimeconfig\.json 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable log
-          if ($LASTEXITCODE) {
-            $log | Select-String -Pattern 'Exception' | Select-Object -First 5 | ForEach-Object { Write-Host "::error title=Explorer tabs::$($_.Line)" }
-            throw "Explorer tab checks failed: $LASTEXITCODE"
-          }
-, '.dll'
+          $harness = $configs[0].FullName -replace '\.runtimeconfig\.json', '.dll'
           dotnet $harness artifacts/program/Godview.dll 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable log
           if ($LASTEXITCODE) {
             $log | Select-String -Pattern 'Exception' | Select-Object -First 5 | ForEach-Object { Write-Host "::error title=Explorer tabs::$($_.Line)" }
