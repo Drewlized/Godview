@@ -1,0 +1,30 @@
+name: web-basics-1
+on:
+  push:
+    branches: [windows-tests/web-basics-1]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-web-basics-1
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        apps: ['chrome-shop,chrome-real', 'edge-shop,edge-real']
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      REAL_MODEL: none
+      REAL_MINUTES: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool install --global dotnet-stack
+      - shell: pwsh
+        run: pwsh -NoProfile -File tests/web-basics/WebTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}'

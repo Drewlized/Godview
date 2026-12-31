@@ -419,7 +419,8 @@ public static partial class Desktop
                 Validate();
                 if(activationPixels!=null){
                     if(!a.Current.HasKeyboardFocus)throw Error("The link lost focus.");
-                    if(!activationPixels.SequenceEqual(DispatchPixels()))
+                    // A link over a video or a moving picture never looks the same twice. Then the page itself has to name this very link, twice.
+                    if(!activationPixels.SequenceEqual(DispatchPixels()) && !(TopAt(p)==h && ReceivesNow(a,p) && !ct.WaitHandle.WaitOne(60) && TopAt(p)==h && ReceivesNow(a,p)))
                         throw Error("The link changed or is covered. I stopped.");
                 }
                 ct.ThrowIfCancellationRequested();

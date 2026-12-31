@@ -1207,6 +1207,8 @@ public static partial class Desktop
             if(GetAsyncKeyState(k)<0) throw new InputTakeoverException(StopReasons.Held(k),StopReason.HeldKey);
     }
 
+    /// <summary>From the last check before a press on. Until then nothing can have happened, so looking again is safe.</summary>
+    internal static volatile bool Dispatched;
     public static void Execute(IntPtr hwnd,string action,string value,int x,int y,CancellationToken token=default,bool showPointer=false,object? draftOwner=null,Action<bool>? checkInput=null,object? expectedView=null)
     {
         token.ThrowIfCancellationRequested();
@@ -1229,6 +1231,7 @@ public static partial class Desktop
         }
         if(action=="switch"){var target=Resolve(value);BeforeInput();Focus(target);return;}
         if(action is not ("click" or "scroll" or "type" or "key")) throw Error("Unsupported control request.");
+        Dispatched=action!="click";
         var view=RequireView(hwnd);
         uint pid=view.Pid;
         if(action=="type" && !ReferenceEquals(draftOwner,view.DraftOwner))
@@ -1268,6 +1271,7 @@ public static partial class Desktop
                     CheckLink();
                     if(item.Kind!="Image")RecheckPoint();
                     token.ThrowIfCancellationRequested();
+                    Dispatched=true;
                 }
                 void CheckIndependentTarget(Action<Action>? activate=null)
                 {
@@ -1291,6 +1295,7 @@ public static partial class Desktop
                         Validate();
                         CheckLink();
                         token.ThrowIfCancellationRequested();
+                        Dispatched=true;
                     }
                     if(activate==null)CommitCheck();
                     else activate(CommitCheck);
@@ -1303,6 +1308,7 @@ public static partial class Desktop
                         commit();
                         if(item.Kind=="Hyperlink" && view.BoundLink is {} expected){
                             // Chromium can cache an old href until the link receives accessibility focus.
+                            Dispatched=false; // Only the focus moves here.
                             if(!Automation.Compare(a,expected.Link.Element))throw Error("The link changed.");
                             a.SetFocus();
                             for(int i=0;i<6 && !a.Current.HasKeyboardFocus;i++)

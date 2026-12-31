@@ -27,7 +27,7 @@ public static partial class Desktop{
         var url="https://www.google.com/search?"+(photos?"udm=2&":"")+"q="+Uri.EscapeDataString(text);
         BrowserFocus(h,ct,log);ct.ThrowIfCancellationRequested();
         Send(Key(17),Key(76),Key(76,2),Key(17,2));
-        ShortPause.Wait(()=>AutomationElement.FocusedElement is {} at && AddressField(h,page,at),165,ct);
+        ShortPause.Wait(()=>AutomationElement.FocusedElement is {} at && AddressField(h,page,at),400,ct); // It goes on as soon as the field is there.
         ct.ThrowIfCancellationRequested();RequireFocus(h);
         var field=AutomationElement.FocusedElement;
         Check(h);

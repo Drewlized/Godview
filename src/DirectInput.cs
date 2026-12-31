@@ -36,6 +36,7 @@ public static partial class Desktop{
         ct.ThrowIfCancellationRequested();RequireFocus(h);
         if(!InWindow(h,a) || !Automation.Compare(a,AutomationElement.FocusedElement))throw Error("Focus changed before typing.");
         if(!PutInto(h,a,text))Send(keys);
+        if(SearchLike(a)){ShortPause.Wait(()=>Val(a).Contains(text,StringComparison.Ordinal),300,ct);NoteTyped(h,a,Val(a));}
         return true;
     }
     // Windows 11's Notepad turns letters into other letters when many keys arrive at once, even eight of them. Its box

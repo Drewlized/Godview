@@ -23,8 +23,11 @@ public static partial class Desktop
         if(page.Current.ControlType!=ControlType.Document || page.Current.IsOffscreen || area.IsEmpty ||
            area.Width<2 || area.Height<2 || rect.Width<2 || rect.Height<2 || rect.Bottom>area.Top ||
            !Browser(h) || !InWindow(h,page) || !OwnedElement(h,e,true))return false;
+        // Keys go to the focus, so exact focus is the proof. Chrome can name another part of its toolbar at that point, and its
+        // list of suggestions can lie over it. Without the focus, the point has to answer.
+        if(focused)return ExactFocus(e);
         var p=ActionPoint(e);
-        return TopAt(p)==h && Receives(e,p) && (!focused || ExactFocus(e));
+        return TopAt(p)==h && Receives(e,p);
     }
     static AutomationElement? TubeField(AutomationElement page){
         var fields=Controls(page,ControlType.Edit,ControlType.ComboBox).Where(e=>UsableText(e) &&
@@ -87,7 +90,7 @@ public static partial class Desktop
         if(Val(box)!=value || !Valid(true))throw Error("Search text or focus changed. I didn't submit.");
         ct.ThrowIfCancellationRequested();guard();RequireFocus(h);
         if(submit!=null){Press(submit);return;}
-        if(ownInput==null)throw Error("Search text is ready. I could not verify a submit button.");
+        if(ownInput==null){RequireFocus(h);Send(Key(13),Key(13,2));return;}
         Send(Key(13),Key(13,2));ownInput();
     }
 }
