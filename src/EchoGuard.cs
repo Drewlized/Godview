@@ -13,7 +13,12 @@ internal sealed class EchoGuard
     readonly PlaybackReference own;readonly RoomSound? room;readonly Func<bool>? working;readonly Func<int>? output;int known;
     EchoFilter filter=new();
     readonly Queue<float> micIn=new(),refIn=new(),cleanOut=new(),rawOut=new(),refOut=new();
-    float[]? held;Stamp heldAt;
+    // The loudspeaker's sound comes a little after it was played. The microphone waits one packet for it, or up to three
+    // when Windows is slower.
+    const int Longest=3;
+    readonly Queue<(float[] Sound,Stamp At)> held=new();int hold=1,looked,behind;long soundEnd;
+    /// <summary>How many packets later the sound comes out.</summary>
+    internal int Later=>room==null?0:hold;
     double cursor=double.NaN,step=1,runs,moved,least=double.MaxValue,usual;int seen,windows;bool settled;
     long ownCursor,ownKnown;int owed;bool ownPlaying;
     int quiet=int.MaxValue/2;
@@ -27,15 +32,23 @@ internal sealed class EchoGuard
     const int Knows=15; // Steps of 16 ms.
     double had,left;int proven,clear;float part;
     internal bool Aside=>proven==0;
-    void Forget(){proven=clear=0;had=left=0;}
+    // With headphones or a muted loudspeaker there is nothing to take away. Trying costs next to nothing and goes on, but
+    // after twelve seconds of sound without a proof the listener for "stop" over that sound rests.
+    const int Tries=750; // Steps of 16 ms.
+    int useless;double quickHad,quickLeft;bool worse;
+    internal bool Useless=>useless>=Tries;
+    void Forget(){proven=clear=useless=0;had=left=quickHad=quickLeft=0;}
     void Weigh(double before,double after,double loud)
     {
         if(loud<1e-7)return;
+        // The loudspeaker just got softer or silent. Not a moment with more sound than there was.
+        quickHad+=(before-quickHad)*.4;quickLeft+=(after-quickLeft)*.4;worse=quickLeft>quickHad*1.1;
         had+=(before-had)*.12;left+=(after-left)*.12;
         // It adds sound: the loudspeaker was muted or moved.
-        if(left>1e-6 && left>had*1.5){proven=clear=0;return;}
+        if(left>1e-6 && left>had*1.5){proven=clear=0;useless=Math.Min(Tries,useless+1);return;}
         if(had>2e-6 && left<had*.6){if(++clear>=Knows)proven=Math.Min(Kept,proven+60);}
         else if(proven>0 && --proven==0)clear=0;
+        useless=Aside?Math.Min(Tries,useless+1):0;
     }
     static double Power(float[] x){double p=0;foreach(float v in x)p+=v*v;return p/x.Length;}
     // Something that was played can still be in the room.
@@ -49,11 +62,10 @@ internal sealed class EchoGuard
     /// <summary>Changes the packet in place, a little later than it came. False: what was played may still be in it.</summary>
     internal bool Process(float[] packet,Stamp at)
     {
-        // The loudspeaker's sound comes in small parts and can be some milliseconds late.
-        // One packet later it is complete.
         if(room!=null){
-            var now=(float[])packet.Clone();var was=held;var wasAt=heldAt;held=now;heldAt=at;
-            if(was==null){Array.Clear(packet);Open=Played=[];return true;}
+            held.Enqueue(((float[])packet.Clone(),at));
+            if(held.Count<=hold){Array.Clear(packet);Open=Played=[];return true;}
+            var (was,wasAt)=held.Dequeue();
             if(was.Length!=packet.Length)Array.Resize(ref was,packet.Length);
             was.CopyTo(packet,0);at=wasAt;
         }
@@ -62,7 +74,7 @@ internal sealed class EchoGuard
         var played=new float[packet.Length];
         // The loudspeaker's own sound has everything in it. Without it, only Godview's voice is known.
         bool all=room!=null && working?.Invoke()!=false && (at.Own==0 || room.Heard(at.Time,600));
-        if(all)Follow(at.Time,played);else{cursor=double.NaN;OwnVoice(at.Own,played);}
+        if(all){Follow(at.Time,played);if(!Useless)Wait();}else{cursor=double.NaN;OwnVoice(at.Own,played);}
         bool sound=false;foreach(float v in played)if(Math.Abs(v)>.0002f){sound=true;break;}
         quiet=sound?0:Math.Min(int.MaxValue/2,quiet+packet.Length);
 
@@ -80,10 +92,20 @@ internal sealed class EchoGuard
         var raw=new float[packet.Length];
         for(int i=0;i<packet.Length;i++){packet[i]=i<late?0:cleanOut.Dequeue();raw[i]=i<late?0:rawOut.Dequeue();played[i]=i<late?0:refOut.Dequeue();}
         // Never with a jump.
-        float goal=Aside?0:1;
+        float goal=Aside || worse?0:1;
         for(int i=0;i<packet.Length;i++){part+=Math.Clamp(goal-part,-1/160f,1/160f);packet[i]=raw[i]+(packet[i]-raw[i])*part;}
         Open=(float[])packet.Clone();Played=played;
         return !Aside;
+    }
+    // Is the newest sound missing although more keeps coming? Then wait longer from now on.
+    void Wait()
+    {
+        long now=room!.Known;
+        if(now>soundEnd && cursor>now && cursor-now<(Longest-hold+1)*512)behind++;
+        soundEnd=now;
+        if(++looked<64)return;
+        if(behind>=20 && hold<Longest)hold++;
+        looked=behind=0;
     }
     // Reads what was played at the moment the microphone heard it. Packets arrive unevenly,
     // and the two sound cards count a little differently.

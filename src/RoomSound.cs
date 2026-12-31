@@ -34,6 +34,8 @@ internal sealed class RoomSound
             }
         }
     }
+    // Up to when the sound is known.
+    internal long Known{get{lock(gate)return front;}}
     // Something could be heard during the last ms before this moment.
     internal bool Heard(long at,int ms){lock(gate)return at-loud<=ms*(Rate/1000);}
     // Between two samples when the clocks of microphone and loudspeaker differ a little.

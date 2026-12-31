@@ -12,7 +12,7 @@ namespace DrewOrbit;
 internal sealed class StopEar(OnlineRecognizer decoder):IDisposable
 {
     // Only at the end of what was heard: "stop the music" is a request, not a stop.
-    const string Lead="(?:(?:please|okay|ok|hey|no|god ?view) )*",
+    const string Lead="(?:(?:please|okay|o k|ok|hey|no|god ?view) )*",
         Words="(?:stop(?: (?:it|that|this|please|talking|speaking|reading|listening|everything))?(?: (?:now|please|stop))*|be quiet)";
     static readonly Regex End=new("(?:^| )(?<stop>"+Lead+Words+")$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     static readonly Regex Whole=new("^(?:"+Lead+")?(?:"+Words+"|stob|stopper)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);

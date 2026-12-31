@@ -26,7 +26,9 @@ public sealed partial class AudioSetup : Window
 {
     // WinMM indexes change when devices are unplugged. Save the Windows endpoint
     // ID and resolve it before each recording or playback, including after sleep.
-    sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false,bool RemovePcSound=false);
+    sealed record Config(string Mic="", string Speakers="", float Gain=1,string Language="en",string WhisperModel="default",bool Cue=false,bool? RemovePcSound=null);
+    // Waits for --echo-check on a real PC. Only a choice that differs is saved, so a later version can turn it on.
+    const bool RemovesPcSound=false;
     sealed record Endpoint(int Index,string Id,string Name);
     internal sealed record HardwareRoute(string Microphone,string Speakers,string MicrophoneFingerprint,
         string SpeakerFingerprint,int MicrophoneIndex,int SpeakerIndex,string Language,string WhisperModel,float Gain);
@@ -129,7 +131,7 @@ public sealed partial class AudioSetup : Window
         var selected=ModelStatus(settings.WhisperModel,voice.Language)==""?settings.WhisperModel:"default";
         voice.WhisperModel=selected;
         ListeningCue.Enabled=settings.Cue;
-        voice.RemovePcSound=settings.RemovePcSound;
+        voice.RemovePcSound=settings.RemovePcSound??RemovesPcSound;
         voice.Gain=Math.Clamp(settings.Gain,.25f,4);
         // Persist the stable endpoint IDs, but defer WinMM index discovery until the
         // first capture/playback worker. Startup and settings restoration must not enumerate
@@ -900,7 +902,7 @@ public sealed partial class AudioSetup : Window
     }
     void Save()
     {
-        var settings=new Config(mic.Id,speakers.Id,(float)gain.Value,Voice.Languages[language.SelectedIndex],ChosenModel,cue.IsChecked==true,pcSound.IsChecked==true);
+        var settings=new Config(mic.Id,speakers.Id,(float)gain.Value,Voice.Languages[language.SelectedIndex],ChosenModel,cue.IsChecked==true,(pcSound.IsChecked==true)==RemovesPcSound?null:!RemovesPcSound);
         if(ModelStatus(settings.WhisperModel,settings.Language)!=""){PopulateModels(settings.WhisperModel);Notice("Model unavailable. Review the selection.",true);return;}
         if(changedVoice)
         {
