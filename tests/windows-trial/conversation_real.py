@@ -2,7 +2,7 @@
 # The scratch build only adds a local hook for typing into GODVIEW, and leaves out its check for administrator windows.
 import sys;sys.stdout.reconfigure(encoding="utf-8",errors="replace")
 import os,json,time,subprocess,urllib.request,pathlib,ctypes,win32gui,win32con,win32process,win32api,psutil
-APP=pathlib.Path(sys.argv[1]);PORT=8931;OUT=pathlib.Path("out").resolve();OUT.mkdir(exist_ok=True)
+APP=pathlib.Path(sys.argv[1]);NEW=(APP/"Godview.exe").exists();PORT=8931;OUT=pathlib.Path("out").resolve();OUT.mkdir(exist_ok=True)
 def hook(p,d=None):return json.load(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}{p}",data=d),timeout=6))
 def windows():
     out={}
@@ -28,7 +28,7 @@ def ask(text,wait=3):
     hook("/type",text.encode());time.sleep(.4);end=time.time()+20
     while time.time()<end and hook("/state?since=999999999")["view"]["busy"]:time.sleep(.1)
     time.sleep(wait);v=hook("/state?since=999999999")["view"]
-    print(f'  "{text}" -> answer {v["answer"][:160]!r} pill {v["pill"][:100]!r} waiting card {v["review"]} | windows '+" / ".join(f"{n}: {t[:50]}" for n,t in windows().values() if n not in("explorer.exe","dreworbit.exe")),flush=True);return v
+    print(f'  "{text}" -> answer {v["answer"][:160]!r} pill {v["pill"][:100]!r} waiting card {v["review"]} | windows '+" / ".join(f"{n}: {t[:50]}" for n,t in windows().values() if n not in("explorer.exe","dreworbit.exe","godview.exe")),flush=True);return v
 def keys(*codes):
     for c in codes:win32api.keybd_event(c,0,0,0)
     for c in codes[::-1]:win32api.keybd_event(c,0,2,0)
@@ -49,12 +49,12 @@ def clean():
     for n in("notepad.exe","mspaint.exe","calc.exe","win32calc.exe","calculatorapp.exe"):
         for h in of(n):subprocess.run(["taskkill","/f","/im",n],capture_output=True)
     hook("/reset",b" ");time.sleep(1)
-folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit";folder.mkdir(exist_ok=True)
+folder=pathlib.Path(os.environ["LOCALAPPDATA"])/("Godview" if NEW else "Drew Orbit");folder.mkdir(exist_ok=True)
 (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
 for h in windows():
     try:win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
     except Exception:pass
-app=subprocess.Popen([str(APP/"DrewOrbit.exe")],env=dict(os.environ,GODVIEW_TRIAL_PORT=str(PORT)),cwd=str(APP))
+app=subprocess.Popen([str(APP/("Godview.exe" if NEW else "DrewOrbit.exe"))],env=dict(os.environ,GODVIEW_TRIAL_PORT=str(PORT)),cwd=str(APP))
 def ready():
     try:return hook("/state?since=0")["ready"]
     except Exception:return False
@@ -62,6 +62,22 @@ assert until(ready,60),"the app did not start"
 time.sleep(2)
 def section(t):print("== "+t,flush=True);clean()
 def one(n,text):ask(text);w=until(lambda:of(n));check(bool(w),f"{text} opens a window");return w[0] if w else 0
+def by_click(h):
+    l,t,r,b=win32gui.GetWindowRect(h);win32api.SetCursorPos(((l+r)//2,t+12));time.sleep(.1);win32api.mouse_event(2,0,0,0,0);win32api.mouse_event(4,0,0,0,0);time.sleep(.6)
+def front_cases(n):
+    for i in range(n):
+        section(f"brought to the front by hand, {i+1}, "+("mouse" if i%2 else "Alt"))
+        h=one("notepad.exe","Open Notepad")
+        if not h:continue
+        subprocess.Popen(["mspaint.exe"]);p=(until(lambda:of("mspaint.exe")) or [0])[0]
+        if not p:check(False,"Paint opens");continue
+        time.sleep(1);(by_click if i%2 else front)(p)
+        f=win32gui.GetForegroundWindow();print("  in front:",windows().get(f),"is Paint:",f==p)
+        v=ask("close it");text=(v["answer"]+" "+v["pill"]).lower();check(win32gui.IsWindow(h),"Notepad stays open");check("paint" in text,"it is about Paint")
+if len(sys.argv)>2:
+    try:front_cases(int(sys.argv[2]));clean()
+    finally:app.kill()
+    print(f"{bad} failed");sys.exit(bad>0)
 try:
     section("a clean Notepad closes at once")
     if h:=one("notepad.exe","Open Notepad"):
