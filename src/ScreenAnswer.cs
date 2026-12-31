@@ -168,7 +168,7 @@ public partial class Popup
                 // Hold the first words until one is whole and it is known where they belong.
                 if(token.IsCancellationRequested || ScreenQuestion.Read(text,picture) is not {End:ScreenQuestion.End.Answer} part || part.Text.IndexOf(' ')<1)return;
                 // An amount is checked before a word of it is said.
-                if(!picture && (ScreenQuestion.Invented(ask.Prompt,part.Text,q) || !part.Unseen && !placed && ScreenQuestion.Careful(q) && !ScreenQuestion.Settled(part.Text)))return;
+                if(!picture && (ScreenQuestion.Invented(ask.Prompt,part.Text,q) || ScreenQuestion.Copied(ask.Prompt,part.Text)!=(part.Text,true) || !part.Unseen && !placed && ScreenQuestion.Careful(q) && !ScreenQuestion.Settled(part.Text)))return;
                 if(!part.Unseen && !placed){
                     if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);
                     else if(picture){}
@@ -183,7 +183,7 @@ public partial class Popup
             var reply=ScreenQuestion.Read(raw,picture);
             if(reply==null || reply.End==ScreenQuestion.End.Other)return new("",default,"",false,true,window);
             if(!picture && ScreenQuestion.Second(notes,q,reply,before) is {} look){step=look;continue;}
-            if(!picture && ScreenQuestion.Invented(ask.Prompt,reply.Text,q))reply=new(ScreenQuestion.End.Answer,ScreenQuestion.Unsure,true);
+            if(!picture)reply=ScreenQuestion.Checked(ask.Prompt,reply,q);
             if(ScreenQuestion.Leaves(q,reply,before!=null))return new("",default,"",false,true,window);
             if(!placed && !reply.Unseen){
                 if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);else if(!picture && notes.Place(reply.Text) is {} place)(area,label)=(place.Box,place.Label);
