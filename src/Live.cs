@@ -283,15 +283,14 @@ public partial class Popup
     void RefreshPill()
     {
         if(PillTitle==null)return;
-        QuickClock();
-        // Everything is worked out first and set once, so a refresh that changes nothing draws nothing.
-        string title=mode switch{1=>"Listening",2=>Status.Text,3=>"Speaking",4=>"Review",_=>Live?"Listening":"Godview"};
+        CaptureLabel.Visibility=VisibleIf(Live);
+        PillTitle.Text=mode switch{1=>"Listening",2=>Status.Text,3=>"Speaking",4=>"Review",_=>Live?"Listening":"Godview"};
         PillMic.Content=Live||mode!=0?"\uE71A":"\uE720";
         PillMic.Background=Brush(Live?"#E9FAFC":PillColor);
         PillMic.ToolTip=Live?"Stop live voice · Esc":mode!=0?"Stop":"Talk · "+combo;
-        if(brain.Online!=null && mode is 0 or 1)title+=" · "+(brain.CloudNotice??brain.Online.Provider);
-        string dot=Live?"#5FF5CF":mode==2?"#FFBD7A":"#77DFFA";
-        if(standby){title="Standby";Status.Text="Mic on · screen paused";dot="#F9BB71";}
+        if(brain.Online!=null && mode is 0 or 1)PillTitle.Text+=" · "+(brain.CloudNotice??brain.Online.Provider);
+        PillDot.Fill=Brush(Live?"#5FF5CF":mode==2?"#FFBD7A":"#77DFFA");
+        if(standby){PillTitle.Text="Standby";Status.Text="Mic on · screen paused";PillDot.Fill=Brush("#F9BB71");}
         else if(Live){
             Status.Text=pausedTask!=null?"Mic on · Paused":mode switch{2=>Orb.Acting?"Mic on · Acting":"Mic on · Thinking",3=>"Mic on · Speaking",4=>"Mic on · Review",_=>"Listening · "+voice.Language.ToUpperInvariant()};
             var engine=recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result:null;
@@ -300,17 +299,17 @@ public partial class Popup
             string detail=health?.Details(engine!.Dropped)??"Waiting for the first microphone packet";
             if(mode is 0 or 1 && state!="Listening" && pausedTask==null){
                 Status.Text=state;
-                title=state+(brain.Online!=null?" · "+(brain.CloudNotice??brain.Online.Provider):"");
-                dot="#FFBD7A";
+                PillTitle.Text=state+(brain.Online!=null?" · "+(brain.CloudNotice??brain.Online.Provider):"");
+                PillDot.Fill=Brush("#FFBD7A");
             }
             Status.ToolTip=detail+"\n"+CaptureLabel.Text;
             PillMic.ToolTip="End live voice · Esc\n"+detail;
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
         if(!Live)Status.ToolTip="Tap the microphone to talk. Reading and acting do not turn it on.";
-        bool caption=mini && (!Live || floatingWords==null || mode==4) && floating?.Visible!=true && (heard!="" || mode!=0 || Now<quietUntil);
+        CaptionPill.Visibility=VisibleIf(mini && (!Live || floatingWords==null || mode==4) && floating?.Visible!=true && (heard!="" || mode!=0 || Now<quietUntil));
         SyncCard();
-        TellBar(title,dot,caption && !CardOpen);
+        TellBar();
     }
     void Caption(string text)
     {
@@ -350,7 +349,7 @@ public partial class Popup
         keepTask&=session!=null;
         if(!keepTask){int selection=attach;StopSession();Attach(selection);}
         using var mic=new CancellationTokenSource();
-        live=mic;micMuted=false;HearSoon();
+        live=mic;micMuted=false;
         var token=mic.Token;
         long pressed=Now;
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);

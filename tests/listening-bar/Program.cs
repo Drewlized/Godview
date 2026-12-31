@@ -175,6 +175,6 @@ string All(string f)=>File.ReadAllText(Path.Combine(src,f));
 foreach(var file in new[]{"SpeechCompletion.cs","NoiseRecovery.cs","BarStory.cs","ListeningBar.cs"})
     Check(!Regex.IsMatch(All(file),@"(?i)""[^""\n]*\bplease (?:repeat|say)\b"),file+" never asks for a repeat");
 Check(Regex.Matches(All("ListeningBar.cs"),@"new DispatcherTimer|meterTimer=new").Count==1 && All("ListeningBar.cs").Contains("if(!on){meterTimer?.Stop()"),"one timer, and it stops with the level");
-Check(Regex.IsMatch(All("Live.cs"),@"SyncCard\(\);\s+TellBar\([^;]*\);\s+\}\s+void Caption"),"the bar is told last");
+Check(Regex.IsMatch(All("Live.cs"),@"SyncCard\(\);\s+TellBar\(\);\s+\}\s+void Caption"),"the bar is told last");
 Console.WriteLine($"{passed} checks passed");
 static string Here([CallerFilePath] string path="")=>path;

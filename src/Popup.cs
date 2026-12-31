@@ -48,9 +48,7 @@ public partial class Popup : Window
     TaskCompletionSource? consent;
     string combo="Ctrl + Alt + O";
     static Visibility VisibleIf(bool ok)=>ok?Visibility.Visible:Visibility.Collapsed;
-    // One for each color. A new one every time would draw the window again although nothing changed.
-    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,SolidColorBrush> brushes=new();
-    static SolidColorBrush Brush(string hex)=>brushes.GetOrAdd(hex,h=>{var brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString(h));brush.Freeze();return brush;});
+    static SolidColorBrush Brush(string hex)=>new((Color)ColorConverter.ConvertFromString(hex));
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint code);
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -148,7 +146,7 @@ public partial class Popup : Window
         Left=check?-5000:area.Left+(area.Width-Width)/2;
         Top=check?0:area.Top+14;
         if(!check && !fieldMode)SourceInitialized+=(_,_)=>PollDock(initial:true);
-        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){QuickClock();clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;GetReadyToHear();}}SyncEdges();};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;GetReadyToHear();}}SyncEdges();};
         Loaded+=Start;
         Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose(); steps?.Close();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
@@ -168,7 +166,6 @@ public partial class Popup : Window
             SyncEdges();
             if(Live && !check){RefreshPill();CheckNumbers();}
         };
-        clock.Tick+=(_,_)=>PaceClock();
     }
     bool trayStartup;
     async void Start(object sender,RoutedEventArgs args)
@@ -202,8 +199,6 @@ public partial class Popup : Window
         if(!check && !fieldMode)WatchCard();
         if(!check && !fieldMode)WatchCalls();
         if(!check && !fieldMode)WatchPower();
-        if(!check && !fieldMode)WatchLight();
-        CaretRest.Setup();
         if(!check && !fieldMode)GuardWindow();
         WatchDelays();
         if(!check && !fieldMode)SetupWaiting();
@@ -373,7 +368,7 @@ public partial class Popup : Window
         }
         if(next==4)liveCapture.Invalidate();
         if(next==2){floating?.HideCross();if(label=="Acting"){replyActed=true;replyChanged=replyTold=false;}}
-        bool heardBefore=Hears;mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";if(!heardBefore)HearSoon();
+        mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
         Orb.Input=SmallOrb.Input=0;
@@ -384,8 +379,7 @@ public partial class Popup : Window
         Typing(null,null);
         RefreshPill();
     }
-    // Without a task and without the microphone, RefreshPill says "Mic off".
-    void UpdateIdle(){if(Live || mode!=0)Status.Text=Live?"Live mic":brain.Online!=null?brain.CloudNotice??brain.Online.Provider:GraphicsGuard.Paused || CardWatch.Aside?"AI on processor":brain.Ready||check?"Local AI":brain.Failed?"AI offline":"Loading AI";RefreshPill();}
+    void UpdateIdle(){Status.Text=Live?"Live mic":brain.Online!=null?brain.CloudNotice??brain.Online.Provider:GraphicsGuard.Paused || CardWatch.Aside?"AI on processor":brain.Ready||check?"Local AI":brain.Failed?"AI offline":"Loading AI";RefreshPill();}
     void Typing(object? s,RoutedEventArgs? e)
     {
         if(MicIcon==null)return;

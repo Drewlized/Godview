@@ -46,8 +46,6 @@ internal static class FullScreen{
     internal sealed class Watch{
         Rectangle[] last=[];
         internal Rectangle[] Now{get;private set;}=[];
-        /// <summary>One was not there at the last look. The next look decides, so that one should come soon.</summary>
-        internal bool Ending=>Now.Except(last).Any();
         /// <summary>Returns the displays where one just began.</summary>
         internal Rectangle[] Look(Rectangle[] seen){
             var began=seen.Except(Now).ToArray();

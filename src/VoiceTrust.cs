@@ -65,20 +65,12 @@ public partial class Popup
     Timer? soundTimer;
     void WatchOtherSound()
     {
-        soundTimer=new(_=>{
-            ReadOtherSound(OtherSound.Playing);
-            // It only matters while Godview listens. HearSoon starts it again.
-            lock(soundGate)if(!Hears)soundTimer?.Change(Timeout.Infinite,Timeout.Infinite);
-        },null,0,200);
+        soundTimer=new(_=>ReadOtherSound(OtherSound.Playing),null,0,200);
         Closed+=(_,_)=>soundTimer.Dispose();
     }
-    readonly object soundGate=new();
-    bool Hears=>live!=null || mode is 1 or 4;
-    // After live or mode is set, so the timer either sees that or is started again here.
-    void HearSoon(){if(Hears)lock(soundGate)try{soundTimer?.Change(0,200);}catch(ObjectDisposedException){}}
     void ReadOtherSound(Func<bool> playing)
     {
-        if(Hears)OtherSound.Check(playing);
+        if(live!=null || mode is 1 or 4)OtherSound.Check(playing);
         else OtherSound.Rest();
     }
 }

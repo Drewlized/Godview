@@ -29,7 +29,7 @@ public partial class Popup{
         dayLog=new(new FileStream("all-day.txt",FileMode.Append,FileAccess.Write,FileShare.ReadWrite)){AutoFlush=true};
         AppDomain.CurrentDomain.UnhandledException+=(_,e)=>DayLine("FAIL unhandled in round "+dayRound+" ("+dayStep+"): "+e.ExceptionObject);
         int code=3;
-        try{code=await (Day.Part==9?IdleRun():DayRun());}
+        try{code=await DayRun();}
         catch(Exception e){DayLine("FAIL the test itself: "+e);}
         DayLine("END OF THE DAY");
         // The normal way out, so a close that hangs is seen too. The exit code is set after it.

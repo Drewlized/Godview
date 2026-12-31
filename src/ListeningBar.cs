@@ -127,7 +127,7 @@ public partial class Popup
     }
 
     // The last step of RefreshPill.
-    void TellBar(string plain,string dot,bool caption){
+    void TellBar(){
         bool loud=story.ShowsLoud(Now);
         // A request that was taken shows at once. The mode follows when its first step begins.
         var view=story.Show(new(Now,mode is 0 or 1 && session!=null && story.Working?2:mode,Live,standby,Live?MicState():"",waitsForAi && brain is {Online:null,Ready:false,Failed:false}),setupTitle);
@@ -137,7 +137,7 @@ public partial class Popup
         PillTitle.MaxWidth=room;
         // The words need the room. Both come back as soon as the bar is quiet.
         GlowMini.Visibility=VisibleIf(!wide);
-        CaptureLabel.Visibility=VisibleIf(Live && !wide);
+        if(wide)CaptureLabel.Visibility=Visibility.Collapsed;
         if(view is {} show){
             string title=show.Tail?BarStory.Tail(show.Title,room-4,WordsWidth):show.Title;
             if(brain.Online!=null && show is {Kind:BarKind.Listening,Tail:false})title+=" · "+(brain.CloudNotice??brain.Online.Provider);
@@ -148,16 +148,14 @@ public partial class Popup
                 if(show.Tail && !ReducedMotion)PillTitle.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(.35,1,TimeSpan.FromMilliseconds(160)){FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});
             }
             PillTitle.ToolTip=setupLine;
-            dot=barColors[show.Kind];
-            if(Now>=quietUntil && (show.Kind==BarKind.Listening || show.Kind==BarKind.Working && PillText.Text==oldCaption))caption=false;
-            if(show.Tail)caption=false; // The bar has them already.
-        }else{PillTitle.Text=plain;PillTitle.ToolTip=setupLine;}
-        PillDot.Fill=Brush(dot);
+            PillDot.Fill=Brush(barColors[show.Kind]);
+            if(Now>=quietUntil && (show.Kind==BarKind.Listening || show.Kind==BarKind.Working && PillText.Text==oldCaption))CaptionPill.Visibility=Visibility.Collapsed;
+            if(show.Tail)CaptionPill.Visibility=Visibility.Collapsed; // The bar has them already.
+        }else PillTitle.ToolTip=setupLine;
         bool idle=mode==0 && Now>=quietUntil && heard=="";
         if(setupLine!=null && mini && idle && !CardOpen && !setupHidden && view?.Tail!=true){
-            PillText.Text=setupShown=setupLine;PillText.ToolTip="Click to hide";caption=true;
-        }else if(setupShown!=null && PillText.Text==setupShown)caption=false;
-        CaptionPill.Visibility=VisibleIf(caption);
+            PillText.Text=setupShown=setupLine;PillText.ToolTip="Click to hide";CaptionPill.Visibility=Visibility.Visible;
+        }else if(setupShown!=null && PillText.Text==setupShown)CaptionPill.Visibility=Visibility.Collapsed;
         ShowMeter(mini && IsVisible && view?.Level==true);
     }
     string MicState()=>recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result.Health?.State(Now)??"Starting mic":"Starting mic";

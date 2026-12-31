@@ -67,6 +67,6 @@ string work=Path.GetFullPath(args[0]);
 if(Directory.Exists(work) && Directory.EnumerateFileSystemEntries(work).Any())throw new Exception("The folder is not empty: "+work);
 Directory.CreateDirectory(work);
 foreach(var (name,path) in files)if(code.TryGetValue(name,out var text))File.WriteAllText(Path.Combine(work,name),text);else File.Copy(path,Path.Combine(work,name));
-foreach(string name in new[]{"AllDay.cs","Idle.cs","Day.cs","Verdict.cs","Meter.cs","StandIn.cs"})File.Copy(Path.Combine(tests,name),Path.Combine(work,name));
+foreach(string name in new[]{"AllDay.cs","Day.cs","Verdict.cs","Meter.cs","StandIn.cs"})File.Copy(Path.Combine(tests,name),Path.Combine(work,name));
 Console.WriteLine("Copied to "+work);
 return 0;

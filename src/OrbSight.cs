@@ -17,9 +17,6 @@ internal static class OrbSight{
     [StructLayout(LayoutKind.Sequential)] struct Box{public int L,T,R,B;}
     [StructLayout(LayoutKind.Sequential)] struct Display{public int Size;public Box Bounds,Work;public uint Flags;}
 
-    /// <summary>The computer is locked, or its screen saver runs.</summary>
-    internal static bool Away=>SHQueryUserNotificationState(out int state)==0 && state==1;
-
     // Shown: not minimized, hidden or on another desktop. State is what Windows says about the person:
     // 1 locked or away, 2 something fills a display, 3 a game owns one.
     internal readonly record struct Seen(bool Shown,int State,bool Fills,bool SameDisplay);
