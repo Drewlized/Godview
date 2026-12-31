@@ -1350,6 +1350,10 @@ public partial class Popup : Window
             {
                 answer=ownWords;
             }
+            else if(direct && request==0 && await EntryPickTurn(q,target,token,traceId) is string menuPick)
+            {
+                answer=menuPick;
+            }
             else
             {
                 waitsForAi=true;Thread(q,brain.Ready?"Thinking…":"Loading local AI…");

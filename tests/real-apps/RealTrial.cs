@@ -200,6 +200,17 @@ public partial class Popup
         for(long end=Now+30000;!Apps.CatalogReady && Now<end;)await Task.Delay(100);
         RealTrial.Log("installed list ready: "+Apps.CatalogReady);
         Desktop.MenuTrace=x=>RealTrial.Log("  "+RealTrial.Cut(x,1500));
+        // The choice among menu names with the model that GODVIEW installs, on this computer's processor. The planner still has no model.
+        if(Environment.GetEnvironmentVariable("TRIAL_ENGINE") is {Length:>0} engine){
+            var http=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromMinutes(5)};
+            EntryModel=async(rules,prompt,grammar,ct)=>{
+                var body=System.Text.Json.JsonSerializer.Serialize(new{messages=new[]{new{role="system",content=rules},new{role="user",content=prompt}},temperature=0,max_tokens=8,grammar,cache_prompt=true});
+                using var answer=await http.PostAsync(engine+"/v1/chat/completions",new System.Net.Http.StringContent(body,System.Text.Encoding.UTF8,"application/json"),ct);
+                answer.EnsureSuccessStatusCode();
+                using var read=System.Text.Json.JsonDocument.Parse(await answer.Content.ReadAsStringAsync(ct));
+                return read.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()??"";
+            };
+        }
         int passed=0,total=0,unsure=0;
         // First everything without the model. Then the requests that needed it, with the smallest one on the processor.
         var later=new List<(string Process,string Start,RealTrial.Ask[] Asks)>();long deadline=long.MaxValue;
@@ -252,8 +263,8 @@ public partial class Popup
                     string Said()=>Answer.Text;
                     async Task Give(string words){
                         if(words!="yes")ResetTurns();issuedAt=0;Run(words);await Task.Delay(30);
-                        long slow=Now+12000;
-                        for(long end=Now+(brain.Ready?150000:45000);Now<end;await Task.Delay(40)){
+                        long slow=EntryModel!=null?0:Now+12000;
+                        for(long end=Now+(EntryModel!=null?330000:brain.Ready?150000:45000);Now<end;await Task.Delay(40)){
                             if(slow>0 && Now>slow){slow=0;_=Task.Run(RealTrial.Stacks);}
                             if(session==null)return;
                             if(mode==4 && consent is {Task.IsCompleted:false} && ConfirmRow.Visibility==Visibility.Visible){

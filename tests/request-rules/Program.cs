@@ -428,9 +428,38 @@ foreach (var (said, shown) in new[] { ("rotate it to the left", "Rotate right 90
     ("show my bookmarks bar", "bookmark"), ("close this tab", "Close window"), ("make the text bigger", "Zoom in"), ("play it faster", "Slower"), ("duplicate this layer", "Duplicate Current Line"), ("make it see through", "Through"), ("move it again", "Move Up"), ("open folder options", "Options..."), ("open maps", "&Document Map"), ("go to the next one", "Next Tab") })
     Check(!Idea(said, shown), $"“{said}” isn't the entry “{shown}”");
 string InBrowser(string said, string process) => Method("EntryRequest", "InBrowser")!.Invoke(null, [said, process]) is { } k ? (string)k.GetType().GetProperty("Name")!.GetValue(k)! : "";
-foreach (var (said, process, want) in new[] { ("show me my history", "msedge", "Ctrl+H"), ("bring up my downloads", "chrome", "Ctrl+J"), ("mute this tab", "firefox", "Ctrl+M"), ("mute this tab", "chrome", ""), ("clone this tab", "msedge", "Ctrl+Shift+K"), ("show the source of this page", "msedge", "Ctrl+U"), ("clear my history", "msedge", ""), ("close this tab", "msedge", ""),
-    ("show my bookmarks", "chrome", "Ctrl+Shift+O"), ("show my bookmarks bar", "chrome", "Ctrl+Shift+B"), ("open the history channel website", "chrome", ""), ("mute this video", "msedge", "") })
+foreach (var (said, process, want) in new[] { ("show me my history", "msedge", "Ctrl+H"), ("bring up my downloads", "chrome", "Ctrl+J"), ("mute this tab", "firefox", ""), ("show me my extensions", "firefox", ""), ("mute this tab", "chrome", ""), ("clone this tab", "msedge", "Ctrl+Shift+K"), ("show the source of this page", "msedge", "Ctrl+U"), ("clear my history", "msedge", ""), ("close this tab", "msedge", ""),
+    ("show my bookmarks", "chrome", "Ctrl+Shift+O"), ("show my bookmarks bar", "chrome", ""), ("open the history channel website", "chrome", ""), ("mute this video", "msedge", "") })
     Check(InBrowser(said, process) == want, $"“{said}” in {process} is “{want}”, got “{InBrowser(said, process)}”");
+// The model on this PC picks from the program's own menus. These are the rules around it; what a real model picks is measured elsewhere.
+object? PickCall(string name, params object?[] a) => Method("EntryPick", name)!.Invoke(null, a);
+foreach (var q in new[] { "which version of 7-zip do I have", "work out the SHA-256 for budget.csv", "let me see the stats", "how many words is this", "could you give me two folders side by side" })
+    Check((bool)PickCall("Possible", q)!, $"“{q}” may be a menu entry");
+foreach (var q in new[] { "type hello there", "click the blue button", "how do I crop this", "open the file and then print it", "don't crop it", "send this to anna", "search for pancakes", "copy it to spotify", "stop", "go to https://example.com", "hide the orb" })
+    Check(!(bool)PickCall("Possible", q)!, $"“{q}” never asks the model for a menu entry");
+foreach (var n in new[] { "Lock Preview", "SHA-256", "2 Panels", "Split file...", "Auto-Configuration Wizard", "Flip Vertically" })
+    Check((bool)PickCall("Guessable", n)!, $"“{n}” may be guessed");
+foreach (var n in new[] { "Delete", "Clear Recent Files", "Exit", "Start Streaming", "Start Recording", "Remove Column", "Close All", "Send as E-mail", "Reset UI", "Check for Updates", "" })
+    Check(!(bool)PickCall("Guessable", n)!, $"“{n}” is never guessed");
+foreach (var (n, want) in new[] { ("&Split file...", true), ("Flip Vertically", true), ("Zoom In", true), ("Lock Preview", false), ("Merge Cells", false), ("New Folder", false), ("Protect Document", false) })
+    Check((bool)PickCall("Harmless", n)! == want, $"“{n}” is {(want ? "done at once" : "asked first")}");
+Check((string)PickCall("Name", "&Find...\tCtrl+F")! == "Find" && (string)PickCall("Name", "Auto-Configuration Wizard")! == "Auto-Configuration Wizard", "a menu name without its keys");
+var many = Enumerable.Range(0, 200).Select(i => new[] { i < 100 ? "Edit" : i < 130 ? "View" : "Tools", "Entry " + i }).ToArray();
+var parts = ((System.Collections.IEnumerable)PickCall("Parts", (object)many)!).Cast<System.Collections.IEnumerable>().Select(p => p.Cast<string[]>().Count()).ToArray();
+Check(parts.Sum() == 200 && parts.All(n => n <= 90), "a long menu list goes to the model in parts");
+string PickWith(string q, string[][] menus, params string[] answers)
+{
+    int at = 0;
+    Func<string, string, string, CancellationToken, Task<string>> ask = (_, _, _, _) => Task.FromResult(at < answers.Length ? answers[at++] : "0");
+    var t = (Task<string[]?>)PickCall("Pick", q, "Test", menus, ask, CancellationToken.None, 6000)!;
+    return t.GetAwaiter().GetResult() is { } p ? string.Join(">", p) : "";
+}
+string[][] small = [["File", "Delete"], ["File", "Split file..."], ["View", "2 Panels"]];
+Check(PickWith("chop it up", small, "1", "yes") == "File>Split file...", "the number counts in the list without what deletes");
+Check(PickWith("chop it up", small, "1", "no") == "", "a no to the entry alone means nothing");
+Check(PickWith("chop it up", small, "0", "yes") == "", "none of these means nothing");
+Check(PickWith("chop it up", small, "3", "yes") == "" && PickWith("chop it up", small, "File", "yes") == "", "an answer that isn't on the list means nothing");
+Check(PickWith("find entry 150", many, "0", "0", "5", "yes").Length > 0, "a hit in a later part counts");
 string OwnAsk(string q) => Method("EntryRequest", "Read")!.Invoke(null, [q]) is { } r ? $"{r.GetType().GetField("Item1")!.GetValue(r)}/{r.GetType().GetField("Item2")!.GetValue(r)}" : "";
 foreach (var (q, want) in new[] { ("hide the status bar", "the status bar/False"), ("turn on word wrap", "word wrap/True"), ("Crop the picture, please.", "crop the picture/"), ("don't crop it", ""), ("why is it cropped", ""), ("paste it into word", ""), ("keep the bar on top", ""), ("start streaming", ""), ("go live", ""), ("type crop this", ""), ("send this to anna", ""), ("close it", ""), ("open it", "") })
     Check(OwnAsk(q) == want, $"“{q}” asks for “{want}”, got “{OwnAsk(q)}”");

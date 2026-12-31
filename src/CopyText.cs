@@ -51,7 +51,7 @@ internal static class CopyText
     internal static bool NamesContent(string value)
     {
         const string thing=@"(?:url|link|address|file|folder|document|page|text|words?|sentence|paragraph|line|title|heading|name|number|code|password|email|message|reply|answer|response|quote|caption|comment|description|date|price|table|row|column|cell|list|item|image|picture|photo|video|screenshot|selection|section|block|part|thing|one|path|error)s?";
-        const string where=@"(?: (?:to|into|onto|from|on|in|at|under|above|below|here|there|over|and paste)\b.*)?";
+        const string where=@"(?: (?:to|into|onto|from|on|in|at|under|above|below|here|there|over|of|for|so|and paste)\b.*)?";
         return Regex.IsMatch(value.Trim(' ','.','!','?'),
             @"(?i)^(?:(?:everything|(?:it )?all|all of (?:it|this|that|them)|it|this|that|these|those|them)"+where+
             @"|(?:the|this|that|these|those|my|your|his|her|their|all the|all my) (?:[\w'’-]+ ){0,3}"+thing+where+@"|and paste\b.*)$");

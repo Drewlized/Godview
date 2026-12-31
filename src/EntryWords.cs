@@ -140,6 +140,8 @@ internal static class EntryWords
     /// </summary>
     internal static bool Asks(string said,string shown)=>MenuRequest.Fits(said,shown)<2 && !Regex.IsMatch(shown.Split('\t')[0],@"(?:\u2026|\.{2,})\s*$") &&
         Of(shown).Ideas.Any(i=>i[0]=='_' && !Views.Contains(i) && !Edits.Contains(i));
+    /// <summary>A name that only stands for things that change the view or go back with one Undo.</summary>
+    internal static bool Plain(string shown)=>Of(shown) is {Known:true} it && it.Ideas.Any(i=>i[0]=='_') && it.Ideas.All(i=>i[0]!='_' || Views.Contains(i) || Edits.Contains(i));
     /// <summary>One Undo takes this back.</summary>
     internal static bool Undoes(string shown)=>Of(shown).Ideas is {Length:>0} ideas && ideas.Any(i=>Edits.Contains(i) && i is not ("_undo" or "_redo")) && ideas.All(i=>i[0]!='_' || Edits.Contains(i) || Views.Contains(i));
 
