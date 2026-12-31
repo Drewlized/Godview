@@ -441,7 +441,7 @@ float4 finish(Full i0):SV_Target{
  float hitn=hit(snap,6.0);float2 ca=c/Pk/R*2*(.0011+.0085*hitn);
  float3 col=float3(source.SampleLevel(linearClamp,uv+ca,lod).r,source.SampleLevel(linearClamp,uv,lod).g,source.SampleLevel(linearClamp,uv-ca,lod).b);
  float3 b=glow.SampleLevel(linearClamp,uv,0).rgb;
- float j=h21(at.xy+T*60.0);float3 ry=((float3)(0));float2 st=(uv-clamp(-P0/Pk/R,-1,2))*.052;float2 v=uv-st*j;float w=1.0;for(int i=0;i<14;i++){ry+=glow.SampleLevel(linearClamp,v,0).rgb*w;v-=st;w*=.90;}
+ float j=h21(at.xy+T*60.0);float3 ry=((float3)(0));float2 st=(uv-clamp(-P0/Pk/R,-1,2))*.0728;float2 v=uv-st*j;float w=1.4;for(int i=0;i<10;i++){ry+=glow.SampleLevel(linearClamp,v,0).rgb*w;v-=st;w*=.863;}
  col+=b*.085+ry*.0036*rays;
  float ed=smoothstep(1.0,.30,length(uv*2.0-1.0));col*=lerp(1.0,ed,smoothstep(1.0,.90,land.z)*(1.0-air));
  col*=1.0-.30*smoothstep(.7,1.9,length(c));
