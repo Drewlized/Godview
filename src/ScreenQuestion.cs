@@ -248,7 +248,6 @@ Then go on with answer| after yes, or with none| after no.
     // Every number of a finished answer is one that stands there, or the answer says that it can't be told.
     internal static Reply Checked(string prompt,Reply reply,string q,ScreenNotes? notes=null){
         var (text,known)=Copied(prompt,reply.Text);
-        if(notes!=null && known && !reply.Unseen && Proved(prompt))text=ScreenDoubts.WithoutPeriod(notes,q,text);
         return !known || Invented(prompt,text,q) || !reply.Unseen && (OtherKind(q,text) || notes!=null && Proved(prompt) && (NextDoor(notes,q,text) || ScreenDoubts.Any(notes,q,text,reply.Near)))?new(End.Answer,Unsure,true):reply with{Text=notes!=null && !reply.Unseen && Proved(prompt)?ScreenDoubts.Least(notes,text):text};
     }
     internal static bool Invented(string prompt,string text,string q){

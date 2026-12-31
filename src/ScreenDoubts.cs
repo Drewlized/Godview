@@ -61,12 +61,6 @@ internal static class ScreenDoubts
         return timed.Length>0 && !timed.Any(m=>Has(text,m.Groups["n"].Value));
     }));
     // "$139" with no word about months or years is not what it costs a year.
-    // The amount stands there, only the period doesn't: give the amount and say what is missing.
-    internal static string WithoutPeriod(ScreenNotes notes,string q,string text){
-        if(!Per(notes,q,text))return text;
-        string bare=Regex.Replace(text,@"\s*(?:/\s*|\b(?:a|per|each|every|for (?:a|one))\s+)(?:week|month|year)\b|\s*\b(?:weekly|monthly|yearly|annual(?:ly)?)\b","",I).TrimEnd(' ','.','!');
-        return Per(notes,q,bare)?text:bare+". It doesn't say for how long.";
-    }
     static bool Per(ScreenNotes notes,string q,string text)=>Regex.Match(q,@"\b(?:a|per|each|every|for (?:a|one)) (?<p>week|month|year)\b",I) is {Success:true} asked && Regex.IsMatch(text,@"[£$€]\s?\d|\d\s?[£$€]") &&
         Regex.IsMatch(text,@"\b"+asked.Groups["p"].Value+"|"+(asked.Groups["p"].Value.StartsWith("y",StringComparison.OrdinalIgnoreCase)?@"\bannual":"$^"),I) && !Regex.IsMatch(text,@"n[’']t\b|\b(?:not|no)\b",I) &&
         !notes.Pieces.Any(p=>Regex.IsMatch(p.Text+" "+p.Value,@"\b(?:weeks?|weekly|wk|months?|monthly|mo|years?|yearly|yr|annual\w*|p\.?[ma]\.?|days?|daily)\b",I));
