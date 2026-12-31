@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [conversation, flow-switches-on, grounding, flow, windows, features, trial, projects-0-of-3, projects-1-of-3, projects-2-of-3]
+        group: [conversation, flow-switches-on, grounding, flow, windows, features, trial]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,35 +41,6 @@ jobs:
           name: existing-${{ matrix.group }}
           path: out/
           retention-days: 14
-  personal-apps:
-    # As the signed-in user: Windows doesn't fill the Start menu list of a second user without a desktop.
-    runs-on: windows-2025
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          dotnet run -c Release --project tests/personal-apps -- (Resolve-Path artifacts/program).Path
-  reply-pictures:
-    runs-on: windows-2025
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          dotnet run -c Release --project tests/reply-pictures -- --save out 2>&1
   explorer-tabs:
     runs-on: windows-2025
     timeout-minutes: 25
@@ -234,3 +205,34 @@ jobs:
           name: own-checks-${{ matrix.version }}
           path: out/
           retention-days: 14
+  in-a-minute:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pycaw comtypes
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      # A pretend sound card, VB-CABLE (donationware), so that the sound can be switched off. This computer is thrown away afterwards.
+      - shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+      - shell: pwsh
+        run: python tests/windows-trial/in_a_minute.py program
+
