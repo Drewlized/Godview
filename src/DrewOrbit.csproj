@@ -34,7 +34,6 @@
     <EmbeddedResource Include="skills/*.json" LogicalName="skills/%(Filename)%(Extension)"/>
     <EmbeddedResource Include="windows-problems.json" LogicalName="windows-problems.json"/>
     <EmbeddedResource Include="whats-new.json" LogicalName="whats-new.json"/>
-    <EmbeddedResource Include="start-check.wav" LogicalName="start-check.wav"/>
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3"/>
     <PackageReference Include="Vortice.DirectComposition" Version="3.8.3"/>
     <EmbeddedResource Include="Field.hlsl" LogicalName="Field.hlsl"/>

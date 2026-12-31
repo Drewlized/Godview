@@ -78,6 +78,9 @@ public partial class Popup
         // But a sentence with a "stop" in it that already counted is loud because of that stop. Its other words can be the video's.
         if(playing && own && NearVoice.Freed(samples) && Now-roomStopped>=2500)playing=false;
         bool answers=AnswerExpected,named=AssistantAddress.SaysName(words);
+        // "Close the window", "hold this for a moment", said clearly softer than usual: that went to somebody in the room.
+        // A voice whose usual loudness isn't known yet isn't soft, and neither the name, an answer nor what follows a request is left out.
+        if(soft && Loudness is {Sure:true} && !named && !answers && (meantAt==0 || Now-meantAt>=20000) && Asked.Beside(words))return false;
         if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null,ownLoudness:own)){meantAt=Now;return true;}
         // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
         // that GODVIEW just started talks in the same seconds. What gets in here never makes the while longer.
