@@ -132,7 +132,7 @@ public sealed class OrbitField : Image
     protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
     // The new orbs calculate more for each point. While the AI works on the same card, and for the
     // eye's looks at rest, half as many pictures are enough.
-    double Pause=>Saving?OrbRest.Gap(false,false,true):Reduced?1/24d:software || OrbLooks.Own(Drawn) && (Mode==2 || !OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked))?1/30d:1/60d;
+    double Pause=>OrbRest.Pause(Reduced,software || OrbLooks.Own(Drawn) && (Mode==2 || !OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked)),Saving);
     void Tick(object? sender,EventArgs e){
         double now=clock.Elapsed.TotalSeconds;
         // Windows Presentation Foundation can announce the same refresh twice.

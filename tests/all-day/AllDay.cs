@@ -227,7 +227,7 @@ public partial class Popup{
         yield return ("engine lost",1,async()=>{
             await DayTyped("",DayQuestion(),DayAnswered);
             StandIn.Behave(dayRandom.Next(2)==0?"die":"compute error");
-            bool told;try{told=await DayTyped("",DayQuestion(),()=>Answer.Text.Contains("Please ask again"));}finally{StandIn.Behave("ok");}
+            bool told;try{told=await DayTyped("",DayQuestion(),()=>Answer.Text.Contains("The local engine stopped working"));}finally{StandIn.Behave("ok");}
             bool processor=await DayTyped("",DayQuestion(),DayAnswered) && GraphicsGuard.Paused;
             Day.Later(TimeSpan.FromHours(30));
             DayResult("engine lost",await DayTyped("",DayQuestion(),DayAnswered) && !GraphicsGuard.Paused && told && processor);

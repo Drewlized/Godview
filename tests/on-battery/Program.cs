@@ -87,10 +87,10 @@ static List<long> Run(int offset,long end,bool saving,Func<long,int> window,Func
 }
 
 // The orb.
-Check(OrbRest.Gap(false,false,true)>.05 && OrbRest.Gap(true,false,true)>=OrbRest.Gap(true,false,false) && OrbRest.Gap(false,false,false)==.005,"the moving orb draws less on battery, and as before otherwise");
-foreach(int hz in new[]{60,144}){
-    int drawn=0;double last=0;
-    for(int i=1;i<=hz*10;i++){double t=i/(double)hz;if(t-last<OrbRest.Gap(false,false,true))continue;last=t;drawn++;}
+Check(OrbRest.Pause(false,false,true)>.05 && OrbRest.Pause(true,false,true)>=OrbRest.Pause(true,false,false) && OrbRest.Pause(false,false,false)==1/60d,"the moving orb draws less on battery, and as before otherwise");
+foreach(int hz in new[]{60,75,100,120,144,165,240}){
+    int drawn=0;var pace=new OrbPace();
+    for(int i=1;i<=hz*10;i++){if(!pace.Next(i/(double)hz) || !pace.Due(OrbRest.Pause(false,false,true)))continue;pace.Draw();drawn++;}
     Check(drawn is >=140 and <=170,$"about {drawn/10.0} pictures a second on a {hz} Hz display");
 }
 
