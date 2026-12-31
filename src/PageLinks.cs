@@ -16,6 +16,7 @@ public static partial class Desktop
         internal bool Copies=>Operation!="open";
         internal bool NeedsLink=>Operation is "open" or "address" or "label";
     }
+    internal static bool NoSuchLink(string answer)=>answer.StartsWith("I couldn’t match a visible ",StringComparison.Ordinal);
     internal static PageRequest? PageIntent(string speech)
     {
         if(string.IsNullOrWhiteSpace(speech) || speech.Length>400 || Intent.IsDiscussion(speech))return null;

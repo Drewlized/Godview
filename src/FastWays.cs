@@ -126,7 +126,7 @@ public static partial class Desktop{
             // Move, minimize and close belong to the window, not to the program.
             var frame=root.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.TitleBar))?.FindAll(TreeScope.Descendants,Condition.TrueCondition).Cast<AutomationElement>().Select(a=>string.Join(".",a.GetRuntimeId())).ToHashSet()??[];
             var strips=root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Tab)).Cast<AutomationElement>().Take(10).ToArray();
-            var page=browser?root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),new PropertyCondition(AutomationElement.IsOffscreenProperty,false)))?.Current.BoundingRectangle??System.Windows.Rect.Empty:System.Windows.Rect.Empty;
+            var page=browser?VisiblePage(root)?.Current.BoundingRectangle??System.Windows.Rect.Empty:System.Windows.Rect.Empty;
             var list=new List<WayControl>();var kept=new List<AutomationElement>();var known=new HashSet<string>();
             bool busy=false;
             var closed=new List<(string Name,Rectangle Box,bool Open,AutomationElement At)>();

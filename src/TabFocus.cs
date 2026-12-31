@@ -74,7 +74,7 @@ public static partial class Desktop{
                    request.Contains("browser tab") && process is "notepad" or "explorer")continue;
                 if(process is not ("explorer" or "notepad" or "chrome" or "msedge" or "brave" or "firefox" or "vivaldi" or "opera"))continue;
                 var root=AutomationElement.FromHandle(h);
-                var doc=Controls(root,ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen)?.Current.BoundingRectangle;
+                var doc=VisiblePage(root)?.Current.BoundingRectangle;
                 bool native=process is "explorer" or "notepad";
                 if(!native && doc==null)continue;
                 var all=Controls(root,ControlType.TabItem).Where(t=>!t.Current.BoundingRectangle.IsEmpty);

@@ -128,6 +128,7 @@ public partial class Popup
             !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved==null && LongerJobs.On && !check && request==0 && WholeJob.Is(q)?new Intent("control"):HonestTalk.WantsText(q)?new Intent("chat"):resolved;
         // What the window in front shows comes before directions, small talk and a search.
         if(known==null && !check && request==0 && point==null && await HereTurn(q,HereFirst.Read(q),false,target,token,traceId) is string here)return here;
+        if(known==null && !check && request==0 && point==null && await PageButtonTurn(q,target,token,traceId) is string pressed)return pressed;
         // An everyday request fills in a form first. The general sorting knows no lists, alarms, calendar or places.
         if(known==null && !check && request==0 && point==null && await MeantTurn(q,target,spoken,token,traceId) is string meant){
             Flow(traceId,"everyday form / "+brain.ActiveModel);return meant;

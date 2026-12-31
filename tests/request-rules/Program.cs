@@ -559,6 +559,33 @@ foreach (var (goal, name, goes) in new[] { ("open the history", "Wipe history", 
     Check(Pick("Nothing like it", "does") == null, "Nothing fits, so nothing is pressed");
     Check(Of(Pick("", "does", stuck: true), "Sure") is false, "A number that depends on the order of the list is only asked about");
 }
+// Which document of a browser window is the page. Chrome's toolbar has a small one of its own, and it comes first.
+foreach (var (shown, want, why) in new[] {
+    (new[] { ("", 400d), ("https://news.example/", 900000d) }, 1, "a small document of the toolbar without an address"),
+    (new[] { ("chrome://omnibox-popup.top-chrome/", 3000d), ("https://news.example/", 900000d) }, 1, "a part of Chrome's frame with an address"),
+    (new[] { ("https://news.example/", 900000d), ("https://ads.example/", 60000d) }, 0, "a frame inside the page"),
+    (new[] { ("https://side.example/", 100000d), ("https://news.example/", 900000d) }, 1, "a narrow panel before the page"),
+    (new[] { ("https://one.example/", 500000d), ("https://two.example/", 520000d) }, 0, "two pages side by side"),
+    (new[] { ("", 400d), ("", 900000d) }, 1, "a page that has no address yet"),
+    (new[] { ("chrome://newtab/", 900000d) }, 0, "a new tab"), (Array.Empty<(string, double)>(), -1, "no document at all") })
+    Check(Call("PageRule", "Page", shown, null) is int at && at == want, "The page of the browser: " + why);
+// A name further down the page: better than anything in view, or nothing.
+foreach (var (goal, name, fit) in new[] { ("click on Espresso", "Espresso", 9), ("go to passports, travel and living abroad", "Passports, travel and living abroad", 9), ("next page", "next", 9), ("go to the previous comic", "< Prev", 9), ("show me the next recipe", "Next →", 9),
+    ("open the book called A Light in the Attic", "A Light in the Attic", 9), ("click on Espresso", "French press", 0), ("next page", "Next day delivery", 0) })
+    Check(Call("Desktop", "NameFits", goal, name) is int got && (fit == 9 ? got == 9 : got < 9), $"“{name}” {(fit == 9 ? "is" : "isn't")} the name in “{goal}”, got {Call("Desktop", "NameFits", goal, name)}");
+Check(Call("Desktop", "NameFits", "can you click json - JSON encoder and decoder", "json — JSON encoder and decoder") is >= 2 and < 9 or 9, "A long title shares its telling words");
+Check(Call("Desktop", "NameFits", "go to the components page about modals", "Modal") is > 0, "“Modals” leads to “Modal”");
+Check(Call("Desktop", "FurtherFirst", 9, 1) is true && Call("Desktop", "FurtherFirst", 9, 9) is false && Call("Desktop", "FurtherFirst", 1, 0) is false && Call("Desktop", "FurtherFirst", 3, 3) is false, "What is in view comes first when it fits as well");
+// A list to choose from only opens. The browser's own buttons are no answer to words about the page.
+foreach (var (kind, goal, more) in new[] { ("ComboBox", "choose option 2 in the dropdown", true), ("ComboBox", "sort by price", true), ("ComboBox", "open the language list", false), ("ComboBox", "click the dropdown", false), ("Button", "choose option 2", false) })
+    Check(Call("PickControl", "OpensOnly", kind, goal) is bool only && only == more, $"{kind} for “{goal}” {(more ? "needs the next choice" : "is all")}");
+foreach (var (goal, window) in new[] { ("reload this", true), ("close the window", true), ("the tab search", true), ("close the window that came up with the x", false), ("go to the newest posts", false), ("remove the checkbox", false) })
+    Check(Call("PickControl", "AboutWindow", goal) is bool w && w == window, $"“{goal}” is {(window ? "" : "not ")}about the window itself");
+foreach (var (goal, box) in new[] { ("close the window that came up with the x", true), ("get rid of this pop-up", true), ("dismiss the cookie banner", true), ("close that box that popped up", true), ("hide the message that just appeared", true), ("close the newsletter popup please", true),
+    ("close the window", false), ("close this tab", false), ("close chrome", false), ("don't close the popup", false), ("remove the file that came up", false), ("delete the message", false), ("close my account", false), ("the pop-up is annoying", false), ("remove the box from my cart", false), ("close all windows", false) })
+    Check(Call("HereFirst", "Dismisses", goal) is bool d && d == box, $"“{goal}” {(box ? "puts a box on the page away" : "is something else")}");
+foreach (var (name, away) in new[] { ("Close", true), ("×", true), ("No thanks", true), ("Close dialog", true), ("Close account", false), ("Accept all", false), ("OK", false), ("Delete", false), ("Subscribe", false) })
+    Check(Call("HereFirst", "PutsAway", "Button", name) is bool p && p == away, $"The button “{name}” {(away ? "only puts it away" : "does more")}");
 // Scrolling a page that grows or writes its place into its address.
 foreach (var (from, to, same) in new[] { ("https://news.example/list", "https://news.example/list?page=2", true), ("https://docs.example/a#one", "https://docs.example/a#two", true), ("https://news.example/list", "https://other.example/list", false) })
     Check(Method("Desktop", "SameScrollPage")!.Invoke(null, new object[] { from, "42", "7", to, "42", "7" }) is bool here && here == same, $"Scrolling: {from} and {to} are {(same ? "one page" : "two pages")}");

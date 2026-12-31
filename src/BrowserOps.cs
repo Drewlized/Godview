@@ -76,7 +76,7 @@ public static partial class Desktop{
     }
     static AutomationElement WebPage(IntPtr h){
         if(!Browser(h))throw Error("I need a browser window.");
-        var d=Controls(AutomationElement.FromHandle(h),ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen && Uri.TryCreate(Val(x),UriKind.Absolute,out var uri)&&uri.Scheme is "http" or "https");
+        var d=MainDocument(AutomationElement.FromHandle(h),_=>false);
         return d??throw (MainDocument(AutomationElement.FromHandle(h)) is {} own && Val(own).Length>0
             ?Error("This browser page isn’t a website, so I can’t do that here.",StopReason.PageType)
             :Error("The browser hasn’t shown me this page yet. Try again in a moment.",StopReason.PageNotReady));
@@ -93,8 +93,10 @@ public static partial class Desktop{
     // A website always wins, so a side panel can't replace the page next to it.
     static AutomationElement? MainDocument(AutomationElement root,Func<AutomationElement,bool>? other=null){
         var visible=Controls(root,ControlType.Document).Where(x=>!x.Current.IsOffscreen).ToArray();
-        return visible.FirstOrDefault(x=>Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https")
-            ??visible.FirstOrDefault(other??(_=>true));
+        var facts=visible.Select(x=>{var r=x.Current.BoundingRectangle;return (Val(x),r.IsEmpty?0:r.Width*r.Height);}).ToArray();
+        int at=PageRule.Page(facts,a=>ReadablePage(a));
+        // The caller can want a certain kind of page. A website is always one of them.
+        return at>=0 && (other==null || PageRule.Website(facts[at].Item1) || other(visible[at]))?visible[at]:null;
     }
     static AutomationElement ReadingPage(IntPtr h){
         if(!Browser(h))throw Error("I need a browser window.");

@@ -92,8 +92,8 @@ namespace DrewOrbit{
         internal static string WithoutFrame(string tree,string goal,bool browser)=>tree;internal static string ListLines(string goal,string text)=>text;
     }
     static class SaidControl{internal static PickControl.Thing? Find(string goal,PickControl.Thing[] things,out bool sure){sure=false;return null;}}
-    static class PickControl{
-        internal const int TellMs=1500;internal sealed record Thing(int Id,string Name);internal sealed record Found(Thing Thing,bool More,bool Sure);
+    static class PickControl{internal static bool OpensOnly(string k,string g)=>false;
+        internal const int TellMs=1500;internal sealed record Thing(int Id,string Name,string Kind="");internal sealed record Found(Thing Thing,bool More,bool Sure);
         internal static bool Possible(string goal)=>false;
         internal static Task<Found?> Pick(string request,string title,string opened,Thing[] things,Func<string,string,string,int,CancellationToken,Task<string>> ask,CancellationToken t)=>Task.FromResult<Found?>(null);
     }
@@ -130,10 +130,13 @@ namespace DrewOrbit{
         static string Capture(nint h,bool native=false){Fake.Pictures++;return "picture";}
     }
     public static partial class Desktop{
+        internal sealed record Further(PickControl.Thing[] Things,bool[] Several,int Best);internal static Further? OutOfView(nint h,string goal,CancellationToken t)=>null;
+        internal static int NameFits(string goal,string name)=>0;internal static bool FurtherFirst(int a,int b)=>false;
+        internal static int Reach(nint h,string goal,Further f,PickControl.Thing t,out SeenControls seen,CancellationToken c){seen=SeenControls.None;return 0;}
         internal sealed class Element(bool selected){internal object GetCachedPropertyValue(object p,bool ignore)=>selected;}
         sealed record Item(string Kind,string Label,Element Element);
         sealed record View(List<Item> Items){internal List<Item> Captions=[];public HashSet<int> WindowOwn=new();}
-        internal static string Take(nint h,string goal,PickControl.Thing thing,bool sure)=>"";internal static bool Doubtful=>false;internal static bool OnlyUnnamed(string s)=>false;internal static bool AnsweredFor(nint h,string goal)=>false;internal static PickControl.Thing[] Pressable(nint h)=>[];
+        internal static string Take(nint h,string goal,PickControl.Thing thing,bool sure)=>"";internal static bool Doubtful=>false;internal static bool OnlyUnnamed(string s)=>false;internal static bool AnsweredFor(nint h,string goal)=>false;internal static PickControl.Thing[] Pressable(nint h,string goal="")=>[];
         internal static string AlreadySo(nint h,string id,string goal)=>"";internal static object? AskPress(nint h,string value,string goal)=>null;internal static bool LastingEffect(string s)=>false;
         internal static string Name(nint h)=>"";internal static string AskedLabel(string goal)=>goal;internal static bool RestIsHere(string goal,string link,(string,string)[] items,string[] texts)=>false;
         internal static string? PageWords(nint h)=>null;internal static Task<string> ReadPage(nint h,CancellationToken t)=>Task.FromResult("");internal static WholeJob.Choice[] Choices(nint h)=>[];

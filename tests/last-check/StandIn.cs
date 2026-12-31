@@ -153,6 +153,7 @@ namespace DrewOrbit{
         static void Focus(nint h)=>World.Front=h;
         static void BrowserFocus(nint h,CancellationToken t,Action<string>? log=null){}
         static void AnnounceIndependent(Point p,CancellationToken t,Action? own=null,System.Windows.Rect? area=null){World.Read();t.ThrowIfCancellationRequested();}
+        static bool Clickable(string kind)=>kind is "Button" or "Hyperlink" or "TabItem" or "MenuItem" or "CheckBox" or "RadioButton";
         static AutomationElement WebPage(nint h)=>World.Root.All().First(e=>e.Kind==ControlType.Document);
         static AutomationElement ReadingPage(nint h)=>WebPage(h);
         static AutomationElement TabPage(nint h)=>WebPage(h);

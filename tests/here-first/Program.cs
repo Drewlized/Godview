@@ -13,14 +13,15 @@ void Check(bool ok, string name) { ran++; if (!ok) { failed++; Console.WriteLine
 string[] guide = ["Hyperlink:Next: Installing the tools", "Hyperlink:Previous: Overview", "Hyperlink:Index", "Edit:Search"];
 string[] list = ["Hyperlink:Mercury (planet)", "Hyperlink:Mercury (chemical element)", "Hyperlink:Main page", "Hyperlink:Airport parking lot"];
 string[] shop = ["Hyperlink:Next page", "Hyperlink:Next day delivery", "Button:Add to cart", "Hyperlink:Price history", "TabItem:Reviews"];
+string[] comic = ["Hyperlink:< Prev", "Hyperlink:Next >", "Hyperlink:Random", "Hyperlink:A Light in the Attic"];
 string[] code = ["Hyperlink:Wiki 12", "Hyperlink:Releases", "Button:Settings"];
 foreach (var (words, page) in new[] { ("next page", shop), ("next topic", guide), ("go to the next chapter", guide), ("previous topic", guide), ("take me to the chemical element", list), ("go to the main page", list),
-    ("show me the price history", shop), ("open the reviews", shop), ("take me to releases", code), ("next page please", shop) })
+    ("show me the price history", shop), ("open the reviews", shop), ("take me to releases", code), ("next page please", shop), ("go to the previous comic", comic), ("show me the next recipe", comic), ("more please, the next page of stories", comic), ("open the book called a light in the attic", comic) })
     Check(Here(Read(words), false, page, []), $"“{words}” is in the window");
 foreach (var (words, page) in new[] { ("take me to the airport", list), ("take me to the train station", shop), ("next song", guide), ("next video", guide), ("next tab", shop), ("next time I will cook", shop), ("the next page is boring", shop),
-    ("next day", shop), ("show me pictures of cats", shop), ("I read the next page yesterday", shop), ("don't go to the next page", shop), ("what is on the next page?", shop), ("previous page", shop), ("take me to history", shop), ("how are you", code), ("open spotify", code) })
+    ("next day", shop), ("show me pictures of cats", shop), ("I read the next page yesterday", shop), ("don't go to the next page", shop), ("what is on the next page?", shop), ("previous page", shop), ("take me to history", shop), ("how are you", code), ("open spotify", code), ("the next comic is funny", comic), ("play the next song", comic), ("show me the next video", comic), ("go to the next window", comic), ("next time", comic), ("open the file called random", comic), ("open the app called random", comic) })
     Check(!Here(Read(words), false, page, []), $"“{words}” is not in the window");
-object Tab(string name) => Activator.CreateInstance(wish, name, "", "")!;
+object Tab(string name) => Activator.CreateInstance(wish, name, "", "", false)!;
 Check(Here(Tab("wiki"), true, code, ["Inbox"]), "a tab of the page when no browser tab has the title");
 Check(!Here(Tab("wiki"), true, code, ["Wiki"]), "a browser tab with exactly that title was meant");
 Check(Here(Tab("reviews"), true, shop, ["Reviews"]), "a real tab on the page comes before a browser tab");

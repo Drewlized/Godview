@@ -28,6 +28,7 @@ public static partial class Desktop
     {
         public List<Item> Captions=new();
         public PageMark? Page; // The website the controls came from.
+        public int InPage; // So many of the first Items stand in the website, the rest belong to the browser.
         public bool DialogVisible;
         public bool Cut; // Time or the count ran out before the whole window was read.
         public int DialogProbes;
@@ -737,10 +738,8 @@ public static partial class Desktop
             AutomationElement? readPage=null; // The page that the browser part below has read already.
             if(ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera"){
                 using(cache.Activate()){
-                    // One search that ends at the first visible document.
-                    AutomationElement? Visible()=>root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),
-                        new PropertyCondition(AutomationElement.IsOffscreenProperty,false)));
-                    var doc=preview?Visible():FirstRead(Visible,d=>d!=null,QuietWait(ct));
+                    // The browser's own frame can hold small documents too, so the first one is not always the page.
+                    var doc=preview?VisiblePage(root):ReadyPage(hwnd,root,ct);
                     if(doc!=null){
                         view.Page=MarkPage(doc);readPage=doc;
                         var types=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.ComboBox,ControlType.Edit,ControlType.CheckBox,ControlType.RadioButton,ControlType.Image,ControlType.TabItem,ControlType.MenuItem,ControlType.TreeItem,ControlType.ListItem,ControlType.Slider,ControlType.Text,ControlType.SplitButton};
@@ -750,7 +749,9 @@ public static partial class Desktop
                         var area=doc.Cached.BoundingRectangle;
                         var items=new List<Item>();
                         ct.ThrowIfCancellationRequested();
-                        foreach(AutomationElement a in doc.FindAll(TreeScope.Descendants,filter)){
+                        var inPage=doc.FindAll(TreeScope.Descendants,filter);
+                        for(int looks=0;!preview && StillEmpty(doc,inPage,looks,ct);looks++)inPage=doc.FindAll(TreeScope.Descendants,filter);
+                        foreach(AutomationElement a in inPage){
                             ct.ThrowIfCancellationRequested();
                             var c=a.Cached;var rect=c.BoundingRectangle;
                             if(!c.IsPassword && !c.IsEnabled && !string.IsNullOrWhiteSpace(c.Name) && Clickable(c.ControlType.ProgrammaticName.Replace("ControlType.","")))
@@ -779,6 +780,8 @@ public static partial class Desktop
                         var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
                         view.Items.AddRange(rows);
                         pageItems=view.Items.Count;
+                        view.InPage=view.Items.Count;
+                        Took.Note("controls in the page: "+view.InPage);
                         foreach(var row in view.Items.Select((item,i)=>(item,i))){
                             if(row.item.Element.Cached.HasKeyboardFocus)states[row.i+1]=" [focused]";
                         }

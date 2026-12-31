@@ -1166,6 +1166,11 @@ public partial class Popup : Window
             }
             else if(pageRequest!=null && Desktop.Browser(target)){
                 answer=await RunPageRequest(target,pageRequest,point,replyTo,token,traceId,priorPage);
+                // No link in view has that title. It can stand further down, or be called something else.
+                if(pageRequest is {Operation:"open",Point:false,Index:0,Title.Length:>0} && replyTo==null && recentPage==null && Desktop.NoSuchLink(answer) && Navigate.IsChecked==true){
+                    TraceStep("no link with that title, looking on");
+                    answer=await Operate(q,target,token,traceId);
+                }
                 if(pageRequest.Copies)read=false;
             }
             else if(direct && (pageRequest?.Copies==true || CopyText.Unspecified(cmd))){

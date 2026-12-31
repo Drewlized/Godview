@@ -44,7 +44,7 @@ public static partial class Desktop
             try{
                 if(ProcessName(Check(h)) is not ("chrome" or "msedge" or "brave" or "firefox" or "vivaldi" or "opera"))continue;
                 var root=AutomationElement.FromHandle(h);
-                var area=Controls(root,ControlType.Document).FirstOrDefault(x=>!x.Current.IsOffscreen)?.Current.BoundingRectangle;
+                var area=VisiblePage(root)?.Current.BoundingRectangle;
                 if(area==null)continue;
                 var tab=StripTabs(Controls(root,ControlType.TabItem).Where(t=>!t.Current.BoundingRectangle.IsEmpty),BoxOf,BoxOf(area.Value)).FirstOrDefault(t=>
                     Regex.IsMatch(t.Current.Name,@"(?i)(?:^| - )YouTube(?:$| - |,|$)"));

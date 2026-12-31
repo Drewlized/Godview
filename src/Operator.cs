@@ -490,18 +490,37 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         if(!(LongerJobs.On && job is {Notes.Count:>0}))evidence?.Observe(observed.tree);
         // No control has that name. Then its meaning counts, before anything is read from the picture.
         if(!several && !sequence && !pointer && mouse==null && evidence==null && intendedByWords(steps,job) && (observed.direct==null || observed.direct.Action=="stop" && Desktop.OnlyUnnamed(observed.direct.Value)) && !Desktop.AnsweredFor(h,goal) && PickControl.Possible(goal)){
-            var things=await Task.Run(()=>Desktop.Pressable(h),token);
+            var things=await Task.Run(()=>Desktop.Pressable(h,goal),token);
             // "The gear", "turn subtitles on": what people call a common button is known without the model.
-            bool plain=false;var called=(job?.Opened??"")==""?SaidControl.Find(goal,things,out plain):null;
+            bool plain=false;var called=(job?.Opened??"")==""?SaidControl.Find(goal,Desktop.Pressable(h),out plain):null;
+            // It can also stand further down the page.
+            var further=called==null && steps.Count==0?await Task.Run(()=>Desktop.OutOfView(h,goal,token),token):null;
+            async Task<Proposal?> Below(){
+                // The very name that was said, once on the page, needs no model.
+                var thing=further!.Best==9 && further.Things.Where(t=>Desktop.NameFits(goal,t.Name)==9).ToArray() is [var only]?new PickControl.Found(only,false,true):
+                    await PickControl.Pick(goal,Desktop.Name(h),"",further.Things,(rules,question,grammar,tokens,stop)=>brain.Short(question,null,grammar,tokens,stop,rules),token);
+                if(thing==null)return null;
+                var seen=SeenControls.None;
+                int number=await Task.Run(()=>Desktop.Reach(h,goal,further,thing.Thing,out seen,token),token);
+                // The page has moved and was read anew, so nothing from the first look counts any more.
+                Proposal Moved()=>new("stop",$"“{BestChoice.Short(thing.Thing.Name,44)}” is further along on this page, but I couldn’t get a steady look at it. Please ask again.",0,0);
+                if(number==0)return ReferenceEquals(seen,SeenControls.None)?null:Moved();
+                bool sure=thing.Sure && !further.Several[thing.Thing.Id-1];
+                string at=await Task.Run(()=>Desktop.Take(h,goal,thing.Thing with{Id=number},sure),token);
+                return at==""?Desktop.Doubtful?new("stop","",0,0):Moved():new("click",at,0,0){Meant=true,Unsure=!sure,More=thing.More || PickControl.OpensOnly(thing.Thing.Kind,goal),View=seen.View};
+            }
+            bool below=further!=null && Desktop.FurtherFirst(further.Best,things.Select(t=>Desktop.NameFits(goal,t.Name)).DefaultIfEmpty().Max());
+            if(below && await Below() is {} there)return there;
             var looking=called!=null?Task.FromResult<PickControl.Found?>(new(called,false,plain)):PickControl.Pick(goal,Desktop.Name(h),job?.Opened??"",things,(rules,question,grammar,tokens,stop)=>brain.Short(question,null,grammar,tokens,stop,rules),token);
             if(slow!=null && await Task.WhenAny(looking,Task.Delay(PickControl.TellMs,token))!=looking && !token.IsCancellationRequested)slow();
             var found=await looking;
             token.ThrowIfCancellationRequested();
             if(found!=null && await Task.Run(()=>Desktop.Take(h,goal,found.Thing,found.Sure),token) is var id){
                 if(id!="" && await Task.Run(()=>Desktop.AlreadySo(h,id,goal),token) is {Length:>0} so)return new Proposal("done",so,0,0);
-                if(id!="")return new Proposal("click",id,0,0){Meant=true,Unsure=!found.Sure,More=found.More,View=observed.seen.View};
+                if(id!="")return new Proposal("click",id,0,0){Meant=true,Unsure=!found.Sure,More=found.More || PickControl.OpensOnly(found.Thing.Kind,goal),View=observed.seen.View};
                 if(Desktop.Doubtful)return new Proposal("stop","",0,0); // Two look the same. One question follows.
             }
+            if(further!=null && !below && await Below() is {} lower)return lower;
             if(job is {Opened.Length:>0})return new Proposal("done","I opened “"+BestChoice.Short(job.Opened,44)+"”. Say which one you want there.",0,0);
         }
         static bool intendedByWords(List<string> steps,LongTask? job)=>steps.Count==0 || job is {Opened.Length:>0};

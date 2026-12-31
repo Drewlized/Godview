@@ -198,8 +198,8 @@ public static partial class Desktop
         RequireScrollLease(token);
         var visible=matches.Cast<AutomationElement>().Where(x=>!x.Cached.IsOffscreen).ToArray();
         var documents=visible.Where(x=>x.Cached.ControlType==ControlType.Document).ToArray();
-        var page=documents.FirstOrDefault(x=>Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https")
-            ??documents.FirstOrDefault(x=>ReadablePage(Val(x)));
+        int main=PageRule.Page(documents.Select(x=>{var r=x.Current.BoundingRectangle;return (Val(x),r.IsEmpty?0:r.Width*r.Height);}).ToArray(),a=>ReadablePage(a));
+        var page=main>=0 && ReadablePage(Val(documents[main]))?documents[main]:null;
         if(page==null || page.Current.IsOffscreen)throw Error("The scroll page is no longer visible.");
         var selected=StripTabs(visible.Where(x=>x.Cached.ControlType==ControlType.TabItem),
             BoxOf,BoxOf(page));

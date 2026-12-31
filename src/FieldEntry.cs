@@ -77,7 +77,7 @@ public static partial class Desktop
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){}
         return false;
     }
-    /// <summary>Brings the one button, link or tick box of that name on a web page into view. False when there is none, or several.</summary>
+    /// <summary>Brings the one button, link or tick box of that name on a web page into view. False when there is none, or several that aren't the same link.</summary>
     internal static bool ShowControl(IntPtr h,string label,CancellationToken token)
     {
         if(label.Length<2 || !Browser(h) && !PageApp(h) || GetForegroundWindow()!=h)return false;
@@ -90,12 +90,9 @@ public static partial class Desktop
             var hits=all.Where(e=>{
                 string name=e.Cached.Name??"";
                 return name.Length>0 && (ExactName(label,name) || box.Length>0 && e.Cached.ControlType==ControlType.CheckBox && ExactName(box,name));
-            }).Take(2).ToArray();
-            if(hits.Any(e=>e.Current.Name!=e.Cached.Name))return false;
-            if(hits.Length!=1 || !hits[0].Current.IsOffscreen || !hits[0].TryGetCurrentPattern(ScrollItemPattern.Pattern,out var p))return false;
-            token.ThrowIfCancellationRequested();RequireFocus(h);
-            ((ScrollItemPattern)p).ScrollIntoView();
-            for(int i=0;i<12;i++){if(token.WaitHandle.WaitOne(60))token.ThrowIfCancellationRequested();if(!hits[0].Current.IsOffscreen)return true;}
+            }).Take(25).ToArray();
+            if(hits.Length==0 || hits.Any(e=>e.Current.Name!=e.Cached.Name || !e.Current.IsOffscreen) || hits.Length>1 && !OnePlace(hits))return false;
+            return BringIn(h,hits[0],Clean(hits[0].Current.Name??"",72),token);
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException && e is not InputTakeoverException){}
         return false;
     }

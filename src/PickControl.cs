@@ -52,6 +52,11 @@ internal static class PickControl
             !Regex.IsMatch(q,@"\b(?:never|without|except|avoid|not|don't|dont|instead of)\b|https?:|^(?:type|write|say|tell|reply|scroll|drag|double[- ]click|right[- ]click)\b|^(?:what|why|who|when|how many|how much is|how do)\b.*\?$");
     }
 
+    /// <summary>A list to choose from only opens, unless opening it was all that was asked for.</summary>
+    internal static bool OpensOnly(string kind,string goal)=>kind=="ComboBox" && !Regex.IsMatch(goal,@"(?i)^\W*(?:(?:please|can you|could you|now|just) )*(?:open|expand|show(?: me)?|click(?: on)?|press|tap)\b.{0,40}\b(?:list|menu|drop ?down|options|choices|box)\W*$");
+    /// <summary>The words speak of the browser or the window itself, not of what the page shows.</summary>
+    internal static bool AboutWindow(string goal)=>goal=="" || !HereFirst.Dismisses(goal) && Regex.IsMatch(goal,@"(?i)\b(?:window|tabs?|browser|chrome|edge|firefox|reload|refresh|go back|go forward|minimi[sz]e|maximi[sz]e|restore|extensions?|bookmark|side panel)\b");
+
     /// <summary>What changes something that belongs to the person. It needs that word in the request, or one short question.</summary>
     static readonly Regex Alters=new(@"\b(?:add|create|new|join|subscribe|unsubscribe|follow|unfollow|like|dislike|rate|star|favou?rite|bookmark|save|invite|accept|reject|agree|allow|block|apply|enable|disable|turn|toggle|mark|pin|unpin|mute|unmute|archive|report|share|upload|import|connect|disconnect|install|download|update|start|stop|run|edit|rename|move|submit|request|reply|comment|vote|log ?out|sign ?out)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // The same for a short name of a button or a link. In a long name, such as the title of an article, these words change nothing.
@@ -59,7 +64,7 @@ internal static class PickControl
     // They don't tell which change it is.
     static readonly Regex Weak=new(@"^(?:new|turn|toggle|report|set|make|get|give|change|switch)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // Words beside the action that name nothing else.
-    static readonly HashSet<string> Plain=new("please could would want need just this that these here there with button icon click press page site file document video song music picture image window screen tab post article again little small symbol sign thing right left bottom corner upper lower your mine them into onto next beside above below have hit".Split(' '));
+    static readonly HashSet<string> Plain=new("please could would want need just this that these here there with button icon click press page site file document video song music picture image window screen tab post article again little small symbol sign thing right left bottom corner upper lower your mine them into onto next beside above below have hit came popped showed appeared opened that which thing popup dialog message banner cross".Split(' '));
     internal static bool SaysChange(string goal,string name)
     {
         var words=Alters.Matches(name).Select(m=>m.Value).ToList();
@@ -114,11 +119,15 @@ internal static class PickControl
 public static partial class Desktop
 {
     /// <summary>Everything in the list that can be pressed, for the model. Nothing private is in it, and nothing that sends, buys or deletes.</summary>
-    internal static PickControl.Thing[] Pressable(IntPtr h)
+    internal static PickControl.Thing[] Pressable(IntPtr h,string goal="")
     {
         var view=RequireView(h);var seen=new HashSet<(string,string)>();var all=new List<PickControl.Thing>();
         for(int n=0;n<view.Items.Count;n++){
-            var i=view.Items[n];string name=Clean(Shown(i),72);
+            var i=view.Items[n];
+            // A list to choose from often has no name. What it shows now tells which one it is.
+            if(i.Kind=="ComboBox" && Shown(i).Length==0 && Clean(AddressOf(i.Element),72) is {Length:>0} shows && !Sensitive(shows))i.Caption=shows;
+            string name=Clean(Shown(i),72);
+            if(view.InPage>0 && n>=view.InPage && !PickControl.AboutWindow(goal) && PageRule.Frame.IsMatch(name))continue; // Close, Reload and Back of the browser are no answer to words about the page.
             if(!Clickable(i.Kind) && i.Kind!="Image" || name.Length==0 || Sensitive(name) || !seen.Add((i.Kind,name)))continue;
             double x=(i.Rect.Left+i.Rect.Width/2-view.Bounds.Left)/Math.Max(1,view.Bounds.Width),y=(i.Rect.Top+i.Rect.Height/2-view.Bounds.Top)/Math.Max(1,view.Bounds.Height);
             all.Add(new(n+1,name,i.Kind,(y<.25?"top":y>.75?"bottom":"middle")+" "+(x<1/3.0?"left":x>2/3.0?"right":"center")));
@@ -131,7 +140,9 @@ public static partial class Desktop
         var view=RequireView(h);
         if(thing.Id<1 || thing.Id>view.Items.Count)return "";
         var item=view.Items[thing.Id-1];
-        var same=view.Items.Where(i=>i.Kind==item.Kind && Clean(Shown(i),72)==thing.Name).ToArray();
+        // The Close of the browser is no twin of the one on the page.
+        bool page=thing.Id<=view.InPage;
+        var same=view.Items.Where((i,n)=>i.Kind==item.Kind && Clean(Shown(i),72)==thing.Name && n<view.InPage==page).ToArray();
         if(same.Length>1 && same.Select(Leads).Distinct().Count()==1 && Leads(item)!="")same=[item]; // The same page twice.
         if(same.Length>1){
             if(Settle(view,goal,same,out _) is not {} one)return "";
