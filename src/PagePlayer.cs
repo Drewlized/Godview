@@ -13,7 +13,7 @@ namespace DrewOrbit;
 internal static class PlayerNames
 {
     // The names that YouTube, the browsers' own player and the common web players use. Composed, small letters, only words.
-    static readonly HashSet<string> play=Set("play|resume|play video|play audio|play track|play song|play trailer|play clip|play movie|play episode|play podcast|resume playback|resume video|start video|watch video|watch trailer|"+
+    static readonly HashSet<string> play=Set("play|resume|play video|play audio|play track|play song|play trailer|play clip|play movie|play episode|play podcast|resume playback|resume video|watch video|watch trailer|"+
         "wiedergabe|wiedergeben|abspielen|video abspielen|fortsetzen|reproducir|reproducir vídeo|reproducir video|reanudar|ver vídeo|lecture|lire|lire la vidéo|regarder|reprendre|riproduci|riproduci video|riprendi|reproduzir|reproduzir vídeo|assistir|retomar|"+
         "afspelen|video afspelen|hervatten|odtwórz|odtwórz film|wznów|смотреть|воспроизвести|воспроизведение|oynat|devam ettir|再生|動画を再生|재생|동영상 재생|播放|播放视频|播放影片|继续播放|spela|spela upp|afspil|spill av|toista|přehrát|prehrať|lejátszás|redare|αναπαραγωγή|відтворити|تشغيل|הפעלה|putar|phát|เล่น|चलाएं");
     static readonly HashSet<string> pause=Set("pause|pause video|pause audio|pause track|pause song|pause trailer|pause clip|pause movie|pause episode|pause podcast|pause playback|"+
@@ -76,8 +76,8 @@ internal static class PlayerNames
         // Under the mouse the inner one of two, otherwise the largest.
         var meant=mouse is {} at && players.All(r=>r.Contains(at))?players.MinBy(Area):players.MaxBy(Area);
         var its=seen.Where(x=>x.Film==meant).ToList();
-        // One that says both, or two that disagree, show nothing.
-        return its.Count==0 || its.Any(x=>all[x.At].Says=="both") || its.Select(x=>all[x.At].Says).Distinct().Count()>1?-1:its.MaxBy(x=>Area(all[x.At].Box)).At;
+        // One that says both, or two that disagree, show nothing. Nor do several without a picture, such as an album above the bar of a music player.
+        return its.Count==0 || its.Count>1 && !films.Contains(meant) || its.Any(x=>all[x.At].Says=="both") || its.Select(x=>all[x.At].Says).Distinct().Count()>1?-1:its.MaxBy(x=>Area(all[x.At].Box)).At;
     }
 }
 

@@ -191,6 +191,8 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
     internal async Task<(string? Done,string Shows)> InFront(string app,string title,string action,Func<(string? Done,string Shows)> page,CancellationToken token)
     {
         var (done,shows)=await Task.Run(page,token);
+        // It plays already. Another tab that stands still isn't meant.
+        if(done==null && action=="play" && shows=="pause")done=Desktop.AlreadyPlaying;
         if(done==null && app!="")done=Elsewhere(await Loaded(app,action,token,title),app,shows);
         return (done,shows);
     }

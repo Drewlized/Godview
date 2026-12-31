@@ -593,6 +593,7 @@ foreach (var (got, want, name) in new[] {
     (Stands([bigPause, smallPlay], [bigFilm, smallFilm], null, smallFilm), "play", "The video used last is meant"),
     (Stands([smallPlay], [bigFilm, smallFilm]), "", "A small clip's button says nothing about a large video without one"),
     (Stands([bigPlay, bigPause], [bigFilm]), "", "Two buttons that disagree show nothing"),
+    (Stands([Button("play", Rect(20, 900, 40, 40), whole), Button("play", Rect(400, 300, 60, 60), whole)], []), "", "Two play buttons without a picture don't say which one is meant"),
     (Stands([Button("both", Rect(20, 610, 40, 30), bigFilm)], [bigFilm]), "", "A button that says both shows nothing"),
     (Stands([Button("play", Rect(20, 1610, 40, 30), bigFilm, false)], []), "", "A button out of view shows nothing"),
     (Stands([], [bigFilm]), "", "No button shows nothing") })
@@ -631,6 +632,8 @@ object Fake(Type type, Func<MethodInfo, object?[]?, object?> answer)
 Check(Turn("play", "Playing", null, "", false) == ("It’s already playing.", 0) && Turn("play", "Paused", null, "", false) == ("Playing in Edge.", 1), "The list alone takes the older tab");
 Check(Turn("play", "Playing", "Playing.", "play") == ("Playing.", 0), "An older tab that plays doesn't hide the paused video in front");
 Check(Turn("play", "Paused", "Playing.", "play") == ("Playing.", 0), "An older paused tab isn't started instead of the video in front");
+Check(Turn("play", "Paused", null, "pause") == ("It’s already playing.", 0), "An older paused tab isn't started while the video in front plays");
+Check(Reads("Start video") == "", "A call's camera button is no player");
 Check(Turn("pause", "Playing", "Paused.", "pause") == ("Paused.", 0), "The video in front is paused, not the older tab");
 Check(Turn("pause", "Playing", null, "play") == ("Paused another tab in Edge.", 1), "Pausing another tab says so");
 Check(Turn("pause", "Playing", null, "") == ("Paused Edge.", 1) && Turn("play", "Paused", null, "") == ("Playing in Edge.", 1) && Turn("play", "Playing", null, "") == ("It’s already playing.", 0), "A page that shows nothing leaves it to Windows, as before");
