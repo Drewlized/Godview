@@ -40,6 +40,10 @@ public static partial class Desktop
         public List<(string Label,bool Off)> Unusable=new();
         public Item? Named;
         public string? NamedGoal;
+        // For a press without a question (PlainNames.cs): a password field was seen, the look reached
+        // every part of the window, and the names of its groups, panes, toolbars and pictures.
+        public bool Secret,Whole;
+        public List<(string Name,System.Windows.Rect Rect)> Frames=new();
         public AutomationElement? ApprovedField;
         public string? DraftLabel;
         public object? DraftOwner;
@@ -528,7 +532,9 @@ public static partial class Desktop
             if(!(bounded && !pointed && NamedPress.Reversible(item.Kind,Named(item),goal,toggle,ProcessName(view.Pid),Browser(h) || PageApp(h))) &&
                !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
                !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
-               !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)))return false;
+               !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
+               !(bounded && !pointed && !toggle && PlainNamePress(view,item,goal)))return false;
+            if(!pointed && PlainStepAsks(view,item,goal))return false;
             if(pointed)
             {
                 if(!GetCursorPos(out var location) || !item.Rect.Contains(location.X,location.Y))return false;
@@ -686,6 +692,7 @@ public static partial class Desktop
                             var c=a.Cached;var rect=c.BoundingRectangle;
                             if(!c.IsPassword && !c.IsEnabled && !string.IsNullOrWhiteSpace(c.Name) && Clickable(c.ControlType.ProgrammaticName.Replace("ControlType.","")))
                                 view.Unusable.Add((Clean(c.Name,300),true));
+                            if(c.IsPassword)view.Secret=true;
                             if(c.IsPassword||!c.IsEnabled||rect.IsEmpty||rect.Width<3||rect.Height<3||!area.Contains(rect.Left+rect.Width/2,rect.Top+rect.Height/2))continue;
                             if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
                                 NoteDialog(view,a,rect);
@@ -732,6 +739,7 @@ public static partial class Desktop
                     if(menus.Length>0 && a.Cached.NativeWindowHandle is var own && own!=0 && menus.Contains((IntPtr)own))continue;
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
+                    if(c.IsPassword)view.Secret=true;
                     if(c.IsPassword) continue;
                     // Windows has kinds that .NET does not know, such as the bar with buttons in File Explorer.
                     string kind=c.ControlType?.ProgrammaticName.Replace("ControlType.","")??"Group";
@@ -750,6 +758,7 @@ public static partial class Desktop
                     string observedName=c.Name??"", label=Clean(observedName,72);
                     bool cell=a.GetCachedPropertyValue(AutomationElement.IsGridItemPatternAvailableProperty,true) is true;
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
+                    if(label.Length>0 && kind is "Group" or "Pane" or "Image" or "ToolBar")view.Frames.Add((Clean(observedName,300),rect));
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
                     if(inMenu && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows can list the same item.
@@ -762,6 +771,8 @@ public static partial class Desktop
 
                 }
             }
+            // Nothing was left unread, and neither limit cut the walk short.
+            view.Whole=pending.Count==0 && visited<=1200 && timer.ElapsedMilliseconds<1600;
             view.Cut=pending.Count>0 || visited>=1200 || timer.ElapsedMilliseconds>=(preview?550:1600);
             foreach(var a in ClassicMenuItems(hwnd,cache)){
                 ct.ThrowIfCancellationRequested();
