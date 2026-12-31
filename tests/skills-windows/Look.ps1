@@ -10,19 +10,21 @@ function Show($list){($list|ForEach-Object{"$($_.T) '$($_.N)'"+$(if($_.K){" <$($
 $pic="$env:TEMP\made-up.png";$b=[Drawing.Bitmap]::new(400,300);$b.Save($pic);$b.Dispose()
 'Windows '+(Get-CimInstance Win32_OperatingSystem).Caption+' '+[Environment]::OSVersion.Version
 Get-AppxPackage|Where-Object Name -match 'Notepad|Paint|Calculator|Photos|ScreenSketch|Clock|Alarms|StickyNotes|Terminal|Todos|MediaPlayer|ZuneMusic'|ForEach-Object{"package $($_.Name) $($_.Version)"}
-foreach($run in @(@('Notepad','notepad.exe',''),@('Paint','mspaint.exe',$pic),@('Calculator','calc.exe',''),@('Photos',$pic,''),@('Media Player','mswindowsmusic:',''),@('Snipping Tool','ms-screenclip:',''),@('Snipping Tool app','snippingtool.exe',''),@('Clock','ms-clock:',''))){
+$apps='shell:AppsFolder\'
+Add-AppxPackage -DisableDevelopmentMode -Register "$((Get-AppxPackage Microsoft.WindowsNotepad).InstallLocation)\AppxManifest.xml" -ErrorAction Continue
+foreach($run in @(@('Notepad',($apps+'Microsoft.WindowsNotepad_8wekyb3d8bbwe!App'),''),@('Paint',($apps+'Microsoft.Paint_8wekyb3d8bbwe!App'),''),@('Photos',($apps+'Microsoft.Windows.Photos_8wekyb3d8bbwe!App'),''),@('Sticky Notes',($apps+'Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe!App'),''),@('Photo',"ms-photos:viewer?fileName=$pic",''))){
     "=== $($run[0])"
     try{
         $was=@(Tops|ForEach-Object{$_.Current.NativeWindowHandle})
         if($run[2]){Start-Process $run[1] $run[2]}else{Start-Process $run[1]}
-        Start-Sleep 9
+        Start-Sleep 12
         $new=@(Tops|Where-Object{$_.Current.NativeWindowHandle -notin $was})
         foreach($w in $new){
             $p=(Get-Process -Id $w.Current.ProcessId).ProcessName
             "window '$($w.Current.Name)' $($w.Current.ClassName) of $p"
             $null=[W]::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle);Start-Sleep -Milliseconds 500
             $list=@(Items $w);Show ($list|Select-Object -First 260)
-            foreach($i in $list|Where-Object{$_.T -in 'MenuItem','Button','SplitButton','ComboBox' -and !$_.Off}|Select-Object -First 60){
+            foreach($i in $list|Where-Object{$_.T -in 'MenuItem','Button','SplitButton','ComboBox' -and !$_.Off}|Select-Object -First 90){
                 $x=$null;if(!$i.E.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$x)){continue}
                 try{
                     if($x.Current.ExpandCollapseState -ne 'Collapsed'){continue}
