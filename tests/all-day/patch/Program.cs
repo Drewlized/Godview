@@ -30,6 +30,7 @@ code["Popup.cs"]=code["Popup.cs"].Insert(end[0].Groups[1].Index,"_=DayStart();")
 foreach(string file in new[]{"Streaming.cs","Voice.cs"})code[file]=code[file].Replace("using var mic=new WaveInEvent{","using var mic=new DayMic{").Replace("using var mic = new WaveInEvent {","using var mic = new DayMic {");
 At("Streaming.cs","new DayMic{");At("Voice.cs","new DayMic {");
 Once("Streaming.cs","using NAudio.Wave;","using NAudio.Wave;\nusing OnlineRecognizer=DrewOrbit.DayRecognizer;\nusing OnlineStream=DrewOrbit.DayStream;");
+foreach(string file in new[]{"StopEar.cs","EchoCompare.cs"})Once(file,"using SherpaOnnx;","using SherpaOnnx;\nusing OnlineRecognizer=DrewOrbit.DayRecognizer;\nusing OnlineStream=DrewOrbit.DayStream;");
 Stub("Streaming.cs","public Streaming()","decoder=new();return;");
 Stub("Voice.cs","public Endpoint()","vad=null!;detector=null!;return;");
 Once("Voice.cs","detector.DetectSpeech(data.Length>32000?data[^32000..]:data)","Day.Speech(data)");
@@ -67,6 +68,6 @@ string work=Path.GetFullPath(args[0]);
 if(Directory.Exists(work) && Directory.EnumerateFileSystemEntries(work).Any())throw new Exception("The folder is not empty: "+work);
 Directory.CreateDirectory(work);
 foreach(var (name,path) in files)if(code.TryGetValue(name,out var text))File.WriteAllText(Path.Combine(work,name),text);else File.Copy(path,Path.Combine(work,name));
-foreach(string name in new[]{"AllDay.cs","Day.cs","Verdict.cs","Meter.cs","StandIn.cs"})File.Copy(Path.Combine(tests,name),Path.Combine(work,name));
+foreach(string name in new[]{"AllDay.cs","Idle.cs","WorkDay.cs","Day.cs","Verdict.cs","Meter.cs","StandIn.cs"})File.Copy(Path.Combine(tests,name),Path.Combine(work,name));
 Console.WriteLine("Copied to "+work);
 return 0;

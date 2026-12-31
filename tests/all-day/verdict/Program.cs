@@ -11,7 +11,7 @@ double Noise(Random r)=>Math.Sqrt(-2*Math.Log(1-r.NextDouble()))*Math.Cos(2*Math
 int Caught(double limit,Func<int,Random,double> value,int samples=60,int every=50)=>Enumerable.Range(0,Runs).Count(seed=>{
     var r=new Random(seed);
     var run=Enumerable.Range(1,samples).Select(i=>new Sample(i*every,new Dictionary<string,double>{["x"]=value(i*every,r)})).ToArray();
-    return Verdict.Judge(run,[],[new("x",limit)])[0].Outcome==Outcome.Fail;
+    return Verdict.Judge(run,[],[new("x",limit)])[0].Outcome==Judged.Fail;
 });
 void Leak(string name,double limit,Func<int,Random,double> value){int n=Caught(limit,value);Check(n>=Runs*.98,$"caught: {name} ({n} of {Runs})");}
 void Quiet(string name,double limit,Func<int,Random,double> value){int n=Caught(limit,value);Check(n<=Runs*.01,$"left alone: {name} ({n} of {Runs} failed)");}
@@ -37,7 +37,7 @@ int Slow(Func<int,Random,double> ms,Func<int,Random,double>? yard=null)=>Enumera
     var run=Enumerable.Range(1,60).Select(i=>new Sample(i*50,new Dictionary<string,double>())).ToArray();
     var answers=Enumerable.Range(1,3000).Where(n=>n%6==0).Select(n=>new Answer(n,"short",ms(n,r))).ToList();
     if(yard!=null)answers.AddRange(Enumerable.Range(1,60).Select(i=>new Answer(i*50,Verdict.Yardstick,yard(i*50,r))));
-    return Verdict.Judge(run,answers,[]).Any(f=>f.Outcome==Outcome.Fail);
+    return Verdict.Judge(run,answers,[]).Any(f=>f.Outcome==Judged.Fail);
 });
 double Usual(Random r,double middle)=>middle*Math.Exp(.25*Noise(r));
 void Slower(string name,Func<int,Random,double> ms){int n=Slow(ms);Check(n>=Runs*.98,$"caught: {name} ({n} of {Runs})");}
@@ -54,12 +54,12 @@ Same("a computer that gets slower itself",(n,r)=>Usual(r,150)*(1+n/3000d),(n,r)=
 
 // Too little is said to be too little.
 var brief=Verdict.Judge([new(1,new Dictionary<string,double>{["x"]=1}),new(2,new Dictionary<string,double>{["x"]=1})],[new(2,"short",5)],[new("x",1)]);
-Check(brief.All(f=>f.Outcome==Outcome.TooShort) && Verdict.Report(brief).Code==2,"a short run is not called good");
-Check(Caught(15,(n,r)=>n,60,10)==0 && Verdict.Growth(new("x",1),[..Enumerable.Range(0,60).Select(i=>(i*10d,(double)i))]).Outcome==Outcome.TooShort,"600 rounds are too few to judge growth");
-Check(Verdict.Growth(new("x",1),[..Enumerable.Range(0,60).Select(i=>(i*100d,0d))]).Outcome==Outcome.TooShort,"a number that is always 0 was not measured");
-Check(Verdict.Judge([],[],[new("x",1)])[0].Outcome==Outcome.TooShort,"an empty run is not called good");
+Check(brief.All(f=>f.Outcome==Judged.TooShort) && Verdict.Report(brief).Code==2,"a short run is not called good");
+Check(Caught(15,(n,r)=>n,60,10)==0 && Verdict.Growth(new("x",1),[..Enumerable.Range(0,60).Select(i=>(i*10d,(double)i))]).Outcome==Judged.TooShort,"600 rounds are too few to judge growth");
+Check(Verdict.Growth(new("x",1),[..Enumerable.Range(0,60).Select(i=>(i*100d,0d))]).Outcome==Judged.TooShort,"a number that is always 0 was not measured");
+Check(Verdict.Judge([],[],[new("x",1)])[0].Outcome==Judged.TooShort,"an empty run is not called good");
 Check(Math.Abs(Verdict.Slope([(0,0),(1,2),(2,4),(3,900),(4,8)])-2)<.5,"one wild point does not move the slope");
-var ends=Verdict.Report([new("a",Outcome.Ok,"a"),new("b",Outcome.Fail,"b")]);
+var ends=Verdict.Report([new("a",Judged.Ok,"a"),new("b",Judged.Fail,"b")]);
 Check(ends.Code==1 && ends.Lines[0]=="FAIL b" && ends.Lines[^1].StartsWith("VERDICT failed"),"a failure comes first in the report");
 Console.WriteLine($"{passed} passed, {failed} failed.");
 return failed==0?0:1;

@@ -31,6 +31,15 @@ internal static class VirtualPointerTest
             Controls.Canvas.SetTop(control,control==toggle?90:30);
             panel.Children.Add(control);
         }
+        var links=new Controls.TextBlock();
+        Controls.Canvas.SetLeft(links,235);Controls.Canvas.SetTop(links,40);
+        void ReplaceLink(){
+            var link=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("Example link"));
+            Uia.AutomationProperties.SetName(link,"Example link");
+            link.Click+=(_,_)=>File.WriteAllText("virtual-pointer-decoy.txt","link");
+            links.Inlines.Clear();links.Inlines.Add(link);
+        }
+        panel.Children.Add(links);
         button.Click+=(_,_)=>File.AppendAllText("virtual-pointer-clicked.txt","clicked");
         decoy.Click+=(_,_)=>File.WriteAllText("virtual-pointer-decoy.txt","clicked");
         toggle.Checked+=(_,_)=>File.AppendAllText("virtual-pointer-toggled.txt","on");
@@ -46,8 +55,13 @@ internal static class VirtualPointerTest
                 File.WriteAllText($"pointer-ready-{step}","renamed");step++;return;
             }
             if(step==8){
-                button.Content="Replacement";window.UpdateLayout();
-                File.WriteAllText("pointer-ready-8","replaced");pump.Stop();return;
+                button.Content="Replacement";ReplaceLink();window.UpdateLayout();
+                File.WriteAllText("pointer-ready-8","replaced");step++;return;
+            }
+            if(step==9){
+                button.Visibility=Wpf.Visibility.Hidden;decoy.Content="Replacement";
+                decoy.Visibility=Wpf.Visibility.Visible;ReplaceLink();window.UpdateLayout();
+                File.WriteAllText("pointer-ready-9","swapped");pump.Stop();return;
             }
             if(step==7){
                 window.Left+=24;
@@ -95,7 +109,11 @@ internal static class VirtualPointerTest
             }
             if(step==8){
                 button.Text="Replacement";form.Update();
-                File.WriteAllText("pointer-ready-8","replaced");pump.Stop();return;
+                File.WriteAllText("pointer-ready-8","replaced");step++;return;
+            }
+            if(step==9){
+                button.Visible=false;decoy.Text="Replacement";decoy.Visible=true;decoy.BringToFront();form.Update();
+                File.WriteAllText("pointer-ready-9","swapped");pump.Stop();return;
             }
             if(step==7){
                 form.Left+=24;
@@ -176,6 +194,38 @@ internal static class VirtualPointerTest
         if(!Symbols.Describe(point,handle,updated).Contains("Replacement"))
             throw new Exception("Fresh reference did not recover");
         File.AppendAllText(log,"\nLABEL stable=1 stale-refused=1 refreshed=1");
+
+        // Real provider identities at fixture coordinates, with no physical cursor movement.
+        Desktop.ControlIdentity Observe(Point at){
+            var element=Desktop.ActionUnder(handle,at)??throw new Exception("No actionable element at "+at);
+            return Desktop.IdentifyControl(element)??throw new Exception("Could not read identity at "+at);
+        }
+        Desktop.Pointing Anchor(Point at,Desktop.ControlIdentity identity)=>
+            new Desktop.Pointing(handle,at,updated.Area,Environment.TickCount64,(uint)identity.Process,updated.Title)
+                {QueuedControl=Task.FromResult<Desktop.ControlIdentity?>(identity)};
+        var controls=new System.Collections.Generic.List<(Point At,Desktop.ControlIdentity Original)>();
+        controls.Add((point,Observe(point)));
+        if(WpfFixture){
+            var link=root.FindFirst(Uia.TreeScope.Descendants,
+                new Uia.PropertyCondition(Uia.AutomationElement.ControlTypeProperty,Uia.ControlType.Hyperlink));
+            if(link==null)throw new Exception("Missing WPF hyperlink");
+            var box=link.Current.BoundingRectangle;
+            var at=new Point((int)(box.Left+box.Width/2),(int)(box.Top+box.Height/2));
+            var observed=Observe(at);
+            if(observed.Role!=Uia.ControlType.Hyperlink.Id)throw new Exception("Wrong link role");
+            controls.Add((at,observed));
+        }
+        foreach(var (at,old) in controls)
+            if(!Anchor(at,old).AcceptsControl(Observe(at)))throw new Exception("Stable control refused");
+        change(9);
+        foreach(var (at,old) in controls){
+            var next=Observe(at);
+            if(old.RuntimeId==next.RuntimeId || (old with {RuntimeId=next.RuntimeId})!=next)
+                throw new Exception("Expected only runtime ID to change for "+old.Role);
+            if(Anchor(at,old).AcceptsControl(next) || !Anchor(at,next).AcceptsControl(Observe(at)))
+                throw new Exception("Replacement identity was accepted or recovery failed");
+        }
+        File.AppendAllText(log,$"\nIDENTITY stable={controls.Count} replaced-refused={controls.Count} fresh={controls.Count}");
     }
 
     internal static void Run()
@@ -265,6 +315,8 @@ internal static class VirtualPointerTest
             File.WriteAllText(log, "PASS canceled=1 moved=1 covered=1 decoy=0 stable-button=1 stable-toggle=1 OS cursor unchanged suffix-refused=1");
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"--measure-window-capture")>=0)
                 Task.Run(()=>MeasureWindow(handle,Change,log)).GetAwaiter().GetResult();
+            if(File.Exists(decoy) || File.ReadAllText(marker)!="clicked" || Forms.Cursor.Position!=before)
+                throw new Exception("Unexpected input during identity checks");
         }
         catch (Exception ex)
         {

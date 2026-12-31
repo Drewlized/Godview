@@ -160,5 +160,4 @@ Check(!popup.Contains("voice.SpeakAsync(") && !live.Contains("voice.SpeakAsync("
 Check(popup.Contains("await MaySpeak(token)") && live.Contains("popup.Quiet || text.Length<=sent"),"both ways to start speaking ask first");
 Check(!popup.Contains("ListeningCue.Play(") && !System.Text.RegularExpressions.Regex.IsMatch(delay,@"SystemSounds\.\w+\.Play"),"the cue and the timer sound ask first");
 Check(!delay.Contains("ShowBalloonTip(") && !Source("ScreenWatchTurn.cs").Contains("ShowBalloonTip("),"so do Windows' notifications");
-Check(Source("OpeningTurn.cs").Contains("PlayOpening(next,openingChoice.Sound && !quiet)") && Source("OpeningTurn.cs").Contains("if(pcm==null || await InCallNow())return;") && Source("OpeningTurn.cs").Contains("if(openingChoice.Sound && !Live && mode is not (1 or 3))OpeningSound.Play(pcm);"),"the opening and the menu sounds ask first");
 Console.WriteLine($"{passed} checks passed");

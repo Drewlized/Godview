@@ -129,9 +129,7 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
 {
     brain.Release();
     for(int i=0;i<6;i++){brain.Model=i%2==0?"27B":"4B";_=Ask();await Task.Delay(i*60);brain.Release();}
-    brain.Model="4B";string last=await Ask();
-    Check(!Engine.Started.Contains("OVERLAP"),"rapid model changes never leave two engines running");
-    Check(last=="Hello.","and the last one answers, got "+last);
+    brain.Model="4B";Check(await Ask()=="Hello." && !Engine.Started.Contains("OVERLAP"),"rapid model changes never leave two engines running");
 }
 // Nothing that is stuck may keep Godview from answering.
 {
@@ -142,7 +140,7 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
     Check(await Ask()=="Hello." && Last()=="4B none other [,]" && GraphicsGuard.Paused && watch.ElapsedMilliseconds<5000,$"an engine that can't be closed: the answer comes from the processor in {watch.ElapsedMilliseconds} ms");
     using var holder=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,["hold",GraphicsTurn.Shared]){RedirectStandardOutput=true})!;
     holder.StandardOutput.ReadLine();
-    brain.Release();watch.Restart();Check(await Ask()=="Hello." && watch.ElapsedMilliseconds<20_000,"during a pause another copy's turn isn't waited for");
+    brain.Release();watch.Restart();Check(await Ask()=="Hello." && watch.ElapsedMilliseconds<3000,"during a pause another copy's turn isn't waited for");
     Brain.OthersMs=700;brain.Release();GraphicsGuard.Clock.Advance(TimeSpan.FromHours(25));await Task.Delay(400);watch.Restart();
     Check(await Ask()=="Hello." && Last()=="4B none other [,]" && !GraphicsGuard.Paused && watch.ElapsedMilliseconds<5000,"a copy that never finishes: 4B answers on the processor");
     await Task.Delay(400);int before=Loads();watch.Restart();await Ask();

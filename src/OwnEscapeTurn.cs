@@ -7,6 +7,13 @@ namespace DrewOrbit;
 public static partial class Desktop
 {
     internal static short EscapeState()=>GetAsyncKeyState(27);
+    /// <summary>The window lends out its stop key for one press. Without a window nothing holds that key.</summary>
+    internal static Action<Action,CancellationToken>? EscapeOwner;
+    /// <summary>Esc for the app in front. Every Esc goes this way, because Windows would give it to GODVIEW as its stop key.</summary>
+    static void SendEscape(CancellationToken token=default){
+        var press=new[]{Key(27),Key(27,2)};
+        if(EscapeOwner is {} owner)owner(()=>Send(press),token);else Send(press);
+    }
 }
 public partial class Popup
 {

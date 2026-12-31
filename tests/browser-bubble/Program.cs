@@ -39,6 +39,7 @@ public static partial class Desktop{
     static Win W(nint h)=>Z.First(w=>w.H==h);
     static nint TopAt(Point p)=>Top(p);
     static bool QtMenu(nint top)=>false;
+    static bool LooseMenu(nint h,nint top)=>false;
     static nint GetAncestor(nint h,uint kind)=>h!=0&&kind==3?W(h).Owner:h;
     static bool IsWindowVisible(nint h)=>true;static int NativeStyle(nint h,int i)=>i==-20?W(h).Ex:W(h).Style;
     static uint GetWindowThreadProcessId(nint h,out uint pid){pid=W(h).Pid;return 1;}

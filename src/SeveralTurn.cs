@@ -31,6 +31,7 @@ internal sealed class PartList(SentencePart[] parts,bool fromMic,int turn,bool c
     internal nint Window;
     /// <summary>The question that this part asked. Only its answer lets the later parts go on.</summary>
     internal object? Asked;
+    internal JobReport? Tried=DirectTurns.Log.Last;
     /// <summary>When the part that just ended was asked for. The next one is no newer than that.</summary>
     internal long? Since;
     int end=parts.Length;
@@ -135,6 +136,18 @@ public partial class Popup
         StartPart(parts);
         return found[0].Text;
     }
+    (string First,string More)? afterYes;
+    // As a part of a longer sentence, the list already has its own next part.
+    partial void KeepForAfter(string first,string more,ref bool kept){if(parts!=null)return;afterYes=(first,more);kept=true;}
+    /// <summary>"Yes, and close Chrome", when the second request could not run at once. The two become parts of one sentence.</summary>
+    bool AfterYes(bool fromMic,int turn,bool click)
+    {
+        if(afterYes is not var (first,more))return false;
+        afterYes=null;
+        if(parts!=null)return false;
+        parts=new([new(first,PartKind.Control),new(more,PartKind.Control)],fromMic,turn,click);
+        return true;
+    }
     static string? PartApp(string cmd)=>Apps.AppRequest(cmd) is {} name && name!="G-Helper" && (!Apps.NeedsReview(name) || Apps.NamedLaunch(name,cmd) || name=="Adobe Photoshop")?name:null;
     void StartPart(PartList list)
     {
@@ -172,12 +185,15 @@ public partial class Popup
     string PartAnswered(string answer,bool stopped,ref bool read)
     {
         if(parts is not {} list)return answer;
-        bool question=PickOpen || WindowsQuestionOpen && (windowsOpen.Ask!=null || windowsOpen.Named!=null || windowsOpen.Files!=null || windowsOpen.Each!=null);
+        bool question=PickOpen || WindowsQuestionOpen && (windowsOpen.Ask!=null || windowsOpen.Named!=null || windowsOpen.Files!=null || windowsOpen.Each!=null || windowsOpen.Direct is {YesNo:true});
         // Another kind of question, such as "which link?", has no simple yes. The rest would only be a guess.
         bool other=!question && (WindowsQuestionOpen || pendingChoice!=null);
         list.Private|=windowsPrivate;windowsPrivate=list.Private;
+        // A job with files or cells that only partly worked. Its answer names the rest in the middle.
+        bool partly=DirectTurns.Log.Last is {Complete:false} tried && !ReferenceEquals(tried,list.Tried);
+        list.Tried=DirectTurns.Log.Last;
         var part=list.Now;
-        string text=list.After(answer,question,stopped || other,out bool say);
+        string text=list.After(answer,question,stopped || other || partly,out bool say);
         if(list.Waiting)list.Asked=PickOpen?pick:windowsOpen with{Click=false};
         if(list.Ready && part.Opens)list.Opener=part;
         // These leave the same window in front. After any other part it can rightly be another one.

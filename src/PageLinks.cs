@@ -368,7 +368,7 @@ public static partial class Desktop
                 Val(sibling.Node)!=sibling.Url))throw Error("The video title changed. I stopped.");
             ct.ThrowIfCancellationRequested();
         }
-        if(!request.Copies && (string.IsNullOrWhiteSpace(name) || LastingEffect(name) || Sensitive(Uri.UnescapeDataString(dest.AbsolutePath)) ||
+        if(!request.Copies && (string.IsNullOrWhiteSpace(name) || LastingEffect(name) || Binds("Hyperlink",name) || Sensitive(Uri.UnescapeDataString(dest.AbsolutePath)) ||
             Regex.IsMatch(Uri.UnescapeDataString(dest.PathAndQuery),@"(?i)(?:^|[/?&=_.-])(?:logout|unsubscribe|delete|checkout|purchase|approve|confirm|download|authorize|signout|install)(?:$|[/&=_.?-])")))
             return new("I couldn’t verify this as an ordinary navigation link. I left it alone.");
         if(!request.Copies && !a.TryGetCurrentPattern(InvokePattern.Pattern,out _))return new("This link doesn’t expose an accessible click.");

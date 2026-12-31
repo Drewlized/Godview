@@ -37,14 +37,16 @@ static class Desktop{
     internal static object? Destination(string a)=>null;
 }
 public partial class Popup{
+    bool SkipForecast=>false;
     // The clock is moved by hand.
     internal static long Now;
     bool AnswerEarly(string words,CancellationToken token)=>false; Task<bool> EarlyAnswerHolds()=>Task.FromResult(true);
-    bool Live=true,check=false,standby=false,mini=false,SkipForecast=false;
+    bool Live=true,check=false,standby=false,mini=false;
     object? numberBoard=null,pendingChoice=null,session=null;
     int mode=0,attach=0,phrase=0;
     IntPtr previous=0;
     string recent="",heard="",earlyDone="";
+    string LastFor(string request)=>LastExchange.For(request,recent,true);
     readonly Brain brain=new();
     CancellationTokenSource? live=new();
     SpeechDraft? draft=null;

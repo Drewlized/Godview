@@ -21,7 +21,7 @@ function New-Copy([string]$name,[bool]$loadsBeside,[bool]$readsOnce,[bool]$ready
     Set-Once "$src/Popup.cs" "        check=args.Contains(`"--verify`");`n" "        Marks.Now(`"main`");if(args.Contains(`"--install-speech`")){Marks.Install().GetAwaiter().GetResult();return;}`n        check=args.Contains(`"--verify`");`n"
     Set-Once "$src/Popup.cs" "        InitializeComponent();`n" "        Marks.Now(`"window made`");`n        InitializeComponent();Marks.Now(`"window read`");`n"
     Set-Once "$src/Popup.cs" "        Restore();`n        HistoryPrune();`n" "        Marks.Now(`"start`");Restore();Marks.Now(`"settings`");`n        HistoryPrune();`n"
-    Set-Once "$src/Popup.cs" "        GetReadyToHear();`n        PlayOpeningSoon();`n" "        _=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>Marks.Now(`"shown`"));GetReadyToHear();`n        PlayOpeningSoon();`n"
+    Set-Once "$src/Popup.cs" "        GetReadyToHear();`n    }`n" "        _=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>Marks.Now(`"shown`"));GetReadyToHear();`n    }`n"
     Set-Once "$src/Streaming.cs" "        var cfg=new OnlineRecognizerConfig();`n" "        Marks.Now(`"reader begins`");var cfg=new OnlineRecognizerConfig();`n"
     Set-Once "$src/Streaming.cs" "        decoder=new OnlineRecognizer(cfg);`n" "        decoder=new OnlineRecognizer(cfg);Marks.Now(`"reader ready`");`n"
     $said=dotnet publish "$src/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false "-p:PublishReadyToRun=$ready" -o "$work/$name" 2>&1
@@ -30,10 +30,10 @@ function New-Copy([string]$name,[bool]$loadsBeside,[bool]$readsOnce,[bool]$ready
     "{0}: {1:0} MB" -f $name,$size
 }
 function Start-One([string]$name,[string]$mode,[string]$opening){
-    $settings=New-Item -ItemType Directory -Force "$([Environment]::GetFolderPath('LocalApplicationData'))/Godview"
+    $settings=New-Item -ItemType Directory -Force "$([Environment]::GetFolderPath('LocalApplicationData'))/Drew Orbit"
     if($opening){Set-Content "$settings/preferences.json" ('{"Opening":{"Start":"'+$opening+'"}}')}else{Remove-Item "$settings/preferences.json" -ErrorAction SilentlyContinue}
     $file="$work/marks.txt";Remove-Item $file -ErrorAction SilentlyContinue;$env:GODVIEW_MARKS=$file
-    $go=@{FilePath="$work/$name/Godview.exe";PassThru=$true};if($mode){$go.ArgumentList=$mode}
+    $go=@{FilePath="$work/$name/DrewOrbit.exe";PassThru=$true};if($mode){$go.ArgumentList=$mode}
     $p=Start-Process @go
     $wait=[Diagnostics.Stopwatch]::StartNew()
     while(!(Test-Path $file) -and $wait.Elapsed.TotalSeconds -lt 40 -and !$p.HasExited){Start-Sleep -Milliseconds 100}
@@ -52,7 +52,7 @@ try{
     if($Only){$kinds=@($kinds | Where-Object{$_[0] -match $Only})}
     # The copy called before also installs the speech models.
     foreach($copy in @('before') + @($kinds | ForEach-Object{$_[1]}) | Select-Object -Unique){New-Copy $copy ($copy -ne 'before') ($copy -in 'once','compiled') ($copy -eq 'compiled')}
-    $install=Start-Process "$work/before/Godview.exe" --install-speech -PassThru -Wait;"speech models: exit $($install.ExitCode)"
+    $install=Start-Process "$work/before/DrewOrbit.exe" --install-speech -PassThru -Wait;"speech models: exit $($install.ExitCode)"
     for($i=0;$i -le $Times;$i++){foreach($kind in $kinds){
         $name=$kind[0]
         $m=Start-One $kind[1] $kind[2] $kind[3]

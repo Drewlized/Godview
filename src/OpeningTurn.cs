@@ -10,7 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Moment=DrewOrbit.OpeningScore.MenuMoment;
-using Pixels=System.Drawing.Rectangle;
+using PixelBox=System.Drawing.Rectangle;
 
 namespace DrewOrbit;
 
@@ -45,7 +45,8 @@ public partial class Popup{
             if((OpeningStage.OnBattery?"on battery":OpeningStage.Hindered(ReducedMotion)) is {} why){System.Diagnostics.Trace.WriteLine("Opening: "+why);return;}
             openingChoice=openingChoice with{Last=next.Id};
             ShowWithOpening(PlayOpening(next,openingChoice.Sound && !quiet));
-            if(openingChoice.Start==Openings.Mix)Save(); // So the next start brings another one, also after a crash.
+            // So the next start brings another one, also after a crash. The opening plays by now, so a problem here must not reach the catch below.
+            if(openingChoice.Start==Openings.Mix)try{Save();}catch(Exception e){System.Diagnostics.Trace.WriteLine("Opening not saved: "+e.GetType().Name);}
         }catch(Exception e){System.Diagnostics.Trace.WriteLine("Opening: "+e.GetType().Name);opening=null;} // Never in the way of the start.
     }
     static OpeningStage PlayOpening(Opening next,bool sound){
@@ -88,7 +89,11 @@ public partial class Popup{
     }
     // Made while nothing happens, so the first click on the menu doesn't wait for it.
     void PrepareMenuLight()=>Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,()=>{
-        try{if(openingChoice.Menu!=Openings.None && !ReducedMotion && !Dispatcher.HasShutdownStarted)menuLight??=NewMenuLight();}
+        try{if(openingChoice.Menu!=Openings.None && !ReducedMotion && !Dispatcher.HasShutdownStarted)menuLight??=NewMenuLight();else return;
+            // One style at a time, so nothing else has to wait.
+            foreach(var s in Openings.Menus)if(openingChoice.Menu==s.Id || openingChoice.Menu==Openings.Mix)
+                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,()=>{try{MenuDrawing.Rehearse(s);}catch(Exception e) when(e is InvalidOperationException or ArgumentException){}});
+        }
         catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
     });
     bool SaveOpening(OpeningChoice choice){
@@ -141,20 +146,20 @@ public partial class Popup{
     }
 
     // --- The window and the small bar
-    static Pixels OnScreen(FrameworkElement e){
+    static PixelBox OnScreen(FrameworkElement e){
         var a=e.PointToScreen(new(0,0));var z=e.PointToScreen(new(e.ActualWidth,e.ActualHeight));
-        return Pixels.FromLTRB((int)Math.Round(a.X),(int)Math.Round(a.Y),(int)Math.Round(z.X),(int)Math.Round(z.Y));
+        return PixelBox.FromLTRB((int)Math.Round(a.X),(int)Math.Round(a.Y),(int)Math.Round(z.X),(int)Math.Round(z.Y));
     }
-    (Pixels Bar,Pixels Orb,Pixels Whole)? barSpot;Pixels? menuSpot;
+    (PixelBox Bar,PixelBox Orb,PixelBox Whole)? barSpot;PixelBox? menuSpot;
     // Where the bar and the menu are, or would be on this display.
     void SeeSpots(){
         if(!IsVisible || PanelRoot.ActualWidth<1)return;
         if(!mini){menuSpot=OnScreen(PanelRoot);return;}
         if(MiniBar.ActualWidth<1 || MiniArt.ActualWidth<1)return;
-        var bar=OnScreen(MiniBar);var orb=OnScreen(MiniArt);barSpot=(bar,orb,Pixels.Union(bar,orb));
+        var bar=OnScreen(MiniBar);var orb=OnScreen(MiniArt);barSpot=(bar,orb,PixelBox.Union(bar,orb));
     }
     // Without a bar on the screen the light comes from the nearest corner of the display.
-    static Pixels Corner(Pixels window,Pixels area){
+    static PixelBox Corner(PixelBox window,PixelBox area){
         int x=window.X+window.Width/2<area.X+area.Width/2?area.Left:area.Right,y=window.Y+window.Height/2<area.Y+area.Height/2?area.Top:area.Bottom;
         return new(x-20,y-20,40,40);
     }
@@ -163,7 +168,7 @@ public partial class Popup{
         UpdateLayout();SeeSpots();
         double k=VisualTreeHelper.GetDpi(this).DpiScaleX;var here=OnScreen(PanelRoot);
         var area=System.Windows.Forms.Screen.FromRectangle(here).WorkingArea;
-        Pixels At(double x,double y,double w,double h)=>new((int)(area.X+area.Width/2d+x*k),(int)(area.Y+y*k),(int)(w*k),(int)(h*k));
+        PixelBox At(double x,double y,double w,double h)=>new((int)(area.X+area.Width/2d+x*k),(int)(area.Y+y*k),(int)(w*k),(int)(h*k));
         // A place from another display is of no use.
         var bar=barSpot is {} b && area.Contains(b.Whole)?b:(At(-100,159,200,36),At(-119,14,238,153),At(-119,14,238,181));
         // The window can be larger than when it was last seen, for example on another display.
@@ -185,16 +190,7 @@ public partial class Popup{
             var light=menuLight??=NewMenuLight();
             // Windows gives a click on a clear place to the program behind. The bar has clear places of its own, the window doesn't.
             if(moment==Moment.Open)Background=barely;
-            light.Play(new(style,moment,()=>Spots(corner),(look,toPixels)=>{
-                PanelRoot.Opacity=look.Opacity;
-                if(look.Shape==null){PanelRoot.OpacityMask=null;return;}
-                var origin=PanelRoot.PointFromScreen(new(toPixels.OffsetX,toPixels.OffsetY));var unit=PanelRoot.PointFromScreen(new(toPixels.OffsetX+1000,toPixels.OffsetY));
-                double k=(unit.X-origin.X)/1000*toPixels.M11;
-                var shape=look.Shape.CloneCurrentValue();shape.Transform=new MatrixTransform(k,0,0,k,origin.X,origin.Y);
-                // A mask and not a clip: what is still hidden can already be clicked.
-                var all=new Rect(0,0,Math.Max(1,PanelRoot.ActualWidth),Math.Max(1,PanelRoot.ActualHeight));
-                PanelRoot.OpacityMask=new DrawingBrush(new GeometryDrawing(Brushes.Black,null,shape)){Viewbox=all,ViewboxUnits=BrushMappingMode.Absolute,Viewport=all,ViewportUnits=BrushMappingMode.Absolute};
-            },ShowAllOfMenu,Take:()=>{
+            light.Play(new(style,moment,()=>Spots(corner),(look,toPixels)=>MenuOverlay.Mask(PanelRoot,look,toPixels),ShowAllOfMenu,Take:()=>{
                 // Drawn whole, and out of sight again before Windows shows anything.
                 double seen=PanelRoot.Opacity;try{ShowAllOfMenu();return PictureOfMenu(OnScreen(PanelRoot));}finally{PanelRoot.Opacity=seen;}
             }));
@@ -206,8 +202,8 @@ public partial class Popup{
     static Brush Barely(){var b=new SolidColorBrush(Color.FromArgb(2,0,0,0));b.Freeze();return b;}
     void ShowAllOfMenu(){PanelRoot.OpacityMask=null;PanelRoot.Opacity=1;Background=null;}
     // A picture of the menu or the bar goes away. The window itself is already changed or hidden.
-    readonly record struct Before(ImageSource Picture,Pixels Where);
-    BitmapSource PictureOfMenu(Pixels where){
+    readonly record struct Before(ImageSource Picture,PixelBox Where);
+    BitmapSource PictureOfMenu(PixelBox where){
         double k=VisualTreeHelper.GetDpi(this).DpiScaleX;
         var picture=new RenderTargetBitmap(where.Width,where.Height,96*k,96*k,PixelFormats.Pbgra32);picture.Render(PanelRoot);picture.Freeze();return picture;
     }
@@ -228,7 +224,7 @@ public partial class Popup{
             MenuOverlay.Spots? Find(){
                 if(IsVisible && mini)return Spots() is {} s?s with{Panel=was.Where}:null;
                 if(corner){var to=Corner(was.Where,area);return new(was.Where,to,to,to);}
-                Pixels At(double x,double y,double w,double h)=>new((int)(area.X+area.Width/2d+x*k),(int)(area.Y+y*k),(int)(w*k),(int)(h*k));
+                PixelBox At(double x,double y,double w,double h)=>new((int)(area.X+area.Width/2d+x*k),(int)(area.Y+y*k),(int)(w*k),(int)(h*k));
                 var b=barSpot is {} seen && area.Contains(seen.Whole)?seen:(At(-100,159,200,36),At(-119,14,238,153),At(-119,14,238,181));
                 return new(was.Where,b.Item1,b.Item2,b.Item3);
             }

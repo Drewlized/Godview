@@ -17,7 +17,7 @@ namespace DrewOrbit;
 
 // Compiled only into the temporary copy made by AllDay.ps1: what stands in for the microphone, the speech
 // models and the model files, the window that is read, and the program that starts and watches it all.
-internal static class Day{
+internal static partial class Day{
     static readonly string[] args=Environment.GetCommandLineArgs();
     static string Arg(int n)=>Array.IndexOf(args,"--all-day-app") is var i and >=0?args[i+n]:"";
     internal static readonly bool On=Arg(1)!="",Hidden=Arg(4)=="hidden";
@@ -28,6 +28,7 @@ internal static class Day{
     // True when this start of the program is not the app itself.
     internal static bool Took(string[] a){
         if(a.Contains("--all-day-window")){Window();return true;}
+        if(a.Contains("--all-day-film")){Film();return true;}
         if(Array.IndexOf(a,"--all-day-control") is var i and >=0){Environment.ExitCode=Control(a[i+1],a[i+2],a[i+3],a[i+4]);return true;}
         if(On)PrepareModels();
         return false;
@@ -82,7 +83,7 @@ internal static class Day{
             var b=new Forms.Button{Text=name};b.Click+=(_,_)=>Console.WriteLine("clicked "+name);Add(b,16,y,150,38);y+=48;
         }
         Add(new Forms.CheckBox{Text="Night light"},16,y,150,30);
-        var list=new Forms.ListBox();list.Items.AddRange([..Enumerable.Range(1,12).Select(i=>"Row "+i)]);Add(list,16,y+44,150,200);
+        var list=new Forms.ListBox();list.SelectedIndexChanged+=(_,_)=>Console.WriteLine("chose "+list.SelectedItem);list.Items.AddRange([..Enumerable.Range(1,12).Select(i=>"Row "+i)]);Add(list,16,y+44,150,200);
         Add(new Forms.TextBox{Multiline=true,ReadOnly=true,Text="The garden has twelve rows. Water them on Monday. The gate is painted green."},184,16,420,396);
         form.Shown+=(_,_)=>{form.Activate();Console.WriteLine("window "+form.Handle);};
         // It must not stay behind when the app dies.
@@ -90,12 +91,22 @@ internal static class Day{
         watch.Tick+=(_,_)=>{try{using var p=Process.GetProcessById(parent);}catch(ArgumentException){form.Close();}};watch.Start();
         Forms.Application.Run(form);
     }
+    // A film or game: one window over the whole display.
+    static void Film(){
+        using var form=new Forms.Form{Text="Film",FormBorderStyle=Forms.FormBorderStyle.None,StartPosition=Forms.FormStartPosition.Manual,Bounds=Forms.Screen.PrimaryScreen!.Bounds,BackColor=System.Drawing.Color.DarkSlateBlue};
+        form.Shown+=(_,_)=>form.Activate();
+        int parent=int.Parse(args[^1]);var watch=new Forms.Timer{Interval=1000};
+        watch.Tick+=(_,_)=>{try{using var p=Process.GetProcessById(parent);}catch(ArgumentException){form.Close();}};watch.Start();
+        Forms.Application.Run(form);
+    }
+    internal static Process OpenFilm()=>Process.Start(new ProcessStartInfo(Environment.ProcessPath!,["--all-day-film",Environment.ProcessId.ToString()]){UseShellExecute=false})!;
     internal static nint WindowHandle;
     internal static int Clicks;
     internal static Process OpenWindow(){
         var p=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,["--all-day-window",Environment.ProcessId.ToString()]){UseShellExecute=false,RedirectStandardOutput=true})!;
         p.OutputDataReceived+=(_,e)=>{
             if(e.Data?.StartsWith("window ")==true)WindowHandle=nint.Parse(e.Data[7..]);
+            if(e.Data?.StartsWith("chose ")==true)Row=e.Data[6..];
             if(e.Data?.StartsWith("clicked ")==true)Interlocked.Increment(ref Clicks);
         };
         p.BeginOutputReadLine();return p;
@@ -105,6 +116,12 @@ internal static class Day{
     static int Control(string minutes,string seed,string part,string where){
         Environment.SetEnvironmentVariable("STAND_DIR",Environment.CurrentDirectory);
         const string log="all-day.txt";File.WriteAllText(log,"");
+        if(part=="3"){
+            // Settings and temporary files share the small disk. The internet is behind a door that the day can close.
+            Environment.SetEnvironmentVariable("TEMP",Directory.CreateDirectory("profile/Temp").FullName);Environment.SetEnvironmentVariable("TMP",Path.GetFullPath("profile/Temp"));
+            var free=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);free.Start();int port=((System.Net.IPEndPoint)free.LocalEndpoint).Port;free.Stop();
+            Environment.SetEnvironmentVariable("ALL_DAY_PROXY",port.ToString());Environment.SetEnvironmentVariable("HTTPS_PROXY","http://127.0.0.1:"+port);Environment.SetEnvironmentVariable("HTTP_PROXY","http://127.0.0.1:"+port);
+        }
         nint desktop=0;string? name=null;
         if(where=="hidden"){
             name="AllDay"+Guid.NewGuid().ToString("N");desktop=CreateDesktop(name,0,0,0,0x10000000,0);
@@ -122,7 +139,7 @@ internal static class Day{
             int whole=Array.LastIndexOf(data,(byte)'\n',n-1)+1;if(whole==0)return;
             Console.Write(Encoding.UTF8.GetString(data,0,whole));Console.Out.Flush();shown+=whole;quiet.Restart();
         }
-        var limit=Stopwatch.StartNew();double most=double.Parse(minutes,System.Globalization.CultureInfo.InvariantCulture)+6;
+        var limit=Stopwatch.StartNew();double most=double.Parse(minutes,System.Globalization.CultureInfo.InvariantCulture)*(part=="3"?1.4:1)+6;
         while(!app.WaitForExit(500)){
             Print();
             if(quiet.Elapsed.TotalMinutes<5 && limit.Elapsed.TotalMinutes<most)continue;
@@ -148,7 +165,7 @@ internal static class Day{
 
 // Same surface as WaveInEvent, without a device. Its sound runs eight times faster than real time.
 internal sealed class DayMic:IDisposable{
-    internal static int Starts,Open;
+    internal static int Starts,Open,Number;
     const int Faster=8;
     public int DeviceNumber{get;set;}
     public WaveFormat WaveFormat{get;set;}=new(16000,16,1);
@@ -158,7 +175,8 @@ internal sealed class DayMic:IDisposable{
     public event EventHandler<StoppedEventArgs>? RecordingStopped;
     volatile bool running;
     public void StartRecording(){
-        running=true;Interlocked.Increment(ref Open);Interlocked.Increment(ref Starts);
+        if(Day.NoMic)throw new NAudio.MmException(NAudio.MmResult.BadDeviceId,"waveInOpen");
+        running=true;Number=DeviceNumber;Interlocked.Increment(ref Open);Interlocked.Increment(ref Starts);
         new Thread(()=>{
             Exception? error=null;var clock=Stopwatch.StartNew();long sent=0,sample=0;
             int channels=WaveFormat.Channels,frames=WaveFormat.SampleRate*BufferMilliseconds/1000;

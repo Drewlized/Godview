@@ -15,6 +15,8 @@ sealed class Scene{
     internal Bitmap? Saved;
 }
 namespace DrewOrbit{
+    // The scripted windows are drawn at their real size.
+    static class WindowPicture{internal static Size Drawn(nint h,Size seen)=>seen;internal static void Enlarge(Bitmap small,Bitmap seen){}}
     static class Desktop{internal static bool Viewable(nint h)=>true;internal static nint TopAt(Point p)=>1;}
     static class OwnOverlay{internal static bool SeeThrough(nint h)=>false;internal static IDisposable LeaveOut()=>new MemoryStream();}
     internal static partial class Operator{

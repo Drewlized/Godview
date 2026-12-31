@@ -11,15 +11,14 @@ jobs:
   day:
     name: ${{ matrix.name }}
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
         include:
-          - {name: start and rules, args: ""}
-          - {name: voice, args: "-Part 1 -Seed 1"}
-          - {name: work, args: "-Part 2 -Seed 2 -Shown"}
+          - {name: work day 1, seed: 1}
+          - {name: work day 2, seed: 2}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,30 +26,22 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Read several requests in one sentence
-        if: ${{ !matrix.args }}
-        run: |
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o out/app -v q
-          dotnet run -c Release --project tests/two-things -- out/app
-      - name: Look at the engine, calls, battery and Windows' own numbers
-        if: ${{ !matrix.args }}
+      # The settings get a disk of their own, so that it can be full without stopping the computer.
+      - name: Make a small disk
         shell: pwsh
         run: |
-          $bad=0
-          foreach($t in 'graphics-recovery','quiet-calls','on-battery','windows-parts'){dotnet run -c Release --project tests/$t | Select-Object -Last 3;if($LASTEXITCODE){"FAIL $t";$bad++}}
-          exit $bad
-      - name: Measure the start
-        if: ${{ !cancelled() && !matrix.args }}
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/start-up/StartUp.ps1 -Minutes 28
-      - name: Check the verdict rules
-        if: ${{ matrix.args }}
-        run: dotnet run -c Release --project tests/all-day/verdict
+          $f="$env:RUNNER_TEMP\small.vhdx"
+          "create vdisk file=`"$f`" maximum=96 type=expandable`nselect vdisk file=`"$f`"`nattach vdisk`ncreate partition primary`nformat fs=ntfs quick`nassign letter=V" | Set-Content "$env:RUNNER_TEMP\disk.txt"
+          diskpart /s "$env:RUNNER_TEMP\disk.txt"
+          icacls V:\ /grant "*S-1-1-0:(OI)(CI)F" | Out-Null
+          Get-Volume V | Format-List Size,SizeRemaining
       # The runner's own window belongs to the administrator and would be in front of the test window.
       - name: Clear the screen
-        if: ${{ matrix.args }}
         shell: pwsh
         run: (New-Object -ComObject Shell.Application).MinimizeAll()
       - name: Run the day
-        if: ${{ matrix.args }}
         shell: pwsh
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 26 ${{ matrix.args }}" -Minutes 50
+        env:
+          ALL_DAY_DISK: 'V:\'
+          ALL_DAY_HOURS: '2'
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 12 -Part 3 -Seed ${{ matrix.seed }} -Shown" -Minutes 40

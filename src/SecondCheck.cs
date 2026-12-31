@@ -85,13 +85,14 @@ internal static class SecondCheck
                 // a mostly different text came from somewhere else.
                 return lost.Length==0 || lost.Length*2<=target.Length && !lost.Any(w=>w.Any(char.IsDigit)) && !step.Target.Contains('@')?fine:Ask(step,"untraced");
             case "navigation":
-                if(!q.English || q.Refers || target.Any(q.Says) || Means(q,step.Target) || step.Target.StartsWith("scroll ",StringComparison.OrdinalIgnoreCase) || step.Target.StartsWith("page ",StringComparison.OrdinalIgnoreCase))return fine;
+                if(!q.English || q.Refers || target.Any(q.Says) || Means(q,step.Target) || MoveWords.Said(q.Raw).Contains(step.Target.ToLowerInvariant()) || step.Target.StartsWith("scroll ",StringComparison.OrdinalIgnoreCase) || step.Target.StartsWith("page ",StringComparison.OrdinalIgnoreCase))return fine;
                 return Ask(step,"untraced");
             case "type":
                 // The words themselves, not a part of a longer word.
                 return (" "+string.Join(' ',q.All)+" ").Contains(" "+string.Join(' ',Split(step.Target))+" ",StringComparison.Ordinal)?fine:Ask(step,"untraced");
             case "click":
-                if(Risky(step))return Ask(step,"risky");
+                // "The format menu" is the menu in an editor. Formatting a disk is never asked for as a menu.
+                if(Risky(step) && !(step.Kind=="MenuItem" && string.Join(' ',Split(step.Target))=="format" && System.Text.RegularExpressions.Regex.IsMatch(q.Plain,@"(?i)\bformat menu\b")))return Ask(step,"risky");
                 if(step.Kind is "Button" or "Hyperlink" or "CheckBox" or "RadioButton" && done.Contains(step.Target,StringComparer.OrdinalIgnoreCase) && !q.Repeats(target))
                     return new(Look.Ask,$"Press {Quote(step.Target)} again?","Press","repeat");
                 if(target.Length==0 || !q.English || q.Points || target.Any(q.Says))return fine;
@@ -167,7 +168,7 @@ internal static class SecondCheck
             for(int i=0;i<w.Length;i++){
                 string next=i+1<w.Length?w[i+1]:"",last=i>0?w[i-1]:"";
                 bool no=w[i] is "dont" or "never" or "without" or "except" or "avoid" or "not" or "neither" ||
-                    w[i]=="no" && i>0 && next!="" || w[i]=="instead" && next=="of" || w[i]=="rather" && next=="than" || w[i]=="anything" && next=="but";
+                    w[i]=="no" && i>0 && next!="" || w[i]=="no" && next=="need" || w[i]=="instead" && next=="of" || w[i]=="rather" && next=="than" || w[i]=="anything" && next=="but";
                 // "I don't have Chrome open" and "why not open Chrome" forbid nothing.
                 if(!no || last=="why" || w[i]=="not" && last is "or" or "if" || states.Contains(next))continue;
                 return i;
