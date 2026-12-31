@@ -1,0 +1,20 @@
+name: Local file recovery checks
+on:
+  push:
+    branches: [astra/broken-files]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Locate history startup and standalone storage consumers
+        if: always()
+        run: |
+          git grep -n 'HistoryPrune(' -- src
+          git grep -n -e 'ModelInstaller.cs' -e 'Preferences.cs' -- 'tests/*.csproj'
+          exit 0
