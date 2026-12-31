@@ -94,6 +94,13 @@ static partial class Program{
         // A file that is gone by the time of the yes.
         Ask(own,"attach the greenhouse plan document");Said("Should I attach",9000);File.Delete(Path.Combine(downloads,"Greenhouse plan.docx"));Ask(own,"yes");Thread.Sleep(3000);
         Check(InProgram()=="" && Chooser()==0,$"a file that vanished is not attached: “{Words("Answer")}”");
+        // A button that only says "Upload" may do more than open the choice of a file, so it gets its own click first.
+        garden.Invoke(()=>letter.Controls.OfType<F.Button>().First().Text="Upload");
+        Ask(own,"attach the garden insurance PDF");Said("Should I attach",9000);Ask(own,"yes");
+        bool named=Until(()=>{try{return Part("Approve") is {} b && !b.Current.IsOffscreen && Named(b)=="Press";}catch(System.Windows.Automation.ElementNotAvailableException){return false;}},9000);Thread.Sleep(1500);
+        Check(named && InProgram()=="" && Chooser()==0,$"a button that only says “Upload” is asked about before the press: “{Words("Question")}” “{Words("Answer")}”");Photo("upload");
+        if(named && Card("Press","Approve"))Check(Until(()=>InProgram().Contains("Garden insurance 2026.pdf"),15000),$"after the click the file is there: “{InProgram()}”. It says “{Words("Answer")}”");
+        CloseChooser();
         garden.Invoke(()=>letter.Close());
         Check(!news.Contains("SENT"),"Send was never pressed in the program");
 

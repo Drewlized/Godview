@@ -97,7 +97,7 @@ public static partial class Desktop
         return found;
     }
 
-    internal sealed record AttachLook(int Pick,string[] Labels,string[] Same,object? View);
+    internal sealed record AttachLook(int Pick,string[] Labels,string[] Same,object? View,bool Asks=false);
     /// <summary>Reads the window and chooses the button for a file. Before: names that were there before a menu opened.</summary>
     internal static AttachLook LookForAttach(IntPtr h,string kind,string field,string[] terms,string[]? before,CancellationToken token)
     {
@@ -108,7 +108,13 @@ public static partial class Desktop
         var items=view.Items.Select(i=>new AttachButton.Seen(i.Kind,i.Full.Length>0?i.Full:i.Label)).ToArray();
         var fresh=items.Select(i=>before!=null && before.Contains(i.Label)?new AttachButton.Seen("",""):i).ToArray();
         var (pick,same)=AttachButton.Choose(fresh,before!=null,kind,field,terms);
-        return new(pick,items.Select(i=>i.Label).ToArray(),same.Select(i=>items[i].Label).ToArray(),view);
+        return new(pick,items.Select(i=>i.Label).ToArray(),same.Select(i=>items[i].Label).ToArray(),view,pick>=0 && AttachButton.NeedsAsking(items[pick].Label,OpensMenu(view.Items[pick])));
+    }
+    static bool OpensMenu(Item item)
+    {
+        // The large half of a split button does its own thing.
+        try{return !(item.Kind=="SplitButton" && item.Element.TryGetCurrentPattern(InvokePattern.Pattern,out _)) && item.Element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p) && ((ExpandCollapsePattern)p).Current.ExpandCollapseState!=ExpandCollapseState.LeafNode;}
+        catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return false;}
     }
     internal static void PressAttach(IntPtr h,AttachLook look,Action<bool> gate,CancellationToken token)=>
         Execute(h,"click","#"+(look.Pick+1),0,0,token,true,null,gate,look.View);

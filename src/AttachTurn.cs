@@ -79,7 +79,7 @@ public partial class Popup
         IntPtr shows=chooser==h?Desktop.Behind(h):h;
         int before=await Task.Run(()=>shows==0?-1:Desktop.ShowsFile(shows,file.FileName),token);
         if(chooser==0){
-            var (window,why)=await OpenFileWindow(h,ask.Request,ask.List.Request,token);
+            var (window,why)=await OpenFileWindow(q,ask,token);
             if(window==0)return why;
             chooser=window;
         }
@@ -98,9 +98,10 @@ public partial class Popup
         return $"I chose “{name}” in “{place}”, but I can’t see it there yet. Please check it.{sent}";
     }
     // Presses the button for a file, and one entry of the menu that it may open. Looks for the window after each.
-    async Task<(IntPtr Window,string Why)> OpenFileWindow(IntPtr h,AttachRequest request,FileRequest wanted,CancellationToken token)
+    async Task<(IntPtr Window,string Why)> OpenFileWindow(string q,AttachAsk ask,CancellationToken token)
     {
-        string[]? before=null;string pressed="";bool scrolled=false;
+        IntPtr h=ask.Into.Window;var request=ask.Request;var wanted=ask.List.Request;
+        string[]? before=null;string pressed="",agreed="";bool scrolled=false;
         for(int step=0;step<3;step++){
             State(2,"Looking");
             var idle=await Desktop.ReadyForRequest(token);
@@ -116,6 +117,13 @@ public partial class Popup
                 return (0,"I can’t find a button for files in this window. Open its window for choosing a file, then ask me again. Nothing was attached.");
             }
             string label=AttachWords.Place(look.Labels[look.Pick]);
+            // The yes was about the file. A button that only says "Upload" may send one that was chosen earlier, so it gets its own click.
+            if(look.Asks && label!=agreed){
+                await Review(q,$"Press “{label}” in “{AttachWords.Place(ask.Into.Title)}”? It doesn’t say what it does.","Press",token,true);
+                if(!await Task.Run(()=>Desktop.StillAt(ask.Into),token))return (0,"That window changed since I asked, so I attached nothing. Go back to it and ask again.");
+                await HandOver(h,token);
+                agreed=label;step--;continue; // The window is read again before the press.
+            }
             using(var view=await ClearView.Begin(this,h,token)){
                 await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");
                 void Gate(bool done){idle.RequireInput(Desktop.Measure(),done);if(!done)RequireReadyToDispatch();}

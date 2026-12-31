@@ -42,9 +42,9 @@ static partial class Program{
     static bool Tells(string part,string what,int ms=9000){string s=Said(part,ms);bool ok=s.Contains(part,StringComparison.OrdinalIgnoreCase);Check(ok,what+": “"+s+"”");if(!ok){Photo("said");Log("not said: "+part);}return ok;}
     static void Click(Point at){SetCursorPos(at.X,at.Y);Thread.Sleep(150);mouse_event(2,0,0,0,0);Thread.Sleep(50);mouse_event(4,0,0,0,0);}
     // The button on GODVIEW's own card, pressed with the mouse like a person does.
-    static bool Card(string button){
+    static bool Card(string button,string id="CardAction"){
         AutomationElement? b=null;
-        if(!Until(()=>{try{return (b=Part("CardAction")) is {} x && !x.Current.IsOffscreen && x.Current.BoundingRectangle.Width>5 && Named(x)==button;}catch(ElementNotAvailableException){return false;}},7000)){Photo("no-card");Log("no card with "+button);return false;}
+        if(!Until(()=>{try{return (b=Part(id)) is {} x && !x.Current.IsOffscreen && x.Current.BoundingRectangle.Width>5 && Named(x)==button;}catch(ElementNotAvailableException){return false;}},7000)){Photo("no-card");Log("no card with "+button);return false;}
         Thread.Sleep(500);var r=b!.Current.BoundingRectangle;Click(new((int)(r.X+r.Width/2),(int)(r.Y+r.Height/2)));return true;
     }
     static string Named(AutomationElement e)=>e.Current.Name;
