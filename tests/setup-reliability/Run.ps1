@@ -52,6 +52,7 @@ try{
         $safety=$safety.Replace($sizes[$key]+'L',"${length}L")
     }
     Set-Content -NoNewline -LiteralPath "$root/app/ModelSafety.cs" $safety
+    Copy-Item (Join-Path $Source 'PackedBlocks.cs') "$root/app/" # The installer unpacks with it.
     $seed=0
     $models=Get-Content (Join-Path $Source 'strong-models.txt') | Where-Object{$_.Trim()} | ForEach-Object{
         $name=($_ -split '\s+')[1]
