@@ -110,14 +110,18 @@ public partial class Popup
             var page=board.Page(numberPage);
             if(index>=page.Length)return "Choose a visible number.";
             var item=page[index];var learnFrom=teachTarget;ClearNumbers();
+            await HandOver(board.Window,token);
             var idle=await Desktop.ReadyForRequest(token);
             bool ordinary=await Task.Run(()=>Desktop.Choose(board,item),token);
             token.ThrowIfCancellationRequested();
             idle.RequireUnchanged();
             string id=item.Id.ToString();
             string desc=Desktop.Describe(board.Window,"click",id,0,0);
+            if(!ordinary && !check && Navigate.IsChecked==true && await Task.Run(()=>Desktop.AskPress(board.Window,id,"click "+item.Label,true),token) is {} risky)
+                return AskToPress(risky,"click "+item.Label,new(),new(),null);
             if(!ordinary || Navigate.IsChecked!=true){
                 await Review(cmd,desc,"Allow step",token);
+                await HandOver(board.Window,token);
                 idle=await Desktop.ReadyForRequest(token);
             }
             else {Thread(cmd,desc);idle.RequireUnchanged();}

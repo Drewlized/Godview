@@ -68,15 +68,24 @@ public partial class Popup
     bool KnowsVoice=>Loudness is {Sure:true};
     // A TV or a call across the room is much softer than the person at the microphone.
     bool FarVoice(float[] samples)=>Loudness is {Sure:true} known && known.Loudness(samples)<known.Usual*.32f;
+    // Half as loud as usual, or as the only request so far, which may have been a shout. That can be a loud TV as well as
+    // the person, so nothing is left out for its loudness. The words must make sense for an assistant.
+    bool Softer(float[] samples)=>Loudness is {Sure:true} or {Rough:true} && Loudness is {} known && known.Loudness(samples)<known.Usual*.5f;
     // With a video playing, or a voice from across the room, only words that make sense for an assistant count.
     bool ForMe(string words,float[] samples){
-        bool playing=OtherSoundDuring(samples),far=FarVoice(samples);
+        bool playing=OtherSoundDuring(samples),far=FarVoice(samples),soft=far || Softer(samples),own=KnowsVoice && !soft;
+        // The video was taken out of the microphone, and this is the person's own loudness. Nothing is left to doubt.
+        // But a sentence with a "stop" in it that already counted is loud because of that stop. Its other words can be the video's.
+        if(playing && own && NearVoice.Freed(samples) && Now-roomStopped>=2500)playing=false;
         bool answers=AnswerExpected,named=AssistantAddress.SaysName(words);
-        if(MeantForMe.Decide(words,answers,named,playing,far,session!=null)){meantAt=Now;return true;}
+        if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null,ownLoudness:own)){meantAt=Now;return true;}
         // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
         // that GODVIEW just started talks in the same seconds. What gets in here never makes the while longer.
-        return meantAt>0 && !far && Now-Math.Max(meantAt,voice.OutputReference.LastSound)<20000 &&
-            MeantForMe.Decide(words,answers,named,playing,far,session!=null,soonAfter:true);
+        if(meantAt>0 && !far && Now-Math.Max(meantAt,voice.OutputReference.LastSound)<20000 &&
+            MeantForMe.Decide(words,answers,named,playing,soft,session!=null,soonAfter:true,ownLoudness:own))return true;
+        // A yes that comes after its question ran out does nothing. The rest of that sentence is over with it.
+        if(session==null && mode!=4 && !answers)DropWaitingParts();
+        return false;
     }
     long meantAt;
     // Half a sentence from a video or from across the room needs no message.

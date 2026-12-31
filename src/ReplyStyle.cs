@@ -22,10 +22,13 @@ internal sealed record ReplyLook(string Name){
     internal double Core{get;init;}=.33;        // Width of its light center,
     internal double Open{get;init;}=.33;        // and while it writes.
     internal int Tail{get;init;}=5;             // Dots that follow it.
-    // The circle writes from inside the plate. At the end it slides out to the right,
-    // held by a neck that stretches and snaps. Its light center closes. It swings a
-    // little too far, drifts back and rests there.
+    // The circle arrives black and opens into a ring. The plate grows out of that ring,
+    // and the circle writes from inside it, a little smaller with every letter. At the
+    // end it slides out to the right, held by a neck that thins and snaps after Leave.
+    // Its light center closes. It goes a little too far, drifts back and rests there.
     internal bool Slides{get;init;}
+    internal double Opens{get;init;}            // From the arrival until the first letter.
+    internal double RingOut{get;init;}          // Width of the open ring.
     internal double Leave{get;init;}=170;
     internal double Settle{get;init;}=350;
     internal Color Plate{get;init;}             // Empty for text without a background.
@@ -43,17 +46,18 @@ internal sealed record ReplyLook(string Name){
     internal ReplyLook At(double speed){
         double s=double.IsFinite(speed)?Math.Clamp(speed,ReplyStyle.Slowest,ReplyStyle.Fastest):1;
         return this with{Appear=Appear/s,Letters=Letters*s,Fade=Fade/s,Turn=Turn/s,Rest=Rest/s,Shrink=Shrink/s,
-            Wipe=Wipe/s,Travel=Travel/s,Leave=Leave/s,Settle=Settle/s,Arrow=Arrow/s,Ring=Ring/s};
+            Wipe=Wipe/s,Travel=Travel/s,Opens=Opens/s,Leave=Leave/s,Settle=Settle/s,Arrow=Arrow/s,Ring=Ring/s};
     }
 }
 // Everything about the look and the timing of the floating reply is in this file.
 internal static class ReplyStyle{
     internal static readonly Color Dark=Color.FromArgb(6,34,46);
     internal static readonly ReplyLook Trail=new("Trail"){Halo=Color.White};
-    // The background is solid black and sits close around the words.
+    // The background is solid black and sits close around the words. Both looks have
+    // the values of the approved page "Floating reply styles". They are finished.
     internal static readonly ReplyLook Ink=new("Ink"){
-        Slides=true,Letters=57,Fade=60,Turn=110,Leave=230,Settle=420,Rest=1000,Wipe=150,Travel=450,Arc=.2,Arrow=300,Ring=350,
-        Circle=.84,Rim=0,Core=.4,Open=.77,Tail=2,Dot=Color.Black,Plate=Color.Black,Text=Color.White,Corner=.84,Side=.6,Top=.18,
+        Slides=true,Appear=120,Opens=250,RingOut=1.33,Letters=57,Fade=30,Turn=120,Leave=230,Settle=420,Rest=1000,Wipe=150,Travel=450,
+        Circle=.84,Rim=0,Core=.46,Open=.77,Tail=0,Dot=Color.Black,Plate=Color.Black,Text=Color.White,Corner=.84,Side=.6,Top=.18,
         Stroke=Color.FromArgb(255,210,63),Line=.18};
     internal static readonly ReplyLook[] Looks=[Trail,Ink];
     // Steps for "bigger" and "smaller".
@@ -83,7 +87,9 @@ internal static class ReplyStyle{
     internal static int Baseline(double em)=>(RowHeight(em)+(int)Math.Round(Capital*em))/2;
     internal const double Ahead=.5;         // The circle runs this far ahead of the letters.
     internal const double Gap=.45;          // It rests this far from the plate it slid out of,
-    internal const double Overshoot=.14;    // after swinging past that place by this part of the way.
+    internal const double Overshoot=.14;    // after going past that place by this much.
+    internal const double Farthest=350/650d;// Part of its way out at which it is there.
+    internal const double Written=1.12;     // Size of the circle at the last letter.
     internal const double Stop=100;         // "Stop" and an interruption: everything fades.
     internal const double TailStep=33;      // Time between two dots of the tail.
     // Changing a reply that is on the screen

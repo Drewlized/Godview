@@ -45,7 +45,8 @@ internal sealed record FileRequest(bool Open,string Kind,string[] Terms,string A
         if(text.Length>240 || Regex.IsMatch(text,"^\\s*[\"“]"))return null;
         string q=Regex.Replace(WindowsSettings.Words(text),@"(?: (?:please|for me|thanks|thank you|right now|now))+$","");
         var lead=Regex.Match(q,Lead+$"(?<verb>{Finds}|{Opens}|{Shows}) (?<rest>.+)$");
-        if(!lead.Success)return null;
+        // "I want to resume my audio book" is no file to look for.
+        if(!lead.Success || lead.Groups["verb"].Value is "i want" or "i need" && lead.Groups["rest"].Value.StartsWith("to "))return null;
         string verb=lead.Groups["verb"].Value,r=" "+lead.Groups["rest"].Value+" ";
         bool finds=Regex.IsMatch(verb,$"^(?:{Finds})$"),opens=Regex.IsMatch(verb,$"^(?:{Opens})$") && !WindowsControl.OnlyAsks(text);
         var after=Regex.Match(r," and (?:then )?open (?:it|that|them) $");

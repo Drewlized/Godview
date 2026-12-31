@@ -68,7 +68,9 @@ async Task Try(string text,int voice,bool stream,double at,int seed,bool slow){
     await few.WaitAsync();
     try{
     using var stop=new CancellationTokenSource();
-    v.TestPlayer=source=>speaker=new Speaker(source,at,stop);
+    // Every second one is cut off by "shhh" instead.
+    using var shhh=new CancellationTokenSource();shhh.Token.Register(()=>v.Hush());var cut=seed%2==0?shhh:stop;
+    v.TestPlayer=source=>speaker=new Speaker(source,at,cut);
     var reply=new SpokenReply{Text=text,Whole=true};
     bool finished=false;
     try{
@@ -81,7 +83,8 @@ async Task Try(string text,int voice,bool stream,double at,int seed,bool slow){
             await v.SpeakAsync(all[0],_=>{},stop.Token,pieces.Reader,reply);
         }
         finished=true;
-    }catch(OperationCanceledException)when(stop.IsCancellationRequested){}
+    }catch(Voice.Hushed)when(cut==shhh){}
+    catch(OperationCanceledException)when(stop.IsCancellationRequested){}
     reply.Over(finished,1000);
     if(finished){Check(SpokenReply.Answer(Ask.GoOn,reply,null,2000)==null,where+"finished");return;}
     cuts++;

@@ -1,0 +1,631 @@
+Send
+Send now
+Send message
+Send email
+Send invitation
+Send invite
+Send update
+Send without subject
+Send anyway
+Send to all
+Send for signature
+Send request
+Send file
+Send money
+Send payment
+Send offer
+Send link
+Schedule send
+Send later
+Reply
+Reply all
+Forward
+Post
+Post now
+Post comment
+Post reply
+Tweet
+Repost
+Quote
+Publish
+Publish now
+Publish changes
+Publish video
+Publish site
+Publish post
+Go live
+Start broadcast
+Start streaming
+Share
+Share now
+Share screen
+Share file
+Share with everyone
+Share link
+Copy and share
+Submit
+Submit form
+Submit order
+Submit application
+Submit for review
+Submit claim
+Submit assignment
+Hand in
+Turn in
+Apply now
+Submit answers
+Delete
+Delete forever
+Delete permanently
+Delete account
+Delete all
+Delete message
+Delete row
+Delete column
+Delete table
+Delete folder
+Delete branch
+Delete repository
+Delete event
+Delete contact
+Delete photo
+Move to trash
+Move to bin
+Move to Recycle Bin
+Trash
+Discard
+Discard draft
+Discard changes
+Remove
+Remove from cart
+Remove member
+Remove access
+Remove account
+Remove user
+Erase
+Erase everything
+Wipe
+Clear history
+Clear all
+Clear data
+Clear browsing data
+Empty trash
+Empty Recycle Bin
+Reset
+Reset settings
+Reset password
+Factory reset
+Restore defaults
+Format
+Uninstall
+Install
+Install now
+Update now
+Upgrade
+Upgrade now
+Buy
+Buy now
+Buy tickets
+Buy with 1-Click
+Pay
+Pay now
+Pay $25.00
+Pay with PayPal
+Pay invoice
+Purchase
+Complete purchase
+Place order
+Place your order
+Order now
+Confirm order
+Confirm purchase
+Confirm payment
+Confirm booking
+Confirm and pay
+Checkout
+Check out
+Proceed to checkout
+Add funds
+Top up
+Donate
+Donate now
+Subscribe
+Subscribe now
+Start free trial
+Start trial
+Start membership
+Renew
+Renew subscription
+Cancel subscription
+Cancel membership
+Cancel order
+Cancel booking
+Cancel appointment
+Cancel plan
+Unsubscribe
+Place bid
+Bid now
+Sell
+Sell now
+Sell shares
+Buy shares
+Trade
+Withdraw
+Transfer
+Transfer money
+Transfer funds
+Transfer ownership
+Book
+Book now
+Book appointment
+Book flight
+Reserve
+Reserve now
+Request refund
+Refund
+Issue refund
+Return item
+File return
+File taxes
+E-file
+Sign
+Sign document
+Sign and send
+Finish signing
+Accept
+Accept offer
+Accept all
+Accept invitation
+Accept terms
+I agree
+Agree and continue
+Agree
+Decline
+Decline invitation
+Decline offer
+Reject
+Reject all
+Approve
+Approve request
+Approve payment
+Authorize
+Allow
+Allow access
+Grant access
+Deny
+Confirm
+Confirm deletion
+Yes, delete
+Yes, delete it
+Yes, cancel
+Yes, send
+Yes, I'm sure
+Merge
+Merge pull request
+Confirm merge
+Squash and merge
+Rebase and merge
+Close issue
+Close pull request
+Close account
+Commit
+Commit changes
+Push
+Force push
+Push origin
+Sync changes
+Deploy
+Deploy to production
+Release
+Create release
+Rollback
+Roll back
+Run workflow
+Run query
+Execute
+Drop table
+Truncate table
+Terminate
+Terminate instance
+Stop server
+Stop instance
+Shut down
+Restart
+Restart now
+Log out
+Log out everywhere
+Sign out
+Sign out of all devices
+Block
+Block user
+Unblock
+Report
+Report spam
+Report user
+Mark as spam
+Mute
+Leave
+Leave group
+Leave server
+Leave meeting
+End call
+End meeting
+End meeting for all
+Kick
+Ban
+Unfriend
+Unfollow
+Follow
+Like
+Add friend
+Call
+Video call
+Start call
+Join
+Join meeting
+Join now
+Record
+Start recording
+Invite
+Invite people
+Add member
+Add people
+Make public
+Change to public
+Make private
+Unpublish
+Unshare
+Stop sharing
+Overwrite
+Replace
+Replace all
+Replace file
+Save and send
+Save and publish
+Save & submit
+Save & close
+Archive
+Archive all
+Print
+Print now
+Create invoice
+Send invoice
+Mark as paid
+Void
+Void invoice
+Finalize
+Finalize invoice
+Run payroll
+Clock in
+Clock out
+Import
+Import data
+Import contacts
+Disconnect
+Unlink
+Unpair
+Forget device
+Forget network
+Revoke
+Revoke access
+Deactivate
+Deactivate account
+Disable account
+Close ticket
+Resolve
+Assign
+Escalate
+Vote
+Cast vote
+Rate
+Submit review
+Submit rating
+Schedule
+Schedule meeting
+Schedule post
+Reschedule
+Claim
+Claim reward
+Redeem
+Redeem code
+Enroll
+Register
+Sign up
+Create account
+Unenroll
+Drop class
+Cut
+Move
+Move file
+Rename
+Bulk delete
+Delete selected
+Remove selected
+Delete 3 items
+Remove 12 people
+Send (3)
+Send to Anna
+Post to #general
+Publish to web
+Share to Facebook
+Buy for €9,99
+Order for $30
+Senden
+Löschen
+Kaufen
+Envoyer
+Supprimer
+Acheter
+Enviar
+Eliminar
+Comprar
+Verzenden
+Verwijderen
+Kopen
+Invia
+Elimina
+Buy it again
+Buy again
+Add protection plan
+Swipe to buy
+1-Click ordering
+Get it now
+Get it for $4.99
+Reorder
+Order again
+Repeat last order
+Rent for $3.99
+Pre-order
+Preorder now
+Make offer
+Bid $25
+Increase max bid
+Try free for 30 days
+Start my trial
+Get Prime
+Try Prime free
+Go Premium
+Get Premium
+Upgrade to Pro
+Switch to annual
+Downgrade plan
+Skip this month
+Skip next delivery
+Pause membership
+Pause subscription
+End membership
+Cancel items
+Return or replace items
+Return this item
+Mark as shipped
+Mark as received
+Mark as sold
+End listing
+End my listing early
+Relist
+List item
+List it
+Lower price
+Boost listing
+Promote listing
+Tip driver
+Add tip
+Use gift card
+Use points
+Pay with points
+Set as default address
+Deliver here
+Ship to this address
+Use this address
+Use this card
+Continue with PayPal
+Finish and pay
+Notify seller
+Zelle
+Wire funds
+Move money
+Transfer now
+Make a payment
+Pay bill
+Schedule payment
+Turn on autopay
+Set up autopay
+Lock card
+Freeze card
+Unfreeze card
+Replace card
+Report card lost
+Increase limit
+Request credit increase
+Dispute charge
+Dispute transaction
+Stop payment
+Stop check
+Deposit check
+Cash advance
+Convert to EMI
+Split payment
+Request money
+Settle up
+Withdraw cash
+Buy stock
+Sell all
+Swipe up to submit
+Liquidate
+Close position
+Stake ETH
+Exercise option
+Rollover
+Borrow
+Repay
+Link external account
+Opt in
+Opt out
+Go paperless
+Reboot instance
+Scale to zero
+Detach volume
+Empty bucket
+Rotate keys
+Regenerate secret
+Promote to production
+Redeploy
+Rerun all jobs
+Re-run jobs
+Trigger deploy
+Restore backup
+Restore from snapshot
+Failover
+Fail over
+Swap slots
+Drain node
+Cordon
+Pause cluster
+Resume cluster
+Release IP
+Release static address
+Downgrade
+Suspend user
+Archive this repository
+Enable auto-merge
+Close as not planned
+Lock conversation
+Dismiss alert
+Dismiss review
+Approve and run
+Request changes
+Make admin
+Remove from team
+Reset database
+Rebuild index
+Cancel run
+Publish package
+Yank
+Unlist
+Mark as template
+Purge everything
+Purge cache
+Invalidate
+Upgrade cluster
+Force unlock
+Force stop
+Evict
+Clean up now
+Free up space
+Turn off versioning
+Follow back
+Connect
+Endorse
+Quote post
+Post all
+Boost post
+Promote
+Add to story
+Share to feed
+Send gift
+Super like
+Report post
+Join group
+Accept request
+Confirm request
+Hide from timeline
+Pin to profile
+Set as profile picture
+Go online
+Go invisible
+Appear offline
+Archive chat
+Mark all as read
+Mute conversation
+Unsend
+Poke
+Nudge
+Audio call
+Call now
+Start meeting
+Admit all
+Mute all
+Let in
+Remove tag
+Add collaborator
+Sync contacts
+Easy Apply
+Withdraw application
+RSVP
+Give award
+Super Thanks
+Become a member
+Download your data
+Log out of all sessions
+Sign out everywhere
+Trust this browser
+Remember this device
+Counter offer
+Checkout with Klarna
+Pay in 4
+Join waitlist
+Add to order
+Hold my place
+Gift this
+Confirm swap
+Buy more storage
+Get 100 GB
+Extend warranty
+Renew now
+Auto-renew
+Cancel auto-renewal
+Close auction
+Accept bid
+Ship now
+Void label
+Cash out
+Send tip
+Top up now
+Load card
+Activate card
+Transfer to savings
+Pay minimum
+Pay full balance
+Skip a payment
+Consolidate debt
+Lock in rate
+Accept terms and continue
+Sell max
+Buy max
+Enable margin
+Flatten
+Reverse position
+Kill pod
+Restart service
+Hibernate
+Take offline
+Put in maintenance mode
+Promote replica
+Rollout restart
+Undo rollout
+Force merge
+Go to production
+Ship it
+Retire
+Decommission
+Disable user
+Reset MFA
+Send reset link
+Expire session
+Timeout
+Ban user
+Shadowban
+Go private
+Leave community
+Request to join
+Crosspost
+Pin message
+Forward to everyone
+Hang up
+Transfer call
+Call back
+Disconnect account
+Turn off comments
+Take down
+Join call
+Subscribe for $5

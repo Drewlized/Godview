@@ -52,7 +52,7 @@
       "steps": [
         {"do": "press", "name": ["File"], "role": "MenuItem"},
         {"do": "press", "name": ["Import to canvas"], "role": "MenuItem", "then": {"see": ["From a file"]}},
-        {"do": "press", "name": ["From a file"], "role": "MenuItem", "then": {"title": ["Open"]}}
+        {"do": "press", "name": ["From a file"], "role": "MenuItem", "then": {"title": ["Paste From", "Open"]}}
       ],
       "how": "Choose File, Import to canvas.",
       "source": "names",
@@ -121,7 +121,8 @@
       "how": "Choose Remove background in the Image part.",
       "source": "names",
       "checked": "other",
-      "undo": "Ctrl+Z."
+      "undo": "Ctrl+Z.",
+      "tested": "github"
     },
     {
       "id": "paint.rotate",
@@ -137,7 +138,8 @@
       "how": "Choose Rotate in the Image part, Rotate right 90°.",
       "source": "names",
       "checked": "other",
-      "undo": "Ctrl+Z."
+      "undo": "Ctrl+Z.",
+      "tested": "github"
     },
     {
       "id": "paint.rotate-left",
@@ -153,7 +155,8 @@
       "how": "Choose Rotate in the Image part, Rotate left 90°.",
       "source": "names",
       "checked": "other",
-      "undo": "Ctrl+Z."
+      "undo": "Ctrl+Z.",
+      "tested": "github"
     },
     {
       "id": "paint.flip",
@@ -169,7 +172,8 @@
       "how": "Choose Flip in the Image part, Flip horizontal.",
       "source": "names",
       "checked": "other",
-      "undo": "Ctrl+Z."
+      "undo": "Ctrl+Z.",
+      "tested": "github"
     },
     {
       "id": "paint.flip-down",
@@ -185,7 +189,8 @@
       "how": "Choose Flip in the Image part, Flip vertical.",
       "source": "names",
       "checked": "other",
-      "undo": "Ctrl+Z."
+      "undo": "Ctrl+Z.",
+      "tested": "github"
     },
     {
       "id": "paint.tool-pencil",
@@ -199,7 +204,8 @@
       ],
       "how": "Choose Pencil in the Tools part.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.tool-fill",
@@ -213,7 +219,8 @@
       ],
       "how": "Choose Fill in the Tools part.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.tool-text",
@@ -228,7 +235,8 @@
       ],
       "how": "Choose Text in the Tools part.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.tool-eraser",
@@ -242,7 +250,8 @@
       ],
       "how": "Choose Eraser in the Tools part.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.tool-picker",
@@ -256,7 +265,8 @@
       ],
       "how": "Choose Color picker in the Tools part.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.tool-magnifier",
@@ -270,7 +280,8 @@
       ],
       "how": "Choose Magnifier in the Tools part.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.layers",
@@ -314,7 +325,8 @@
       ],
       "how": "Choose View, Rulers.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.fullscreen",

@@ -228,7 +228,7 @@ Examples:
         if(kept.Count>1 && (kept.Any(x=>x.StartsWith("problem ",StringComparison.Ordinal)) || kept.Count(x=>x.StartsWith("settings ",StringComparison.Ordinal))>1))return null;
         bool problem=kept[0].StartsWith("problem ",StringComparison.Ordinal);
         // A question or a report never acts. "Why is there no sound" may still open its checklist, which only asks.
-        if(SpokenRepair.IsConversation(text) && !(problem && Regex.IsMatch(said,@"^(?:why|is|are)\b")))return null;
+        if((SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)) && !(problem && Regex.IsMatch(said,@"^(?:why|is|are)\b")))return null;
         if(problem)return kept[0];
         if(kept.Any(x=>!Requests(text,x)))return null;
         if(!Covers(text,kept.Count) && !kept.Any(x=>x.EndsWith(" restart",StringComparison.Ordinal)))return null;
@@ -266,6 +266,9 @@ Examples:
             case "music":
                 return rest is "play" or "pause" or "next" or "previous" or "what" && Said(Mentions[kind]) && !Said(@"\bnot\b")?item:null;
             case "settings":
+                // "Open up pet" names no page. "Open" alone let every answer through.
+                if(Said(@"\b(?:open|launch|start) (?:up )?(?:my |the )?\w+(?: \w+)?$") && !Said(@"\bsettings?\b") &&
+                   !Topics.Value.IsMatch(Regex.Replace(said,@"\b(?:open|launch|start)\b"," ")))return null;
                 return Said(Asks) && WindowsSettings.Find(rest) is {} page?"settings "+page.Title.ToLowerInvariant():null;
             case "problem":
                 return WindowsProblems.All.Value.Any(p=>p.Id==rest) && Mentions.TryGetValue(rest,out var about) && Said(about)?item:null;

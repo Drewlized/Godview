@@ -28,6 +28,7 @@ public partial class Popup
     Forms.ToolStripMenuItem? waitMenu;
     (string Text,DelayedAct Act)? dueAct;
     bool startingWait;
+    int soundSwitches;
 
     void SetupWaiting()
     {
@@ -102,7 +103,8 @@ public partial class Popup
     }
     void WaitTick()
     {
-        var now=DateTimeOffset.UtcNow;bool changed=false;
+        var now=DateTimeOffset.UtcNow;
+        bool changed=soundSwitches!=Actions.Volume.Switches && waiting.DropSoundBack();soundSwitches=Actions.Volume.Switches;
         foreach(var item in waiting.Items){
             var step=WaitingList.Next(item,now,FreeForWaiting);
             if(step==WaitingStep.Ring){
@@ -117,7 +119,7 @@ public partial class Popup
                 TellWaiting(asked?$"I didn’t do “{item.Title}”, because there was no answer.":$"I didn’t do “{item.Title}”. It was due {Clock(item.Due)}, and the PC was asleep, locked or busy then.");
             }
             else if(step==WaitingStep.Run){StartWaiting(item);break;}
-            if(item.State==WaitingState.Ringing && item.Sounds<5 && (now-item.Since).TotalSeconds>=item.Sounds*4){item.Sounds++;System.Media.SystemSounds.Exclamation.Play();}
+            if(item.State==WaitingState.Ringing && item.Sounds<5 && (now-item.Since).TotalSeconds>=item.Sounds*4){item.Sounds++;Chime(System.Media.SystemSounds.Exclamation);}
         }
         if(changed)WaitingChanged();else ShowWaiting();
     }
@@ -127,7 +129,8 @@ public partial class Popup
         if(IsVisible && session==null && !modal)Caption(message);
         // A watch must not read this message back from the screen.
         watchQuiet=DateTimeOffset.UtcNow+TimeSpan.FromSeconds(12);
-        tray?.ShowBalloonTip(6000,"Godview",message.Length>240?message[..240]+"…":message,Forms.ToolTipIcon.Info);
+        // What rings or asks also stays in the list in the corner.
+        Announce(message,IsVisible && session==null && !modal || waiting.Items.Any(i=>i.State!=WaitingState.Waiting));
     }
 
     async void StartWaiting(WaitingItem item)
@@ -148,7 +151,7 @@ public partial class Popup
             item.Question=$"It’s time for “{item.Title}”. "+(act.Question??"Should I do it now?");
             Ask(new(null,0,null,false,Each:new(item.Question,token=>RunAsked(item,item.Text,token))),180);
             WaitingChanged();TellWaiting(item.Question);
-            System.Media.SystemSounds.Asterisk.Play();return;
+            Chime(System.Media.SystemSounds.Asterisk);return;
         }
         waiting.Remove(item);WaitingChanged();
         if(!IsVisible)TellWaiting($"It’s time: {item.Title}.");
@@ -159,6 +162,7 @@ public partial class Popup
     {
         dueAct=(text,act);
         Run(text);
+        // Run takes it as soon as it begins. What is left here never began.
         if(dueAct==null)return;
         dueAct=null;TellWaiting($"I couldn’t start “{text}”. Nothing was changed.");
     }
@@ -185,7 +189,7 @@ public partial class Popup
     {
         string q=SpokenSites.Normalize(Desktop.FluentAction(text)),cmd=Actions.CommandText(q).TrimEnd('.','?','!');
         if(Intent.IsDiscussion(q) || Sensitive(q) || WindowsControl.OnlyAsks(q))return null;
-        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,_)=>{windows.ShowDesktop(show);return Task.FromResult(show?"Here’s the desktop.":"I brought the windows back.");});
+        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,ct)=>windows.ShowDesktop(show,ct));
         if(VolumeRequest.Read(q) is {} volume){
             int now=Actions.Volume.Current();
             return new(volume.Question(now),(_,_,_)=>{Actions.Volume.Apply(null,volume.Target(Actions.Volume.Current()));return Task.FromResult(Actions.Volume.Read().Text);});
@@ -198,7 +202,7 @@ public partial class Popup
         if(plan!=null){
             if(plan.Question!=null || !plan.Changes)return null;
             return new(plan.Warning,async(said,target,ct)=>{
-                if(plan.Page==null && plan.Controls is [{Kind:"media",Scope:""} song] && VideoContext(target))
+                if(plan.Page==null && plan.Controls is [{Kind:"media",Scope:"",Action:not "replay"} song] && VideoContext(target))
                     return await Playback(new VideoGoal(song.Action=="play"?"resume":song.Action),said,target,null,ct);
                 return await RunWindowsPlan(plan,target,ct)??"No music app is offering controls right now. Nothing was changed.";
             });
@@ -209,11 +213,10 @@ public partial class Popup
         return app==null || app=="G-Helper" || Apps.NeedsReview(app) && !Apps.NamedLaunch(app,cmd)?null:new(null,null);
     }
 
-    async Task<string?> DelayTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
+    async Task<string?> DelayTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token,(string Text,DelayedAct Act)? dueNow=null)
     {
         waitBoard?.Hide();
-        if(dueAct is {} due){
-            dueAct=null;
+        if(dueNow is {} due){
             if(due.Act.Do==null)return null;
             await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");
             return await due.Act.Do(q,target,token);
@@ -223,7 +226,15 @@ public partial class Popup
             waiting.Remove(asked);WaitingChanged();return $"Okay. I won’t do “{asked.Title}”.";
         }
         var now=DateTimeOffset.UtcNow;
-        if(DelayCommand.Read(q) is {} command)return CommandWaiting(command,now);
+        if(DelayCommand.Read(q) is {} command)return CommandWaiting(command,now,q);
+        if(DelayRequest.MuteUntil(q,now,TimeZoneInfo.Local) is {} back && Navigate.IsChecked==true && Actions.Plan("mute",target,out var mute)!=null && mute!=null){
+            if(waiting.Full)return Many();
+            await TaskCheckpoint(token);RequireReadyToDispatch();mute();
+            // A new length replaces the old one.
+            waiting.DropSoundBack();soundSwitches=Actions.Volume.Switches;
+            waiting.Add(new(DelayKind.SoundBack,"unmute",back),now);WaitingChanged();
+            return $"Muted. The sound comes back {Clock(back)}, or say “unmute”.";
+        }
         var (wanted,problem)=DelayRequest.Read(q,now,TimeZoneInfo.Local);
         if(wanted==null)return problem;
         string when=Clock(wanted.Due);
@@ -231,6 +242,8 @@ public partial class Popup
             var act=await ReadDelayed(wanted.Text,token);
             if(act==null){
                 if(!Regex.IsMatch(Actions.CommandText(wanted.Text),@"(?i)^"+GuardedAction+@"\b"))return null;
+                // "Add a paragraph saying we start tomorrow at 5". The time belongs to the text.
+                if(EndsInText(Actions.CommandText(q),target))return null;
                 return $"I can’t do “{wanted.Text}” later by myself, so I changed nothing. I can wait with music, sound, brightness, the desktop, or opening an app, site, folder or Settings page. For the rest, say “remind me” with the time.";
             }
             if(waiting.Full)return Many();
@@ -245,13 +258,14 @@ public partial class Popup
             (wanted.Due-now>TimeSpan.FromHours(2)?" Godview has to be running then, and the PC awake.":"");
         string Many()=>$"{WaitingList.Most} things are already waiting. Cancel one first.";
     }
-    string? CommandWaiting(DelayCommand command,DateTimeOffset now)
+    string? CommandWaiting(DelayCommand command,DateTimeOffset now,string q)
     {
         if(command.Action is "keep" or "forget")return KeepAfterRestart(command.Action=="keep");
+        if(command.Action=="list" && !waiting.Any)return "Nothing is waiting. Say “wake me up at seven” or “set a timer for ten minutes”.";
         if(command.Action=="list")return waiting.Text(now,TimeZoneInfo.Local,CultureInfo.CurrentCulture);
         // Without anything waiting, "stop the timer" can be about the page in front.
-        if(!waiting.Any)return null;
-        var found=waiting.Named(command);
+        if(!waiting.Any)return Regex.IsMatch(q,@"(?i)\b(?:alarms?|reminders?)\b")?"Nothing is waiting, so there is nothing to cancel.":null;
+        var found=waiting.Named(command,now,TimeZoneInfo.Local);
         if(found.Length==0)return "I have nothing like that waiting.\n"+waiting.Text(now,TimeZoneInfo.Local,CultureInfo.CurrentCulture);
         if(command.Action=="cancel" && found.Length>1)
             return "Which one? "+string.Join(", ",found.Select(i=>$"“{i.Title}” in {WaitingList.Left(i.Due-now)}"))+". You can also say “cancel all timers”, or press the cross beside it.";

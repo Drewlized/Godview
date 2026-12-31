@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Windows;
 
-// Usage on Windows 11: ClipboardMark <path to DrewOrbit.dll> [--clipboard]
+// Usage on Windows 11: ClipboardMark <path to Godview.dll> [--clipboard]
 // Without --clipboard it only inspects what would be copied. With it, the
 // clipboard is replaced by sample text, so save anything you need first.
 static class Program{

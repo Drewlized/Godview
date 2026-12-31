@@ -43,6 +43,10 @@ internal interface IFastWorld{
     Task Hold(CancellationToken token);
     // Every look reads the window. Stale means that it could not be read in time.
     Task<FastSeen> Find(FastTarget target,CancellationToken token);
+    // The same for another name, out of the look that was just taken. Stale when that look can't tell.
+    FastSeen Also(FastTarget target)=>new(SceneMatch.Stale);
+    // A page can bring up buttons by itself while it loads.
+    bool Web=>false;
     // By name and kind alone, before anything is on the screen. Never the last word.
     FastMay Expected(KnownStep step);
     // Everything the app knows about this control or key now.
@@ -73,6 +77,10 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
     CancellationToken token;
     int asks,running;
     long asked,held;
+    // The next button was not there right before a press. When it shows, the press has worked.
+    bool fresh;
+    // It is there now, and since when. The next step starts from this look. Right before its press it looks again.
+    (FastTarget For,FastSeen At,long Since)? ahead;
     bool questions;
     // The name or key that was in the question. A yes is good for that one only.
     readonly Dictionary<KnownStep,string> agreed=new(ReferenceEqualityComparer.Instance);
@@ -94,7 +102,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
         if(Interlocked.Exchange(ref running,1)!=0)throw new InvalidOperationException("One plan at a time.");
         try{
             ct.ThrowIfCancellationRequested();
-            token=ct;asks=0;asked=-1;held=0;questions=ask;agreed.Clear();
+            token=ct;asks=0;ahead=null;asked=-1;held=0;questions=ask;agreed.Clear();
             Tried="";AppRefuses=false;
             inbox=new(world.Area,clock);
             if(ask)await AskOnce(steps);
@@ -168,7 +176,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
             return new(why,label,true,true);
         }
         if(step.Then?.Unsure==true)return new(FastWhy.None,label);
-        why=await Settle(step,already?new(null,null):proof,before,false);
+        why=await Settle(step,already?new(null,null):proof,before,false,fresh?next:null);
         // The window says that it is still working on it. It only waits longer, and never presses again.
         if(why==FastWhy.NotConfirmed && ways!=null && await ways.Survey(token) is {Busy:true})
             why=await Settle(step with{Wait=Ways.BusyMs},already?new(null,null):proof,before,false);
@@ -226,12 +234,16 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
         FastSeen at=default;
         var target=Target(step);
         bool replace=false;
+        Task Still()=>Task.Delay(TimeSpan.FromMilliseconds(Math.Max(1,SteadyMs-(inbox.Now-since))),clock,token);
         (FastWhy,long,bool,FastSeen) No(FastWhy why)=>(why,0,false,at);
         while(Active-start<step.Wait){
             if(!await Ready())return No(FastWhy.WindowChanged);
             long seen=inbox.Version;
             if(target!=null){
-                var found=await world.Find(target,token);
+                bool had=ahead is {} hint && ReferenceEquals(hint.For.Names,target.Names);
+                var found=had?ahead!.Value.At:await world.Find(target,token);
+                if(had){at=found;since=ahead!.Value.Since;}
+                ahead=null;
                 if(found.Match!=SceneMatch.Unique){
                     at=default;
                     if(found.Match==SceneMatch.Ambiguous && inbox.QuietMs>=AskMs)return No(FastWhy.Ambiguous);
@@ -243,7 +255,9 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 }
                 // Something still sliding into place is not ready.
                 if(found!=at){at=found;since=inbox.Now;}
-                if(inbox.Now-since<SteadyMs){await Task.Delay(TimeSpan.FromMilliseconds(SteadyMs-(inbox.Now-since)),clock,token);continue;}
+                // A question, a state or a text needs it still. For a press the app's own checks run meanwhile,
+                // and the look right before the press then decides.
+                if(inbox.Now-since<SteadyMs && (step.Do!=KnownDo.Press || inbox.Opened!=opened)){await Still();continue;}
             }
             // A window that no step opened may be asking for something.
             long now=inbox.Opened;
@@ -270,7 +284,14 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                     continue;
                 }
             }
+            long began=inbox.Now;
             var may=await world.May(step,at,token);
+            // It may still have been sliding while it was read. That is no refusal, and nothing to ask about.
+            if(target!=null && may!=FastMay.Go && began-since<SteadyMs && (may==FastMay.Lost || inbox.Now-since<SteadyMs+Gap)){
+                if(inbox.Now-since<SteadyMs)await Still();
+                if((await world.Find(target,token))!=at){await Next(seen,Gap);continue;}
+                may=await world.May(step,at,token);
+            }
             if(may==FastMay.Lost){
                 if(++refusals>=MaxRefusals)return No(FastWhy.Refused);
                 at=default;
@@ -286,6 +307,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 continue;
             }
             bool already=proof.Any && await Holds(proof)!=false;
+            if(target!=null && inbox.Now-since<SteadyMs)await Still();
             // The answers, or a pause, took time. All of this has to hold now.
             if(!await Ready())return No(FastWhy.WindowChanged);
             if(inbox.Opened!=opened || target!=null && await world.Find(target,token)!=at){
@@ -294,6 +316,8 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 continue;
             }
             token.ThrowIfCancellationRequested();
+            // On a page that is still changing by itself, a new button may have nothing to do with the press.
+            fresh=!proof.Any && (!world.Web || inbox.QuietMs>=StillMs) && step.Do==KnownDo.Press && next!=null && target!=null && world.Also(next).Match==SceneMatch.Missing;
             long before=inbox.Version;
             if(await world.Act(step,at,token)){
                 notes.Add(FastEvent.Pressed,calls??(at.Label is {Length:>0}?at.Label:Label(step)));
@@ -337,7 +361,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
     }
 
     // After the input. It only looks, and never presses again.
-    async Task<FastWhy> Settle(KnownStep step,Proof proof,long before,bool waiting){
+    async Task<FastWhy> Settle(KnownStep step,Proof proof,long before,bool waiting,FastTarget? coming=null){
         long start=Active,gone=-1;
         while(true){
             if(!await Ready()){
@@ -349,9 +373,13 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
             }
             long spent=Active-start,seen=inbox.Version;
             if(!proof.Any){
+                if(coming!=null && (seen!=before || spent>=LookMs && !world.Web) && await world.Find(coming,token) is {Match:SceneMatch.Unique} there){
+                    ahead=(coming,there,inbox.Now);
+                    return FastWhy.None;
+                }
                 if(seen!=before && (inbox.QuietMs>=StillMs || spent>=MotionMs))return FastWhy.None;
                 if(seen==before && spent>=NoChangeMs)return FastWhy.NoChange;
-                await Next(seen,seen==before?(int)(NoChangeMs-spent):StillMs);
+                await Next(seen,seen==before?(int)(coming==null || spent>=LookMs?NoChangeMs-spent:LookMs-spent):StillMs);
                 continue;
             }
             bool? holds=await Holds(proof);

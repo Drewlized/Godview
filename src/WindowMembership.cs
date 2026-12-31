@@ -55,7 +55,7 @@ public static partial class Desktop {
 
     internal static bool NeedsControlIdentity(string words)=>AtPointer(Actions.CommandText(words));
 
-    static ControlIdentity? IdentifyControl(AutomationElement element){
+    internal static ControlIdentity? IdentifyControl(AutomationElement element){
         var c=element.Current;
         if(c.IsPassword || !c.IsEnabled || c.IsOffscreen)return null;
         var id=element.GetRuntimeId();

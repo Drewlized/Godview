@@ -278,6 +278,8 @@ public static partial class Desktop {
 
     // An open menu is a separate, captionless window. UI Automation lists it under
     // the app window that owns it, but the window at that point is the menu.
+    // Qt programs such as OBS open a menu without saying whose it is. The process is compared below.
+    static bool LooseMenu(IntPtr h,IntPtr top)=>GetAncestor(top,3)==top && AutomationClass(top).Contains("QWindowPopup",StringComparison.Ordinal) && GetForegroundWindow() is var front && (front==h || front==top);
     // The programs of Windows that are shown in a frame open their menus as windows of the program itself, not of the frame.
     static bool HostedPopup(IntPtr h,IntPtr top){
         if(h==IntPtr.Zero || top==IntPtr.Zero || top==h || !IsWindowVisible(top))return false;
@@ -293,7 +295,7 @@ public static partial class Desktop {
     }
     static bool PopupOf(IntPtr h,IntPtr top){
         if(HostedPopup(h,top))return true;
-        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h && FastDesk.OwnerOf(top)!=h && !QtMenu(top) || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
+        if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h && FastDesk.OwnerOf(top)!=h && !QtMenu(top) && !LooseMenu(h,top) || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
         GetWindowThreadProcessId(h,out uint owner);
         GetWindowThreadProcessId(top,out uint pid);
         return pid==owner;
@@ -304,6 +306,19 @@ public static partial class Desktop {
         var name=new StringBuilder(120);GetClassName(top,name,name.Capacity);
         return GetAncestor(top,3)==top && QtPopup().IsMatch(name.ToString());
     }
+    // An older menu is a window of its own. Read through the program's window, its items are called hidden.
+    static List<AutomationElement> ClassicMenuItems(IntPtr h,CacheRequest cache){
+        var menus=new List<IntPtr>();var items=new List<AutomationElement>();
+        EnumWindows((w,_)=>{if(AutomationClass(w)=="#32768" && PopupOf(h,w))menus.Add(w);return menus.Count<6;},IntPtr.Zero);
+        if(menus.Count==0)return items;
+        try{
+            using(cache.Activate())
+                foreach(var w in menus)
+                    foreach(AutomationElement a in AutomationElement.FromHandle(w).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem),
+                        new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new PropertyCondition(AutomationElement.IsEnabledProperty,true))))items.Add(a);
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){}
+        return items;
+    }
     // Receives still has to confirm that the point reaches this exact control.
     static bool OwnsPoint(IntPtr h,Item item,Point point){
         var top=TopAt(point);
@@ -312,7 +327,10 @@ public static partial class Desktop {
             // The end of File Explorer's toolbar opens as a small window with buttons in it.
             GetWindowThreadProcessId(h,out uint pid);
             // So does the find bar of Edge, with its field.
-            if(!(item.Kind=="Button" && ProcessName(pid)=="explorer" || item.Kind=="Edit" && ProcessName(pid)=="msedge"))return false;
+            // Firefox's own menu holds buttons, and the lists of Windows 11's programs open in a window of their own.
+            string program=ProcessName(pid),kind=AutomationClass(top);
+            if(!(item.Kind=="Button" && (program=="explorer" || program=="firefox" && kind=="MozillaDropShadowWindowClass") || item.Kind=="Edit" && program=="msedge" ||
+                 item.Kind=="ListItem" && program is "photos" or "mspaint" or "notepad" or "snippingtool" && kind is "Microsoft.UI.Content.PopupWindowSiteBridge" or "Xaml_WindowedPopupClass"))return false;
         }
         return PopupOf(h,top);
     }

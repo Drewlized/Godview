@@ -24,6 +24,8 @@ internal readonly record struct Entry(string Kind,string Text);
 /// <summary>Everything the sheet jobs need from Excel. Tests replace it. Errors are InvalidOperationException in plain words.</summary>
 internal interface ISheets
 {
+    /// <summary>The name of the program, for the answers.</summary>
+    string Program=>"Excel";
     /// <summary>Why there is nothing to work with, or null: not installed, not running, no workbook.</summary>
     string? Missing();
     SheetView[] Open();
@@ -34,6 +36,11 @@ internal interface ISheets
     string[][] Formulas(SheetView view,Area area);
     void Put(SheetView view,Area area,Entry entry);
     void PutBack(SheetView view,Area area,string[][] formulas);
+    /// <summary>How numbers look, as blocks of cells with the same form. Typing "20%" or a date changes that too.</summary>
+    SheetLook[] Looks(SheetView view,Area area)=>[];
+    void Dress(SheetView view,SheetLook[] looks){}
+    /// <summary>A formula the way the program shows it.</summary>
+    string Spelled(string formula)=>formula;
     /// <summary>True when a rule on the cells does not allow what is in them now.</summary>
     bool BreaksRule(SheetView view,Area area);
     void Clear(SheetView view,Area area);
@@ -51,19 +58,35 @@ internal interface ISheets
     void Activate(SheetView view,string sheet);
     void Save(SheetView view);
     string New();
+    /// <summary>For each row, whether it is showing. A filter and a person can hide rows.</summary>
+    bool[] Showing(SheetView view,Area area)=>Enumerable.Repeat(true,area.Rows).ToArray();
+    SheetChart[] Charts(SheetView view)=>[];
+    /// <summary>Writes a picture of one chart to a new file.</summary>
+    void Picture(SheetView view,SheetChart chart,string path)=>throw new InvalidOperationException("I can’t make a picture of a chart here.");
+    /// <summary>What tells one version of a file from another, or null when there is no such file.</summary>
+    string? Stamp(string path)=>null;
+    void Pdf(SheetView view,string path,bool replace)=>throw new InvalidOperationException("I can’t make a PDF here.");
 }
+/// <summary>One chart on a sheet. Chosen is the one that the person clicked.</summary>
+internal sealed record SheetChart(string Name,string Title,bool Chosen);
 
 /// <summary>
 /// Plans and carries out jobs on the open sheet. It asks before replacing anything that is there, keeps the old
 /// cells for a later undo, reads the result back, and saves only when saving was the request.
 /// </summary>
-internal sealed class ExcelJobs(ISheets excel,nint front)
+internal sealed partial class ExcelJobs(ISheets excel,nint front)
 {
     internal const int Most=20000,Block=500;
     internal static string Quote(string s,int most=60)
     {
         string plain=Regex.Replace(string.Concat(s.Select(c=>char.IsControl(c) || CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator?' ':c is '“' or '”' or '"'?'\'':c)),@"\s+"," ").Trim();
         return "“"+(plain.Length>most?plain[..most]+"…":plain)+"”";
+    }
+    /// <summary>The first row names the columns when it is all text and different from what is below it.</summary>
+    internal static bool Titled(object?[][] top)
+    {
+        if(top.Length<2 || top[0].Any(v=>v is not string s || s.Trim()=="") || top[0].Distinct().Count()!=top[0].Length)return false;
+        return top[1].Any(v=>v is not string) || top[0].All(v=>((string)v!).Length<=40) && !top[0].Zip(top[1]).Any(p=>Equals(p.First,p.Second));
     }
     static string Cells(long n)=>n==1?"1 cell":n.ToString("N0",CultureInfo.InvariantCulture)+" cells";
     static bool Empty(string s)=>s=="";
@@ -76,13 +99,18 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
             if(missing!=null && missing.Contains("installed"))return DirectStep.Say(missing);
             return new(){Summary="Start a new workbook?",Button="Create",Run=gate=>Simple("make a new workbook",gate,"workbook",()=>excel.New(),name=>$"{Quote(name)} is open and empty. It isn’t saved yet.",name=>new("workbook",name,""))};
         }
-        if(missing!=null)return DirectStep.Say(missing);
+        return Book(view=>On(job,view));
+    }
+    /// <summary>The workbook in front, the only one, or a question.</summary>
+    DirectStep Book(Func<SheetView,DirectStep> then)
+    {
+        if(excel.Missing() is {} missing)return DirectStep.Say(missing);
         var views=excel.Open();
-        if(views.FirstOrDefault(v=>v.Window==front) is {} here)return On(job,here);
-        if(views.Length==1)return On(job,views[0]);
-        if(views.Length==0)return DirectStep.Say("I can’t reach a workbook in Excel. If it opened in Protected View, choose Enable Editing first.");
+        if(views.FirstOrDefault(v=>v.Window==front) is {} here)return then(here);
+        if(views.Length==1)return then(views[0]);
+        if(views.Length==0)return DirectStep.Say($"I can’t reach a workbook in {excel.Program}."+(excel.Program=="Excel"?" If it opened in Protected View, choose Enable Editing first.":" If two have the same name, close one of them."));
         return new(){Question="Which workbook do you mean: "+string.Join(", ",views.Take(6).Select((v,i)=>$"{i+1}. {Quote(v.Book)}"))+"?",
-            Choices=views.Take(6).Select(v=>(v.Book,(Func<DirectStep>)(()=>On(job,v)))).ToArray()};
+            Choices=views.Take(6).Select(v=>(v.Book,(Func<DirectStep>)(()=>then(v)))).ToArray()};
     }
     DirectStep On(SheetJob job,SheetView view)=>job.Verb switch{
         SheetVerb.Read=>Read(job,view),SheetVerb.Formula=>Where(job.At!,view,a=>Formula(view,a)),SheetVerb.Stat=>Stat(job,view),
@@ -150,7 +178,7 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
     {
         var cell=area with{Row2=area.Row1,Col2=area.Col1};
         string f=excel.Formulas(view,cell)[0][0];
-        return DirectStep.Answer(f.StartsWith('=')?$"The formula in {cell} is {Quote(f,300)}.":Empty(f)?$"{cell} is empty.":$"{cell} has no formula. It is {Quote(excel.Texts(view,cell)[0][0],200)}.");
+        return DirectStep.Answer(f.StartsWith('=')?$"The formula in {cell} is {Quote(excel.Spelled(f),300)}.":Empty(f)?$"{cell} is empty.":$"{cell} has no formula. It is {Quote(excel.Texts(view,cell)[0][0],200)}.");
     }
     DirectStep Stat(SheetJob job,SheetView view)=>Where(job.At!,view,area=>{
         string said=job.Text switch{"SUM"=>"sum","AVERAGE"=>"average","MAX"=>"highest value","MIN"=>"lowest value","MEDIAN"=>"median",_=>"number of filled cells"};
@@ -234,7 +262,7 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
         var before=excel.Formulas(view,area);
         int full=before.Sum(r=>r.Count(c=>!Empty(c)));
         string? question=null;
-        if(full>0)question=area.Count==1?$"{area} already has {(before[0][0].StartsWith('=')?"the formula "+Quote(before[0][0]):Quote(excel.Texts(view,area)[0][0]))}. {summary}":
+        if(full>0)question=area.Count==1?$"{area} already has {(before[0][0].StartsWith('=')?"the formula "+Quote(excel.Spelled(before[0][0])):Quote(excel.Texts(view,area)[0][0]))}. {summary}":
             $"{Cells(full)} in {area} already {(full==1?"has":"have")} something in {(full==1?"it":"them")}. {summary}";
         return new(){Question=question,Summary=summary,Button=button,Run=gate=>{
             var run=new JobRun(asked,gate);string text="";
@@ -260,15 +288,17 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
     /// <summary>Puts one entry in, then looks at what is really there. A result that breaks a rule is taken back.</summary>
     bool Put(JobRun run,SheetView view,Area area,Entry entry,string[][] before,string kind="cells")
     {
-        excel.Put(view,area,entry);
+        looks=excel.Looks(view,area);excel.Put(view,area,entry);
         return Checked(run,view,area,kind,before,after=>Judge(view,area,entry,after),"so I put the old content back");
     }
     string? Judge(SheetView view,Area area,Entry entry,string[][] after)
     {
         if(entry.Kind=="formula" && !after[0][0].StartsWith('='))return "the cell is set to show text, so the formula would not calculate";
         if(excel.BreaksRule(view,area))return "a rule on that cell doesn’t allow it";
-        return entry.Text!="" && after.Any(r=>r.Any(Empty))?"Excel didn’t take it":null;
+        return entry.Text!="" && after.Any(r=>r.Any(Empty))?excel.Program+" didn’t take it":null;
     }
+    // Read right before each change, because the change itself can give the cells another look.
+    SheetLook[] looks=[];
     /// <summary>
     /// The cells are different from here on. Whatever goes wrong in the check, the report says that they changed
     /// and keeps the old ones.
@@ -276,11 +306,11 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
     bool Checked(JobRun run,SheetView view,Area area,string kind,string[][] before,Func<string[][],string?> judge,string taken)
     {
         string name=area.ToString();
-        var change=new JobChange(kind,view.Key,To(view,area),before);
+        var change=new JobChange(kind,view.Key,To(view,area),before){Looks=looks};
         try{
             var after=excel.Formulas(view,area);
             change=change with{After=after};
-            if(judge(after) is {} wrong){excel.PutBack(view,area,before);run.Failed(name,wrong+", "+taken);return false;}
+            if(judge(after) is {} wrong){excel.PutBack(view,area,before);excel.Dress(view,looks);run.Failed(name,wrong+", "+taken);return false;}
             run.Done(name,change);
             return true;
         }catch(InvalidOperationException e){run.Failed(name,"it did change, but I couldn’t check it. "+e.Message.TrimEnd('.'),change);return false;}
@@ -363,8 +393,8 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
             int n=0;
             foreach(var part in Blocks(area)){
                 if(part.Row1!=area.Row1 && !run.Next(part.ToString()))continue;
-                excel.Clear(view,part);
-                if(Checked(run,view,part,"clear",Slice(before,area,part),after=>after.Any(r=>r.Any(c=>!Empty(c)))?"Excel kept some of it":null,"so I put the rest back"))n+=(int)part.Count;
+                looks=excel.Looks(view,part);excel.Clear(view,part);
+                if(Checked(run,view,part,"clear",Slice(before,area,part),after=>after.Any(r=>r.Any(c=>!Empty(c)))?excel.Program+" kept some of it":null,"so I put the rest back"))n+=(int)part.Count;
             }
             return n==0?"":$"Cleared {Cells(n)} in {area}."+kept;
         });
@@ -381,7 +411,7 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
             foreach(var part in Blocks(rest)){
                 if(part.Row1!=rest.Row1 && !run.Next(part.ToString()))continue;
                 // Each block continues from the row above it, which already has the formula.
-                excel.CopyDown(view,top with{Row1=part.Row1-1,Row2=part.Row1-1},part with{Row1=part.Row1-1});
+                looks=excel.Looks(view,part);excel.CopyDown(view,top with{Row1=part.Row1-1,Row2=part.Row1-1},part with{Row1=part.Row1-1});
                 if(Checked(run,view,part,"cells",Slice(before,rest,part),_=>null,""))n+=(int)part.Count;
                 // The next block copies the row above it, so it needs this one.
                 else break;
@@ -411,7 +441,7 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
             if(run.Next(Quote(job.Text)))try{
                 if(view.IsTable){
                     int made=excel.AddColumn(view,job.Text);
-                    if(made!=col)throw new InvalidOperationException("Excel put the column in another place, so I stopped. Please check it");
+                    if(made!=col)throw new InvalidOperationException(excel.Program+" put the column in another place, so I stopped. Please check it");
                     run.Done(Quote(job.Text),new("table-column",view.Key,To(view,room)));
                 }
                 else{
@@ -481,7 +511,7 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
                 var run=new JobRun($"sort by {name}",gate);string area=view.Data.ToString();
                 if(run.Next(area))try{
                     var before=keep?excel.Formulas(view,view.Data):null;
-                    excel.Sort(view,column.Col1,down);
+                    looks=keep?excel.Looks(view,view.Data):[];excel.Sort(view,column.Col1,down);
                     if(keep)Checked(run,view,view.Data,"sort",before!,_=>null,"");
                     else run.Done(area,new("sort",view.Key,To(view,view.Data)));
                 }catch(InvalidOperationException e){run.Failed(area,e.Message.TrimEnd('.'));}
@@ -509,8 +539,8 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
         new(){Summary="Clear the filter?",Button="Clear",Run=gate=>Simple("clear the filter",gate,view.Region.ToString(),()=>{excel.Unfilter(view);return "";},_=>"The filter is off. All rows are showing.",_=>new("filter",view.Key,To(view,view.Region)))};
     DirectStep Save(SheetView view)
     {
-        if(view.Path=="")return DirectStep.Say($"{Quote(view.Book)} has never been saved, so it needs a name and a place. Press Ctrl+S in Excel to choose them.");
-        if(view.ReadOnly)return DirectStep.Say($"{Quote(view.Book)} is open as read-only, so I can’t save over it. Use Save As in Excel.");
+        if(view.Path=="")return DirectStep.Say($"{Quote(view.Book)} has never been saved, so it needs a name and a place. Press Ctrl+S in {excel.Program} to choose them.");
+        if(view.ReadOnly)return DirectStep.Say($"{Quote(view.Book)} is open as read-only, so I can’t save over it. Use Save As in {excel.Program}.");
         return new(){Summary=$"Save {Quote(view.Book)}?",Button="Save",Run=gate=>Simple("save "+Quote(view.Book),gate,Quote(view.Book),()=>{excel.Save(view);return "";},_=>$"Saved {Quote(view.Book)}.")};
     }
 
@@ -518,14 +548,14 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
     internal static string? PutBack(ISheets excel,JobChange change)
     {
         if(change.Kind is not ("cells" or "clear" or "sort") || change.Before is not {} before)return "I kept no copy of the old cells";
-        if(change.After is not {} after)return "Excel was busy right after that change, so I can’t tell my change from a later one. Use Undo in Excel";
+        if(change.After is not {} after)return excel.Program+" was busy right after that change, so I can’t tell my change from a later one";
         int at=change.To.LastIndexOf('!');
         if(at<1 || Area.Parse(change.To[(at+1)..]) is not {} area)return "I don’t know which cells they were";
         if(excel.Missing() is {} missing)return missing.TrimEnd('.');
         if(excel.Find(change.From,change.To[..at]) is not {} view)return "that workbook isn’t open";
         if(excel.Blocked(view,area) is {} why)return why.TrimEnd('.');
         if(!Alike(excel.Formulas(view,area),after))return "the cells changed since then";
-        excel.PutBack(view,area,before);
-        return Alike(excel.Formulas(view,area),before)?null:"Excel didn’t take the old cells back";
+        excel.PutBack(view,area,before);excel.Dress(view,change.Looks);
+        return Alike(excel.Formulas(view,area),before)?null:excel.Program+" didn’t take the old cells back";
     }
 }

@@ -7,7 +7,7 @@ namespace DrewOrbit;
 
 internal static class SpeakerFilter
 {
-    static readonly string path=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","speaker.dat");
+    static string path=>AppPaths.Data("speaker.dat");
     static readonly Lazy<SpeakerEmbeddingExtractor> model=new(()=>{
         var file=Path.Combine(AppContext.BaseDirectory,"wespeaker_en_voxceleb_resnet34.onnx");
         if(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))!="6928C40C3B5C695352998C261CB6F2250C4E52A991E324C0F63C2E10FE7C31F8")

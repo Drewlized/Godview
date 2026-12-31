@@ -8,8 +8,8 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs"/>
-    <Compile Include="../../src/DirectJobs.cs;../../src/DirectRequest.cs;../../src/DirectTurn.cs;../../src/DirectYes.cs;../../src/ExplorerRequest.cs;../../src/ExplorerJobs.cs;../../src/ExcelRequest.cs;../../src/ExcelJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs"/>
+    <Compile Include="*.cs;../office-word/Fake.cs;../office-slides/Fakes.cs"/>
+    <Compile Include="../../src/DirectJobs.cs;../../src/DirectRequest.cs;../../src/OnMyDesktop.cs;../../src/AcrossRequest.cs;../../src/AcrossJobs.cs;../../src/DirectTurn.cs;../../src/DirectYes.cs;../../src/UndoRecord.cs;../../src/UndoFiles.cs;../../src/UndoRequest.cs;../../src/UndoTurn.cs;../../src/UndoDirect.cs;../../src/FileNumber.cs;../../src/RecycleOnly.cs;../../src/ExplorerRequest.cs;../../src/ExplorerJobs.cs;../../src/ExplorerNames.cs;../../src/ExcelRequest.cs;../../src/ExcelJobs.cs;../../src/ExcelShare.cs;../../src/OfficeJobs.cs;../../src/OfficeLook.cs;../../src/WordRequest.cs;../../src/WordJobs.cs;../../src/SlideRequest.cs;../../src/SlideJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs"/>
     <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
   </ItemGroup>
 </Project>

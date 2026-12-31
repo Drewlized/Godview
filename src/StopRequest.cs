@@ -5,7 +5,7 @@ namespace DrewOrbit;
 // "stop watching" and "how do I stop a download" keep their own meaning.
 internal static class StopRequest{
     const RegexOptions Opt=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    const string Lead=@"(?:(?:no+|nope|wait|hold on|hang on|hey|hi|oh|ah|uh|um|whoa|woah|wow|okay|ok|alright|all right|right|well|so|god|please|just|actually|sorry|now|then|and|i said(?: to)?|i told you to|i (?:want|need) you to|you (?:can|should|need to|have to)|(?:can|could|will|would) you) )*";
+    const string Lead=@"(?:(?:god ?view|no+|nope|wait|hold on|hang on|hey|hi|oh|ah|uh|um|whoa|woah|wow|okay|o k|ok|alright|all right|right|well|so|god|please|just|actually|sorry|now|then|and|i said(?: to)?|i told you to|i (?:want|need) you to|i (?:d|would) like you(?: to)?|that s enough|that is enough|you (?:can|should|need to|have to)|(?:can|could|will|would) you) )*";
     const string Tail=@"(?: (?:now|right now|right away|already|immediately|at once|please|thanks|thank you))*";
     const string Object=@"(?: (?:it|that|this|there|right there|here|right here|everything|anything|all of (?:it|that|this)|(?:what|whatever) (?:you re|youre|you are|it is you re) doing(?: there)?|(?:doing|trying) (?:it|that|this|so|everything|anything|things)|(?:the|this|that|your|my) (?:task|action|request|current task|last request)|current (?:task|action)|(?:working|acting)(?: on (?:it|that|this))?|(?:clicking|scrolling|typing|moving)(?: (?:it|that|this|things|around|the mouse|my mouse|the pointer|the cursor))?))?";
     // "Stop Godview" is also what the tray menu says.

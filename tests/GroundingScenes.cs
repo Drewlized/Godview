@@ -164,6 +164,13 @@ internal static partial class Grounding {
                     Button("checkout","Checkout",20,120);Button("dont-save","Don't save",180,120);Button("save","Save",340,120);Button("close","Close",500,120);
                     Button("more","Settings and more (Alt+F)",20,200,260);Button("got-it","Okay, got it",300,200,160);Button("whats-new","What's new",480,200);
                     break;
+                case "dont-two":
+                    // The same name twice: not sure which one is meant.
+                    Button("dont-a","Don't save",20,40);Button("dont-b","Don't save",180,40);Button("cancel","Cancel",340,40);
+                    break;
+                case "dont-off":
+                    Button("dont-save","Don't save",20,40).Enabled=false;Button("save","Save",180,40);Button("cancel","Cancel",340,40);
+                    break;
                 case "fields":
                     Label("Email",20,40);Box("box-email",120,36);Label("Phone",20,90);Box("box-phone",120,86);
                     break;
@@ -266,6 +273,18 @@ internal static partial class Grounding {
                     var moving=Button("forecast","Forecast",20,40);
                     Button("other","Radar",420,40);
                     change=()=>{moving.Left+=200;form.Refresh();};
+                    break;
+                case "solo-risky":
+                    var lasting=Button("delete","Delete report",20,40);
+                    var adding=Button("cart","Add to cart",20,100);
+                    Button("other","Radar",420,40);
+                    change=()=>{lasting.Left+=200;adding.Left+=200;form.Refresh();};
+                    break;
+                case "solo-far":
+                    // Further than a page pushes a control.
+                    var jumping=Button("forecast","Forecast",20,40);
+                    Button("other","Radar",420,40);
+                    change=()=>{jumping.Top+=320;form.Refresh();};
                     break;
                 case "renamed":
                     var renamed=Button("forecast","Forecast",20,40);

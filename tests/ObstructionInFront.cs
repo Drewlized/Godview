@@ -57,6 +57,7 @@ internal static partial class Obstruction {
             Check(SpinWait.SpinUntil(()=>IsWindowVisible(own),4000),"bar is back with a clear edge");
             Thread.Sleep(300);
             File.AppendAllText("verification.txt","INFO under the clear edge UI Automation answers "+(AutomationElement.FromPoint(new(p.X,p.Y)) is {} edge && edge.Current.ProcessId==Environment.ProcessId?"with the bar":"with the app")+Environment.NewLine);
+            Check(Desktop.TopAt(p)==h && IsWindowVisible(own),"only looking at a point under the clear edge leaves the bar alone");
             Desktop.Inspect(h);
             id=Desktop.DirectClick(h,"click Forecast",out why);
             Check(id!="","control under the bar's clear edge: "+why);

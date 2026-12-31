@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>CS0649;CS0414;CS1998;CS0169</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Src>../../src</Src>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;$(Src)/WaitingList.cs;$(Src)/DelayRequest.cs;$(Src)/WindowsSettings.cs"/>
+    <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
+    <EmbeddedResource Include="$(Src)/settings.tsv" LogicalName="settings.tsv"/>
+  </ItemGroup>
+  <!-- The app's own steps from the tick to the action, and the start of a turn. Everything else there needs WPF. -->
+  <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Src ParameterType="System.String" Required="true"/><Target ParameterType="System.String" Required="true"/></ParameterGroup>
+    <Task><Using Namespace="System.IO"/><Code Type="Fragment" Language="cs"><![CDATA[
+      string Part(string file,string from,string to){
+        var text=File.ReadAllText(Path.Combine(Src,file)).Replace("\r\n","\n");int a=text.IndexOf(from,StringComparison.Ordinal),b=a<0?-1:text.IndexOf(to,a,StringComparison.Ordinal);
+        if(b<0)throw new Exception("Not found in "+file+": "+from);
+        return text.Substring(a,b-a);
+      }
+      File.WriteAllText(Target,"using System.Globalization;\nnamespace DrewOrbit;\npublic partial class Popup{\n"
+        +Part("DelayTurn.cs","    sealed record DelayedAct(","\n")+"\n"
+        +Part("DelayTurn.cs","    (string Text,DelayedAct Act)? dueAct;","\n")+"\n"
+        +Part("DelayTurn.cs","    void WaitTick()","    void TellWaiting(string message)")
+        +Part("DelayTurn.cs","    async void StartWaiting(","    async Task<string> RunAsked(")
+        +Part("DelayTurn.cs","    async Task<string?> DelayTurn(","        // \"No\" to a waiting action ends it.")+"        return \"read again\";\n    }\n"
+        +"    async Task Turn(string text){\n        string q=text;nint target=0;var windowsAsked=nothingOpen;int turn=0,request=0;bool check=false,fieldMode=false,conversationOnly=false,discussingName=false,mine=false;\n        try{\n"
+        +Part("Popup.cs","        EndTurn();Attach(request);ClearCard();","        int traceId=turn!=0")
+        // A real turn waits here, such as for the words that mean the same as others.
+        +"        await Task.Delay(20);\n"
+        +Part("Popup.cs","            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && await DelayTurn(","            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn(")
+        +"        Routes.Add(q);\n        }catch(Exception e){Said.Add(e.Message);}\n        finally{session=null;mode=0;}\n    }\n}\n");
+    ]]></Code></Task>
+  </UsingTask>
+  <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Src="$(Src)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+</Project>

@@ -80,7 +80,8 @@
       "source": "names",
       "checked": "page",
       "undo": "Edit, Undo.",
-      "asks": "Remove is a strong word, so one question comes."
+      "asks": "Remove is a strong word, so one question comes.",
+      "tested": "github"
     },
     {
       "id": "npp.empty",
@@ -97,7 +98,8 @@
       "source": "names",
       "checked": "page",
       "undo": "Edit, Undo.",
-      "asks": "Remove is a strong word, so one question comes."
+      "asks": "Remove is a strong word, so one question comes.",
+      "tested": "github"
     },
     {
       "id": "npp.reverse",
@@ -114,7 +116,8 @@
       "how": "Choose Edit, Line Operations, Reverse Line Order.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.join",
@@ -131,7 +134,8 @@
       "how": "Choose Edit, Line Operations, Join Lines.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.duplicate",
@@ -270,7 +274,8 @@
       "how": "Choose Edit, Blank Operations, Trim Trailing Space.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.tabs-spaces",
@@ -286,7 +291,8 @@
       "how": "Choose Edit, Blank Operations, TAB to Space.",
       "source": "names",
       "checked": "page",
-      "undo": "Edit, Undo."
+      "undo": "Edit, Undo.",
+      "tested": "github"
     },
     {
       "id": "npp.comment",
@@ -336,7 +342,8 @@
       ],
       "how": "Choose Edit, Copy to Clipboard, Copy Current File Path.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.filename",
@@ -450,7 +457,8 @@
       ],
       "how": "Choose Search, Bookmark, Toggle Bookmark.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.wrap",
@@ -467,7 +475,8 @@
       "how": "Choose View, Word wrap.",
       "source": "names",
       "checked": "page",
-      "undo": "The same menu entry again."
+      "undo": "The same menu entry again.",
+      "tested": "github"
     },
     {
       "id": "npp.symbols",
@@ -484,7 +493,8 @@
       "how": "Choose View, Show Symbol, Show All Characters.",
       "source": "names",
       "checked": "page",
-      "undo": "The same menu entry again."
+      "undo": "The same menu entry again.",
+      "tested": "github"
     },
     {
       "id": "npp.fold",
@@ -498,7 +508,8 @@
       ],
       "how": "Choose View, Fold All.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.unfold",
@@ -512,7 +523,8 @@
       ],
       "how": "Choose View, Unfold All.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.on-top",
@@ -527,7 +539,8 @@
       "how": "Choose View, Always on Top.",
       "source": "names",
       "checked": "page",
-      "undo": "The same menu entry again."
+      "undo": "The same menu entry again.",
+      "tested": "github"
     },
     {
       "id": "npp.focus",
@@ -559,7 +572,8 @@
       ],
       "how": "Choose View, Document Map.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.list",
@@ -574,7 +588,8 @@
       ],
       "how": "Choose View, Document List.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.functions",
@@ -589,7 +604,8 @@
       ],
       "how": "Choose View, Function List.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.workspace",
@@ -604,7 +620,8 @@
       ],
       "how": "Choose View, Folder as Workspace.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.summary",
@@ -637,7 +654,8 @@
       ],
       "how": "Choose View, Move/Clone Current Document, Move to Other View.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.utf8",
@@ -651,7 +669,8 @@
       ],
       "how": "Choose Encoding, Convert to UTF-8.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.preferences",
@@ -730,7 +749,8 @@
       ],
       "how": "Choose Macro, Start Recording, do the steps, then Macro, Stop Recording.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "npp.windows",

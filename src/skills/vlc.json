@@ -28,7 +28,8 @@
       ],
       "how": "Press Ctrl+O.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.open-files",
@@ -161,9 +162,8 @@
         "(the|this|my) (video|movie|film|picture|clip) is (sideways|upside down|too dark|too bright)"
       ],
       "steps": [
-        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Effects and Filters"], "role": "MenuItem", "then": {"title": ["Adjustments and Effects"]}},
-        {"do": "press", "name": ["Video Effects"], "role": "TabItem", "then": {"see": ["Essential", "Image adjust", "Brightness"]}}
+        {"do": "key", "key": "Ctrl+E", "then": {"see": ["Video Effects"]}, "wait": 25000},
+        {"do": "press", "name": ["Video Effects"], "role": "TabItem", "then": {"see": ["Essential", "Image adjust", "Brightness"]}, "wait": 25000}
       ],
       "how": "Choose Tools, Effects and Filters, Video Effects. Turning the picture is under Geometry.",
       "source": "menus",
@@ -224,9 +224,7 @@
         "(mark|remember|save) this (place|spot|moment|position)"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Custom Bookmarks"], "role": "MenuItem"},
-        {"do": "press", "name": ["Manage"], "role": "MenuItem", "then": {"title": ["Edit Bookmarks"]}}
+        {"do": "key", "key": "Ctrl+B", "then": {"title": ["Edit Bookmarks"]}}
       ],
       "how": "Choose Playback, Custom Bookmarks, Manage.",
       "source": "menus",
@@ -303,8 +301,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Subtitles / OSD"], "role": "CheckBox", "then": {"unsure": true}}
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Subtitles / OSD"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
       ],
       "how": "Choose Tools, Preferences, Subtitles / OSD.",
       "source": "prefs",
@@ -320,8 +318,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Hotkeys"], "role": "CheckBox", "then": {"unsure": true}}
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Hotkeys"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
       ],
       "how": "Choose Tools, Preferences, Hotkeys.",
       "source": "prefs",
@@ -338,8 +336,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Video"], "role": "CheckBox", "then": {"unsure": true}}
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Video"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
       ],
       "how": "Choose Tools, Preferences, Video.",
       "source": "prefs",
@@ -355,8 +353,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Audio"], "role": "CheckBox", "then": {"unsure": true}}
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Audio"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
       ],
       "how": "Choose Tools, Preferences, Audio.",
       "source": "prefs",
@@ -372,8 +370,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Input / Codecs"], "role": "CheckBox", "then": {"unsure": true}}
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Input / Codecs"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
       ],
       "how": "Choose Tools, Preferences, Input / Codecs.",
       "source": "prefs",
@@ -409,7 +407,8 @@
       "how": "Choose View, Always on top.",
       "source": "menus",
       "checked": "page",
-      "undo": "The same menu entry again."
+      "undo": "The same menu entry again.",
+      "tested": "github"
     },
     {
       "id": "vlc.minimal",
@@ -441,7 +440,8 @@
       ],
       "how": "Choose View, Status Bar.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.advanced-controls",
@@ -468,9 +468,7 @@
         "(increase|raise|turn up) [the] [playback|play|video] speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Speed"], "role": "MenuItem"},
-        {"do": "press", "name": ["Faster"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "NumPlus", "then": {"unsure": true}}
       ],
       "how": "Choose Playback, Speed, Faster.",
       "source": "menus",
@@ -487,9 +485,7 @@
         "(decrease|lower|reduce|turn down) [the] [playback|play|video] speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Speed"], "role": "MenuItem"},
-        {"do": "press", "name": ["Slower"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Minus", "then": {"unsure": true}}
       ],
       "how": "Choose Playback, Speed, Slower.",
       "source": "menus",
@@ -505,9 +501,7 @@
         "(normal|regular) [playback] speed"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Speed"], "role": "MenuItem"},
-        {"do": "press", "name": ["Normal Speed"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Plus", "then": {"unsure": true}}
       ],
       "how": "Choose Playback, Speed, Normal Speed.",
       "source": "menus",
@@ -522,9 +516,7 @@
         "speed (it|this|the video) up (a little|a bit|slightly)"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Speed"], "role": "MenuItem"},
-        {"do": "press", "name": ["Faster (fine)"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "RightBracket", "then": {"unsure": true}}
       ],
       "how": "Choose Playback, Speed, Faster (fine).",
       "source": "menus",
@@ -539,9 +531,7 @@
         "slow (it|this|the video) down (a little|a bit|slightly)"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Speed"], "role": "MenuItem"},
-        {"do": "press", "name": ["Slower (fine)"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "LeftBracket", "then": {"unsure": true}}
       ],
       "how": "Choose Playback, Speed, Slower (fine).",
       "source": "menus",
@@ -556,8 +546,7 @@
         "fast forward [a bit|a little]"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Jump Forward"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Alt+Right", "then": {"unsure": true}}
       ],
       "how": "Choose Playback, Jump Forward.",
       "source": "menus",
@@ -572,8 +561,7 @@
         "rewind (a bit|a little|a few seconds|the video|it)"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Jump Backward"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Alt+Left", "then": {"unsure": true}}
       ],
       "how": "Choose Playback, Jump Backward.",
       "source": "menus",
@@ -604,8 +592,7 @@
         "stop (playback|playing)"
       ],
       "steps": [
-        {"do": "press", "name": ["Playback"], "role": "MenuItem"},
-        {"do": "press", "name": ["Stop"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "S", "then": {"unsure": true}}
       ],
       "how": "Choose Playback, Stop.",
       "source": "menus",
@@ -621,7 +608,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Subtitle"], "role": "MenuItem"},
-        {"do": "press", "name": ["Add Subtitle File..."], "role": "MenuItem", "then": {"title": ["Open subtitles..."]}}
+        {"do": "press", "name": ["Add Subtitle File..."], "role": "MenuItem", "then": {"title": ["Open subtitles..."]}, "wait": 25000}
       ],
       "how": "Choose Subtitle, Add Subtitle File.",
       "source": "menus",
@@ -636,8 +623,7 @@
         "(take|make|grab) a (snapshot|video snapshot|video still)"
       ],
       "steps": [
-        {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Take Snapshot"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Shift+S", "then": {"unsure": true}}
       ],
       "how": "Choose Video, Take Snapshot. The picture goes to your Pictures folder.",
       "source": "menus",
@@ -651,8 +637,7 @@
         "(use|set|put|show) (the|this|my) (video|movie|film|clip) as [the|my|a] [desktop] (wallpaper|background)"
       ],
       "steps": [
-        {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Set as Wallpaper"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "W", "then": {"unsure": true}}
       ],
       "how": "Choose Video, Set as Wallpaper.",
       "source": "menus",
@@ -668,8 +653,7 @@
         "fit the video (to|in|into) the window"
       ],
       "steps": [
-        {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Always Fit Window"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "O", "then": {"unsure": true}}
       ],
       "how": "Choose Video, Always Fit Window.",
       "source": "menus",
@@ -684,8 +668,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Aspect Ratio"], "role": "MenuItem"},
-        {"do": "press", "name": ["16:9"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Aspect Ratio"], "role": "MenuItem", "wait": 25000},
+        {"do": "press", "name": ["16:9"], "role": "MenuItem", "then": {"unsure": true}, "wait": 25000}
       ],
       "how": "Choose Video, Aspect Ratio, 16:9.",
       "source": "menus",
@@ -700,8 +684,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Aspect Ratio"], "role": "MenuItem"},
-        {"do": "press", "name": ["4:3"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Aspect Ratio"], "role": "MenuItem", "wait": 25000},
+        {"do": "press", "name": ["4:3"], "role": "MenuItem", "then": {"unsure": true}, "wait": 25000}
       ],
       "how": "Choose Video, Aspect Ratio, 4:3.",
       "source": "menus",
@@ -717,8 +701,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Aspect Ratio"], "role": "MenuItem"},
-        {"do": "press", "name": ["Default"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Aspect Ratio"], "role": "MenuItem", "wait": 25000},
+        {"do": "press", "name": ["Default"], "role": "MenuItem", "then": {"unsure": true}, "wait": 25000}
       ],
       "how": "Choose Video, Aspect Ratio, Default.",
       "source": "menus",
@@ -732,9 +716,7 @@
         "(show|make|set|play) (the|this|my) video [at|to] (double size|twice the size|twice as big|200 percent)"
       ],
       "steps": [
-        {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Zoom"], "role": "MenuItem"},
-        {"do": "press", "name": ["2:1 Double"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Alt+4", "then": {"unsure": true}}
       ],
       "how": "Choose Video, Zoom, 2:1 Double.",
       "source": "menus",
@@ -748,9 +730,7 @@
         "(show|make|set|play) (the|this|my) video [at|to|in] [its] (original size|actual size|real size|own size|normal size|100 percent)"
       ],
       "steps": [
-        {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Zoom"], "role": "MenuItem"},
-        {"do": "press", "name": ["1:1 Original"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Alt+3", "then": {"unsure": true}}
       ],
       "how": "Choose Video, Zoom, 1:1 Original.",
       "source": "menus",
@@ -764,9 +744,7 @@
         "(show|make|set|play) (the|this|my) video [at|to] (half size|half the size|50 percent)"
       ],
       "steps": [
-        {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Zoom"], "role": "MenuItem"},
-        {"do": "press", "name": ["1:2 Half"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "Alt+2", "then": {"unsure": true}}
       ],
       "how": "Choose Video, Zoom, 1:2 Half.",
       "source": "menus",
@@ -804,7 +782,8 @@
       "how": "Choose Audio, Visualizations, Disable.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open song"
+      "needs": "an open song",
+      "tested": "github"
     },
     {
       "id": "vlc.fullscreen",
@@ -814,8 +793,7 @@
         "(go|enter|switch to|turn on) (full screen|fullscreen)"
       ],
       "steps": [
-        {"do": "press", "name": ["Video"], "role": "MenuItem"},
-        {"do": "press", "name": ["Fullscreen"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "key", "key": "F", "then": {"unsure": true}}
       ],
       "how": "Choose Video, Fullscreen.",
       "source": "menus",

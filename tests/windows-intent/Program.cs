@@ -56,7 +56,7 @@ Console.WriteLine($"Recorded answers: {exact} right, {missing} left to the exist
 foreach(var (text,value) in new[]{
     ("what a nice day","wifi off"),("turn on the wifi","wifi off"),("turn off bluetooth","bluetooth on"),("set the brightness for me","brightness 90"),("make the screen brighter","brightness down"),
     ("the bluetooth is not mine","bluetooth off"),("turn off the wifi","wifi off; bluetooth off"),("turn off the wifi","wifi off; format c"),("my printer is old","problem camera"),
-    ("open the wifi","settings secret page"),("open something","ms-settings:display"),("the wallpaper looks great","settings background"),("if it rains turn off the wifi","wifi off"),
+    ("open the wifi","settings secret page"),("Open up pet","settings apps"),("open pet","settings pen and windows ink"),("open pet","settings display"),("Got you. Open up pet","settings display"),("open something","ms-settings:display"),("the wallpaper looks great","settings background"),("if it rains turn off the wifi","wifi off"),
     ("the web is dead","problem wifi; wifi off"),("turn off the wifi","wifi delete"),("my sound is gone","problem no-sound; problem wifi"),("turn off the wifi","")})
     Check(WindowsIntent.Accept(value,text,Number)==null,$"refused: \"{text}\" as \"{value}\"");
 
@@ -85,7 +85,7 @@ Check(WindowsIntent.WaitReply.Contains("changed nothing"),"a delayed request is 
 // The new checks must not swallow real requests.
 foreach(var (text,value) in new[]{
     ("put the brightness at twenty percent","brightness 20"),("set the screen brightness at nine","brightness 9"),("put my music on hold for a second","music pause"),("play the song before this one","music previous"),("hush the music while I take this call","music pause"),
-    ("could you pause the music","music pause"),("change what happens when I close the lid","settings power"),("give the wifi a kick, turn it off and turn it on","wifi restart"),("dim the screen and pause the music","brightness down; music pause"),
+    ("could you pause the music","music pause"),("change what happens when I close the lid","settings power"),("open the wallpaper","settings background"),("open settings for apps","settings installed apps"),("give the wifi a kick, turn it off and turn it on","wifi restart"),("dim the screen and pause the music","brightness down; music pause"),
     ("why is there no sound","problem no-sound"),("is the internet down","problem wifi"),("Next tune!","music next"),("okay so the screen is too bright","brightness down")})
     Check(WindowsIntent.Accept(value,text,Number)==value,$"still works: \"{text}\" (got {WindowsIntent.Accept(value,text,Number)??"-"})");
 foreach(string word in new[]{"okay","sure","yeah","yep"}){
@@ -94,6 +94,16 @@ foreach(string word in new[]{"okay","sure","yeah","yep"}){
     Check(fix.Asking && fix.Reply(word) is {Run:null,Ended:false} && fix.Asking,$"\"{word}\" repeats a checklist question");
 }
 Check(!WindowsControl.Unclear("yes") && !WindowsControl.Unclear("do it") && !WindowsControl.Unclear("no"),"a clear answer still counts");
+// Agreement in other words that people say to each other all day repeats the question in the same way.
+foreach(string word in new[]{"Of course.","Absolutely.","Definitely.","Certainly.","Sure thing.","For sure.","Yeah, sure.","Okay, sure.","Correct.","Exactly.","That's right."}){
+    Check(WindowsControl.YesNo(word)==true && WindowsControl.Unclear(word),$"\"{word}\" alone never disconnects anything");
+    var fix=new WindowsFix(WindowsProblems.All.Value.First(p=>p.Id=="wifi"));fix.Start();
+    Check(fix.Asking && fix.Reply(word) is {Run:null,Ended:false} && fix.Asking,$"\"{word}\" repeats a checklist question");
+}
+foreach(string word in new[]{"Yes, of course.","Sure, go ahead.","Yeah, do it.","Please do.","Go for it.","Yes, please.","Okay, do it.","Yes, absolutely."})
+    Check(WindowsControl.YesNo(word)==true && !WindowsControl.Unclear(word),$"\"{word}\" is a clear yes");
+foreach(string word in new[]{"Forget it.","Not yet.","No way.","Leave it alone.","Absolutely not.","Of course not."})
+    Check(WindowsControl.YesNo(word)==false && !WindowsControl.Unclear(word),$"\"{word}\" is a clear no");
 foreach(var (text,value) in new[]{("Turn on Bluetooth?","bluetooth on"),("Dim the screen?","brightness down")})
     Check(WindowsIntent.Accept(value,text,Number)==null,$"only asks: \"{text}\"");
 Check(WindowsIntent.Accept("bluetooth on","Can you turn on Bluetooth?",Number)=="bluetooth on","a polite question is a request");

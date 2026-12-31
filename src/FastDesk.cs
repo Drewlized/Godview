@@ -25,7 +25,7 @@ public static partial class Desktop{
     internal sealed partial class FastDesk:IFastWorld{
         const int CheckMs=7000;
         // Programs made with Qt need longer until a large window is read, such as the settings of VLC.
-        int ReadMs=>slow??=Regex.IsMatch(ClassOf(window),@"^Qt\d+QWindow")?4000:1500;
+        int ReadMs=>slow??=Regex.IsMatch(ClassOf(window),@"^Qt\d+QWindow")?8000:1500;
         int? slow;
         // The kinds that the screen index reads, and text for what should appear.
         static readonly ControlType[] kinds=[ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,
@@ -68,7 +68,7 @@ public static partial class Desktop{
         }
         bool Follow(nint front){
             if(front==window || PopupOf(window,front)){active=window;return true;}
-            if(!DialogOf(window,front))return false;
+            if(!DialogOf(window,front)){Trouble="In front: "+(front==0?"nothing":ClassOf(front)+" of "+OwnerOf(front).ToString("X"));return false;}
             active=front;
             return true;
         }
@@ -111,8 +111,12 @@ public static partial class Desktop{
             idle=measure();
         }
 
+        public bool Web=>Browser(active);
+        // The last look, when it was at everything in the window.
+        (nint Window,Seen Seen)? last;
+        public FastSeen Also(FastTarget target)=>last is {} l && l.Window==active && !target.Starts && target.Role.Length==0 && target.In.Length==0?Sought(l.Seen,target):new(SceneMatch.Stale);
         public async Task<FastSeen> Find(FastTarget target,CancellationToken token){
-            Seen? seen=null;
+            Seen? seen=null;last=null;nint where=active;
             try{seen=await reader.TryRead(stop=>Read(stop,target,null),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
             catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){}
             if(seen==null)return new(SceneMatch.Stale);
@@ -122,6 +126,10 @@ public static partial class Desktop{
                 try{await reader.TryRead(stop=>IntoView(stop,target),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
                 catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){}
             }
+            if(target.Role.Length==0 && target.In.Length==0)last=(where,seen);
+            return Sought(seen,target);
+        }
+        FastSeen Sought(Seen seen,FastTarget target){
             var names=target.Starts?seen.Names.Where(n=>target.Names.Any(t=>Begins(n,t))).Distinct():target.Names;
             return FastSeen.Join(names.Select(n=>{
                 var f=seen.Index.Find(Words(n),seen.Area,Mine);
@@ -148,8 +156,12 @@ public static partial class Desktop{
         internal async Task<FastScreen?> Screen(CancellationToken token){
             if(!SameWindow())return null;
             var found=new List<FastControl>();
-            try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;}
-            catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){return null;}
+            // A restless window can lose a control while it is read. Then it is read once more.
+            for(int i=0;;i++){
+                found.Clear();
+                try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;break;}
+                catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){if(i>0 || !SameWindow())return null;}
+            }
             return new(Program,Name(active),found);
         }
         string Program{get{GetWindowThreadProcessId(window,out uint pid);return ProcessName(pid);}}
@@ -305,7 +317,7 @@ public static partial class Desktop{
             if(step.Do==KnownDo.Key)return KeyRule(step.Key);
             string name=step.Name?.FirstOrDefault()??"";
             if(step.Do==KnownDo.Fill)return FastMay.Go; // Judged at the field.
-            if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name))return FastMay.Person;
+            if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name) || UnclearCommand(step.Role,name))return FastMay.Person;
             if(step.Do!=KnownDo.Right && ShowsOnly.Named(Program,step.Role,name,null))return FastMay.Go;
             return step.Do is KnownDo.Press or KnownDo.Set && OrdinaryClick(step.Role,name,"click "+name,false,step.Do==KnownDo.Set)?FastMay.Go:FastMay.Ask;
         }
@@ -373,8 +385,10 @@ public static partial class Desktop{
         }
         // VLC: these open a window to choose something in, or show and hide a part of the window. None of them plays, saves or loses anything.
         internal static bool OpensOnly(string program,string key)=>program=="vlc" && (key is "Ctrl+O" or "Ctrl+Shift+O" or "Ctrl+D" or "Ctrl+N" or "Ctrl+R" or "Ctrl+E" or "Ctrl+J" or "Ctrl+M" or "Ctrl+H");
+        // VLC's own keys for speed, jumping, size and full screen. Playing goes on, and the next press takes it back.
+        internal static bool PlaysOnly(string program,string key)=>program=="vlc" && (key is "Plus" or "Minus" or "NumPlus" or "LeftBracket" or "RightBracket" or "Alt+Left" or "Alt+Right" or "F" or "O" or "Alt+1" or "Alt+2" or "Alt+3" or "Alt+4");
         // Keys that only move, look, open a panel or change how text looks.
-        FastMay KeyRule(string key)=>OpensOnly(Program,key) || BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
+        FastMay KeyRule(string key)=>OpensOnly(Program,key) || PlaysOnly(Program,key) || BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
 
         // Today's own reading has to find the same control in the same place, and today's rules judge it.
         public async Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token){
@@ -414,7 +428,7 @@ public static partial class Desktop{
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
                     string label=Shown(item);
                     // An answer such as OK can be agreed to. What changes, sends or removes something is the person's.
-                    return Both(Desktop.Automatic(target,"click",id,purpose) || OnlyShows(target,item)?FastMay.Go:
+                    return Both(Desktop.Automatic(target,"click",id,purpose,said:"") || OnlyShows(target,item)?FastMay.Go:
                         LastingEffect(label) && !FastScope.Answer(label) || FormatsDisk(item.Kind,label) || UnclearCommand(item.Kind,label)?FastMay.Person:FastMay.Ask,Facts(target,"click",id));
                 },token).WaitAsync(TimeSpan.FromMilliseconds(CheckMs),token).ConfigureAwait(false);
             }catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){ready=null;return FastMay.Lost;}
@@ -563,7 +577,7 @@ public static partial class Desktop{
             var parts=key.Split('+');string last=parts[^1];
             var held=parts[..^1].Select(p=>p switch{"Ctrl"=>17,"Shift"=>16,_=>18}).ToArray();
             int vk=last switch{"Enter"=>13,"Tab"=>9,"Esc"=>27,"Space"=>32,"Alt"=>18,"Home"=>36,"End"=>35,"PageUp"=>33,"PageDown"=>34,"Left"=>37,"Right"=>39,"Up"=>38,"Down"=>40,
-                "Plus"=>0xBB,"Minus"=>0xBD,"Comma"=>0xBC,"Period"=>0xBE,"Slash"=>0xBF,_=>last.Length==1?last[0]:111+int.Parse(last[1..])};
+                "Plus"=>0xBB,"Minus"=>0xBD,"Comma"=>0xBC,"Period"=>0xBE,"Slash"=>0xBF,"NumPlus"=>0x6B,"LeftBracket"=>0xDB,"RightBracket"=>0xDD,_=>last.Length==1?last[0]:111+int.Parse(last[1..])};
             var focus=AutomationElement.FocusedElement;
             if(focus==null || focus.Current.IsPassword)throw Error("I can’t tell where that key would go.");
             if(KnownSteps.Typed(key) && TakesText(focus))throw Error("The keyboard is in a text box, so that key would type a letter. I left it.");

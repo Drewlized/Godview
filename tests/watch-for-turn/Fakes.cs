@@ -1,7 +1,7 @@
 // Stand-ins for the parts of the app around WatchForTurn.cs. WatchForTurn.cs itself is the real file.
 #pragma warning disable CS0649,CS0169,CS0414,CS1998
 using DrewOrbit;
-namespace System.Media{static class SystemSounds{internal static class Asterisk{internal static int Played;internal static void Play()=>Played++;}}}
+namespace System.Media{class SystemSound{internal static int Played;internal void Play()=>Played++;}static class SystemSounds{internal static readonly SystemSound Asterisk=new();}}
 namespace DrewOrbit{
     sealed class InputTakeoverException:Exception;
     sealed class SteadyClock(Action tick){internal readonly Action Tick=tick;internal bool On;internal void Start()=>On=true;internal void Stop()=>On=false;}
@@ -31,6 +31,7 @@ namespace DrewOrbit{
     }
     static class NewParts{internal static bool Watch=true;}
     public partial class Popup{
+        void Chime(System.Media.SystemSound sound)=>sound.Play();
         internal sealed record DelayedAct(string? Question,Func<string,IntPtr,CancellationToken,Task<string>>? Do);
         internal sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run);
         internal sealed record WindowsOpen(object? Ask,IntPtr Window,object? Pages,bool Fix,EverydayAsk? Each=null,bool Click=false);internal static readonly WindowsOpen nothingOpen=new(null,0,null,false);internal readonly List<string> Reviews=[];internal bool Allow=true;

@@ -11,7 +11,7 @@ string Show(FileRequest? r)=>r==null?"none":$"{(r.Open?"open":"find")} {r.Kind} 
 foreach(var (q,want) in new[]{
     ("Open the PDF I downloaded yesterday about insurance.","open PDF [insurance] downloaded 12-29 00..12-30 00"),
     ("Find the PDF about insurance that I downloaded yesterday","find PDF [insurance] downloaded 12-29 00..12-30 00"),
-    ("the PDF I downloaded yesterday about insurance","none"),
+    ("the PDF I downloaded yesterday about insurance","none"),("play my recently downloaded songs","open audio file [] downloaded 12-16 00..12-30 16"),
     ("Can you find me the insurance PDF from yesterday please?","find PDF [insurance] 12-29 00..12-30 00"),
     ("Where is the spreadsheet I was working on last week?","find spreadsheet [] edited 12-20 00..12-28 00"),
     ("Where did I save the lease contract?","find file [lease contract] made"),
