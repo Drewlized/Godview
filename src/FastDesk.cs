@@ -348,7 +348,8 @@ public static partial class Desktop{
             bar.SetFocus();
             for(int i=0;i<15;i++){
                 token.ThrowIfCancellationRequested();
-                if(AddressField(h,page,bar) && InBrowserBar(h))return true;
+                // It was looked at a moment ago. Only the keyboard has moved since.
+                if(ExactFocus(bar) && InBrowserBar(h))return true;
                 Thread.Sleep(20);
             }
             return false;
