@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/ScrollSettlement.cs" />
+    <Compile Include="../../src/ScrollChoice.cs" />
   </ItemGroup>
 </Project>

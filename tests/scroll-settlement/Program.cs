@@ -25,3 +25,37 @@ Check(!late.Observe(0.001,true,false,1100),"small percentage starts stability wi
 Check(late.CanPoll(1150) && !late.Observe(0.001,true,false,1150),"moving list gets time to settle");
 Check(late.Observe(0.001,true,false,1220),"late movement verified after stability");
 Check(!late.CanPoll(1800) && !late.Observe(0.001,true,false,1800),"grace period cannot extend again");
+
+// Slash-separated paths model a UIA tree. Coordinates deliberately carry
+// no information about ancestry or which panel is larger.
+var center=new System.Drawing.Point(500,400);
+var side=new System.Drawing.Point(870,350);
+ScrollChoice<string> Panels(string? owner)=>new(owner,center,
+    (parent,child)=>parent==child || child.StartsWith(parent+"/",StringComparison.Ordinal));
+var page=Panels("document");
+page.Consider("document/sidebar",side);
+Check(page.Target==("document",center),"off-center widget cannot steal page scroll");
+page.Consider("document/sidebar/list",side);
+Check(page.Target==("document",center),"deep widget cannot steal page scroll");
+page.Consider("document/other",side);
+Check(page.Ambiguous && page.Target==null,"separate children remain ambiguous despite shared parent");
+page.Consider("document",center);
+Check(page.Target==null,"later ancestor cannot erase ambiguity");
+var nested=Panels("document/player/list");
+nested.Consider("document",side);
+nested.Consider("document/player",side);
+Check(nested.Target==("document/player/list",center),"center nested owner retained");
+nested.Consider("document/other",side);
+Check(nested.Ambiguous && nested.Target==null,"center does not break sibling tie");
+var blank=Panels(null);
+Check(blank.Target==null && !blank.Ambiguous,"no owner");
+blank.Consider("viewer",side);
+Check(blank.Target==("viewer",side),"only viewer accepted");
+blank.Consider("viewer/pages",center);
+Check(blank.Target==("viewer/pages",center),"descendant wins on one branch without center");
+var reverse=Panels(null);
+reverse.Consider("viewer/pages",center);
+reverse.Consider("viewer",side);
+Check(reverse.Target==blank.Target,"ancestor enumeration order irrelevant");
+reverse.Consider("other",center);
+Check(reverse.Ambiguous && reverse.Target==null,"overlapping siblings rejected");

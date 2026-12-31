@@ -134,7 +134,7 @@ public static partial class Desktop
         using(cache.Activate())options=root.FindAll(TreeScope.Subtree,filter);
         RequireScrollLease(token);
         if(options.Count>40)throw Error("Several areas can scroll. Choose the panel first.");
-        (AutomationElement Owner,Point Point)? choice=centerOwner==null?null:(centerOwner,center);
+        var choice=new ScrollChoice<AutomationElement>(centerOwner,center,(a,b)=>ScrollAncestor(a,b,token));
         foreach(AutomationElement node in options){
             RequireScrollLease(token);
             var axis=node.GetCachedPropertyValue(axisProperty,true);
@@ -143,17 +143,14 @@ public static partial class Desktop
             }else if(!node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw) || !AxisScrollable((ScrollPattern)raw,horizontal))continue;
             var box=System.Windows.Rect.Intersect(node.Cached.BoundingRectangle,new(bounds.Left,bounds.Top,bounds.Width,bounds.Height));
             if(box.IsEmpty || box.Width<48 || box.Height<48)continue;
-            if(choice is {} current && Automation.Compare(current.Owner,node))continue;
+            if(centerOwner!=null && Automation.Compare(centerOwner,node))continue;
             var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
             if(!OwnsScroll(node,p,h,token,horizontal))continue;
-            if(choice is {} prior){
-                if(ScrollAncestor(node,prior.Owner,token))continue;
-                if(!ScrollAncestor(prior.Owner,node,token))
-                    throw Error("Point at the panel you want and say scroll up here or scroll down here.");
-            }
-            choice=(node,p);
+            choice.Consider(node,p);
+            if(choice.Ambiguous)
+                throw Error("Point at the panel you want and say scroll up here or scroll down here.");
         }
-        return choice??throw Error("No visible scrollable area in this window.");
+        return choice.Target??throw Error("No visible scrollable area in this window.");
     }
     // Never reduce page identity to a 32-bit hash. A tab change can
     // preserve the URL and reuse the same renderer window.
@@ -212,6 +209,8 @@ public static partial class Desktop
             if(value.EndsWith(" here",StringComparison.Ordinal)){
                 if(!GetCursorPos(out var cursor) || TopAt(cursor)!=h)
                     throw Error("Point inside the target window and ask again.");
+                if(pointer is Point prior && prior!=cursor)
+                    throw Error("The pointer moved. Give me a new scroll direction.");
                 pointer=cursor;
             }
             void CheckPointer(){
@@ -245,7 +244,10 @@ public static partial class Desktop
             if(repeat && (previous!.Page!=page || previous.Owner!=key || previous.ViewSize!=visible ||
                          !double.IsFinite(position) || Math.Abs(previous.Position-position)>tolerance))throw Error(expired);
             void Guard(bool dispatched){
-                if(!dispatched)before?.Invoke();
+                if(!dispatched){
+                    before?.Invoke();
+                    if(repeat && Environment.TickCount64-previous!.When is <0 or >20000)throw Error(expired);
+                }
                 RequireScrollLease(token);
                 if(bounds!=Bounds(h))throw Error("The window moved. I stopped scrolling.");
                 CheckPointer();
