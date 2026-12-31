@@ -46,7 +46,8 @@ enter("Presence.cs","internal static Snapshot CaptureMoment(",'TrialHook.Add("do
 # Why the address bar was not taken.
 if "NoAddressField" in (out/"WebQuery.cs").read_text("utf-8"):once("WebQuery.cs","throw new NoAddressField();","{Desktop.TrialField(h,page,field,original);throw new NoAddressField();}")
 else:once("WebQuery.cs","throw Error(\"I couldn't confirm the browser address field.\");",'{Desktop.TrialField(h,page,field,original);throw Error("I couldn\'t confirm the browser address field.");}')
-once("Playback.cs","if(h==0)return \"I couldn’t verify the YouTube tab. I stopped.\";",'if(h==0){TrialHook.Add("do","windows: "+Desktop.WindowList());return "I couldn’t verify the YouTube tab. I stopped.";}')
+old=next(l for l in ("if(h==0)return \"I couldn’t verify the YouTube tab. I stopped.\";","if(h==0)return \"I asked your browser to open YouTube, but no YouTube window has appeared yet. I stopped waiting.\";") if l in (out/"Playback.cs").read_text("utf-8"))
+once("Playback.cs",old,'if(h==0){TrialHook.Add("do","windows: "+Desktop.WindowList());'+old[8:]+"}")
 once("TubeSearch.cs","static AutomationElement? TubeField(AutomationElement page){","""internal static void TrialField(IntPtr h,AutomationElement page,AutomationElement? e,string before){
         for(int i=0;i<4;i++){
             void Say(string what,Func<object?> f){string v;try{v=f()+"";}catch(Exception x){v="! "+x.GetType().Name;}TrialHook.Add("field",i+" "+what+" = "+v);}
