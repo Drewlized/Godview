@@ -27,7 +27,47 @@ public static partial class Desktop
         var open=doubt;doubt=null;
         return open!=null && open.Window==h && open.Goal==goal && Environment.TickCount64-open.At is >=0 and <15000?open:null;
     }
-    internal static void Decide(Decision? choice){decided=choice;doubt=null;}
+    internal static void Decide(Decision? choice){decided=choice;agreed=choice!=null;doubt=null;}
+    static volatile bool agreed; // A yes presses once.
+    /// <summary>After a yes to a control the AI model had picked: its number in the new list, so the model isn't asked to pick again.</summary>
+    internal static string Agreed(IntPtr h,string goal)
+    {
+        if(!agreed || decided is not {Spot:null} choice || choice.Window!=h || choice.Goal!=goal)return "";
+        agreed=false;
+        var view=RequireView(h);
+        int at=view.Items.FindIndex(i=>Is(choice,i));
+        return at<0?"":(at+1).ToString();
+    }
+    /// <summary>The number of a control in the list the AI model just saw. A name instead of a number counts when exactly one control has it. "" when it is neither.</summary>
+    internal static string Listed(IntPtr h,string value)
+    {
+        var view=RequireView(h);
+        string plain=value.Trim().TrimStart('#');
+        if(int.TryParse(plain,out int id))return id>=1 && id<=view.Items.Count?plain:"";
+        string name=ControlName(value);
+        if(name.Length<2)return "";
+        int only=-1;
+        for(int n=0;n<view.Items.Count;n++)if(ControlName(view.Items[n].Label)==name || ControlName(Shown(view.Items[n]))==name){if(only>=0)return "";only=n;}
+        return only<0?"":(only+1).ToString();
+    }
+    /// <summary>A request for one press, such as "click the part about the weather". Not a task with more steps.</summary>
+    internal static bool OnePress(string goal)
+    {
+        string words=Words(Actions.CommandText(goal));
+        return !Operator.Sequence(goal) && !Regex.IsMatch(words,@"\b(?:and|then|after|until|every|all|both)\b") &&
+            Regex.IsMatch(words,@"^(?:(?:please|now|just|okay|ok|so|can you|could you|i want you to|i need you to|go ahead and) )*(?:click|press|tap|hit|select|choose|pick|open|go to|take me to|show me|bring up|switch to)\b");
+    }
+    static readonly HashSet<string> nameable=["Button","SplitButton","Hyperlink","MenuItem","TabItem","ListItem","TreeItem","CheckBox","RadioButton","ComboBox","Image"];
+    /// <summary>The name for the question before a press the AI model picked and the person didn't name. "" when it can't be offered: no name, not on screen anymore, or it could send, buy, delete or change something for good.</summary>
+    internal static string NameToAsk(IntPtr h,string goal,string value)
+    {
+        if(value=="" || Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t|dont|instead of)\b"))return "";
+        try{
+            if(ResolveItem(h,value,0,0) is not {} item || !Unchanged(item) || !nameable.Contains(item.Kind))return "";
+            string name=Shown(item);
+            return Words(name).Length<2 || name.Length>90 || Guarded(item) || LastingEffect(name)?"":name;
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return "";}
+    }
     internal static bool DecidedOn(IntPtr h,string goal,string value,int x,int y)
     {
         if(decided is not {} choice || choice.Window!=h || choice.Goal!=goal)return false;

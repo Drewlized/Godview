@@ -1442,7 +1442,7 @@ public partial class Popup : Window
             // From here the part is over. Talking while the answer is read aloud must not end the sentence.
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");bool proven=false;BarProof(answer,ref proven);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
+            TraceStep("response");if(answer.StartsWith("Stopped · ",StringComparison.Ordinal))TraceStep("answer · stopped");else if(answer.EndsWith('?'))TraceStep("answer · question");bool proven=false;BarProof(answer,ref proven);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate){recent=PictureClaims.Kept(q,answer);recentPlain=brain.PlainAnswer==answer;}
             Attach(0);
@@ -1469,7 +1469,7 @@ public partial class Popup : Window
             HistoryEnded(traceId,TaskOutcome.Stopped);
             bool queued=pendingTurns.Count>0;
             if(!EndForTakeover(current))return;
-            TraceStep("input takeover");RecordStop(ex);
+            TraceStep("input takeover");TraceStep(StepLog.Reason(ex));RecordStop(ex);
             string message=(partList?.Broken(ex.Message)??ex.Message)+(queued?" I cleared queued requests.":"")+OfferContinue();
             Thread(text??"Voice input",message);
             if(Live)Caption(message);
@@ -1486,7 +1486,7 @@ public partial class Popup : Window
         catch(Exception ex)
         {
             EndWhy(true);
-            TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
+            TraceStep("error "+ex.GetType().Name);TraceStep(StepLog.Reason(ex));HistoryEnded(traceId,TaskOutcome.Failed);
             if(ex is InvalidOperationException)RecordStop(ex);
             string problem=ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message;
             Thread(text??"Voice input",mine?PartFailed(problem):problem);
@@ -1681,6 +1681,8 @@ public partial class Popup : Window
                 plan=new("click",same,0,0);
             }
             else plan=await Plan();
+            if(plan.Action==Operator.Unlisted){Flow(traceId,"control not in the list");plan=await Plan();}
+            if(plan.Action==Operator.Unlisted)plan=plan with{Action="stop"};
             if(press==null && LookTwice.On){
                 // In an app it doesn't know, look again before the press. See docs/look-twice.md.
                 var (settled,moving)=await LookTwice.Check(plan,async p=>{
@@ -1799,7 +1801,8 @@ public partial class Popup : Window
             else if(!auto){
                 if(!check && Navigate.IsChecked==true && act=="click" && evidence==null && await Task.Run(()=>Desktop.AskPress(h,value,goal,said),token) is {} risky)
                     return AskToPress(risky,goal,steps,pressed,job);
-                if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingClick(desc) && Desktop.DirectLabel(goal) is {Length:>0} label)
+                if(!said && Navigate.IsChecked==true && act=="click" && !Desktop.LastingClick(desc) &&
+                    (Desktop.DirectLabel(goal) is {Length:>0} spoken?spoken:await Task.Run(()=>Desktop.NameToAsk(h,goal,value),token)) is {Length:>0} label)
                 {
                     Flow(traceId,"click needs a yes");
                     if(await Task.Run(()=>Desktop.AskAbout(h,purpose,value,label,x,y),token) is {} known)return await AskDoubt(known,goal,intended,steps,pressed,job,token,traceId);
@@ -1878,6 +1881,8 @@ public partial class Popup : Window
                 return arrived?"Opened the linked page.":"I clicked once but could not verify the destination.";
             }
 
+            // The person asked for one press and said yes to this one. Looking for a next step would only end in another question.
+            if(act=="click" && said && Desktop.OnePress(goal)){HistoryComplete(traceId);return "Clicked “"+BestChoice.Short(Regex.Match(desc,"“(.+)” in ",RegexOptions.Singleline).Groups[1].Value,44)+"”.";}
             if(act=="click" && !Operator.Sequence(goal) && (Desktop.AtPointer(goal) || Desktop.ClickComplete(purpose,desc))){HistoryComplete(traceId);string note=await Task.Run(()=>Desktop.MessageAfter(h,token),token);if(note!="")windowsPrivate=true;return (Desktop.AtPointer(goal)?"Clicked where you pointed.":"Clicked "+Desktop.ClickedName(purpose)+".")+(note==""?"":" "+note);}
             await Desktop.FastWatch.Settle(watch,act=="open"?110:240,token);
             if(plan.Mouse){

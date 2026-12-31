@@ -739,6 +739,12 @@ partial class Popup{
         foreach(var step in new[]{"dispatch {X=10,Y=20} host=mybank.example","verified mybank.example","Secret letter.docx","mybank.example opened"})
             Is(StepLog.Kept(step) is {} kept && !kept.Contains("bank") && !kept.Contains("Secret") && !kept.Contains("X="),"the step log leaves out: "+step);
         Is(StepLog.Kept("window sample 3")==null && StepLog.Kept("endpoint samples=16000")=="endpoint samples=16000","ordinary steps stay");
+        foreach(var step in new[]{"not meant for me","several requests","own setting","part of a sentence held","input takeover","answer · stopped","control not in the list"})
+            Is(StepLog.Kept(step)==step,"the step log names: "+step);
+        foreach(var (step,only) in new[]{("site observed mybank.example","site observed"),("skill pick 2 Secret","skill pick"),("another way Secret","another way")})
+            Is(StepLog.Kept(step)==only,"the step log cuts off what follows: "+only);
+        try{StepLog.Reason(null!);}catch(Exception e){Is(StepLog.Kept(StepLog.Reason(e)) is {} place && place.StartsWith("reason StepLog",StringComparison.Ordinal),"a failure names its place in the code: "+StepLog.Reason(e));}
+        try{throw new InvalidOperationException("Secret letter.docx changed.");}catch(Exception e){Is(!StepLog.Reason(e).Contains("Secret"),"never the message");}
     }
     static FileList TwoFiles()=>new(FileRequest.Read("find the pdf I downloaded today",false,DateTime.Now)!,new([new(@"C:\Users\a\Downloads\one.pdf",DateTime.Now,DateTime.Now),new(@"C:\Users\a\Downloads\two.pdf",DateTime.Now,DateTime.Now)],"",true),0,false);
     async Task Ask(bool click){

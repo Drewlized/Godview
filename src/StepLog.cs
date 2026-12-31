@@ -21,8 +21,28 @@ internal sealed class StepLog
         "language launch link live local matched microphone negation negative noise observation offline overlay page paint pointer question queued refined repeat "+
         "request response revised route screen self-repair settings speaker speech stopped streaming tab target task thumbnail toolbar uncertain unconfirmed "+
         "uncorroborated unresolved verified voice waiting window windows").Split(' ')];
+    // Whole phrases, for steps whose first word alone could also begin something else.
+    static readonly string[] phrases=["answer · ","answer to which one","another way","before and after","confirmation disagreement","confirmation discarded provisional decode",
+        "control not in the list","enabled","everyday words","examples","first reading","from the conversation","half a sentence after a gap left out","half heard, not shown","half-heard correction",
+        "input takeover","known presses","known steps","late words about the screen skipped","looked twice","loudness request=","not meant for me","nothing done ·","opening or menu style",
+        "own setting","part of a sentence held","read once","reason ","refusal heard in one reading","reply display","reply goes on","second look","setting put back","several requests",
+        "skill explained","skill pick","stale decoded confirmation","stale multilingual confirmation","stale queued confirmation","still in the old folder","stop kept across a task change",
+        "text edit","third reader","typed follow-up","undo text edit","watching for something","what is new","what's new not saved"];
+    // What follows these is a site, an app or a skill.
+    static readonly string[] bare=["another way","known presses","known steps","second look","site dispatch","site observed","site timeout","skill explained","skill pick","skill"];
+    /// <summary>Where in GODVIEW's own code a request ended, such as "reason Popup.cs:468". No message, because one can hold a title.</summary>
+    internal static string Reason(Exception error){
+        foreach(var frame in new System.Diagnostics.StackTrace(error,true).GetFrames()){
+            if(frame.GetMethod()?.DeclaringType is not {} type || type.Assembly!=typeof(StepLog).Assembly)continue;
+            if(frame.GetFileName() is {Length:>0} source)return "reason "+Path.GetFileName(source)+":"+frame.GetFileLineNumber();
+            return "reason "+(type.DeclaringType??type).Name+"+"+frame.GetILOffset();
+        }
+        return "reason outside";
+    }
     internal static string? Kept(string stage){
         if(stage.StartsWith("window sample",StringComparison.Ordinal))return null; // Every five seconds, about pictures.
+        foreach(string only in bare)if(stage==only || stage.StartsWith(only+" ",StringComparison.Ordinal))return only;
+        foreach(string phrase in phrases)if(stage.StartsWith(phrase,StringComparison.Ordinal))return stage.Length>120?stage[..120]:stage;
         string first=stage.Split(' ')[0];
         if(!known.Contains(first))return "other step";
         // These two go on with the site and the place of the click.
