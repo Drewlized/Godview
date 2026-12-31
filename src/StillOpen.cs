@@ -17,7 +17,10 @@ internal static class StillOpen{
     static readonly Regex Done=new(@"^(?:please )?(?:copy (?:all|everything|(?:the|this) (?:text|link|page|picture|image))|switch (?:the )?(?:tabs?|cameras?|accounts?)|share (?:my|the) screen|add (?:a )?bookmark)$",Fast);
     // The sentence itself stops in the middle.
     static readonly Regex Middle=new(@"^(?!.*\b(?:what|who|whom|where|which|how|that'?s)\b).*\b(?:and|or|the|a|an|to|with|for|from|my|your|of|um|uh)$",Fast);
+    static readonly Regex Searching=new(@"\w\W+(?:um+|uh+|erm)\W*$",Fast);
     internal static int Wait(string words){
+        // Nobody ends with "um". The word they look for can take longer.
+        if(Searching.IsMatch(words))return 40000;
         bool asked=words.TrimEnd().EndsWith('?');
         words=words.Trim().TrimEnd('.','?','!',',','\u2026');
         return words.Length==0 || Done.IsMatch(words)?0:Never.IsMatch(words) || !asked && words.Contains(' ') && Middle.IsMatch(words)?24000:Maybe.IsMatch(words)?12000:0;
