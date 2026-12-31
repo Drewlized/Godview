@@ -48,6 +48,7 @@ public partial class Popup{
     SpeechDraft? draft=null;
     (string Text,int _) Answer;
     void Caption(string t){}
+    bool BarShowsWords=>false; static bool ScreenHides(string words)=>false; void BarHears(string words,bool careful=false,bool whole=false){}
     bool IsEcho(string t)=>false;
     bool KnownAction(string t)=>false;
 

@@ -18,6 +18,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
+using Moment=DrewOrbit.OpeningScore.MenuMoment;
 namespace DrewOrbit;
 public partial class Popup : Window
 {
@@ -28,8 +29,9 @@ public partial class Popup : Window
 #else
     const string Unique=Edition.Installed;
 #endif
-    static readonly string Folder=Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit");
-    static readonly string PrefFile=Path.Combine(Folder,"preferences.json");
+    static string Folder=>AppPaths.Home.Folder;
+    static string PrefFile=>Path.Combine(Folder,"preferences.json");
+    static Exception? carryTrouble;
     static bool check;
     static EventWaitHandle? wake;
     static readonly List<EventWaitHandle> messages=new();
@@ -75,13 +77,17 @@ public partial class Popup : Window
         if(args.Contains("--speech-audit")){SpeechAudit.Listen().GetAwaiter().GetResult();return;}
         if(args.Contains("--verify-displays") || args.Contains("--verify-grounding")){Desktop.Probe(args.Contains("--verify-grounding"));return;}
         check=args.Contains("--verify");
-        Directory.CreateDirectory(Folder);
         using var mutex=new Mutex(true,Unique+(check?".test":""),out bool first);
         string operation=args.FirstOrDefault(a=>a is "--talk" or "--stop" or "--hide" or "--settings" or "--open" or "--quit")??"show";
         if(!first){ if(!check && EventWaitHandle.TryOpenExisting(Unique+"."+operation,out var e)) {e.Set();e.Dispose();} return; }
         if(operation is "--stop" or "--hide" or "--quit")return;
+        // The old version has the same lock, so nobody else writes these files now.
+        if(!check){carryTrouble=AppPaths.Home.CarryOver();OldShortcuts.Replace();}
+        Directory.CreateDirectory(Folder);
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
+        if(!check && operation=="show" && !args.Contains("--tray"))MayOpenWithOpening();
         var window=new Popup();
+        if(carryTrouble!=null)window.Flow(0,"still in the old folder · "+carryTrouble.GetType().Name);
         if(!check && operation=="show" && args.Contains("--tray")){
             window.trayStartup=true;
             window.ShowActivated=false;
@@ -119,10 +125,11 @@ public partial class Popup : Window
                 draw=>Dispatcher.BeginInvoke(DispatcherPriority.Render,draw),
                 (pos,end)=>{
                     if(!IsVisible)return;
-                    try{(ring??=new OrbitPointer()).Track(pos,end);}
+                    try{(ring??=new OrbitPointer()).Track(pos,end);ShowPointerWay(pos,end);}
                     catch(System.ComponentModel.Win32Exception){ring?.Dispose();ring=null;}
                 });
             Desktop.PointerFeedback=frames.Offer;
+            BeginActionShow();
             Closed+=(_,_)=>{frames.Close();Desktop.PointerFeedback=null;ring?.Dispose();};
         }
         previous=Desktop.Target(0);
@@ -146,6 +153,7 @@ public partial class Popup : Window
             }
             if(mode==0 && !Live && (Status.Text!="Mic off" || CaptionPill.IsVisible || PillTitle.Text!="Godview"))UpdateIdle();
             if(ModelsPane.IsVisible)UpdateModelStatus();
+            BeginNews();PollNews();
             SyncEdges();
             if(Live && !check){RefreshPill();CheckNumbers();}
         };
@@ -178,6 +186,7 @@ public partial class Popup : Window
         else hot=true;
         SetupHoldToTalk();SetupSteering();
         if(!check)WatchOtherSound();
+        if(!check){OpeningSound.Speaker=()=>voice.ResolveDevice?.Invoke(false,voice.OutputDevice)??voice.OutputDevice;OpeningSound.Reference=voice.OutputReference;}
         if(!check && !fieldMode)SetupWaiting();
         if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
@@ -192,9 +201,10 @@ public partial class Popup : Window
         Closed+=(_,_)=>ModelDownloads.Installed-=OnInstalled;
         RefreshSpeechStatus();
         SetMini(true);
-        SetupDock();
+        SetupDock();if(!check && !fieldMode)SetupPanel();SetupLooks();SetupOpenings();
         if(!trayStartup)Opacity=1;
-        if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
+        if(shortcutNotice!=null&&!trayStartup)Caption(shortcutNotice);
+        else if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
         if(trayStartup){
             hidden=DateTime.UtcNow;
             Hide();
@@ -207,7 +217,9 @@ public partial class Popup : Window
             return;
         }
         clock.Start();
+        PrepareMenuLight();
         GetReadyToHear();
+        PlayOpeningSoon();
     }
     async Task Prepare(){try{await brain.Prepare();}catch{}}
     IntPtr Message(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled)
@@ -216,9 +228,11 @@ public partial class Popup : Window
         // even when they switched windows while Orbit was already pinned.
         if(message==0x21 && !modal && session==null && attach==0)
             previous=Desktop.Target(previous);
+        if(message==0x312)TalksNow();
         if(message==0x312 && !modal)
         {
             handled=true;
+            if(PanelOpen && panel!.WaitsForKeys){panel.StopKeys();return IntPtr.Zero;} // The keys it already has.
             if(Live || w==2 || (session!=null && mode is 2 or 4)) Cancel(this,new());
             else if(mode==1) voice.Finish();
             else Reveal(true);
@@ -228,19 +242,23 @@ public partial class Popup : Window
     void Reveal(bool talk)
     {
         if(modal) return;
+        EndOpening();
+        TalksNow();
         previous=Desktop.Target(previous);
         if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;
         // Take the final size first, so the menu never flashes up before the bar.
         SetMini(talk);
-        if(!IsVisible) {Show(); Fade(PanelRoot);}
+        if(!IsVisible) {Show(); if(!MenuArrives(talk?Moment.Show:Moment.Open,talk,!talk))Fade(PanelRoot);}
         Activate();
         if(talk) {CloseOptions();if(!Live)Run(null);}
         else Input.Focus();
     }
     void Dismiss(object? s,RoutedEventArgs e)
     {
+        var before=SeeBefore();bool small=mini;
         StopSession();CloseOptions();Home();Input.Clear();
         ClearCard();hidden=DateTime.UtcNow;Hide();SetMini(true);
+        MenuLeaves(before,small?Moment.Hide:Moment.Close,!small);
     }
     void Drag(object s,MouseButtonEventArgs e)
     {
@@ -266,20 +284,24 @@ public partial class Popup : Window
     void SetMini(bool on)
     {
         if(mini==on)return;
+        menuLight?.Stop(); // Whatever is still opening or closing is whole before the size changes.
+        var before=on?SeeBefore():null;
+        if(!on)SeeSpots();
         ShowBox(false);
-        mini=on;if(!on){floatingWords?.Hide();EndReply();}
+        mini=on;if(!on)floatingWords?.Hide();
         PlaceReview(on);
         Height=on?SmallHeight:552;if(on)VisualOptions();
         if(!check && !fieldMode)PollDock();
+        MakeWay();
         if(on){PanelRoot.Background=null;PanelRoot.BorderBrush=null;PanelRoot.BorderThickness=new(0);}
-        else{PanelRoot.Background=Brush("#080D15");PanelRoot.BorderThickness=new(1.4);SetLook();}
+        else{PanelRoot.Background=Brush("#000000");PanelRoot.BorderThickness=new(1.4);SetLook();}
         BottomRow.Height=new(on?0:134);
         Header.Visibility=MainPane.Visibility=Controls.Visibility=VisibleIf(!on);
         Pill.Visibility=VisibleIf(on);
         Compact.Content=on?"\uE740":"\uE73F";
         Compact.ToolTip=on?"Open menu":"Switch to the small bar";
         RefreshPill();
-        Fade(on?Pill:Art);
+        if(!IsVisible || !(on?MenuLeaves(before,Moment.Close):MenuArrives(Moment.Open)))Fade(on?Pill:Art);
     }
     void Fade(FrameworkElement element)
     {
@@ -371,8 +393,8 @@ public partial class Popup : Window
     }
     static void Mark(Button b,bool selected)
     {
-        b.Background=selected?Brush("#17364B"):Brush("#00000000");
-        b.Foreground=Brush(selected?"#83F6FF":"#A4B8CD");
+        b.Background=selected?Brush("#1B2123"):Brush("#00000000");
+        b.Foreground=Brush(selected?"#83F6FF":"#A4ADB1");
     }
     void Cancel(object? s,RoutedEventArgs e){string? far=PartsStopped();StopSession();ShowBox(false);ClearCard();Home();if(far!=null)Caption(far);}
     void StopSession()
@@ -549,17 +571,18 @@ public partial class Popup : Window
             ResetTurns();parts=kept;
         }
         if(!loaded)return;
-        if(modal){Flow(turn,"ignored: a settings window is open");Caption("Close the open GODVIEW window first.");return;}
+        if(modal){Flow(turn,"ignored: a settings window is open");NotHeard(HearReason.WindowWaits,text);return;}
         // Settings never swallow a request. They close, and any running setup carries on.
         if(Options.IsVisible){
             // A television must not close them, and a key that is being typed or checked is never lost.
             if(network!=null || CloudKey.Password.Trim() is {Length:>0} typed && (brain.Online as Remote)?.Secret!=typed){Flow(turn,"ignored: a key is being entered");Caption("Finish with the key in Settings first.");return;}
             if(fromMic && text!=null && !KnownAction(text) && !AsksForSomething(text,windowsAsked.Click)){Flow(turn,"ignored: settings are open");Caption("Close Settings to ask me that.");return;}
             CloseOptions();
-            if(Options.IsVisible){Flow(turn,"ignored: settings could not be saved");return;}
+            if(Options.IsVisible){Flow(turn,"ignored: settings could not be saved");NotHeard(HearReason.SettingsOpen,text);return;}
             if(!check && !fieldMode)SetMini(true);
             Flow(turn,"settings closed for a request");
         }
+        EndOpening();
         // A click on the microphone must not drop or change a question that is waiting for an answer.
         if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
         if(text==null && !check && !fieldMode && MissingSpeech())
@@ -580,8 +603,8 @@ public partial class Popup : Window
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
-        TraceStep(fromMic?"speech dispatched":"request");
-        bool spoken=text==null,recalling=false;
+        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;
+        bool spoken=text==null,recalling=false,noWords=false,needsAi=false,installedOpen=false;string? unclear=null;
         var speechTurn=new SpeechTurn(this,token);
         PartList? partList=null;
 
@@ -589,17 +612,17 @@ public partial class Popup : Window
         {
             if(spoken)
             {
-                if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);return;}
+                if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);installedOpen=true;return;}
                 _=brain.WakeIfResting();
                 Home("Listening…","Pause to send or tap the orb");
-                State(1,"Mic on");OpenSpokenTurn();
-                text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)Orb.Input=SmallOrb.Input=v;},token);
+                State(1,"Mic on");TalksNow();OpenSpokenTurn();
+                text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)hearMeter.Offer(Orb.Input=SmallOrb.Input=v);},token);
                 token.ThrowIfCancellationRequested();
                 windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
-                if(string.IsNullOrWhiteSpace(text)){Home("I didn’t catch that","Try again, or type below");return;}
+                if(string.IsNullOrWhiteSpace(text)){Home("I couldn’t make out any words","Nothing was changed");noWords=true;return;}
                 var said=SpokenRepair.Resolve(text);
                 if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}
-                if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I’m not sure what you meant","Please say the whole request");return;}
+                if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I couldn’t tell what to change","Nothing was changed");unclear=text;return;}
                 text=said.Text;
                 pick=guess;mine=ContinuesParts(text,windowsAsked);pick=null;
                 if(mine && parts!.Click)windowsAsked=windowsAsked with{Click=true};
@@ -623,6 +646,11 @@ public partial class Popup : Window
                 await OpenedInFront(partList!,token);
                 target=previous=Desktop.Target(previous);
                 SameWindow(partList!,target);
+            }
+            BarBegins(q);
+            if(!check && !fieldMode && !conversationOnly && request!=1 && NewsRequest(q) is string newsReply){
+                predictions.Reset();TraceStep("what is new");
+                Thread(q,newsReply);if(Live)Caption(newsReply);return;
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
                 predictions.Reset();TraceStep("task history");
@@ -648,13 +676,36 @@ public partial class Popup : Window
                     Thread(q,editReply);if(Live)Caption(editReply);return;
                 }
             }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && await SettingBack(q) is string restoredSetting){
+                predictions.Reset();TraceStep("setting put back");
+                Thread(q,restoredSetting);if(Live)Caption(restoredSetting);return;
+            }
             if(!check && !fieldMode){
+                if(!conversationOnly && request!=1 && OpeningTurn(q) is string opened){
+                    predictions.Reset();TraceStep("opening or menu style");
+                    if(opened!="")SayBeside(q,opened);
+                    return;
+                }
                 if(!conversationOnly && request!=1 && ReplyChangeTurn(q,turn) is string changed){
                     predictions.Reset();TraceStep("floating answer changed");
                     if(changed!="")SayBeside(q,changed);
                     return;
                 }
                 NewReplyTurn();
+            }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && PanelTurn(text!,q) is string panelReply){
+                predictions.Reset();TraceStep("settings panel");
+                Thread(q,panelReply);if(Live)Caption(panelReply);return;
+            }
+            if(!check && !fieldMode && !conversationOnly && request!=1){
+                if(await OwnTurn(q,windowsAsked) is string own){
+                    predictions.Reset();TraceStep("own setting");
+                    if(own!=""){Thread(q,own);if(Live)Caption(own);}
+                    return;
+                }
+                panel?.Leave(true);
+                // Another request closes that question.
+                if(windowsAsked.Own!=null)windowsAsked=windowsAsked with{Own=null};
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
                 // Only right after a change of GODVIEW's own. Otherwise "what changed?" is about something else.
@@ -1200,7 +1251,7 @@ public partial class Popup : Window
             }
             else
             {
-                Thread(q,brain.Ready?"Thinking…":"Loading local AI…");
+                waitsForAi=true;Thread(q,brain.Ready?"Thinking…":"Loading local AI…");
                 answer=await Understand(q,target,request,speechTurn,token,point,traceId);
             }
             }
@@ -1209,7 +1260,7 @@ public partial class Popup : Window
             // From here the part is over. Talking while the answer is read aloud must not end the sentence.
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
-            TraceStep("response");Thread(q,answer);HistoryEnded(traceId);
+            TraceStep("response");bool proven=false;BarProof(answer,ref proven);Thread(q,answer);HistoryEnded(traceId);BarAnswers(answer,proven);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
             Attach(0);
@@ -1245,6 +1296,8 @@ public partial class Popup : Window
             if(ex is InvalidOperationException)RecordStop(ex);
             string problem=ex is TimeoutException or OperationCanceledException?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message;
             Thread(text??"Voice input",mine?PartFailed(problem):problem);
+            needsAi=AiMissing && ex.GetBaseException() is FileNotFoundException;
+            if(!needsAi)BarAnswers(ex is TimeoutException or OperationCanceledException?"That took too long":"Stopped · "+ex.Message);
         }
         finally
         {
@@ -1253,6 +1306,13 @@ public partial class Popup : Window
             if(session==current)
             {
                 TraceStep("end");PartsEnded(partList);await FinishWithSpeech(current);
+            }
+            if(session==null){
+                BarEnds();
+                if(noWords)NotHeard(HearReason.NoWords);
+                else if(unclear!=null)NotHeard(HearReason.Unclear,unclear);
+                else if(installedOpen){NotHeard(HearReason.InstalledCopyOpen);NoteCard(Edition.MicrophoneHelp);}
+                else if(needsAi)AskForAi();
             }
         }
     }
@@ -1460,6 +1520,8 @@ public partial class Popup : Window
             idle.RequireUnchanged();
             State(2,"Acting");
             HistoryStep(traceId,desc);
+            // The first step of a short request needs no words.
+            if(i>0 || Operator.Sequence(goal))ShowStep(act,value,desc,Desktop.ReplyPrivate(h));
             var drop=act=="drag"?await Task.Run(()=>Desktop.WatchDrop(h,value,plan.To),token):null;
             bool independentDispatch=false;string titleBefore=Desktop.Name(h);
             if(act=="open"){
