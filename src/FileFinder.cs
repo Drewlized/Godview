@@ -170,7 +170,7 @@ internal sealed class PcFiles:IFiles
         catch(Exception e)when(e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){return null;}
     }
     // Browsers and mail apps leave this mark on files that came from the internet.
-    static bool Marked(string path){try{return OperatingSystem.IsWindows() && File.Exists(path+":Zone.Identifier");}catch(Exception e)when(e is IOException or ArgumentException or NotSupportedException){return false;}}
+    internal static bool Marked(string path){try{return OperatingSystem.IsWindows() && File.Exists(path+":Zone.Identifier");}catch(Exception e)when(e is IOException or ArgumentException or NotSupportedException){return false;}}
 
     internal static string? Refusal(FoundFile file)
     {

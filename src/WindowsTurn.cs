@@ -56,7 +56,7 @@ public partial class Popup
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
-        DropOwn(open.Own==null);windowsOpen=nothingOpen;windowsPrivate=false;DropWindowPick(true);
+        DownloadTalk.Turn();DropOwn(open.Own==null);windowsOpen=nothingOpen;windowsPrivate=false;DropWindowPick(true);
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.

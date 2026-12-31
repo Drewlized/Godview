@@ -12,7 +12,7 @@ internal enum FrontApp{Other,Explorer,Excel,Browser,Word,PowerPoint}
 /// <summary>Which files are meant: the selected ones, one by name, or all that fit a description.</summary>
 internal sealed record FileSet(string Which)
 {
-    // selected, named, or all
+    // selected, named, or all. For downloads: newest, it, or any
     internal string Name{get;init;}="";
     internal string Kind{get;init;}="";      // "" is anything, "folder", or a kind from FileRequest
     internal string[] Terms{get;init;}=[];
@@ -27,10 +27,11 @@ internal sealed record FileSet(string Which)
     internal int Take{get;init;}
     internal int Exactly{get;init;}          // "the three PDFs": another number needs a question
     internal bool One{get;init;}             // "the PDF": more than one match needs a question
+    internal bool Just{get;init;}            // "what I just downloaded": an old one needs a question
     internal FileSet? Except{get;init;}
     internal string Place{get;init;}="";     // "" is the folder in front
 }
-internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Name,Zip,Open,Search,Properties,NameInside,SortInside}
+internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Name,Zip,Open,Search,Properties,NameInside,SortInside,Download}
 internal sealed record FileJob(FileVerb Verb)
 {
     internal FileSet? Items{get;init;}
@@ -44,6 +45,8 @@ internal sealed record FileJob(FileVerb Verb)
     internal string Place{get;init;}="";     // where a new folder goes
     /// <summary>The words leave no doubt that files are meant, whatever is in front.</summary>
     internal bool Sure{get;init;}
+    /// <summary>It only looks and answers, so a question is a request.</summary>
+    internal bool Asks=>Verb==FileVerb.Count || Verb==FileVerb.Download && By is "where" or "done";
     /// <summary>The destination was called a folder. Otherwise an unknown name belongs to another route.</summary>
     internal bool SureDest{get;init;}
 }
@@ -159,7 +162,7 @@ internal static class ExplorerRequest
         }
         return null;
     }
-    static (string Name,bool Sure,string Place)? Destination(string s)
+    internal static (string Name,bool Sure,string Place)? Destination(string s)
     {
         s=s.Trim();
         var m=M(s,"^(?:my |the )?"+Place+"$");

@@ -1,0 +1,51 @@
+open what I just downloaded|open
+open the file I just downloaded|open
+can you open my last download|open
+show me what I just downloaded|show
+play the video I just downloaded|open video
+open the PDF I just downloaded|open pdf
+run the installer I just downloaded|refuse program
+where did my download go|where
+where did it go|where
+where is the thing I just downloaded|where
+show me where it went|show
+is it finished|done
+is my download done yet|done
+is anything still downloading|done
+has the download finished|done
+put what I just downloaded on the desktop|move desktop
+move my latest download to documents|move documents
+put it on the desktop|ask desktop
+copy the last thing I downloaded to my pictures|copy pictures
+move the file I just downloaded to a new folder called Trips|move Trips
+unzip it|unzip
+unzip what I just downloaded|unzip
+unzip the zip I just downloaded and open it|unzip+open
+extract the zip to my desktop|unzip desktop
+can you unzip that file for me|unzip
+show my last download in its folder|show
+okay so open that thing I downloaded a minute ago|open
+where did you put that file|where
+how much is left on my download|done
+find the file I just downloaded|show
+open downloads|none
+open my downloads folder|none
+download the PDF|none
+is the video finished|none
+is the meeting done|none
+where did he go|none
+put it on the left screen|none
+open the second download link|none
+extract the text from this picture|none
+extract this|none
+don't open what I just downloaded|none
+open what I just downloaded when it's done|none
+unzip my jacket|none
+where is the download button|none
+click the download button|none
+open the PDF I downloaded yesterday|none
+is it done raining|none
+put it in the cart|none
+open it|none
+where is it|none
+delete what I just downloaded|none

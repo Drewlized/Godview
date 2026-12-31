@@ -8,7 +8,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;../../src/WatchFor.cs;../../src/ScreenWatch.cs;../../src/DelayRequest.cs;../../src/WindowsSettings.cs"/>
+    <Compile Include="Program.cs;../../src/HalfFile.cs;../../src/WatchFor.cs;../../src/ScreenWatch.cs;../../src/DelayRequest.cs;../../src/WindowsSettings.cs"/>
     <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
   </ItemGroup>
 </Project>

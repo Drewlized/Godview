@@ -170,8 +170,7 @@ internal sealed record WatchNews(WatchEnd End,string Text,string Path=""){
 internal sealed record SeenFile(string Name,long Size,string? Id=null,bool FromWeb=false);
 internal sealed class DownloadWatch{
     sealed class One{public string Name="";public string? Id;public string Final="";public long Size=-1;public int Gone,Same;public int State;} // 0 runs, 1 done, 2 stopped
-    static readonly Regex partial=new(@"\.(?:crdownload|part|partial|opdownload|download)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-    internal static bool Partial(string name)=>partial.IsMatch(name);
+    internal static bool Partial(string name)=>HalfFile.Is(name);
     const int Looks=3; // A name can be missing for a moment while Windows changes it.
     readonly List<One> all=new();
     Dictionary<string,long>? before;
@@ -199,7 +198,7 @@ internal sealed class DownloadWatch{
             var now=one.Final!=""?files.FirstOrDefault(f=>Same(f.Name,one.Final)):
                 files.FirstOrDefault(f=>one.Id!=null && f.Id==one.Id) ??
                 // "film.mp4.part" becomes "film.mp4". Only a file that is new, or no longer empty, counts.
-                files.FirstOrDefault(f=>Same(f.Name,partial.Replace(one.Name,"")) && f.Size>0 && (!before.TryGetValue(f.Name,out long was) || was!=f.Size));
+                files.FirstOrDefault(f=>Same(f.Name,HalfFile.Bare(one.Name)) && f.Size>0 && (!before.TryGetValue(f.Name,out long was) || was!=f.Size));
             if(now!=null && Partial(now.Name)){one.Name=now.Name;one.Gone=0;continue;}
             if(now==null){
                 if(++one.Gone<Looks)continue;

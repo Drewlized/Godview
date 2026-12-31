@@ -90,7 +90,7 @@ public partial class Popup
         // The person's own text keeps its last word and mark. "Thanks" and "?" are cut from every other request.
         if(request.Office.Any(o=>o.EndsInText) && q.IndexOf(cmd,StringComparison.Ordinal) is >=0 and var from && DirectAsked(q[from..].Trim(),target) is {} whole)request=whole;
         // "Sort by date?" asks about it. Counting and reading are questions anyway.
-        if(WindowsControl.OnlyAsks(q) && (request.Files.Any(f=>f.Verb!=FileVerb.Count) || request.Sheets.Any(s=>s.Verb is not (SheetVerb.Read or SheetVerb.Formula or SheetVerb.Stat or SheetVerb.Size or SheetVerb.Sheets)) || request.Office.Any(o=>!o.OnlyReads && !o.EndsInText)))return null;
+        if(WindowsControl.OnlyAsks(q) && (request.Files.Any(f=>!f.Asks) || request.Sheets.Any(s=>s.Verb is not (SheetVerb.Read or SheetVerb.Formula or SheetVerb.Stat or SheetVerb.Size or SheetVerb.Sheets)) || request.Office.Any(o=>!o.OnlyReads && !o.EndsInText)))return null;
         windowsPrivate=true;
         nint front=target;
         ExplorerJobs? files=request.Files.Length>0?new(explorer,front):null;ExcelJobs? cells=request.Sheets.Length>0?new(sheetsFor(front),front):null;

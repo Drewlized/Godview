@@ -1,0 +1,16 @@
+hey can you open up the thing I just downloaded|open
+where'd my download end up|where
+did that finish downloading yet|done
+could you stick it on my desktop please|ask desktop
+unzip that zip I just got|unzip
+pull up the last file I downloaded|open
+how's the download coming along|done
+move whatever I just downloaded into Documents|move documents
+where did Chrome put that file I just downloaded|where
+extract the archive I downloaded a minute ago|unzip
+is it still downloading|done
+open the newest thing in my downloads folder|open
+download the latest version of the app|none
+where did the time go|none
+open the downloads page|none
+I put it on the desktop yesterday|none

@@ -91,6 +91,7 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
     internal DirectStep Prepare(FileJob job)
     {
         if(job.Verb==FileVerb.Create)return Create(job);
+        if(job.Verb==FileVerb.Download)return Download(job);
         if(job.Verb==FileVerb.Open)return Made=="" || !Directory.Exists(Made)?DirectStep.Say("Which folder do you mean? Say its name."):new(){Summary=$"Open {Label(Made)}?",Button="Open",
             Run=gate=>One("open "+Label(Made),gate,Label(Made),()=>{try{return explorer.OpenFolder(Made);}catch(Exception e)when(e is System.ComponentModel.Win32Exception or IOException){return "Windows didn’t open the folder.";}},$"Opened {Label(Made)}.")};
         if(job.Verb==FileVerb.Name && carried.Count>0)return NameAll(carried.ToArray(),job.Names);

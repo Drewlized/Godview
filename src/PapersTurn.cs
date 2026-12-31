@@ -14,6 +14,8 @@ public partial class Popup
     {
         // PlainSteps is always answered on this PC, so what stands in the files does not leave it.
         if(!LongerJobs.On || !Papers.Worth(q))return null;
+        // The newest download is one file that the file jobs know by themselves.
+        if(DownloadRequest.Read(Actions.CommandText(q),DownloadTalk.On,FrontApp.Other)!=null)return null;
         if(WholeJob.ForLater(q))return LaterJob;
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         Paper[]? papers;

@@ -24,6 +24,8 @@ internal sealed record DirectRequest(FileJob[] Files,SheetJob[] Sheets,OfficeJob
     internal int Count=>Files.Length+Sheets.Length+Office.Length;
     internal static DirectRequest? Read(string cmd,FrontApp front,DateTime now,bool across=true)
     {
+        // What was downloaded last is one of these files, whatever its kind.
+        if(DownloadRequest.Read(cmd,DownloadTalk.On,front) is {} got)return new DirectRequest(got,[],[]).Doubted(cmd);
         // Requests from one program to another come first, because a part of one can look like a job in a single program.
         if(across && DrewOrbit.Office.On && AcrossRequest.Read(cmd,front,now) is {} steps)return new DirectRequest([],[],steps){Parts=steps.Select(a=>a.Said).ToArray()}.Doubted(cmd);
         // "Sort by date and then select the first three". Every part has to be clear, or none is taken.

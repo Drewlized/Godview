@@ -175,6 +175,8 @@ public partial class Popup{
                 // A heavy window is looked at less often.
                 run.Next=Now+Math.Clamp((Now-from)*6,WatchStillMs,15000);
                 if(run.Seen is not {} news)continue;
+                // "Open it" after this news means that file.
+                if(news.Sure && run.Ask.Kind==WatchKind.Download && news.Path.Length>0)DownloadTalk.About(Path.IsPathFullyQualified(news.Path)?news.Path:Path.Combine(watchEyes.DownloadsFolder,news.Path));
                 if(!news.Sure || run.Ask.Then==WatchThen.Tell){WatchForEnd(run,news.Text+(news.Sure || run.Ask.Then==WatchThen.Tell?"":run.Ask.Then==WatchThen.Show?" So I didn’t show it.":" So I opened nothing."));continue;}
                 TellWaiting(news.Text);
                 var now=WatchClock();
