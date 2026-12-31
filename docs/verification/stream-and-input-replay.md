@@ -12,6 +12,8 @@ Reproduce with `pwsh -NoProfile -File tests/inference-load/Run.ps1`. One JSON ob
 
 ## Paired speech replay
 
+Historical behavior through 2832a82. [A later correction](https://github.com/Drewlized/Godview/commit/fc96ea30d40ad30dd0ee4f4f7e4723c2eec51754) changed the refusal and verified audio paths. See [current retry handling](controls-and-retries.md#empty-final-retries).
+
 [Model comparison 3](https://github.com/Drewlized/Godview/actions/runs/52848258440) at [20430f8e177ba372a30af7c0fe601ff47d177290](https://github.com/Drewlized/Godview/commit/20430f8e177ba372a30af7c0fe601ff47d177290) saved the [paired transcript artifact](https://github.com/Drewlized/Godview/actions/runs/52848258440/artifacts/18284214253). Extract stream-compare.json, then run `node tools/paired-speech.cjs --self-test` and `node tools/paired-speech.cjs stream-compare.json`. Each model saw 640 clips including 60 marked synthetic references. Markers include corrections as well as prohibitions.
 
 | Streaming model | Live lost | Final restored marker | Final restored exact wording | Both lost on corrections | Both lost on prohibitions |
@@ -47,7 +49,7 @@ Run the Independent Windows pointer workflow with `--measure-window-capture`. Th
 
 Streaming.Listen now races pending model initialization against capture failure. It rechecks the selected route before announcing readiness and leaves the shared model load intact. The fake device cases cover cancellation, route revocation, disconnect and successful release of buffered sound. Each checks capture teardown and delivery. Local Python extraction matched both method bodies apart from fixture access modifiers and preserved the five dependencies byte for byte.
 
-[Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) includes the startup repair and the later clip 363 correction. The generated fixture passed source comparison. Executable checks are pending.
+[Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) passed 475 offline checks and the audio harness. Disconnect, cancellation, route loss and successful model load each released the simulated input once.
 
 Reproduce with `python tests/p0-02/check.py` on .NET 10 with the test package restored. Device events and the recognizer are controlled. Physical audio, driver hangs and real room noise are unmeasured.
 
@@ -57,7 +59,7 @@ At [49360d5dc8900171e3a5c18001e1d157da5b2081](https://github.com/Drewlized/Godvi
 
 LiveCapture.Read passes its linked admission token to [WaitAsync](https://learn.microsoft.com/en-us/dotnet/api/system.threading.tasks.task.waitasync?view=net-10.0). Invalidating the target ends the wait. The native task keeps its slot until it finishes. Popup.Verify holds the first worker, supplies 101 → 202 → 101 and checks that it cannot publish or admit a second worker before release. The standalone reset case also checks that the caller finishes before release.
 
-[Targeting 84](https://github.com/Drewlized/Godview/actions/runs/52893468309) and [Windows 266](https://github.com/Drewlized/Godview/actions/runs/52893468267) queued on this revision. All four changed files matched the published source. Execution of the new cases is pending.
+[Windows 266](https://github.com/Drewlized/Godview/actions/runs/52893468267) passed 478 offline checks including a stable target, a switch away and back during a blocked read, and recovery.
 
 Earlier [pointer 13](https://github.com/Drewlized/Godview/actions/runs/52888730368/job/163735256954) measured three-second serial loops at [1db934af67098cd27b1bd6e2886f8463b032dfbf](https://github.com/Drewlized/Godview/commit/1db934af67098cd27b1bd6e2886f8463b032dfbf). WinForms delivered 4.93 and 9.78 fps with p95 ages of 63 and 47 ms at settings of 5 and 10. WPF delivered 4.93 and 9.68 fps at 62 and 47 ms. These measurements predate the busy-tick change. Switches between polls or between windows that resolve to the same fallback remain unobserved. Test a real switch during slow capture, identical HWND on return, full-size displays and simultaneous microphone processing.
 
@@ -83,14 +85,14 @@ On “unmute”, Zipformer returned exactly “mute” in 9/12 and Nemotron in 4
 
 Run `node tools/paired-speech.cjs --self-test` and `node tools/paired-speech.cjs stream-compare.json`. Local tests passed for empty and missing decodes, misplaced indices and mismatched finals. An independent Python replay matched all 14 prompt groups, including 168 live rows, opposite commands, exact counts, empty counts and both percentiles. The existing counts and shared losses matched the earlier output. Block counts matched all 1,280 stored audio durations.
 
-[Comparison 4](https://github.com/Drewlized/Godview/actions/runs/52893783505) is queued for the C# self-test and model replay. No positive-control final result is claimed.
+[Comparison 4](https://github.com/Drewlized/Godview/actions/runs/52893783505) passed. See [control scores and retry behavior](controls-and-retries.md#paired-controls).
 
 ## Microphone reconnect feedback
 
-[b03baa8e95ce331ce515040fc57ee028af43f799](https://github.com/Drewlized/Godview/commit/b03baa8e95ce331ce515040fc57ee028af43f799) adds Popup.PostCaptureUpdate. A reconnect keeps the same microphone session. A late gap report used to pass the session check and could clear the next attempt's partial transcript. Readiness, overload, lost speech, exact wording and lag updates now compare the capture attempt at dispatcher delivery. The readiness check runs before shared callbacks are installed. The offline fixture queues a gap across a retry, accepts a fresh callback and cancels a queued readiness report. [Windows 269](https://github.com/Drewlized/Godview/actions/runs/52894384500) and [targeting 85](https://github.com/Drewlized/Godview/actions/runs/52894384551) were queued. Both changed files matched the published source. Dispatcher execution and physical unplug and reconnect remain open.
+[b03baa8e95ce331ce515040fc57ee028af43f799](https://github.com/Drewlized/Godview/commit/b03baa8e95ce331ce515040fc57ee028af43f799) adds Popup.PostCaptureUpdate. A reconnect keeps the same microphone session. A late gap report used to pass the session check and could clear the next attempt's partial transcript. Readiness, overload, lost speech, exact wording and lag updates now compare the capture attempt at dispatcher delivery. The readiness check runs before shared callbacks are installed. The offline fixture queues a gap across a retry, accepts a fresh callback and cancels a queued readiness report. [Windows 269](https://github.com/Drewlized/Godview/actions/runs/52894384500) passed 480 offline checks including retirement of a delayed microphone gap and cancellation of a queued readiness callback. Supplied dispatcher events. Physical reconnect remains unmeasured.
 
 Check the Windows 269 audio stage and the targeting 85 offline log for both reconnect assertions. Follow with the paired control replay and a real device reconnect during speech.
 
 ## Next checks
 
-Inspect [Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) for clip 363 and startup teardown, then [Windows 267](https://github.com/Drewlized/Godview/actions/runs/52893783470) for the combined revision. Check the first failed step before any retry. Retrieve the comparison 4 artifact when complete, inspect exact opposite audio readings and replay paired stop, mute and unmute through FinalizeWords before changing recognition policy. Exercise queued control replacement with an actual microphone turn in a disposable Windows session. Record wrong activations, refusals, delay and fresh-command recovery. Repeat the audio cases through selected physical and virtual devices with new speakers, including positive mute and unmute, a correction during active input and a stop during initialization. Compare the last input time against the cue and check that a rejected turn cannot affect a later question.
+See [the current device and pointer checks](controls-and-retries.md#next-checks).

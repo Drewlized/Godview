@@ -166,6 +166,16 @@
         "result": "[Targeting 83 offline](https://github.com/Drewlized/Godview/actions/runs/52891348434/job/163743835932) passed 475 checks at [2832a82](https://github.com/Drewlized/Godview/commit/2832a8221c69564c9df48d1523e3bdb3904bbc3a). All 14 supplied pairs including clip 363 took the expected hold branch without dispatch. Four stamped interruption cases canceled before queue advancement. These are synthetic turns. [Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) is separate and includes the audio harness.",
         "limitations": "Supplied text pairs. Physical interruption remains unmeasured.",
         "evidence": "docs/verification/stream-and-input-replay.md#paired-speech-replay"
+      },
+      {
+        "revision": "b503e9903199f294b98ab57a8e3a0420629e5469",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "492 offline checks. Six revised interruptions held input and canceled before queue advancement.",
+        "limitations": "Synthetic order and dispatcher timing. No physical stop-cue measurement.",
+        "evidence": "docs/verification/controls-and-retries.md#revised-stop-commands"
       }
     ]
   },
@@ -343,8 +353,8 @@
           "pwsh -NoProfile -File tests/Offline.ps1",
           "dotnet run --project tests/live-capture -c Release"
         ],
-        "result": "[Targeting 84](https://github.com/Drewlized/Godview/actions/runs/52893468309) and [Windows 266](https://github.com/Drewlized/Godview/actions/runs/52893468267) queued on this revision. All four changed files matched the published source. Execution of the new cases is pending.",
-        "limitations": "Supplied target transitions. Physical switch latency and missed between-tick transitions remain open.",
+        "result": "[Windows 266](https://github.com/Drewlized/Godview/actions/runs/52893468267) passed 478 offline checks including a stable target, a switch away and back during a blocked read, and recovery.",
+        "limitations": "Synthetic target transitions. Physical switch delay and transitions between polls remain open.",
         "evidence": "docs/verification/stream-and-input-replay.md#foreground-switches-during-capture"
       }
     ]
@@ -679,6 +689,16 @@
         "result": "[Inference 58](https://github.com/Drewlized/Godview/actions/runs/52887984294/job/163732792486) passed on Windows. The loopback plan retained target 12. The stream checks preserved a leading negation with a standalone finish and trailing usage and rejected five invalid or incomplete streams.",
         "limitations": "Loopback and synthetic data. No live throughput measurement.",
         "evidence": "docs/verification/stream-and-input-replay.md#streamed-action-fragments"
+      },
+      {
+        "revision": "5504bfb248446f21d510d8843f30797ffb8b000d",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer 17"
+        ],
+        "result": "330 × 45 equal crops on Windows, 31 paired samples per format and fixture. Median row comparison 4.6–8.0 µs versus 4154.6–10412.5 µs scalar.",
+        "limitations": "Isolated crop comparison. No end-to-end voice or model speed claim.",
+        "evidence": "docs/verification/controls-and-retries.md#wide-controls-and-pixels"
       }
     ]
   },
@@ -717,6 +737,16 @@
         "result": "Windows pointer trial 8 passed on both WinForms and WPF. Original label retained, in-place replacement withheld from old image, fresh label accepted. Windows offline passed 439 checks.",
         "limitations": "Two small disposable windows, same geometry and changed visible text. No measured accuracy on animations, offscreen accessibility labels or visually identical replacements.",
         "evidence": "docs/verification/endpoint-and-pointer.md#control-labels-and-spoken-confirmations"
+      },
+      {
+        "revision": "fc95b45fcba24af07c9237199ac7b4ac31df383e",
+        "scope": "fixture",
+        "checks": [
+          "Independent Windows pointer 16"
+        ],
+        "result": "330-pixel labels verified on WinForms and WPF with stale refusal, cancellation and recovery.",
+        "limitations": "Bounded roles and crops, small fixture windows.",
+        "evidence": "docs/verification/controls-and-retries.md#wide-controls-and-pixels"
       }
     ]
   },
@@ -898,8 +928,8 @@
         "checks": [
           "python tests/p0-02/check.py"
         ],
-        "result": "[Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) includes the startup repair and the later clip 363 correction. The generated fixture passed source comparison. Executable checks are pending.",
-        "limitations": "Generated-source parity checked locally. Device callbacks and model loading use fixtures.",
+        "result": "[Windows 264](https://github.com/Drewlized/Godview/actions/runs/52891348466) passed 475 offline checks and the audio harness. Disconnect, cancellation, route loss and successful model load each released the simulated input once.",
+        "limitations": "Controlled device and model. Physical audio unmeasured.",
         "evidence": "docs/verification/stream-and-input-replay.md#capture-during-model-startup"
       },
       {
@@ -919,9 +949,20 @@
         "checks": [
           "pwsh -NoProfile -File tests/Offline.ps1"
         ],
-        "result": "Queued microphone callback cases added. Windows 269 pending.",
-        "limitations": "Dispatcher ordering and physical reconnect await execution.",
+        "result": "[Windows 269](https://github.com/Drewlized/Godview/actions/runs/52894384500) passed 480 offline checks including retirement of a delayed microphone gap and cancellation of a queued readiness callback.",
+        "limitations": "Supplied dispatcher events. Physical reconnect remains unmeasured.",
         "evidence": "docs/verification/stream-and-input-replay.md#microphone-reconnect-feedback"
+      },
+      {
+        "revision": "813912464db013d32fa714383111ab9be127c6b5",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "Windows 276"
+        ],
+        "result": "482 offline checks. Three raw conflicts withheld and two matching controls retained. Verified final corrections preserved.",
+        "limitations": "Scripted transcripts and synthetic audio. See paired control scores for independent decoder behavior.",
+        "evidence": "docs/verification/controls-and-retries.md#empty-final-retries"
       }
     ]
   },
@@ -974,7 +1015,20 @@
     ],
     "result": "243 Windows offline checks passed. The published WPF settings test passed checkbox persistence and restart.",
     "limitations": "Live Windows animation-setting changes and physical rendering remain unverified.",
-    "evidence": "docs/verification/windows-motion.md"
+    "evidence": "docs/verification/windows-motion.md",
+    "additionalEvidence": [
+      {
+        "revision": "32f1058a8e4f821bc5601e383f17f36a6aaafead",
+        "scope": "fixture",
+        "checks": [
+          "Windows 275",
+          "python tests/p0-02/check.py"
+        ],
+        "result": "Three jobs passed including isolated WPF voice and device selectors, recovery, audio level changes and six combined starts.",
+        "limitations": "No physical playback or input.",
+        "evidence": "docs/verification/controls-and-retries.md#windows-settings-and-startup"
+      }
+    ]
   },
   "P0-12": {
     "status": "in-progress",
