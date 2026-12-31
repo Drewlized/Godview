@@ -55,6 +55,8 @@ static class ArenaTrial
         public bool Look(LiveFrame f){bool ok=Clock(Looks,()=>real.Look(f));if(!ok)NoLook++;return ok;}
         public IReadOnlyList<LiveControl>? Controls(){var l=Clock(Lists,real.Controls);if(l==null)NoList++;else Longest=Math.Max(Longest,l.Count);return l;}
         public bool Reaches(Point at)=>real.Reaches(at);
+        public bool Outside(Point at)=>real.Outside(at);
+        public bool? Writing()=>real.Writing();
         public IReadOnlyList<LiveControl>? Under(Point at){
             var l=Clock(Spots,()=>real.Under(at));if(l==null)NoSpot++;
             if(Spots.Count<=3)Log($"NOTE under the mouse: {(l==null?"no answer":string.Join(" in ",l.Select(c=>$"{c.Kind} “{c.Name}”")))}");

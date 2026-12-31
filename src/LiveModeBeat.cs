@@ -241,6 +241,10 @@ internal sealed partial class LiveLoop
         Guard(token);
         if(keys==null || hold?.Invoke()==true)return false;
         if(!KeyLabels.Allowed(key))throw new InputTakeoverException("That key isn’t one I press in live mode, so I stopped.",StopReason.Other);
+        // Letters go to where the cursor is, not to where the window shows its keys.
+        var there=cursor;
+        if(there.Writes==true)throw new InputTakeoverException("The cursor is in a text field, so the letters would land there. I stopped.",StopReason.Other);
+        if(there.Writes==null || Now-there.At>400){note?.Invoke("no key, because I don’t know where it would go");return false;}
         if(!keys.Press(key))throw new InputTakeoverException($"Windows can’t press “{key}” on its own, so I stopped.",StopReason.Other);
         Acted();presses++;useful=Now;note?.Invoke("key "+key);return true;
     }
@@ -254,7 +258,7 @@ internal sealed partial class LiveLoop
             if(!ReferenceEquals(now,last)){last=now;watcher.Keys(KeyLabels.Find(now.Items));}
             var due=watcher.Look(frame);
             if(watcher.MovedAt==frame.At)Loop.useful=Loop.Now;
-            foreach(var k in due)if(Loop.plan.Keys)Loop.Key(k.Key,token);else Loop.Click(k.Place,"",token);
+            foreach(var k in due)if(Loop.plan.Keys)Loop.Key(k.Key,token);else Loop.Click(k.Place,k.Key.ToString(),token,sign:true);
         }
     }
 }

@@ -24,7 +24,7 @@ internal sealed class LiveFrame
 /// <summary>A control or a text that the window lists, with its place in the picture.</summary>
 internal sealed record LiveControl(string Kind,string Name,Rectangle Place,bool Enabled=true)
 {
-    internal bool Pressable=>Kind is "Button" or "Hyperlink" or "Image" or "ListItem" or "CheckBox" or "RadioButton" or "TabItem" or "MenuItem";
+    internal bool Pressable=>Kind is "Button" or "SplitButton" or "Hyperlink" or "Image" or "ListItem" or "CheckBox" or "RadioButton" or "TabItem" or "MenuItem";
 }
 internal interface ILiveEyes
 {
@@ -37,6 +37,12 @@ internal interface ILiveEyes
     /// <summary>The control on this spot of the screen and those it lies in, read this very moment. Null when the window doesn't answer.
     /// A password field has the kind "Password".</summary>
     IReadOnlyList<LiveControl>? Under(Point at);
+    /// <summary>Whether this spot is on a display and outside of what the window shows: its title bar, its edge, or beside it.
+    /// Something that covers the whole page doesn't reach there, so a button that was pressed on the page can be let go there without a click.</summary>
+    bool Outside(Point at);
+    /// <summary>Whether letters would now be written somewhere: the cursor is in a text field, a password field, the address bar or a
+    /// document. Null when Windows doesn't say. May take a while, so it runs beside the loop.</summary>
+    bool? Writing();
 }
 internal interface ILiveEars
 {

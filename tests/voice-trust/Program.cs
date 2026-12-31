@@ -38,7 +38,7 @@ partial class Popup{
     internal int endsAt;async Task<string> Refine(float[] s,CancellationToken t){string said=decoded;if(endsAt==1)TaskDone();await Task.Delay(reading,t);if(endsAt==2)TaskDone();return said;}
     void TaskDone(){session=null;mode=1;ContinueSpeech();}
     int reading=5; // How long the careful reader takes.
-    void Flow(int id,string stage){}
+    void Flow(int id,string stage){}static bool EndsLiveMode(string words)=>false;
     void CutReply(){}void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
     void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);

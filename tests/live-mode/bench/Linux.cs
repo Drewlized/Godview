@@ -87,6 +87,8 @@ sealed unsafe class Screen:ILiveEyes,IMouseWire,ILiveKeys,IDisposable
         return true;
     }
     public bool Reaches(Point at)=>page.Contains(at);
+    public bool Outside(Point at)=>!page.Contains(at);
+    public bool? Writing()=>false;
     // Asks anew for everything, which takes at least as long as Windows' own question for one spot.
     public IReadOnlyList<LiveControl>? Under(Point at)=>Controls()?.Where(c=>c.Place.Contains(at.X-page.X,at.Y-page.Y)).ToList();
     public void Dispose()=>http.Dispose();

@@ -35,6 +35,12 @@ internal sealed partial class LiveLoop
         this.plan=plan;this.eyes=eyes;this.ears=ears;this.hearing=hearing;this.mouse=mouse;this.risky=risky;this.note=note;this.hold=hold;this.keys=keys;this.lastInput=lastInput;
     }
     internal int Presses=>presses;
+    /// <summary>The same question for a name that the person never said, such as one that only the window shows. "Yes" and "Continue" ask then.</summary>
+    internal Func<string,bool> Lasting {get=>lasting??risky;init=>lasting=value;}
+    readonly Func<string,bool>? lasting;
+    volatile string lastSaid="";long lastSaidAt=long.MinValue/2;
+    /// <summary>Whether the window said this whole sentence in the last seconds. Only for sentences of three words and more.</summary>
+    internal bool JustSaid(string words)=>SpokenOrder.Plain(words) is var said && said.Split(' ').Length>=3 && Now-Volatile.Read(ref lastSaidAt)<3000 && lastSaid.Contains(said,StringComparison.Ordinal);
     internal long Looks {get;private set;}
     long Now=>mouse.Now;
 
@@ -47,6 +53,7 @@ internal sealed partial class LiveLoop
         // Something that only keeps moving presses no control, so it needs no list of them.
         var side=new List<Task>{plan.Glide!=null?Task.CompletedTask:Task.Run(()=>ReadControls(life.Token),CancellationToken.None)};
         if(hearing!=null)side.Add(Task.Run(()=>Listen(life.Token),CancellationToken.None));
+        if(plan.Keys)_=Task.Run(()=>WatchCursor(life.Token),CancellationToken.None);
         try{return await Task.Run(()=>Work(life.Token),CancellationToken.None);}
         catch(InputTakeoverException e){return new(e.Message,false,e);}
         catch(OperationCanceledException){return new("Stopped.",false);}
@@ -109,6 +116,17 @@ internal sealed partial class LiveLoop
             token.WaitHandle.WaitOne((int)Math.Clamp(Now-at,40,400)); // Never more than half of the time.
         }
     }
+    sealed record Cursor(bool? Writes,long At);
+    volatile Cursor cursor=new(null,long.MinValue/2);
+    /// <summary>Where letters would go, asked again and again beside the loop, so that it costs a key no time.</summary>
+    void WatchCursor(CancellationToken token){
+        while(!token.IsCancellationRequested){
+            // As of the moment of the question, not of the answer.
+            long at=Now;bool? writes=null;
+            try{writes=eyes.Writing();}catch(Exception e) when(e is not OutOfMemoryException){note?.Invoke("cursor: "+e.GetType().Name);}
+            cursor=new(writes,at);token.WaitHandle.WaitOne(25);
+        }
+    }
     void Listen(CancellationToken token){
         var block=new float[1600];
         while(!token.IsCancellationRequested){
@@ -117,7 +135,7 @@ internal sealed partial class LiveLoop
             try{
                 n=ears.Hear(block,out at);
                 if(n==0){token.WaitHandle.WaitOne(10);continue;}
-                foreach(var w in hearing!.Push(block[..n],at))Tell(w);
+                foreach(var w in hearing!.Push(block[..n],at)){lastSaid=SpokenOrder.Plain(w.Text);Volatile.Write(ref lastSaidAt,Now);Tell(w);}
             }catch(Exception e) when(e is not OutOfMemoryException){note?.Invoke("hearing: "+e.GetType().Name);deaf=true;return;}
         }
     }
@@ -137,15 +155,20 @@ internal sealed partial class LiveLoop
         return null;
     }
     bool Click(LiveControl control,CancellationToken token)=>Click(control.Place,control.Name,token);
+    // What the person said themselves. All other names come from the window.
+    bool Asks(string name)=>plan.Names().Any(n=>SpokenOrder.Plain(n)==SpokenOrder.Plain(name))?risky(name):Lasting(name);
     /// <summary>Clicks if the place still shows what was meant. False when nothing was pressed. Then the job looks again and decides anew.</summary>
-    bool Click(Rectangle place,string name,CancellationToken token){
-        if(name!="" && risky(name))throw new InputTakeoverException($"“{name}” needs your answer first, so I stopped.",StopReason.Other);
+    /// <param name="sign">Whether the name is only the sign on a key. That may be plain text, and it is no name of a button.</param>
+    bool Click(Rectangle place,string name,CancellationToken token,bool sign=false){
+        if(name!="" && !sign && Asks(name))throw new InputTakeoverException($"“{name}” needs your answer first, so I stopped.",StopReason.Other);
         Guard(token);
         if(hold?.Invoke()==true)return false;
         Point origin=frame.Origin;var size=new Size(frame.Width,frame.Height);
         var at=new Point(origin.X+place.X+place.Width/2,origin.Y+place.Y+place.Height/2);
+        // Without such a place a press couldn't be taken back when something slides over the whole page.
+        var way=Outside()??throw new InputTakeoverException("This window fills the whole screen, so I can’t press here safely. Make it a little smaller, or leave full screen.",StopReason.Other);
         var wire=new Watched(mouse,pointer,lastInput,inputAt,actedAt);
-        try{MouseGesture.Click(wire,at,1,false,Ready,token,Beside(),Still);}
+        try{MouseGesture.Click(wire,at,1,false,Ready,token,way,Still);}
         catch(HeldBackException e){
             Acted();note?.Invoke("not clicked: "+e.Message);
             if(e.Silent && ++unanswered>=3)throw new InputTakeoverException("The window doesn’t say what is under the mouse, so I stopped.",StopReason.TargetChanged);
@@ -182,43 +205,38 @@ internal sealed partial class LiveLoop
                 if(hold?.Invoke()==true)throw new HeldBackException("a possible stop is checked");
             }catch(Exception e) when(e is HeldBackException or InputTakeoverException){
                 note?.Invoke("let go beside it: "+e.Message);
-                if(Free() is {} free)button.LetGoAt(free);
+                // The window can have moved.
+                if(!eyes.Outside(way) && Outside() is {} other)button.LetGoAt(other);
                 throw;
             }
         }
-        IEnumerable<Point> Around(){
-            const int off=14;int x=place.X+place.Width/2,y=place.Y+place.Height/2;
-            foreach(var p in new Point[]{new(x,place.Bottom+off),new(x,place.Top-off),new(place.Right+off,y),new(place.Left-off,y),new(x,place.Bottom+off*5),new(x,place.Top-off*5),new(place.Right+off*5,y),new(place.Left-off*5,y)})
-                if(p.X>=4 && p.Y>=4 && p.X<size.Width-4 && p.Y<size.Height-4)yield return new(origin.X+p.X,origin.Y+p.Y);
-            if(!Rectangle.Inflate(place,2,2).Contains(pointer.X-origin.X,pointer.Y-origin.Y))yield return pointer;
-        }
-        // Before the press the list is good enough, and it costs no time.
-        Point? Beside(){
-            var all=Around().ToList();var items=listed.Items;
-            foreach(var p in all)if(!items.Any(c=>(c.Pressable || c.Kind=="Edit") && c.Place.Contains(p.X-origin.X,p.Y-origin.Y)))return p;
-            return all.Count>0?all[^1]:null;
-        }
-        // Now something else is there and may be larger, so each place is asked for. Not for long, because the button is down.
-        Point? Free(){
-            long end=Now+250;
-            foreach(var p in Around()){
-                if(Now>end)break;
-                if(eyes.Reaches(p) && eyes.Under(p) is {} there && !there.Any(c=>c.Pressable || c.Kind is "Password" or "Edit"))return p;
-            }
+        // On the title bar first, then beside the window. A button on the page gets no click when it is let go there, however large it is.
+        Point? Outside(){
+            int x=origin.X+size.Width/2,y=origin.Y+size.Height/2;
+            foreach(var p in new Point[]{new(x,origin.Y+5),new(origin.X+size.Width/4,origin.Y+12),new(x,origin.Y+18),new(origin.X+size.Width*3/4,origin.Y+12),
+                new(origin.X-24,y),new(origin.X+size.Width+24,y),new(x,origin.Y-24),new(x,origin.Y+size.Height+24)})
+                if(eyes.Outside(p))return p;
             return null;
         }
         void Right(bool down){
             var there=eyes.Under(at)??throw new HeldBackException("no answer",true);
             if(name!="" && !Meant(there)){
-                if(there.Any(c=>c.Pressable))throw new HeldBackException("another control is there now");
+                if(there.Any(c=>c.Pressable && !(sign && SignOn(c))))throw new HeldBackException("another control is there now");
+                // Something with a name of its own, such as a text in a box that slid in, is no blank spot either.
+                if(there.Count>0 && there[0].Name.Trim()!="" && !(sign && SignOn(there[0])) && there[0].Kind is not ("Group" or "Pane"))throw new HeldBackException("something else is there now");
                 // Some windows name no control for a spot, only in their list.
                 there=[..there,..(eyes.Controls()??throw new HeldBackException("no answer",true)).Where(c=>Rectangle.Inflate(c.Place,1,1).Contains(at.X-origin.X,at.Y-origin.Y))];
                 if(!Meant(there))throw new HeldBackException("something else is there now");
             }
-            if(there.Any(c=>c.Kind=="Password") || there.FirstOrDefault(c=>c.Pressable && c.Name!="" && risky(c.Name)) is {} asks && asks!=null)
+            // Pages build buttons out of plain text and of parts without a kind. So the name of the innermost thing counts, whatever it is.
+            if(there.Any(c=>c.Kind=="Password") || there.Where((c,i)=>i==0 || Acts(c)).Any(c=>c.Name.Trim()!="" && !(sign && SignOn(c)) && Asks(c.Name)))
                 throw new InputTakeoverException("What is there now needs your answer first, so I stopped.",StopReason.Other);
+            // A picture is never a place to write in.
+            if((name=="" || sign) && there.Any(c=>c.Kind is "Edit" or "ComboBox"))throw new HeldBackException("a text field is there now");
+            bool Acts(LiveControl c)=>c.Pressable || c.Kind is "Custom" or "DataItem" or "TreeItem";
+            bool SignOn(LiveControl c)=>string.Equals(c.Name.Trim(),name.Trim(),StringComparison.OrdinalIgnoreCase);
             // Some buttons turn gray the moment they are pressed. That is still the same button.
-            bool Meant(IReadOnlyList<LiveControl> there)=>there.Any(c=>c.Pressable && (down || c.Enabled) && c.Name.Trim()==name.Trim());
+            bool Meant(IReadOnlyList<LiveControl> there)=>there.Any(c=>(down || c.Enabled) && (sign?SignOn(c):c.Pressable && c.Name.Trim()==name.Trim()));
         }
     }
     /// <summary>

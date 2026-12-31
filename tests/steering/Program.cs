@@ -35,7 +35,7 @@ public partial class Popup{
     void CutReply(){}
     void Caption(string text)=>caption=text;
     void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
-    void Flow(int id,string stage){}
+    void Flow(int id,string stage){}static bool EndsLiveMode(string words)=>false;
     void State(int value,string label)=>mode=value;
     void DropDraft(){} void RefreshPill(){} void SyncEdges(){} void Typing(object? a,object? b){}
     bool MissingSpeech()=>missing;

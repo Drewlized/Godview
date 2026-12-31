@@ -67,6 +67,8 @@ sealed unsafe class OwnWindowEyes:ILiveEyes,IDisposable
         Time(Lists,t);return Area()==area?list:null;
     }
     public bool Reaches(Point at)=>GetAncestor(WindowFromPoint(at),2)==window;
+    public bool Outside(Point at)=>!Reaches(at);
+    public bool? Writing()=>false;
     public IReadOnlyList<LiveControl>? Under(Point at){
         long t=System.Diagnostics.Stopwatch.GetTimestamp();
         try{

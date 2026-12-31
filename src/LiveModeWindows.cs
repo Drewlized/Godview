@@ -39,7 +39,7 @@ public static partial class Desktop
             screen=CreateDC("DISPLAY",null,null,0);memory=CreateCompatibleDC(screen);
             foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty})cache.Add(p);
             cache.AutomationElementMode=AutomationElementMode.None;
-            var kinds=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.Image,ControlType.ListItem,ControlType.CheckBox,ControlType.RadioButton,ControlType.TabItem,ControlType.MenuItem,ControlType.Text};
+            var kinds=new[]{ControlType.Button,ControlType.SplitButton,ControlType.Hyperlink,ControlType.Image,ControlType.ListItem,ControlType.CheckBox,ControlType.RadioButton,ControlType.TabItem,ControlType.MenuItem,ControlType.Text};
             wanted=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new PropertyCondition(AutomationElement.IsPasswordProperty,false),
                 new OrCondition(kinds.Select(k=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,k)).ToArray()));
             // GODVIEW's own arrows and numbers stay out of the pictures for the whole time.
@@ -113,6 +113,29 @@ public static partial class Desktop
             return Area()==area?list:null;
         }
         public bool Reaches(Point at)=>TopAt(at)==window;
+        [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint AskPart(nint h,uint message,nint a,nint b,uint how,uint ms,out nint answer);
+        public bool Outside(Point at){
+            bool shown=false;foreach(var s in System.Windows.Forms.Screen.AllScreens)shown|=s.Bounds.Contains(at);
+            if(!shown)return false;
+            if(TopAt(at)!=window)return true;
+            // The window itself says what is there. 2 is the title bar and 10 to 18 are the edges. Its buttons in the corner have other numbers.
+            if(AskPart(window,0x84,0,(at.Y<<16)|(at.X&0xffff),2,120,out nint part)==0)return false;
+            return part is 2 or >=10 and <=18;
+        }
+        public bool? Writing(){
+            try{
+                var e=AutomationElement.FocusedElement;if(e==null)return null;
+                var c=e.Current;
+                if(c.IsPassword || c.ControlType==ControlType.Edit)return true;
+                if(e.TryGetCurrentPattern(ValuePattern.Pattern,out object value)){
+                    // A slider or a list has a value too, but no letters go into it. A page that is only shown says that it can't be changed.
+                    if(!((ValuePattern)value).Current.IsReadOnly)return !e.TryGetCurrentPattern(RangeValuePattern.Pattern,out _);
+                    return false;
+                }
+                // Word and the like: a document without that.
+                return c.ControlType==ControlType.Document;
+            }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or TimeoutException){return null;}
+        }
         public IReadOnlyList<LiveControl>? Under(Point at){
             // A window that hangs may never answer. The question then ends on its own.
             bool Look(out IReadOnlyList<LiveControl>? there)=>InTime.Ask(window,400,()=>{

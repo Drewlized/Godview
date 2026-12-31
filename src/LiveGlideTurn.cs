@@ -28,7 +28,7 @@ public partial class Popup
         var idle=await Desktop.ReadyForRequest(token);
         trace("live mode "+want.Kind);
         State(2,"Live · say stop");Thread(q,want.Kind switch{"scroll"=>"Scrolling","zoom"=>"Zooming","slider"=>"Moving the slider",_=>"Changing the volume"}+". Say “faster”, “slower”, “back a little” or “stop”.");
-        using var sign=new LiveSign();sign.Present(window);
+        using var sign=new LiveSign();sign.Present(window,"Moving · say stop before anything else");
         liveModeRuns=true;
         try{
             var end=await Task.Run(async()=>{

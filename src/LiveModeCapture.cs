@@ -159,6 +159,8 @@ public static partial class Desktop
         }
         public IReadOnlyList<LiveControl>? Controls()=>ordinary.Controls();
         public bool Reaches(Point at)=>ordinary.Reaches(at);
+        public bool Outside(Point at)=>ordinary.Outside(at);
+        public bool? Writing()=>ordinary.Writing();
         public IReadOnlyList<LiveControl>? Under(Point at)=>ordinary.Under(at);
         public void Dispose(){Close();ordinary.Dispose();}
 

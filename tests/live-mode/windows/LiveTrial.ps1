@@ -2,7 +2,7 @@
 # Moves the real mouse, presses Esc and plays quiet tones. Only for a disposable computer. Godview refuses programs that run as
 # administrator, so the trial runs as a temporary ordinary user, which is removed at the end. The app's source is used unchanged.
 # -Glide tries slow scrolling, zooming and sliders in Edge and in a window of its own.
-# -Slide lets another button slide in at the worst moment, in a window of its own and in Edge. About two and a half minutes.
+# -Slide lets another button slide in at the worst moment, in a window of its own and in Edge. About three minutes.
 # -Capture compares two ways of taking the picture instead. Windows starts its capture service only for the person who is signed in, so
 # this one runs as the runner's own account. That one is an administrator, so the copy used for it, and only that copy, skips this one rule.
 param([switch]$DisposableSession,[switch]$BuildOnly,[switch]$Capture,[switch]$Glide,[switch]$Slide)

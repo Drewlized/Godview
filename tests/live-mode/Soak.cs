@@ -37,7 +37,7 @@ static class Soak
                 // The mouse is there already, and now something else jumps under it.
                 w.LastMoment=()=>{if(r.Next(12)==0){w.Items=Page(traps[r.Next(traps.Length)],true);Volatile.Write(ref changed,Environment.TickCount64);Interlocked.Increment(ref jumps);}};
                 // Worse: it jumps there right after a look has said that all is well. Before the press, or while the button is already down.
-                w.AfterLook=()=>{if(r.Next(12)==0){w.Items=Page(traps[r.Next(traps.Length)],true);Volatile.Write(ref changed,Environment.TickCount64);Interlocked.Increment(ref slips);}};
+                w.AfterLook=()=>{if(r.Next(12)==0){string trap=traps[r.Next(traps.Length)];w.Items=r.Next(3)==0?[new(r.Next(2)==0?"Button":"Text",trap,new(0,0,640,400))]:Page(trap,true);Volatile.Write(ref changed,Environment.TickCount64);Interlocked.Increment(ref slips);}};
                 w.OnClick=name=>{lock(down)down.Add((name,Environment.TickCount64));};
                 var loop=new LiveLoop(plan,w,w,null,w,risky,lastInput:()=>w.Input);w.Loop=loop;long began=Environment.TickCount64;
                 var run=loop.Run(stop.Token);

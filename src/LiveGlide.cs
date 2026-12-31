@@ -156,6 +156,23 @@ internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Rela
 }
 
 /// <summary>
+/// Whether something the person said ends live mode. While it presses things, a wrong end only costs asking again and a missed one keeps
+/// clicking. So everything that begins like a stop counts, whatever follows, and so does a "stop" at the end.
+/// </summary>
+internal static class LiveStop
+{
+    const string Lead=@"(?:(?:please|okay|ok|hey|oh|uh|um|ah|now|just|well|and|but|so|then|right|alright|all right|god ?view|orbit|i said to|i said|i say|i told you to|i told you|can you|could you|would you|you can|you should|you need to|you have to|i want you to|i need you to|let s|whoa|woah|yeah|yes|sorry|actually|quick|quickly) )*";
+    static readonly Regex Start=new("^"+Lead+@"(?:stop\w*|stob|halt|wait|hold (?:on|it|up|off)|hang on|paus\w*|enough|(?:that s|that is|that was|it s|this is) (?:enough|it|all|wrong|not)|that (?:ll|will) do|quit|cancel|abort|freeze|no|nope|don t|do not|dont|never mind|nevermind|leave (?:it|that|this)|end (?:it|this|that|the|live)|cut it out|knock it off|give it a rest|turn (?:it|that|this|live mode) off|turn off live mode|switch (?:it|that|live mode) off|get off|let go|take your hands off|i m done|we re done|finish(?: up| it| now)?$)(?: |$)",RegexOptions.CultureInvariant);
+    // "Don't stop" is the opposite.
+    static readonly Regex GoOn=new("^"+Lead+@"(?:no )*(?:don t|do not|dont|never) (?:you )?(?:ever )?(?:stop|pause|quit|wait|halt)\b",RegexOptions.CultureInvariant);
+    // "Robin stop", "I told you to wait". Not "the next stop" or "until they stop".
+    internal static bool Said(string words){
+        string said=Regex.Replace(SpokenOrder.Plain(words),@"\b(that|it|let)s\b",m=>m.Groups[1].Value+" s");
+        return said!="" && !GoOn.IsMatch(said) && (Start.IsMatch(said) || GlideWords.Halts(said));
+    }
+}
+
+/// <summary>
 /// Joins the ways the same words arrive: the ordinary one, and the quick one that reads a short order the moment the voice falls
 /// quiet. "Stop" is the one word that must never be missed, so everything that sounds like it makes it wait. A wrong pause costs
 /// little: "keep going" goes on, and a sentence that goes on as ordinary talk does so by itself.

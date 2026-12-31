@@ -796,6 +796,10 @@ public partial class Popup
         if(DictationWords(words,final,samples,token))return;
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
         if(SlowScrollOn && voice.Language=="en" && GlideHears(words,final))return;
+        if(liveModeRuns && EndsLiveMode(words)){
+            // Nothing is pressed while such a sentence is still being said. It may turn into another one.
+            if(!final)liveHeldAt=Now;else{Flow(phrase,"ends live mode");heard="";Cancel(this,new());return;}
+        }
         // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
         if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !(draft.WholeList && !NeedsCompleteSpeech(words)) && !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();

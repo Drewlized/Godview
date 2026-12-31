@@ -25,7 +25,7 @@ public partial class Popup{
     string caption="",said="",expected="next";
     void Caption(string text)=>caption=text;
     void NotHeard(HearReason why,string? words=null){caption=BarStory.Text(why);said=words??"";}
-    void Flow(int id,string stage){}
+    void Flow(int id,string stage){}static bool EndsLiveMode(string words)=>words=="wait for me";
     void ResetTurns()=>ClearQueuedSpeech();
     void Cancel(object? sender,object e){ResetTurns();EndTurn();}
     void CutReply(){}
@@ -99,6 +99,11 @@ public partial class Popup{
             p.SubmitSpeech(words,null,5);
             Check(p.dispatches==1 && p.pendingTurns.Count==0 && owner.IsCancellationRequested &&
                 p.lastLive==words,"replacement "+words);
+        }
+        // While live mode runs, what the microphone hears either ends it or does nothing at all.
+        foreach(var (words,ends) in new[]{("stop",true),("wait for me",true),("open Mail",false)}){
+            var p=new Popup{liveModeRuns=true};using var owner=p.session!;p.SubmitSpeech(words,null,5);
+            Check(owner.IsCancellationRequested==ends && p.dispatches==0 && p.pendingTurns.Count==0,"live mode and "+words);
         }
         var literal=new Popup();
         literal.SubmitSpeech("type scratch that",null,5);

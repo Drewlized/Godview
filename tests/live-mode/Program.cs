@@ -212,7 +212,7 @@ static async Task<T[]> OneByOne<T>(int first,int count,Func<int,Task<T>> one){va
 LiveControl Deal(bool on=true)=>new("Button","Deal",new(100,100,80,40),on);LiveControl Leave=new("Button","Leave",new(300,100,80,40));
 var deal=LivePlan.Read(Json(),ask)!;
 async Task<(LiveEnd End,World World)> Play(LivePlan plan,Action<World> during,Func<string,bool>? risky=null,int limit=4000){
-    var world=new World(){Items=[Deal(),Leave]};var loop=new LiveLoop(plan,world,world,null,world,risky??(_=>false),note:Environment.GetEnvironmentVariable("NOTE")!=null?Console.WriteLine:null,hold:()=>world.Holding,keys:world,lastInput:()=>world.Input);world.Loop=loop;
+    var world=new World(){Items=[Deal(),Leave]};var loop=new LiveLoop(plan,world,world,null,world,risky??(_=>false),note:Environment.GetEnvironmentVariable("NOTE")!=null?Console.WriteLine:null,hold:()=>world.Holding,keys:world,lastInput:()=>world.Input){Lasting=risky==null?_=>false:Desktop.LastingEffect};world.Loop=loop;
     using var stop=new CancellationTokenSource(limit);world.Stop=stop;
     var run=loop.Run(stop.Token);during(world);return (await run,world);
 }
@@ -228,7 +228,7 @@ async Task<(LiveEnd End,World World)> Play(LivePlan plan,Action<World> during,Fu
     Check(w.Clicks.All(c=>c=="Deal"),"what it hears can't make it press anything else");
 }
 {
-    var (_,w)=await Play(deal,w=>{Thread.Sleep(300);w.Say("max stop",final:false);Thread.Sleep(60);w.Say("max stop worrying about it",final:false);Thread.Sleep(500);w.Stop!.Cancel();});
+    var (_,w)=await Play(deal,w=>{Thread.Sleep(300);w.Say("max stop",final:false,began:7);Thread.Sleep(60);w.Say("max stop worrying about it",final:false,began:7);Thread.Sleep(500);w.Stop!.Cancel();});
     Check(!w.Clicks.Contains("Leave"),"half a sentence that turns into something else is taken back");
 }
 {
@@ -318,6 +318,46 @@ foreach(var (what,act) in new(string,Action<World>)[]{("stop",w=>w.Stop!.Cancel(
     var (end,w)=await Play(match,w=>{w.Items=[Text("▲",320,120),..Keys("●","▲")];w.Swapped=[new("Button","▲",new(0,0,640,400)),new("Button","Buy now",new(0,0,640,400))];Thread.Sleep(400);},Desktop.LiveRisk);
     Check(w.Downs==0 && end.Takeover!=null && end.Text.Contains("needs your answer"),"something risky under the mouse ends it: "+end.Text);
 }
+// ---- What the review found, each as its own case
+foreach(string yes in new[]{"stop","stop it","stop playing","stop pressing","stop the game","stop live mode","wait","wait a second","hold on","hold it","pause","enough","that's enough","no","no no no","quit","leave it","don't click","don't press that","freeze","cancel","okay stop please","hey stop",
+    "oh no stop","i said stop","robin stop","please wait","never mind","turn it off","end it","that'll do","no that's wrong","stopped","Godview, stop.","can you stop","halt","abort","you can stop now","i told you to wait"})
+    Check(LiveStop.Said(yes),"ends live mode: "+yes);
+foreach(string no in new[]{"","don't stop","no don't stop","never stop","keep going","go on","faster","open my mail","where is the bus stop","the next stop","what time is it","now click the blue one","yes","this is fun"})
+    Check(!LiveStop.Said(no),"doesn't end live mode: "+no);
+// "Buy now" slides over nearly the whole page, or all of it, after either look. And the person says stop in that very moment.
+foreach(var size in new Rectangle[]{new(0,0,640,150),new(0,0,640,360),new(0,0,640,400)})foreach(int which in new[]{1,2})foreach(bool stops in new[]{false,true}){
+    int looks=0;
+    var (_,w)=await Play(deal,w=>{w.AfterLook=()=>{if(++looks!=which)return;w.Items=[new("Button","Buy now",size)];if(stops)w.Stop!.Cancel();};Thread.Sleep(350);w.Stop!.Cancel();},Desktop.LiveRisk);
+    Check(w.Clicks.Count==0 && w.Beside==w.Downs && !w.IsDown,$"“Buy now” as large as {size.Width} x {size.Height} after look {which}{(stops?" with a stop":"")} gets no click: {w.Downs} presses, {w.Clicks.Count} clicks");
+}
+{
+    var (end,w)=await Play(deal,w=>{w.FullScreen=true;Thread.Sleep(90);w.After=w.Downs;Thread.Sleep(300);});
+    Check(w.Downs==w.After && w.Downs<=1 && end.Text.Contains("whole screen"),"without a place to let go it presses nothing: "+end.Text);
+}
+// Pictures have no name. What stands there counts, whatever kind of thing it is.
+foreach(var (kind,name,pressed) in new[]{("Text","Buy now",false),("Custom","Buy now",false),("SplitButton","Delete all",false),("Button","Buy now",false),("TreeItem","Delete all",false),("Edit","Search",false),("Edit","",false),("Text","Yes",false),("Button","Continue",false),("Image","A red boat",true),("Text","Tom",true),("Group","",true)}){
+    var w=new World{Items=[new(kind,name,new(100,100,80,40))]};using var stop=new CancellationTokenSource(3000);
+    var loop=new LiveLoop(deal,w,w,null,w,Desktop.LiveRisk,hold:()=>false,lastInput:()=>w.Input){Lasting=Desktop.LastingEffect};w.Loop=loop;var run=loop.Run(stop.Token);await Task.Delay(120);
+    var click=typeof(LiveLoop).GetMethods((System.Reflection.BindingFlags)36).Single(m=>m.Name=="Click" && m.GetParameters().Length==4);
+    try{click.Invoke(loop,[new Rectangle(100,100,80,40),"",stop.Token,false]);}catch(System.Reflection.TargetInvocationException){}
+    Check(w.Clicks.Count==(pressed?1:0),$"a picture's place that holds {kind} “{name}” is {(pressed?"clicked":"left alone")}: {w.Clicks.Count}");
+    stop.Cancel();await run;
+}
+{
+    var (end,w)=await Play(match,w=>{w.Items=[Text("Yes",320,120),..Keys("Yes","No")];Thread.Sleep(400);},Desktop.LiveRisk);
+    Check(w.Clicks.Count==0 && end.Text.Contains("needs your answer"),$"a “Yes” that only the window shows asks: {w.Clicks.Count} clicks, {end.Text}");
+}
+// With the mouse, the sign on the key has to be there still. Something else in its place is left alone.
+{
+    var pads="QWER".Select((c,i)=>new LiveControl("Text",c.ToString(),new(94+i*120,340,12,18))).ToList();
+    var plan=LivePlan.Read("""{"do":"beat","start":""}""","Click each square when the marker reaches it")!;
+    foreach(string there in new[]{"","Buy now","Tom"}){
+        var world=new World{Items=pads,Draw=Rain};using var stop=new CancellationTokenSource(2600);world.Stop=stop;
+        if(there!="")world.Swapped=[new("Text",there,new(0,0,640,400))];
+        await new LiveLoop(plan,world,world,null,world,Desktop.LiveRisk,lastInput:()=>world.Input).Run(stop.Token);
+        Check(there==""?world.Clicks.Count>2:world.Clicks.Count==0,$"playing along with the mouse, {(there==""?"the keys":"“"+there+"”")} there: {world.Clicks.Count} clicks");
+    }
+}
 {
     var (end,w)=await Play(deal,w=>{w.Dead=true;Thread.Sleep(400);});
     Check(w.Downs==0 && end.Text.Contains("doesn’t say"),"a window that doesn't answer isn't clicked: "+end.Text);
@@ -362,6 +402,12 @@ void Rain(LiveFrame f){
     for(int i=0;i<4;i++){Box(f,new(100+i*120-20,280,40,100),Color.WhiteSmoke);for(int k=-1;k<3;k++){int y=(int)((t*.2+i*40+k*160)%480)-100;if(y is >20 and <280)Box(f,new(100+i*120-15,Math.Max(0,y-24),30,24),Color.SkyBlue);}}
 }
 var letterKeys="QWER".Select((c,i)=>new LiveControl("Text",c.ToString(),new(94+i*120,340,12,18))).ToList();
+// Letters go to where the cursor is. In a text field, or when nobody knows, none is typed.
+foreach(bool? cursor in new bool?[]{true,null,false}){
+    var world=new World{Items=letterKeys,Draw=Rain,Cursor=cursor};using var stop=new CancellationTokenSource(2600);world.Stop=stop;
+    var end=await new LiveLoop(beatPlan,world,world,null,world,_=>false,keys:world,lastInput:()=>world.Input).Run(stop.Token);
+    Check(cursor==false?world.Typed.Count>2:world.Typed.Count==0 && (cursor==null || end.Text.Contains("text field")),$"playing along with the cursor {(cursor switch{true=>"in a text field",null=>"nobody knows where",_=>"on the page"})}: {world.Typed.Count} letters, {end.Text}");
+}
 foreach(var way in ways.Where(w=>w.What!="something on top"))for(int i=0;i<6;i++){
     int after=1500+random.Next(600);
     tests.Add(Task.Run(async()=>{
@@ -396,6 +442,9 @@ sealed class World:ILiveEyes,ILiveEars,IMouseWire,ILiveKeys
     internal readonly List<char> Typed=[];internal Action<LiveFrame>? Draw;
     public bool Press(char key){lock(Gate){Typed.Add(key);Downs++;return true;}}
     public bool Reaches(Point at){LastMoment?.Invoke();return !Covered;}
+    internal volatile bool FullScreen;internal bool? Cursor=false;
+    public bool Outside(Point at)=>!FullScreen && !new Rectangle(0,0,640,400).Contains(at);
+    public bool? Writing()=>Cursor;
     public int Hear(float[] into,out long when){when=Now;return 0;}
     public Point? Where(){lock(Gate)return at;}
     public bool Down(bool right){lock(Gate)return IsDown && !right;}
