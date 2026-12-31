@@ -53,6 +53,10 @@ foreach(string q in new[]{"Hello?","What do you see?","Sign me in.","Accept the 
 foreach(string q in new[]{Film,"And that's why she never came back to the village."})Check(!Person(q) && !Likely(q),$"“{q}” is a film however loud it is");
 Check(!Likely("Hello?",true),"A softer voice gets nothing extra");
 Check(Read(Lines("unseen-requests.txt")).Count(Person)>=296,"Nearly every unseen request of the person counts");
+// The person's loudness is learned from clear requests of any length, never from what a video says.
+foreach(string q in new[]{"Click on the third one.","Search for Lamborghini.","Open Google Chrome.","Turn the volume up."})Check(MeantForMe.Clearly(q),$"“{q}” teaches the loudness");
+foreach(string q in new[]{Film,"Click the link below.","Subscribe to this channel.","Hello?","Thank you for watching."})Check(!MeantForMe.Clearly(q),$"“{q}” does not");
+Check(MeantForMe.Decide("Let me see the comments.",false,false,true,false,false,likely:true,again:true) && !MeantForMe.Decide(Film,false,false,true,false,false,likely:true,again:true),"At the loudness of one clear request before, a bit more counts, a film doesn't");
 var clock=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<2000;i++)Tv("so what I usually do here is open the layers panel "+i);
 Check(clock.ElapsedMilliseconds<2000,$"One decision takes well under a millisecond ({clock.ElapsedMilliseconds/2000d} ms)");
 Console.WriteLine($"{count-failed} passed, {failed} failed");

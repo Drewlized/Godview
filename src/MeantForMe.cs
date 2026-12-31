@@ -13,7 +13,7 @@ namespace DrewOrbit;
 internal static class MeantForMe
 {
     const RegexOptions Options=RegexOptions.CultureInvariant;
-    internal static bool Decide(string words,bool answersAQuestion,bool namedGodview,bool otherAppPlays,bool softerThanUsual,bool taskRunning,bool soonAfter=false,bool ownLoudness=false,bool person=false,bool likely=false)
+    internal static bool Decide(string words,bool answersAQuestion,bool namedGodview,bool otherAppPlays,bool softerThanUsual,bool taskRunning,bool soonAfter=false,bool ownLoudness=false,bool person=false,bool likely=false,bool again=false)
     {
         if(!otherAppPlays && !softerThanUsual || answersAQuestion || namedGodview)return true;
         string said=Plain(words);
@@ -29,7 +29,7 @@ internal static class MeantForMe
         // At their usual loudness, and clearly in front of the video: this is the person. Only what sounds like nothing but a film is left out.
         if(person)return Score(said)>=-5;
         // Clearly in front of the video, but how loud the person usually is isn't known yet: the first requests after a start.
-        if(likely && !softerThanUsual)return Score(said)>=-2.1 && !Exclaimed.IsMatch(said);
+        if(likely && !softerThanUsual)return Score(said)>=(again?-3:-2.1) && !Exclaimed.IsMatch(said);
         double least=otherAppPlays && softerThanUsual?-.6:-1.4;
         // During a task a person also says short things about it: "no, the blue one".
         if(taskRunning && said.Split(' ').Length<=6 && !(otherAppPlays && softerThanUsual))least-=.75;
@@ -90,6 +90,10 @@ internal static class MeantForMe
         }
         return (start,lean);
     });
+    /// <summary>Somebody tells something. No request sounds like this.</summary>
+    internal static bool Talks(string words)=>Plain(words) is {Length:>0} said && Score(said)<-2.1;
+    /// <summary>These words are clearly a request, also without knowing who said them.</summary>
+    internal static bool Clearly(string words)=>Plain(words) is {Length:>0} said && !Exclaimed.IsMatch(said) && Score(said)>=2;
     internal static double Score(string said)
     {
         var (sum,lean)=Learned.Value;
@@ -101,5 +105,18 @@ internal static class MeantForMe
         if(words.Length>1)Add("^ "+words[0]+" "+words[1]);
         Add("#"+(words.Length<8?words.Length:8+Math.Min(3,(words.Length-8)/5)));
         return sum;
+    }
+}
+
+/// <summary>How loud the voice was that told something while another app played sound. For three minutes that loudness isn't learned as the person's.</summary>
+internal sealed class VideoVoice
+{
+    internal const int KeepMs=180000;
+    readonly System.Collections.Generic.Queue<(long At,float Level)> told=new();
+    internal void Note(long now,float level){told.Enqueue((now,level));while(told.Count>20)told.Dequeue();}
+    internal bool Same(long now,float level){
+        while(told.Count>0 && now-told.Peek().At>KeepMs)told.Dequeue();
+        foreach(var one in told)if(level>one.Level*.5f && level<one.Level*2)return true;
+        return false;
     }
 }

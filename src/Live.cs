@@ -1095,11 +1095,13 @@ public partial class Popup
     // The live reader often misspells a short request ("Mewe" for "Mute"), and changes its mind with every small
     // shift in timing. A clear request in the full reading then counts, in the person's usual loudness.
     async Task<bool> StrayCounts(string live,string full,float[] samples,CancellationToken token){
-        if(FarVoice(samples) || !ShortRequest(VideoGoal.Clean(full)))return false;
+        if(FarVoice(samples))return false;
+        // No request that it knows, such as "sign me in". Two of three readers that agree are enough, as they are for any other words.
+        if(!ShortRequest(VideoGoal.Clean(full)))return (full.Trim().Contains(' ') || Regex.IsMatch(full,@"(?i)^\W*(?:hello|hey)\W*$")) && !SmallTalk(full) && !NeedsCompleteSpeech(full) && await Witness(samples,full,token);
         if(KnowsVoice && (!OtherSoundDuring(samples) || NearVoice.StoodOut(samples)))return true;
         return !NeedsCompleteSpeech(full) && await Witness(samples,full,token);
     }
-    static bool ShortRequest(string text)=>Regex.IsMatch(text,@"^(?:(?:un)?mute|pause|resume|continue|play|stop|cancel|back|next|previous|forward|skip|undo|redo|copy|paste|cut|save|refresh|reload|screenshot|scroll|enter|escape|(?:open|launch|start|close|quit|minimi[sz]e|maximi[sz]e|restore|scroll|click|press|type|search|find|show|hide|play|pause|resume|skip|switch|next|previous|zoom|volume|select|copy|paste|save|read|delete|remove|snap|lock|undo|redo|refresh|reload|mute|unmute|exit) [a-z0-9]{2,}|(?:go|move|turn|scroll) (?:back|home|forward|up|down|left|right|on|off)|new (?:tab|window|folder|note|file|document)|take (?:a )?screenshot)$",
+    static bool ShortRequest(string text)=>Regex.IsMatch(text,@"^(?:(?:un)?mute|(?:un)?pause|resume|continue|play|stop|cancel|back|next|previous|forward|skip|undo|redo|copy|paste|cut|save|refresh|reload|screenshot|scroll|enter|escape|(?:open|launch|start|close|quit|minimi[sz]e|maximi[sz]e|restore|scroll|click|press|type|search|find|show|hide|play|pause|resume|skip|switch|next|previous|zoom|volume|select|copy|paste|save|read|delete|remove|snap|lock|undo|redo|refresh|reload|mute|unmute|exit) [a-z0-9]{2,}|(?:go|move|turn|scroll) (?:back|home|forward|up|down|left|right|on|off)|new (?:tab|window|folder|note|file|document)|take (?:a )?screenshot)$",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     // "You tube" live and "Open YouTube" afterwards are one request. Spaces and a lost first word don't matter.
     // "Minimise crown" and "Minimize Chrome" are one request too: most letters agree.
@@ -1270,7 +1272,7 @@ public partial class Popup
                     string first=CloseName.Guess(CloseName.Fix(await FirstReading(samples,token),names),here,Apps.OpensFreely);
                     if(!StillOwned(owner,epoch,token))return;
                     bool alike=ShortRequest(VideoGoal.Clean(first)) && !NeedsCompleteSpeech(first) && CloseName.Alike(streaming,first)>=.5;
-                    if(!alike && !HeardRequest.Same(streaming,first)){
+                    if(!alike && !HeardRequest.Same(streaming,first) && !(Plainly(first) && !NeedsCompleteSpeech(first) && !FarVoice(samples) && await Witness(samples,first,token))){
                         if(id==phrase && heard=="" && !SmallTalk(streaming))NotHeard(HearReason.ReadingsDiffer,first.Length>0?first:streaming);
                         return;
                     }

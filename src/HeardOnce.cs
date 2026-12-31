@@ -96,12 +96,15 @@ public partial class Popup
         bool apart=playing && Now-roomStopped>=2500 && NearVoice.StoodOut(samples),person=own && apart,
             // Headphones look the same as a loud film with quiet between its sentences, so that is only likely.
             likely=apart && !KnowsVoice || playing && own && NearVoice.Unheard(samples);
+        // One clear request so far. A voice in front of the video at the same loudness is most likely the same person.
+        bool again=apart && !KnowsVoice && Loudness is {Rough:true} first && first.Loudness(samples) is var now && now>=first.Usual*.6f && now<=first.Usual*1.7f;
+        if(playing && !own && Loudness is {} heardAt && MeantForMe.Talks(words))videoVoice.Note(Now,heardAt.Loudness(samples));
         bool answers=AnswerExpected,named=AssistantAddress.SaysName(words);
-        if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null,ownLoudness:own,person:person,likely:likely)){meantAt=Now;return true;}
+        if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null,ownLoudness:own,person:person,likely:likely,again:again)){meantAt=Now;return true;}
         // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
         // that GODVIEW just started talks in the same seconds. What gets in here never makes the while longer.
         if(meantAt>0 && !far && Now-Math.Max(meantAt,voice.OutputReference.LastSound)<20000 &&
-            MeantForMe.Decide(words,answers,named,playing,soft,session!=null,soonAfter:true,ownLoudness:own,person:person,likely:likely))return true;
+            MeantForMe.Decide(words,answers,named,playing,soft,session!=null,soonAfter:true,ownLoudness:own,person:person,likely:likely,again:again))return true;
         // A yes that comes after its question ran out does nothing. The rest of that sentence is over with it.
         if(session==null && mode!=4 && !answers)DropWaitingParts();
         return false;
@@ -116,10 +119,13 @@ public partial class Popup
     // Learns only from a short, clear request, and never from a voice that may come from another app. A TV that is
     // louder than the person must not become the person's loudness.
     void LearnLevel(string words,float[] samples){
-        if(!ShortRequest(VideoGoal.Clean(words)))return;
         // It may still have been a TV. Five of those would make the TV's loudness the person's, and then one line is enough.
         if(ReferenceEquals(saidTwice,samples))return;
+        // Over a video a longer sentence counts too, when it stood out clearly and its words are clearly a request. Most people
+        // rarely say only "scroll down", and then their loudness was never known and never saved.
+        bool other=OtherSoundDuring(samples),front=other && NearVoice.StoodOut(samples);
+        if(!ShortRequest(VideoGoal.Clean(words)) && !(front && voice.Language=="en" && MeantForMe.Clearly(words)))return;
         if(voice.RecentOutput || recognizer is not {IsCompletedSuccessfully:true} loaded || loaded.Result.Level is not {} level)return;
-        level.Understood(samples,!OtherSoundDuring(samples) || NearVoice.StoodOut(samples));Flow(phrase,FormattableString.Invariant($"loudness request={level.Loudness(samples):F4} usual={level.Usual:F4} sure={level.Sure}"));_=Task.Run(level.Save);
+        level.Understood(samples,!other || front);Flow(phrase,FormattableString.Invariant($"loudness request={level.Loudness(samples):F4} usual={level.Usual:F4} sure={level.Sure}"));_=Task.Run(level.Save);
     }
 }
