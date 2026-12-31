@@ -17,6 +17,7 @@
     <Compile Include="Room.cs"/>
     <Compile Include="Together.cs" Condition="Exists('$(Src)/StopEar.cs')"/>
     <Compile Include="Stops.cs" Condition="Exists('$(Src)/RoomStop.cs')"/>
+    <Compile Include="Waits.cs"/>
     <Compile Include="Joined.cs" Condition="Exists('$(Src)/VoiceTrust.cs')"/>
     <Compile Include="$(Src)/HeardOnce.cs" Condition="Exists('$(Src)/HeardOnce.cs')"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
@@ -33,7 +34,7 @@
     <PackageReference Include="System.Drawing.Common" Version="10.0.0"/>
     <PackageReference Include="Whisper.net" Version="1.9.6"/>
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.6"/>
-    <None Include="requests.txt;long.txt;short.txt;pc.txt;$(App)/smart-turn-v3.2-cpu.onnx;$(App)/catalog.tsv;$(App)/symbols.dat" CopyToOutputDirectory="PreserveNewest"/>
+    <None Include="requests.txt;waits.txt;long.txt;short.txt;pc.txt;$(App)/smart-turn-v3.2-cpu.onnx;$(App)/catalog.tsv;$(App)/symbols.dat" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
   <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup><Root ParameterType="System.String" Required="true"/><Target ParameterType="System.String" Required="true"/></ParameterGroup>

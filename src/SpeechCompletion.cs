@@ -133,6 +133,7 @@ public partial class Popup{
     bool replacementExpected,micMuted;
     partial void DropWindowsQuestion();
     partial void StartNextPart(ref bool started);
+    partial void MoreOfList(ref string words);
     partial void PartsCutOff(ref string message);
     partial void SettleEarly(string? finished);
     /// <summary>True when the last two minutes say what these words are about. See Conversation.</summary>
@@ -151,6 +152,7 @@ public partial class Popup{
     partial void CorrectsRunning(string words,ref bool corrects);
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
+        MoreOfList(ref words);
         if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}
         // Typed requests have negative ids. They also wait behind a step review,
         // and never answer it.

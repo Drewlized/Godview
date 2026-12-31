@@ -525,7 +525,7 @@ public partial class Popup
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
         draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,(pauseRead=CancellationTokenSource.CreateLinkedTokenSource(token)).Token),source){FromPause=true};
         _=draft.Text.ContinueWith(t=>{if(t.IsCompletedSuccessfully && t.Result.Length>0)Streaming.Careful=new(samples,t.Result);},TaskScheduler.Default);
-        if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
+        if(session==null){_=PreviewTranscript(draft,phrase,source.Token);_=EndsWithList(draft,samples,source.Token);}
     }
     volatile bool decodeFailed;
     TimeSpan ReaderLimit=>TimeSpan.FromSeconds(voice.Language=="en"?45:150);
@@ -739,7 +739,7 @@ public partial class Popup
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
         // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
-        if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !draft.Matches(LivePlanner.Key(words)))){
+        if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !(draft.WholeList && !NeedsCompleteSpeech(words)) && !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
             Flow(phrase,heardOpen!=null?"confirmation discarded provisional decode":"revised transcript discarded provisional decode");
         }

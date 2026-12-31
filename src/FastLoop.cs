@@ -67,7 +67,7 @@ internal interface IFastWorld{
 // It looks after a change, not on a fast timer.
 internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<string,bool> lasting,TimeProvider clock,IFastWays? ways=null){
     // Signals can be lost, so it also looks this often without one.
-    internal const int LookMs=600,FirstMs=1500,SteadyMs=120,StillMs=150,AskMs=400,NoChangeMs=1500,MotionMs=1200,ModelMs=1500,Gap=40;
+    internal const int LookMs=600,FirstMs=1500,SteadyMs=120,StillMs=150,AskMs=400,NoChangeMs=2500,MotionMs=1200,ModelMs=1500,Gap=40;
     internal const int MaxAsks=3,MaxRefusals=2;
     FastInbox inbox=null!;
     CancellationToken token;

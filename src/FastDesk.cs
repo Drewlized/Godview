@@ -143,7 +143,15 @@ public static partial class Desktop{
                 try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;break;}
                 catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){if(i>0 || !SameWindow())return null;}
             }
-            return new(Program,Name(active),found);
+            return new(Program,Name(active),found,Named);
+        }
+        // Not knowing counts as yes, so the request takes the ordinary way.
+        async Task<bool> Named(string name,CancellationToken token){
+            nint at=active;
+            try{
+                return await reader.TryRead(stop=>(object)(AutomationElement.FromHandle(at).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name,PropertyConditionFlags.IgnoreCase))!=null),
+                    TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false) is not false;
+            }catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){return true;}
         }
         string Program{get{GetWindowThreadProcessId(window,out uint pid);return ProcessName(pid);}}
         // A control can vanish while it is read.
@@ -188,6 +196,9 @@ public static partial class Desktop{
             var switches=new List<Rectangle>();
             // Windows takes no "any of" with a single kind in it.
             var types=(target is {Role.Length:>0}?KnownSteps.Kinds(target.Role).Select(Kind).OfType<ControlType>():kinds).Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray();
+            // Tab strips are noticed on the way. Looking for them alone reads the whole window once more, and older windows are slow.
+            bool tabs=target==null || target.Role is "" or "TabItem",strip=false;
+            if(tabs)types=[..types,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Tab)];
             var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
                 new PropertyCondition(AutomationElement.IsEnabledProperty,true),new PropertyCondition(AutomationElement.IsPasswordProperty,false),
                 types.Length==1?types[0]:new OrCondition(types));
@@ -199,12 +210,6 @@ public static partial class Desktop{
             if(target is {In.Length:>0})
                 roots=roots[0].FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,target.In,PropertyConditionFlags.IgnoreCase),
                     new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().ToList();
-            // Some tab strips give a search only their first tab. The rest is read from the end.
-            var strips=new List<AutomationElement>();
-            if(target==null || target.Role is "" or "TabItem"){
-                var strip=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Tab);
-                foreach(var root in roots)strips.AddRange(root.FindAll(TreeScope.Descendants,strip).Cast<AutomationElement>().Take(10));
-            }
             using(cache.Activate())
                 foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
             if(wide && small.Length>0 && !Browser(window)){
@@ -215,13 +220,15 @@ public static partial class Desktop{
             }
             // A menu can be listed under its window and on its own.
             if(wide)controls=controls.Distinct().ToList();
-            if(strips.Count>0){
+            if(strip){
+                // Some tab strips give a search only their first tab. The rest is read from the end.
+                var strips=roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Tab)).Cast<AutomationElement>().Take(10)).ToList();
                 var each=new CacheRequest();
                 foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty})each.Add(p);
                 var walker=TreeWalker.ControlViewWalker;
-                foreach(var strip in strips){
+                foreach(var row in strips){
                     int n=0;
-                    for(var a=walker.GetLastChild(strip,each);a!=null && n++<60 && a.Cached.ControlType==ControlType.TabItem;a=walker.GetPreviousSibling(a,each)){
+                    for(var a=walker.GetLastChild(row,each);a!=null && n++<60 && a.Cached.ControlType==ControlType.TabItem;a=walker.GetPreviousSibling(a,each)){
                         var r=a.Cached.BoundingRectangle;
                         // The first one that the search gave already: so it gave the others too.
                         if(controls.Any(c=>c.Item2=="TabItem" && c.Item1==Clean(a.Cached.Name??"",300) && c.Item3.Contains((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2))))break;
@@ -232,6 +239,7 @@ public static partial class Desktop{
             void Take(AutomationElement a){
                     stop.ThrowIfCancellationRequested();
                     var c=a.Cached;var r=c.BoundingRectangle;
+                    if(tabs && c.ControlType==ControlType.Tab){strip=true;return;}
                     if(string.IsNullOrWhiteSpace(c.Name) || r.IsEmpty || r.Width<2 || r.Height<2)return;
                     string name=Clean(c.Name,300);
                     var box=Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom));
@@ -356,7 +364,7 @@ public static partial class Desktop{
             var c=item.Element.Current;
             if(c.IsPassword || !c.IsEnabled || c.IsOffscreen)return FastMay.Person;
             // Windows calls the search box of its Settings "CommandSearchTextBox". It finds settings and runs nothing.
-            string process=ProcessName(view.Pid),id=process=="systemsettings" && c.AutomationId=="CommandSearchTextBox"?"":c.AutomationId;
+            string process=ProcessName(view.Pid),id=ProcessName((uint)c.ProcessId)=="systemsettings" && c.AutomationId=="CommandSearchTextBox"?"":c.AutomationId;
             return OrdinaryField(process,item.Label,item.Label+" "+c.HelpText+" "+id,words)?FastMay.Go:FastMay.Person;
         }
         static bool Switchable(AutomationElement a)=>a.TryGetCurrentPattern(TogglePattern.Pattern,out _);
