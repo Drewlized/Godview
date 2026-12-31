@@ -337,12 +337,22 @@ public static partial class Desktop
         if(!Mentions(goal,name))return false;
         string phrase=Words(name);
         return phrase.Split(' ').Any(w=>!joining.Contains(w)) ||
-            Regex.IsMatch(Words(goal),@"(?:^| )(?:the|my|called|named|labell?ed|says|saying) "+Regex.Escape(phrase)+@" (?:tab|button|link|menu|option|panel|page|window|app|field|box)(?: |$)") || PressedByName(goal,phrase);
+            Regex.IsMatch(Words(goal),@"(?:^| )(?:the|my|called|named|labell?ed|says|saying) "+Regex.Escape(phrase)+@" (?:"+NamedThing+@")(?: |$)") || PressedByName(goal,phrase);
     }
-    // "Open YouTube and click You": what ends a part right after the press is a name. "Click it" and "click that one" point at something instead.
-    static bool PressedByName(string goal,string phrase)=>
-        !Regex.IsMatch(phrase,@"^(?:(?:it|its|this|that|these|those|them|one|there|thing|the|a|an)(?: |$))+$") &&
-        Regex.Split(goal,@"[,.;:!?\r\n]+").Any(part=>Regex.IsMatch(Words(part),@"(?:^| )(?:click|press|tap|hit|select|choose|pick|go to)(?: on)?(?: the)? "+Regex.Escape(phrase)+@"(?= (?:and|then|please|for me|now)(?: |$)|$)"));
+    const string NamedThing="tab|button|link|menu|option|panel|page|window|app|field|box|list|section|view|filter|feed|folder|channel|chat|playlist|scene|song|movie|film|video|category|screen";
+    const string PointsOnly=@"^(?:(?:it|its|this|that|these|those|them|one|there|thing|the|a|an)(?: |$))+$";
+    // Words that only finish the verb: "open up", "show me", "find out", "go on", "show them how".
+    const string OnlyVerb="^(?:me|us|him|her|them|up|down|out|over|on|off|in|to|with|here|for me|for us|to me|to us|now|please|just|again|then|okay|ok|all right|how|what|who|where|when|why|which|whose)$";
+    // "Open YouTube and click You", "switch to For you", "go to All in the sidebar": when nothing else is
+    // left behind the verb, those words are the name. "Click it" and "click that one" point at something instead.
+    static bool PressedByName(string goal,string phrase)
+    {
+        if(Regex.IsMatch(phrase,PointsOnly))return false;
+        const string end=@"(?: (?:"+NamedThing+@"))?(?: (?:please|for me|now|again|(?:on|at|in|from) (?:the|my) (?:(?:top|bottom|upper|lower) )?(?:left|right|top|bottom|middle|side|corner|sidebar|list|menu|bar|page|screen)))*(?= (?:and|then)(?: |$)|$)";
+        string press=@"(?:click|press|tap|hit|select|choose|pick|go to|play|watch|listen to|put on)(?: on)?", open=@"(?:open|show|show me|view|see|find|bring up|pull up|switch to|switch over to|change to|go back to|get back to|take me to|take me back to|jump to|move to)";
+        string verb=Regex.IsMatch(phrase,OnlyVerb)?@"(?:click|press|tap|hit|select|choose|pick|go to|switch to)(?: on)?|(?:play|watch|listen to)(?= (?:her|him|us|them)(?: |$))":press+"|"+open;
+        return Regex.Split(goal,@"[,.;:!?\r\n]+").Any(part=>Regex.IsMatch(Words(part),@"(?:^| )(?:"+verb+@")(?: (?:the|my))? "+Regex.Escape(phrase)+end));
+    }
     /// <summary>The label and the request have no telling word in common.</summary>
     internal static bool Unrelated(string goal,string label)=>!SaidName(goal,label) &&
         !Words(label).Split(' ').Intersect(Words(goal).Split(' ')).Any(w=>w.Length>0 && !joining.Contains(w));

@@ -673,7 +673,9 @@ public partial class Popup : Window
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
             // What a page or a video says is not a request, also when the person repeats it.
             if(!mine && !check && !fieldMode && !conversationOnly && request==0 && guess==null && pick==null && pendingChoice==null){
-                if(PageSays.Reply(q) is string notYours){
+                // A yes to "Do you want me to press Enter?" makes it a request like any other.
+                if(await PageYes(q,windowsAsked,token) is string order){text=q=order;windowsAsked=nothingOpen with{Click=windowsAsked.Click};TraceStep("yes to the page");}
+                if(PageAsks(q) is string notYours){
                     predictions.Reset();TraceStep("only the page asked");
                     Thread(q,notYours);if(Live)Caption(notYours);return;
                 }
