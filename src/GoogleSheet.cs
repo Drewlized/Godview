@@ -59,7 +59,7 @@ internal sealed class GoogleSheet(Func<string?,ISheetPage?> find):ISheets
         var page=find(key)??throw No("that sheet is no longer open in the browser");
         using var held=page.Hold();string was=page.At;
         try{return work(page);}
-        finally{if(back && was!="")try{if(page.At!=was)page.Go(was);}catch(InvalidOperationException){/* The person has the page now. */}}
+        finally{if(back && was!="")try{if(page.At!=was)page.Go(was);}catch(Exception e)when(e is InvalidOperationException or OperationCanceledException){/* The person has the page now. */}}
     }
     // Going back to the person's cell and giving back their clipboard takes longer than the work, so for one job it happens once.
     Group? together;ISheetPage? open;
@@ -70,7 +70,7 @@ internal sealed class GoogleSheet(Func<string?,ISheetPage?> find):ISheets
         public void Dispose()
         {
             end();
-            try{if(page!=null && !Stay && was!="" && page.At!=was)page.Go(was);}catch(InvalidOperationException){/* The person has the page now. */}finally{held?.Dispose();}
+            try{if(page!=null && !Stay && was!="" && page.At!=was)page.Go(was);}catch(Exception e)when(e is InvalidOperationException or OperationCanceledException){/* The person has the page now. */}finally{held?.Dispose();}
         }
     }
     public IDisposable? Together()=>together!=null?null:together=new(()=>{together=null;open=null;});
@@ -188,7 +188,7 @@ internal sealed class GoogleSheet(Func<string?,ISheetPage?> find):ISheets
         try{after=Cells(page,area);}catch(InvalidOperationException){return 0;}
         if(Alike(before,after) && before[0][0]!=entry.Text && before[0][0]!=said && entry.Kind!="date")throw No("Google Sheets didn’t take it. You may only be allowed to look at this sheet");
         string? wrong=null;
-        if(entry.Kind=="number"){Go(page,area with{Row2=area.Row1,Col2=area.Col1});string bar=page.Bar();if(bar!="" && bar.Replace(',','.')!=entry.Text)wrong="this sheet writes numbers in another way";}
+        if(entry.Kind=="number"){Go(page,area with{Row2=area.Row1,Col2=area.Col1});string bar=page.Bar();if(bar!="" && bar.Replace(',','.').TrimEnd('%',' ')!=entry.Text.TrimEnd('%',' '))wrong="this sheet writes numbers in another way";}
         else if(entry.Kind=="formula" && Look(page,area with{Row2=area.Row1}).Cells[0][0].StartsWith("#ERROR",StringComparison.Ordinal))wrong="this sheet doesn’t understand that formula";
         if(wrong==null)return 0;
         page.Press(SheetKey.Undo);
@@ -201,7 +201,8 @@ internal sealed class GoogleSheet(Func<string?,ISheetPage?> find):ISheets
         // When nothing changed here, the page's undo would take back something of the person's own.
         if(Alike(Cells(page,area),formulas))return 0;
         page.Press(SheetKey.Undo);
-        if(Alike(Cells(page,area),formulas))return 0;
+        // The step may have been the person's own on another sheet, or have brought back hidden rows. Then the cells can't even be read.
+        try{if(Alike(Cells(page,area),formulas))return 0;}catch(InvalidOperationException){}
         page.Press(SheetKey.Redo);
         throw No("something else was changed there since then, or the page was loaded again. Use Ctrl+Z in the sheet");
     });

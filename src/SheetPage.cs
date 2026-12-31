@@ -31,13 +31,13 @@ public static partial class Desktop
     }
     sealed class SheetWindow:ISheetPage
     {
-        readonly IntPtr h;readonly AutomationElement box;readonly Hands hands;readonly AutomationElement page;readonly string title;
+        readonly IntPtr h;readonly AutomationElement box;readonly Hands hands;readonly AutomationElement page;readonly string title;readonly CancellationToken stop;bool changed;long pasted;
         public nint Window=>h;public string Key{get;}
         public string Book=>Name(h) is var t && t.IndexOf(" - Google ",StringComparison.Ordinal) is >0 and var at?t[..at]:t;
         internal SheetWindow(IntPtr window,string key){
             h=window;Key=key;Focus(h);page=WebPage(h);title=Name(h);
             box=Part("t-name-box")??throw new InvalidOperationException("the sheet isn’t ready yet. Try again in a moment");
-            hands=new(default);
+            stop=DirectTurns.Stopped;hands=new(stop);
             if(Part("waffle-rich-text-editor") is {} open && Val(open).Trim()!="")throw new InvalidOperationException("you are still typing in a cell. Press Enter there first, then ask again");
         }
         AutomationElement? Part(string id){
@@ -47,6 +47,8 @@ public static partial class Desktop
         }
         // Right before every key: the same window, the same sheet, and no hand of the person's in between.
         void Keys(params Input[] keys){
+            // Once something was changed, the check and the record of it still have to come. Between two changes the job itself looks for "stop".
+            if(!changed)stop.ThrowIfCancellationRequested();
             try{RequireFocus(h);hands.Check();}catch(InputTakeoverException e){throw new InvalidOperationException(e.Message);}
             Send(keys);hands.Sent();
         }
@@ -75,7 +77,7 @@ public static partial class Desktop
             if(!came)throw new InvalidOperationException("the sheet didn’t copy the cells");
             for(int i=0;;i++){
                 try{
-                    if(Clipboard.GetDataObject() is {} data && data.GetData(DataFormats.Html,false) is string html){ours=GetClipboardSequenceNumber();return html;}
+                    if(Clipboard.GetDataObject() is {} data && data.GetData(DataFormats.Html,false) is string html){ours=GetClipboardSequenceNumber();pasted=0;return html;}
                 }catch(ExternalException)when(i<20){}
                 if(i>=20)throw new InvalidOperationException("the clipboard is busy");
                 Thread.Sleep(50);
@@ -84,12 +86,13 @@ public static partial class Desktop
         public void Paste(string text){
             var data=new DataObject();data.SetText(text);data.SetData(CopyText.Excluded,new System.IO.MemoryStream(new byte[4]));
             Try(()=>Clipboard.SetDataObject(data,true));ours=GetClipboardSequenceNumber();
-            Ready();Keys(Chord(86,true));
+            Ready();if(!changed)stop.ThrowIfCancellationRequested();changed=true;pasted=Environment.TickCount64;Keys(Chord(86,true));
             // The page takes it when it comes to it. The next copy waits behind it in the same line.
             Thread.Sleep(150);
         }
         public void Press(DrewOrbit.SheetKey key){
             Ready();
+            if(key!=DrewOrbit.SheetKey.Last){if(!changed)stop.ThrowIfCancellationRequested();changed=true;}
             switch(key){
                 case DrewOrbit.SheetKey.Last:{string was=At;Keys(Chord(35,true,1));Wait(()=>At!=was,400);break;}
                 case DrewOrbit.SheetKey.Delete:Keys(Chord(46,false,1));Thread.Sleep(100);break;
@@ -123,6 +126,9 @@ public static partial class Desktop
             });
             ours=0;
             return new Kept(()=>{
+                // Without a copy that came after it, the page may not have taken the paste yet, and must not find the person's own things there.
+                if(pasted!=0 && pasted+2000-Environment.TickCount64 is >0 and var wait)Thread.Sleep((int)Math.Min(wait,2000));
+                pasted=0;
                 // What the person copied in the meantime stays.
                 if(ours==0 || GetClipboardSequenceNumber()!=ours)return;
                 try{Try(()=>{if(any)Clipboard.SetDataObject(kept,true);else Clipboard.Clear();});}catch(InvalidOperationException){}
