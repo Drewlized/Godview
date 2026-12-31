@@ -230,9 +230,9 @@ yes please > close:Notepad/-
 open it again > app:Notepad
 never mind, minimize it > minimize:Notepad
 bring them all back > restore:Notepad/-
-search for tacos > search:Google:tacos
-near me > search:Google:tacos near me
-no, pizza > search:Google:pizza near me/search:Google:pizza
+search for tacos > search:Google:tacos/page-search:tacos
+near me > search:Google:tacos near me/map:tacos near me
+no, pizza > search:Google:pizza near me/search:Google:pizza/page-search:pizza
 
 == one after the other
 open Word, Excel and Notepad > app:Word+app:Excel+app:Notepad

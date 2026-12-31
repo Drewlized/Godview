@@ -149,6 +149,9 @@ internal sealed class World
         string e=Regex.Replace(effect.Trim(),@"[.!?]+$","");
         if(Regex.Match(e,@"^(?:path|web):https://www\.google\.com/search\?q=(.+)$") is {Success:true} asked)return "search:Google:"+Uri.UnescapeDataString(asked.Groups[1].Value);
         if(Regex.Match(e,@"^(?:path|web):https://www\.youtube\.com/results\?search_query=(.+)$") is {Success:true} watched)return "search:YouTube:"+Uri.UnescapeDataString(watched.Groups[1].Value);
+        if(e.StartsWith("web:https://calendar.google.com/",StringComparison.Ordinal))return "site:Google Calendar";
+        if(Regex.Match(e,@"^web:https://www\.google\.com/maps/search/.*[?&]query=([^&]+)") is {Success:true} near)return "map:"+Uri.UnescapeDataString(near.Groups[1].Value);
+        if(Regex.Match(e,@"^web:https://www\.google\.com/maps/dir/.*[?&]destination=([^&]+)") is {Success:true} way)return "map:"+Uri.UnescapeDataString(way.Groups[1].Value);
         foreach(var (path,app) in new[]{(@"\\notepad\.exe$","Notepad"),(@"\\calc\.exe$","Calculator"),(@"\\mspaint\.exe$","Paint"),(@"\\explorer\.exe$","File Explorer"),(@"microsoft-edge:$","Microsoft Edge")})
             e=Regex.Replace(e,"(?i)^path:.*"+path,"app:"+app);
         return e switch{"unmute"=>"volume:unmute","tab:close"=>e,_=>Regex.Replace(e,"^key:Escape$","key:Esc")};

@@ -55,7 +55,7 @@ internal sealed partial class Conversation
     Step? Found(string x)
     {
         var all=past.Where(p=>p.Done && p.Kind is "search" or "find" && p.Term!="");
-        var said=x.Split(' ').Where(w=>!empty.Contains(w)).Select(Stem).ToArray();
+        var said=x.Split(' ').Where(w=>!empty.Contains(w) && w is not ("that" or "those" or "these")).Select(Stem).ToArray();
         if(said.Length==0)return Regex.IsMatch(x,@"\b(?:search|results?)\b")?all.FirstOrDefault():null;
         return all.FirstOrDefault(p=>{var term=Words(p.Term).Split(' ').Select(Stem).ToArray();return said.All(w=>term.Contains(w));});
     }

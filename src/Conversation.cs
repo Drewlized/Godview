@@ -325,6 +325,8 @@ internal sealed partial class Conversation
             var others=all.Where(f=>f.Handle!=now || steps.FirstOrDefault() is {Kind:"close",Done:true}).ToArray();
             if(others.Length==1)return ([others[0]],null);
             if(others.Length==0 && Before(pc,now??pc.Front?.Handle??0) is {} earlier)return ([earlier],null);
+            // Nothing else is remembered. After a close, the window that is left in front is the other one.
+            if(others.Length==0 && steps.FirstOrDefault() is {Kind:"close",Done:true} shut && pc.Front is {Min:false} left && !Same(left.App,shut.Thing?.Name??""))return ([left],null);
             if(others.Length==0)return ([],"I don’t know of another window right now.");
             choosing=kind;offered=[..others.Select(f=>f.App).Distinct()];choosingUntil=pc.Now+45_000;
             return ([],"Which one do you mean, "+Either(others)+"?");
@@ -414,7 +416,7 @@ internal sealed partial class Conversation
         if(last.Kind is "maximize" or "restore" && Is(s,"(?:move|send) (?:it|that) back(?: again)?") && steps.FirstOrDefault(x=>x.Kind=="move" && x.Done && ReferenceEquals(x.Thing,last.Thing)) is {} moved)last=moved;
         // "No, undo that" right after typing.
         if(undo && linked && last.Kind=="type")return new("undo that");
-        if(!last.Done || last.Kind is "other" or "key" or "type" or "search" or "find" or "site" or "newtab" or "closetab" or "back" || undo && pc.Now-(recalled>last.Time?recalled:last.Time)>=UndoLasts)return null;
+        if(!last.Done || last.Kind is "other" or "key" or "type" or "search" or "find" or "site" or "newtab" or "closetab" or "back" || undo && (recalled>last.Time?pc.Now-recalled>=Lasts:pc.Now-last.Time>=UndoLasts))return null;
         if(last.Kind=="close")return last.Thing!.Site!=null?null:new("open "+last.Thing.Name);
         if(last.Kind=="open")return s!="undo" && undo && Subject(pc) is {Thing:not null} opened?Unsure(Change("close",opened.Now,pc)):back && Is(s,@"open .+")?new("open "+last.Thing!.Name):null;
         if(last.Kind is "maximize" or "minimize" or "restore" or "move" or "show"){
@@ -537,6 +539,8 @@ internal sealed partial class Conversation
     // "Go back to Notepad", "back to YouTube".
     Follow? Return(string s,Pc pc)
     {
+        // Right after a change of tabs, "the other one" is the tab from before.
+        if(steps.FirstOrDefault() is {Kind:"tab"} tab && (pc.Front==null || page==0 || pc.Front.Handle==page) && Is(s,"(?:go |switch )?back to the (?:other|last)(?: one)?"))return new(Turn("tab",Against(tab.Way)));
         if(Is(s,"switch back|go back to the (?:other|last) (?:one|window|app)|back to the other(?: one)?"))return Bring(pc);
         var m=Regex.Match(s,"^(?:"+Going+" )?back (?:over )?to (?:the |my )?(?<x>.+)$");
         if(!m.Success)return null;

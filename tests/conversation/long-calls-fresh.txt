@@ -188,7 +188,7 @@ too far > scroll:up
 !wait 500
 did you book it > -
 yeah it's done > -
-search for that train again > search:Google:the train to the hospital/search:Google:the train/search:Google:train to the hospital
+search for that train again > page-search:that train again/search:Google:the train to the hospital/search:Google:the train/search:Google:train to the hospital
 thanks, close that > tab:close/?Close
 turn the sound up > volume:up
 no, down > volume:down

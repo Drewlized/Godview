@@ -379,7 +379,7 @@ close it > ?Close Excel
 close it > close:Excel
 where's Notepad > ?Notepad
 close Notepad > close:Notepad
-how long is the walk to the bank > -
+how long is the walk to the bank > -/map:the bank
 google that > ?Say what to look up
 close this tab > tab:close
 thanks a lot > -
@@ -427,7 +427,7 @@ never mind > -
 
 == private question
 open Notepad > app:Notepad
-how long is the walk to the bank > -
+how long is the walk to the bank > -/map:the bank
 google that > ?Say what to look up
 how tall is the Eiffel Tower > -
 google that > search:Google:how tall is the Eiffel Tower
