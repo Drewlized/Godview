@@ -54,7 +54,7 @@ public partial class Popup
         ApplyProfile(string.IsNullOrEmpty(p.Profile) && (brain.Model is "27B" or "8B" || p.Version==0)?"Balanced":p.Profile,brain.Model);
         ReplyStyle.Text=p.Reply??"";
         brain.Use(null);
-        ModelInfo();
+        // Switch(3) fills the hidden Models pane when it opens.
         skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,OrbLooks.Last);miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;FollowWindowsMotion.IsChecked=MotionPolicy.Follow(p.FollowWindowsMotion);Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
         var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
@@ -415,6 +415,7 @@ public partial class Popup
     void RefreshSpeechStatus()
     {
         speechSetupNeeded=MissingSpeech();
+        WarmSpeechOnStartup();
         SpeechSetupLink.Content=speechSetupNeeded?"Microphone · Set up missing speech models":"Speech models ready · Manage downloads";
         PillMic.ToolTip=speechSetupNeeded?"Set up microphone speech models":"Start voice";
         PillMic.Content=speechSetupNeeded?"!":"\uE720";
