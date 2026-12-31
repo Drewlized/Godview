@@ -16,7 +16,9 @@ public static partial class Desktop
 {
     sealed record Item(AutomationElement Element, string Kind, string Label, System.Windows.Rect Rect)
     {
-        public string Full {get;init;}=""; // The whole name when Label is cut short.
+        public string Full {get;init;}=""; // Longer display excerpt when Label is cut short.
+        // Keep the UIA value local. A display excerpt cannot identify a control at dispatch.
+        public string? ObservedName {get;init;}
         public bool Cell {get;init;}
         public bool Selectable {get;init;}
         public string Caption {get;set;}=""; // Visible text used when the element's own name is not it.
@@ -435,7 +437,7 @@ public static partial class Desktop
             if(action=="open")return OrdinaryOpen(value,goal);
             if(action=="switch")return value.Length>=3 && Mentions(goal,value);
             var view=RequireView(h);
-            if(Target(h)!=h && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
+            if(Target(h)!=h && !FrontIsMenuOf(h) && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
             if(action=="scroll")return value is "up" or "down";
             if(action=="key" && !value.Equals("enter",StringComparison.OrdinalIgnoreCase))
                 return value.ToLowerInvariant() is "pageup" or "pagedown" or "ctrl+f" or "tab" or "shift+tab" or "up" or "left" or "down" or "right" or "home" or "end" ||
@@ -571,6 +573,7 @@ public static partial class Desktop
     public static void Focus(IntPtr hwnd)
     {
         Check(hwnd);
+        if(FrontIsMenuOf(hwnd))return;
         if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
         if(GetForegroundWindow()!=hwnd) SetForegroundWindow(hwnd);
         if(!SpinWait.SpinUntil(()=>GetForegroundWindow()==hwnd && !IsIconic(hwnd),500))
@@ -612,7 +615,7 @@ public static partial class Desktop
                 AutomationElement.ControlTypeProperty, AutomationElement.HasKeyboardFocusProperty, TogglePattern.ToggleStateProperty,
                 SelectionItemPattern.IsSelectedProperty,AutomationElement.IsDialogProperty,
                 AutomationElement.IsGridItemPatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,
-                AutomationElement.NativeWindowHandleProperty})
+                AutomationElement.NativeWindowHandleProperty,AutomationElement.ClassNameProperty})
                 cache.Add(property);
             var walker=TreeWalker.ControlViewWalker;
             var root=AutomationElement.FromHandle(hwnd);
@@ -649,9 +652,9 @@ public static partial class Desktop
                                 continue;
                             }
                             if(kind=="ListItem" && rect.Height>area.Height*.45)continue;
-                            string label=Clean(c.Name??"",72);
+                            string observedName=c.Name??"", label=Clean(observedName,72);
                             if(label.Length==0 && kind is not ("Edit" or "ComboBox" or "Image"))continue;
-                            items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):""});
+                            items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):""});
                         }
                         var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
                         view.Items.AddRange(rows);
@@ -663,33 +666,45 @@ public static partial class Desktop
                 }
             }
             var pending=new Queue<AutomationElement>();
-            pending.Enqueue(AutomationElement.FromHandle(hwnd));
+            // An open menu is what the next step is about, so read it first and only once.
+            var menus=preview?[]:OpenMenus(hwnd);
+            foreach(var menu in menus)
+                try{pending.Enqueue(AutomationElement.FromHandle(menu));}catch(ElementNotAvailableException){}
+            var menuParts=new Queue<bool>(pending.Select(_=>true));menuParts.Enqueue(false);
+            pending.Enqueue(root);
+            int roots=pending.Count; // These have no cached properties.
             int visited=0;
             while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
             {
-                var parent=pending.Dequeue();
-                foreach(var a in Children(walker,parent,visited>0 && parent.Cached.ControlType==ControlType.Tab,cache))
+                var parent=pending.Dequeue();bool inMenu=menuParts.Dequeue();
+                foreach(var a in Children(walker,parent,roots-- <=0 && parent.Cached.ControlType==ControlType.Tab,cache))
                 {
                     ct.ThrowIfCancellationRequested();
+                    if(menus.Length>0 && a.Cached.NativeWindowHandle is var own && own!=0 && menus.Contains((IntPtr)own))continue;
                     if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
                     var c=a.Cached;
                     if(c.IsPassword) continue;
-                    string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
+                    // Windows has kinds that .NET does not know, such as the bar with buttons in File Explorer.
+                    string kind=c.ControlType?.ProgrammaticName.Replace("ControlType.","")??"Group";
                     if((c.IsOffscreen || !c.IsEnabled) && Clickable(kind) && !string.IsNullOrWhiteSpace(c.Name))view.Unusable.Add((Clean(c.Name,300),!c.IsOffscreen));
+                    // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
+                    // The same goes for the area of File Explorer's toolbar, and of each menu that it opens.
+                    if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu")) && c.ClassName!="InputSiteWindowClass") continue;
+                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue(a);menuParts.Enqueue(inMenu);}
                     if(c.IsOffscreen) continue;
-                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)) pending.Enqueue(a);
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
                     if(a.GetCachedPropertyValue(AutomationElement.IsDialogProperty,true) is true){
                         NoteDialog(view,a,rect);
                         continue;
                     }
-                    string label=Clean(c.Name??"",72);
+                    string observedName=c.Name??"", label=Clean(observedName,72);
                     bool cell=a.GetCachedPropertyValue(AutomationElement.IsGridItemPatternAvailableProperty,true) is true;
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
-                    view.Items.Add(new(a,kind,label,rect){Full=label.EndsWith('…')?Clean(c.Name??"",300):"",Cell=cell,
+                    if(inMenu && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows can list the same item.
+                    view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
                     if(a.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState state)stateText+=" ["+state+"]";
@@ -791,6 +806,7 @@ public static partial class Desktop
         if(!node.Current.IsEnabled || node.Current.IsOffscreen || !node.Current.BoundingRectangle.Contains(p.X,p.Y))return false;
         TopAt(p);
         var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+        var first=hit;
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
@@ -798,7 +814,25 @@ public static partial class Desktop
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
-        return false;
+        return first!=null && ToolbarOfExplorer(node,first,p);
+    }
+    // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
+    // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
+    // The toolbar itself, and the menus that it opens.
+    static bool ExplorerArea(string name)=>name is "InputSiteWindowClass" or "Microsoft.UI.Content.DesktopChildSiteBridge" or "Microsoft.UI.Content.PopupWindowSiteBridge";
+    static bool ToolbarOfExplorer(AutomationElement node,AutomationElement area,Point p){
+        if(ProcessName((uint)node.Current.ProcessId)!="explorer" || !ExplorerArea(area.Current.ClassName))return false;
+        var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
+        if(!ExplorerArea(name.ToString()))return false;
+        // The explanation of a button is a window that can reach over the button itself. Nothing in it can be pressed.
+        if(Inside(node,area))return true;
+        nint top=GetAncestor(WindowFromPoint(p),2);
+        if(!PopupOf(GetAncestor(top,3),top))return false;
+        if(FastDesk.TipOnly(top))return true;
+        // The buttons of the small panel at the end of the toolbar say that they belong to the toolbar. The panel holds them all the same.
+        var c=node.Current;
+        return AutomationElement.FromHandle(top).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,c.Name),new PropertyCondition(AutomationElement.ControlTypeProperty,c.ControlType)))
+            .Cast<AutomationElement>().Any(a=>a.Current.BoundingRectangle==c.BoundingRectangle);
     }
     static bool Inside(AutomationElement node,AutomationElement owner){
         var up=TreeWalker.RawViewWalker.GetParent(node);
@@ -846,7 +880,8 @@ public static partial class Desktop
         try{
             var c=item.Element.Current;
             return !c.IsPassword && c.IsEnabled && !c.IsOffscreen && c.BoundingRectangle==item.Rect &&
-                Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full) &&
+                (item.ObservedName is {} original ? (c.Name??"")==original :
+                    Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full)) &&
                 c.ControlType.ProgrammaticName=="ControlType."+item.Kind;
         }catch(ElementNotAvailableException){return false;} // Removed, or scrolled out of a virtual list.
     }
@@ -873,7 +908,8 @@ public static partial class Desktop
                 if(type is "Edit" or "Hyperlink" or "Button" or "TabItem" or "MenuItem" or "ComboBox" or "ListItem" or "TreeItem"){
                     if(c.IsPassword || !c.IsEnabled || c.IsOffscreen || !c.BoundingRectangle.Contains(hit) ||
                        !InWindow(view.Window,element) || view.Items.Count>8192)return "";
-                    view.Items.Add(new(element,type,Clean(c.Name??"",72),c.BoundingRectangle));
+                    string observedName=c.Name??"";
+                    view.Items.Add(new(element,type,Clean(observedName,72),c.BoundingRectangle){ObservedName=observedName});
                     return view.Items.Count.ToString();
                 }
             element=TreeWalker.RawViewWalker.GetParent(element);
@@ -902,7 +938,7 @@ public static partial class Desktop
     }
     static string ControlName(string text)
     {
-        var name=Regex.Replace(Words(text),@" (?:keyboard shortcut )?(?:(?:ctrl|control|alt|shift|windows) )+(?:[a-z0-9]|f\d\d?|plus|minus|left|right|up|down|enter|tab|space|comma)$","");
+        var name=Regex.Replace(Words(text),@" (?:keyboard shortcut )?(?:(?:ctrl|control|alt|shift|windows) )+(?:[a-z0-9]|f\d\d?|plus|minus|left|right|up|down|enter|tab|space|comma|esc)$","");
         name=Regex.Replace(name,@" (?:tab|button|link|menu item|check box|checkbox|radio button|combo box|option|text field|edit field|text box)$","");
         return name switch {
             "more settings" or "additional options"=>"more options",
@@ -1164,7 +1200,7 @@ public static partial class Desktop
 
     static void RequireFocus(IntPtr hwnd)
     {
-        if(GetForegroundWindow()!=hwnd || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
+        if(GetForegroundWindow()!=hwnd && !FrontIsMenuOf(hwnd) || IsIconic(hwnd)) throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);
         foreach(int k in new[]{16,17,18,91,92})
             if(GetAsyncKeyState(k)<0) throw new InputTakeoverException(StopReasons.Held(k),StopReason.HeldKey);
     }
@@ -1237,7 +1273,7 @@ public static partial class Desktop
                     void Validate()
                     {
                         token.ThrowIfCancellationRequested();
-                        bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && TopAt(p)==hwnd;
+                        bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && OwnsPoint(hwnd,item,p);
                         // The strict rule for a link under an empty layer runs only after every normal try was refused.
                         if(!Settled(()=>Ready() && Receives(a,p),token) && !(Ready() && LinkUnderLayer(hwnd,a,p,view.DialogVisible,token)))
                             throw Error(Unchanged(item)?Covering(hwnd,p):"The target changed or is covered. I stopped.");
@@ -1337,7 +1373,11 @@ public static partial class Desktop
                 }
                 if(item.Kind=="TabItem")
                 {
-                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)) throw Error("This tab cannot be selected.");
+                    if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object tab)){
+                        // Ribbons of Windows' own older programs offer only the plain accessible action.
+                        if(AccessibleActivation(hwnd,item,37,ValidateClick,token,checkInput))return;
+                        throw Error("This tab cannot be selected.");
+                    }
                     token.ThrowIfCancellationRequested();
                     SelectOnce((SelectionItemPattern)tab,ValidateClick);
                     return;
@@ -1346,13 +1386,22 @@ public static partial class Desktop
                 if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
                     var menu=(ExpandCollapsePattern)expand;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){
+                        ValidateClick();
+                        menu.Expand();checkInput?.Invoke(true);return;
+                    }
                 }
                 if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
                 if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
+                // A button that only opens its menu, such as the three dots in Chrome.
+                if(item.Kind is "Button" or "SplitButton" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){
+                    var menu=(ExpandCollapsePattern)opens;
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
                 (x,y)=Normalize(b,new Point((int)(item.Rect.Left+item.Rect.Width/2),(int)(item.Rect.Top+item.Rect.Height/2)));
@@ -1430,6 +1479,8 @@ public static partial class Desktop
     {
         [FieldOffset(0)] public int Type;
         [FieldOffset(8)] public ushort Vk;
+        [FieldOffset(8)] public int MouseX;
+        [FieldOffset(12)] public int MouseY;
         [FieldOffset(10)] public ushort Scan;
         [FieldOffset(12)] public int KeyFlags;
         [FieldOffset(16)] public int Wheel;

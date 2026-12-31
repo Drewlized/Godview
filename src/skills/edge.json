@@ -1,0 +1,228 @@
+{
+  "format": 1,
+  "apps": [
+    "edge"
+  ],
+  "version": "Microsoft Edge for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.microsoft.com/en-us/help/4531783/microsoft-edge-keyboard-shortcuts",
+      "read": "2026-12-30"
+    },
+    "commands": {
+      "url": "https://learn.microsoft.com/en-us/deployedge/edge-learnmore-configurable-edge-commands",
+      "read": "2026-12-30"
+    },
+    "split": {
+      "url": "https://explore.microsoft.com/en-us/edge/features/split-screen",
+      "read": "2026-12-30"
+    },
+    "vertical": {
+      "url": "https://explore.microsoft.com/en-us/edge/features/vertical-tabs",
+      "read": "2026-12-30"
+    },
+    "performance": {
+      "url": "https://support.microsoft.com/en-US/edge/learn-about-performance-features-in-microsoft-edge",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "edge.duplicate",
+      "do": "Duplicate this tab",
+      "say": [
+        "(duplicate|copy|clone) (this|the|my) [current] (tab|page)",
+        "open this (tab|page) (twice|one more time|a second time)",
+        "[give me|make] another copy of this (tab|page)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+K", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+K.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "edge.mute-tab",
+      "do": "Mute or unmute this tab",
+      "say": [
+        "(mute|unmute|silence|shush|hush) (this|the|my) [current] (tab|page|site|website)",
+        "(turn off|turn on) [the] sound (for|of|in) (this|the) (tab|page|site)",
+        "shut (this|the) (tab|page|site|website) up"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+M. It works both ways.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+M"
+    },
+    {
+      "id": "edge.read-aloud",
+      "do": "Read this page aloud",
+      "say": [
+        "read (this|the|this whole) [page|article|site|website] (aloud|out loud|to me)",
+        "(start|stop|turn on|turn off) (read aloud|reading aloud|reading this page)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+U. Press it again to stop.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Ctrl+Shift+U",
+      "tested": "github"
+    },
+    {
+      "id": "edge.immersive",
+      "do": "Open or close Immersive Reader",
+      "say": [
+        "(open|turn on|start|use|close|leave|exit|turn off|enter) [the] (immersive reader|reader mode|reading mode|reader view|reading view)",
+        "(remove|hide|get rid of|kill) [all] the clutter [on this page|from this page|and just show the article]"
+      ],
+      "steps": [
+        {"do": "key", "key": "F9", "then": {"unsure": true}}
+      ],
+      "how": "Press F9. It works on articles.",
+      "source": "keys",
+      "checked": "page",
+      "wrong": "Edge only offers it when the page looks like an article.",
+      "undo": "F9"
+    },
+    {
+      "id": "edge.collections",
+      "do": "Open Collections",
+      "say": [
+        "+open((collections|edge collections))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Y.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "edge.sidebar-search",
+      "do": "Search in the sidebar",
+      "say": [
+        "(search|open search) in [the] sidebar",
+        "+open((sidebar search))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+E.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "edge.paste-go",
+      "do": "Open the copied address",
+      "say": [
+        "paste and (go|search)",
+        "(open|go to) [the] (copied|address i copied|link i copied) [address|link|url]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+L. It opens a copied address, or searches for copied text.",
+      "source": "keys",
+      "checked": "page",
+      "wrong": "Look at what you copied first. It opens at once."
+    },
+    {
+      "id": "edge.vertical-tabs",
+      "do": "Switch between tabs at the side and at the top",
+      "say": [
+        "(show|put|move) [the|my] tabs [back] [down|on|to|at] [the] (side|left side|top|vertically|horizontally)",
+        "(turn on|turn off|use|stop using|switch to|toggle|enable|disable) vertical tabs"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Comma. It works both ways.",
+      "source": "vertical",
+      "checked": "page",
+      "undo": "Ctrl+Shift+Comma"
+    },
+    {
+      "id": "edge.screenshot",
+      "do": "Take a screenshot of this page",
+      "say": [
+        "(take|make|grab|get) [me] a (screenshot|screen shot|web capture|capture|picture) of (this|the) [web] (page|site|website)",
+        "+open((web capture|edge screenshot tool))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+S, then choose the part you want.",
+      "source": "commands",
+      "checked": "page"
+    },
+    {
+      "id": "edge.web-select",
+      "do": "Select a part of this page to copy",
+      "say": [
+        "(start|open|use) web select"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+X", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+X and draw a box around the part you want.",
+      "source": "commands",
+      "checked": "page"
+    },
+    {
+      "id": "edge.split-screen",
+      "do": "Show two pages side by side",
+      "say": [
+        "[show|put|open] [me] (two|2) (tabs|pages|sites|websites) (side by side|next to each other)",
+        "+open((split screen|split view))",
+        "split (this|the) (tab|screen|window)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F", "then": {"see": ["Settings"]}},
+        {"do": "press", "name": ["Split screen"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots, then Split screen. Then choose the other page.",
+      "source": "split",
+      "checked": "page",
+      "undo": "Close split screen, at the top right of the page."
+    },
+    {
+      "id": "edge.settings",
+      "do": "Open Edge’s settings",
+      "say": [
+        "+open((edge settings|browser settings|edge preferences))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F", "then": {"see": ["Settings"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}}
+      ],
+      "how": "Choose the three dots, then Settings.",
+      "source": "performance",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "edge.performance",
+      "do": "Open the sleeping tabs and energy saver settings",
+      "say": [
+        "+open((sleeping tabs|sleeping tabs settings|energy saver|efficiency mode|performance settings|edge performance|browser performance))",
+        "make (edge|the browser) use less (memory|ram|battery)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+F", "then": {"see": ["Settings"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}},
+        {"do": "yours", "text": "Choose System and performance, then Performance."}
+      ],
+      "how": "Choose the three dots, Settings, System and performance, then Performance.",
+      "source": "performance",
+      "checked": "page"
+    }
+  ]
+}

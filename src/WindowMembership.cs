@@ -34,7 +34,8 @@ public static partial class Desktop {
         if(child!=host){
             if(!StandardUser((uint)child))return false;
             string outer=ProcessName(host),inner=ProcessName((uint)child);
-            if(!(outer=="applicationframehost" && inner=="systemsettings") &&
+            // Windows shows these apps of its own in a frame that belongs to another program.
+            if(!(outer=="applicationframehost" && inner is ("systemsettings" or "calculatorapp" or "microsoft.media.player")) &&
                 !Renderer(host,(uint)child,outer,inner))return false;
         }
         var root=AutomationElement.FromHandle(h);

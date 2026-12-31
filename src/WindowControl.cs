@@ -139,6 +139,7 @@ public partial class Popup{
         deadline.CancelAfter(TimeSpan.FromSeconds(8));
         var ct=deadline.Token;
         var last=recentMinimized;
+        Notice(request.Kind=="restore" && !request.Current && last?.Fresh(Environment.TickCount64)==true && Desktop.ReadWindow(last.Handle) is {Min:true}?last.Handle:target);
         var result=await Task.Run(()=>Desktop.ChangeWindow(target,request,last,ct,RequireReadyToDispatch),ct).WaitAsync(ct);
         token.ThrowIfCancellationRequested();
         recentMinimized=result.Last;

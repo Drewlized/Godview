@@ -1,4 +1,4 @@
-name: Names in Windows' own programs
+name: Skills in Windows 11's own programs
 on:
   push:
     branches: [windows-tests/media-jobs]
@@ -8,16 +8,22 @@ concurrency:
   group: windows-tests-media-jobs
   cancel-in-progress: true
 jobs:
-  look:
+  own:
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        os: [windows-11-arm]
+        include:
+          - {os: windows-11-arm, plan: win11b}
+          - {os: windows-11-arm, plan: win11}
+          - {os: windows-2025, plan: audacity}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - shell: powershell
-        run: ./tests/skills-windows/Look.ps1 -DisposableSession
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/skills-windows/SkillTrial.ps1 -Show -Plan ${{ matrix.plan }} -DisposableSession
