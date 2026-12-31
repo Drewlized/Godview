@@ -188,7 +188,7 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,QuietCalls:quietCalls,SaveBattery:saveBattery,memoryOff);
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,QuietCalls:quietCalls,SaveBattery:saveBattery,MemoryOff:memoryOff);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {

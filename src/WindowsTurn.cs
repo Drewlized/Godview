@@ -40,24 +40,26 @@ public partial class Popup
         if(spokenAt<=heardOpen?.Asked)heardOpen=null;
         DropPick(spokenAt);
     }
-    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();}
+    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();DropWindowPick(false);}
     partial void DropWaitingParts();
+    // The numbered question about windows, in WindowPick.cs. Next: a new turn began, and only that turn may answer it.
+    partial void DropWindowPick(bool next);
     /// <summary>"Yes, and close Chrome": keeps the second request until the first is through. False when nothing can keep it.</summary>
     bool KeepRest(string first,string more){bool kept=false;KeepForAfter(first,more,ref kept);return kept;}
     partial void KeepForAfter(string first,string more,ref bool kept);
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     // The request behind the open question, so "yeah, close it" can be told apart from a new request.
     string windowsRequest="",askedAbout="";
-    void Ask(WindowsOpen open,int seconds){windowsOpen=open;askedAbout=windowsRequest;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
+    void Ask(WindowsOpen open,int seconds){DropWindowPick(false);windowsOpen=open;askedAbout=windowsRequest;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
-        windowsOpen=nothingOpen;windowsPrivate=false;
+        windowsOpen=nothingOpen;windowsPrivate=false;DropWindowPick(true);
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
     partial void DropParts();
-    void ForgetWindowsTurn(){DropParts();DropWindowsQuestion();windowsFix=null;windowPick=null;}
+    void ForgetWindowsTurn(){DropParts();DropWindowsQuestion();windowsFix=null;}
 
     // "Yeah, close it" after "Close Spotify?" is a yes to that question, never a request to close the window in front.
     string ReplyTo(WindowsOpen open,string cmd)=>

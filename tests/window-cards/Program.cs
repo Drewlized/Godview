@@ -12,6 +12,8 @@ internal static class Actions{internal static string CommandText(string text)=>t
 public partial class Popup{
     internal sealed class Toggle{internal bool? IsChecked=true;}
     readonly Toggle Navigate=new();
+    // As WindowsTurn.cs calls it: when a question is dropped, and at the start of a turn.
+    partial void DropWindowPick(bool next);void DropWindowsQuestion()=>DropWindowPick(false);internal WindowPick? NextPick(){DropWindowPick(true);return TakeWindowPick();}
     long Now;nint previous;int reviews,state;bool approve=true;
     Action? during;
     Task Review(string request,string text,string button,CancellationToken token){reviews++;return approve?Task.CompletedTask:Task.FromException(new OperationCanceledException());}
@@ -112,12 +114,12 @@ public partial class Popup{
     static async Task Picking(){
         string request="switch to Outlook";
         Popup Asked(){Desktop.Open=[..all];Desktop.Focused=0;var p=new Popup();p.KeepWindowChoice(new WindowChoice.NeededException([mail,mail2]),request);return p;}
-        async Task<string?> Say(Popup p,string words)=>p.TakeWindowPick() is {} pick?await p.WindowPicked(words,pick,0,default):null;
+        async Task<string?> Say(Popup p,string words)=>p.NextPick() is {} pick?await p.WindowPicked(words,pick,0,default):null;
         var p=Asked();
         Check((await Say(p,"two"))!.StartsWith("Switched to Outlook") && Desktop.Focused==2 && p.previous==2 && p.reviews==0,"the choice switches");
-        Check(p.TakeWindowPick()==null,"a list answers once");
-        p=Asked();Check(await Say(p,"open Paint")==null && p.TakeWindowPick()==null && Desktop.Focused==0,"another request drops the list");
-        p=Asked();p.Now=45001;Check(p.TakeWindowPick()==null,"an old list cannot catch a later “two”");
+        Check(p.NextPick()==null,"a list answers once");
+        p=Asked();Check(await Say(p,"open Paint")==null && p.NextPick()==null && Desktop.Focused==0,"another request drops the list");
+        p=Asked();p.Now=45001;Check(p.NextPick()==null,"an old list cannot catch a later “two”");
         p=Asked();Check((await Say(p,"none"))!.Contains("left") && Desktop.Focused==0,"none of them");
         p=Asked();Desktop.Open[1]=mail2 with{Started=7};Check((await Say(p,"two"))!.Contains("changed or closed") && Desktop.Focused==0,"a reused handle is refused");
         p=Asked();Desktop.Open.Remove(mail2);Check((await Say(p,"two"))!.Contains("changed or closed") && Desktop.Focused==0,"a closed window is refused");
@@ -128,6 +130,6 @@ public partial class Popup{
         Check(stopped && p.reviews==1 && Desktop.Focused==0,"without automatic mode it asks first, as before");
         p=Asked();Check((await Say(p,"both"))!.Contains("only take one") && (await Say(p,"two"))!.StartsWith("Switched"),"both asks again and keeps the list");
         p=Asked();Desktop.Open[1]=mail2 with{Started=0,Readable=false,Why="It runs as administrator."};Check((await Say(p,"two"))!.Contains("runs as administrator"),"the real reason");
-        p=new Popup();p.KeepWindowChoice(new InvalidOperationException("x"),request);Check(p.TakeWindowPick()==null,"other failures ask nothing");
+        p=new Popup();p.KeepWindowChoice(new InvalidOperationException("x"),request);Check(p.NextPick()==null,"other failures ask nothing");
     }
 }
