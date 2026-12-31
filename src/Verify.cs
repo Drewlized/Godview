@@ -695,7 +695,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     chooser.SelectSize("Compare",false,true,true)==ModelSafety.Qwen4 && M4Q.Tag.ToString()==ModelSafety.Qwen4,"Qwen4 selection for routing and screen understanding");
                 chooser.SetProfile("Balanced",ModelSafety.Qwen4);
                 Assert(chooser.SelectSize("Open it",true,false,false)=="4B" && chooser.SelectSize("Compare",false,true,true)=="4B","Balanced stays on the everyday model, independent from manual Qwen4");
-                Assert(chooser.Available("27B",x=>x=="4B")=="4B" && chooser.Available("27B",x=>true)=="27B" && chooser.Available("27B",x=>false)=="27B","Balanced answers with the everyday model when the large one is not installed");
+                Assert(chooser.Available("27B",x=>x=="4B")=="4B" && chooser.Available("27B",x=>true)=="4B" && chooser.Available("27B",x=>x=="27B")=="4B" && (chooser.LargeAllowed=true) && chooser.SelectSize("Compare",false,true,true)=="27B" && chooser.Available("27B",x=>true)=="27B" && chooser.Available("27B",x=>false)=="27B","Balanced answers with the everyday model when the large one is not installed");
             }
             Assert(ModelSafety.Required(ModelSafety.Q4Suffix).Length==3 && ModelSafety.Required("-other").Length==0 &&
                 !await ModelSafety.Verify("-unknown"),"Qwen4 split model and projector trust list");
@@ -1319,20 +1319,28 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 bool single=posted.Count==1;
                 posted.Dequeue()();
                 Assert(single && rendered==1,"501 queued pointer samples render the latest hotspot once");
-                frames.Offer(new(5,8),true,default);
+                frames.Offer(new(5,8),false,default);
                 frameClock+=101;
                 posted.Dequeue()();
-                Assert(rendered==1,"Frames older than 100 ms cannot show a stale destination");
+                Assert(rendered==1,"Frames older than 100 ms cannot show a stale way");
+                frames.Offer(new(5,8),true,default);
+                frameClock+=701;
+                posted.Dequeue()();
+                Assert(rendered==1,"An arrival older than 700 ms cannot show a stale destination");
+                frames.Offer(new(-73,44),true,default);
+                frameClock+=400;
+                posted.Dequeue()();
+                Assert(rendered==2,"A press during a busy moment still gets its mark");
                 using var stoppedMotion=new CancellationTokenSource();
                 frames.Offer(new(5,8),true,stoppedMotion.Token);
                 stoppedMotion.Cancel();
                 posted.Dequeue()();
-                Assert(rendered==1,"Cancel after enqueue suppresses the pending pointer frame");
+                Assert(rendered==2,"Cancel after enqueue suppresses the pending pointer frame");
                 frames.Offer(new(10,20),false,default);
                 frames.Close();
                 posted.Dequeue()();
                 frames.Offer(new(30,40),true,default);
-                Assert(rendered==1 && posted.Count==0,"Closing the pointer rejects queued and later samples");
+                Assert(rendered==2 && posted.Count==0,"Closing the pointer rejects queued and later samples");
             }
             var free=new Remote(Remote.Router,Remote.Auto,true,false,"placeholder");
             Assert(free.Valid && !new Remote(Remote.Router,"paid",true,false,"placeholder").Valid && Remote.Bundled().All(x=>new Remote(Remote.Router,x.Id,x.Vision,false,"x").Valid),"Only free OpenRouter routes");

@@ -73,7 +73,7 @@ internal static class DetailReader {
 
     // A transient per-request fingerprint lets unchanged monitors skip a
     // second OCR pass without holding full desktop images across awaits.
-    static unsafe byte[] Fingerprint(Bitmap image,CancellationToken token){
+    internal static unsafe byte[] Fingerprint(Bitmap image,CancellationToken token){
         var bits=image.LockBits(new Rectangle(Point.Empty,image.Size),ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
         try{
             using var hash=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);

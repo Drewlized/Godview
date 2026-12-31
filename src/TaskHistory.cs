@@ -140,7 +140,7 @@ internal static class TaskHistoryRules{
 // The file itself is the setting. No file means nothing is recorded, and turning
 // history off deletes everything that was saved.
 internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<byte[],byte[]> unprotect,Func<DateTimeOffset>? clock=null){
-    internal const int Capacity=30,StepCapacity=40,MaxBytes=1024*1024;
+    internal const int Capacity=200,StepCapacity=40,MaxBytes=1024*1024;
     internal static readonly TimeSpan Retention=TimeSpan.FromDays(7);
     readonly string path=Path.GetFullPath(path);
     DateTimeOffset Time=>clock?.Invoke()??DateTimeOffset.UtcNow;

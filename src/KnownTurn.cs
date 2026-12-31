@@ -62,7 +62,25 @@ public partial class Popup{
     bool WordPlan(string goal,IntPtr h)=>Desktop.FastDesk.PressesOn && !check && h!=0 && Navigate.IsChecked==true && FastAsked.Possible(goal) &&
         !Desktop.AtPointer(goal) && !DraftEvidence.IsDraft(goal) && !Intent.IsDiscussion(goal) &&
         !System.Text.RegularExpressions.Regex.IsMatch(goal,@"(?i)\b(?:double|triple|right|middle|left)[- ]?click|\b(?:drag|drop)\b");
-    static FastPlanner WordPlanner(Desktop.FastDesk desk)=>new(desk.Screen,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);
+    // One reading of the window serves the whole way from the words to the plan. It only says which names are
+    // there. Before every press the loop looks for itself.
+    const int GlimpseMs=2000;
+    sealed record Glimpse(string Goal,IntPtr Window,long At,FastScreen Screen);
+    // Kept only until the list is done, or is found to be none, and never longer than that: it holds words from the screen.
+    Glimpse? glimpse;
+    FastPlanner WordPlanner(Desktop.FastDesk desk,string goal,IntPtr h){
+        bool first=true;
+        return new(async token=>{
+            // A second plan is made because the window was not as expected, so that one needs a new reading.
+            if(first && glimpse is {} had && had.Goal==goal && had.Window==h && Environment.TickCount64-had.At<GlimpseMs){first=false;return had.Screen;}
+            first=false;glimpse=null;
+            long at=Environment.TickCount64;
+            if(await desk.Screen(token) is not {} screen)return null;
+            var mine=glimpse=new(goal,h,at,screen);
+            _=Task.Delay(GlimpseMs,CancellationToken.None).ContinueWith(_=>Interlocked.CompareExchange(ref glimpse,null,mine),TaskScheduler.Default);
+            return screen;
+        },null,Desktop.LastingEffect,TimeProvider.System,desk.Ways!=null);
+    }
     // One press is enough when its button has to be looked for.
     static bool Several(FastPlanner planner,FastPlan? plan)=>plan is {Steps.Count:>1} || plan!=null && planner.Hidden;
 
@@ -71,8 +89,10 @@ public partial class Popup{
         if(!WordPlan(goal,h))return false;
         var idle=await Desktop.ReadyForRequest(token);
         if(idle.Window!=h || DeskFor(h,idle,null) is not {} desk)return false;
-        var planner=WordPlanner(desk);
-        return Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token));
+        var planner=WordPlanner(desk,goal,h);
+        bool list=false;
+        try{return list=Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token));}
+        finally{if(!list)glimpse=null;}
     }
 
     // The part of a job whose controls are known from the person's own words. It asks nothing: a step
@@ -88,19 +108,27 @@ public partial class Popup{
         }
         desk=DeskFor(h,idle,new(goal,traceId,steps,Judge,
             Saw:tree=>job.Saw(LongTask.Mark(tree,null)),
-            Refuse:(act,value,desc)=>job.Refuse(act,desc)??(job.MayRepeat(act,value,desc)?null:"I stopped before repeating the last action."),
-            Did:(act,label,desc)=>{job.Did(act,desc);if(act!="look")pressed.Add(label);}));
+            Refuse:(act,value,desc)=>{
+                string? no=job.Refuse(act,desc)??(job.MayRepeat(act,value,desc)?null:"I stopped before repeating the last action.");
+                if(no==null)workingTask?.Sending(desc);
+                return no;
+            },
+            Did:(act,label,desc)=>{job.Did(act,desc);workingTask?.Finished(desc);if(act!="look")pressed.Add(label);}));
         if(desk==null)return new(null,idle,h);
         // One look decides whether this is such a request at all.
-        var planner=WordPlanner(desk);
-        if(!Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token)))return new(null,idle,h);
+        var planner=WordPlanner(desk,goal,h);
+        bool list=false;
+        try{list=Several(planner,await Task.Run(()=>planner.Next(goal,[],token),token));}
+        finally{if(!list)glimpse=null;}
+        if(!list)return new(null,idle,h);
         Flow(traceId,"known presses");State(2,"Acting");
         int before=pressed.Count;
         FastResult result;
         var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways);
         try{
-            result=await Task.Run(()=>FastTask.Run(goal,WordPlanner(desk),loop,new(),token),token);
+            result=await Task.Run(()=>FastTask.Run(goal,WordPlanner(desk,goal,h),loop,new(),token),token);
         }catch(Desktop.FastStop limit){return new(limit.Message,desk.Idle,desk.Active);}
+        finally{glimpse=null;}
         token.ThrowIfCancellationRequested();
         Flow(traceId,"known presses "+result.Why+" "+result.Done);
         if(result.Finished)HistoryComplete(traceId);

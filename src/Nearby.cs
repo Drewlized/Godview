@@ -8,6 +8,8 @@ public static partial class Desktop {
         var c=text.Element.Current;
         return !c.IsOffscreen && !c.IsPassword && c.BoundingRectangle==text.Rect && Clean(c.Name,300)==text.Label;
     }
+    const string NoWords="I cannot see that reference text.",NoControl="I could not verify one matching control near that text.";
+    internal static bool NothingBeside(string reason)=>reason is NoWords or NoControl;
     static Match NearbyMatch(string goal)=>Regex.Match(Words(Actions.CommandText(goal)),@"^(?:click|tap|press|select|choose|open|pick)(?: on)? (?:the )?(.+?)(?: button| link)? (next to|beside|to the right of|to the left of|under|below|above) (?:the )?(.{2,140})$");
     static bool ContextualTarget(View view,string goal,out string id,out string reason){
         id=reason="";
@@ -18,7 +20,7 @@ public static partial class Desktop {
         // The words can also be the title of a group, which is not text of its own.
         if(anchors.Length==0 && relation=="under" && PlacedTarget(view,goal,label+" under "+phrase,out id,out reason))return true;
         if(anchors.Length!=1){
-            reason=anchors.Length==0?"I cannot see that reference text.":"That reference appears more than once. Which row?";
+            reason=anchors.Length==0?NoWords:"That reference appears more than once. Which row?";
             return true;
         }
         var anchor=anchors[0];var a=anchor.Rect;
@@ -38,7 +40,10 @@ public static partial class Desktop {
         }
         var candidates=view.Items.Where(i=>i.Kind is "Button" or "Hyperlink" or "MenuItem" or "Edit" or "ComboBox")
             .Where(i=>ControlName(i.Label)==label && Fits(i)).Take(2).ToArray();
-        if(candidates.Length!=1){reason="I could not verify one matching control near that text.";return true;}
+        if(candidates.Length!=1){
+            // Only when none fits may the picture be tried. Of two it can't say which one is meant.
+            reason=candidates.Length==0?NoControl:"More than one matching control is near that text. Point at the one you want and say “click this”.";return true;
+        }
         var selected=candidates[0];
         view.Named=selected;view.NamedGoal=goal;view.Reference=anchor;
         if(!ReferenceStable(view,selected)||!Unchanged(selected)){reason="The row changed. Please try again.";return true;}

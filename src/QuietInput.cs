@@ -15,6 +15,12 @@ public static partial class Desktop {
             if(state(key)<0)return key;
         return 0;
     }
+    internal static int[] HeldKeys()=>HeldKeys(GetAsyncKeyState);
+    internal static int[] HeldKeys(Func<int,short> state){
+        var held=new System.Collections.Generic.List<int>();
+        for(int key=1;key<=254;key++)if(state(key)<0)held.Add(key);
+        return held.ToArray();
+    }
     internal static Task<Activity> ReadyForRequest(CancellationToken token)=>
         AwaitQuiet(Measure,InputHeld,()=>Environment.TickCount64,token,HeldKey);
 

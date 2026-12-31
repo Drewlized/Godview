@@ -35,11 +35,19 @@ public partial class Popup
             return;
         }
         if(IsEcho(words))return;
+        story.Understood(Now);
         (lastHeard,lastCareful,lastWhole)=(words,careful,whole);
         // Where the keyboard is decides first. That takes a moment, and never on this thread.
         if(Now-secretAt>=300)LookForSecretField();
         if(SecretKnown)ShowHeard(words,careful,whole);
     }
+    /// <summary>Somebody began to talk. Asked now, the answer about the keyboard is there before the first exact words are.</summary>
+    void BarReady(int sentence){
+        if(readyFor==sentence || mode is 3 or 4 || standby)return;
+        readyFor=sentence;lastHeard="";
+        if(Now-secretAt>=300)LookForSecretField();
+    }
+    int readyFor=-1;
     void ShowHeard(string words,bool careful,bool whole){
         if(BarHides(words))story.HearPrivate();else story.Hear(AppKnowledge.SpeechName(words),Now,careful,whole);
         RefreshPill();
@@ -121,7 +129,8 @@ public partial class Popup
     // The last step of RefreshPill.
     void TellBar(){
         bool loud=story.ShowsLoud(Now);
-        var view=story.Show(new(Now,mode,Live,standby,Live?MicState():"",waitsForAi && brain is {Online:null,Ready:false,Failed:false}),setupTitle);
+        // A request that was taken shows at once. The mode follows when its first step begins.
+        var view=story.Show(new(Now,mode is 0 or 1 && session!=null && story.Working?2:mode,Live,standby,Live?MicState():"",waitsForAi && brain is {Online:null,Ready:false,Failed:false}),setupTitle);
         if(!loud && story.ShowsLoud(Now))_=Dispatcher.InvokeAsync(()=>{if(mode is 0 or 1 && story.ShowsLoud(Now))Caption("Lower its volume in Windows Sound settings");});
         bool wide=view!=null && view.Value is not {Kind:BarKind.Listening,Tail:false};
         double room=wide?miniStyle==2?DockWords-(view!.Value.Level?DockLevel:0):BarWords:BarText;
@@ -218,11 +227,15 @@ public partial class Popup
         if(title==setupTitle && line==setupLine)return;
         setupTitle=title;setupLine=line;RefreshPill();
     }
-    void SetupEnds(bool installed,bool canceled,string status){
+    void SetupEnds(bool installed,bool canceled,string status,(string Profile,string Model) used,bool other){
         setupTally=null;setupTitle=setupLine=null;
         if(installed)story.Say(BarKind.Done,"My AI is ready",Now,4000);
         else if(!canceled){
-            Notice("",status+" What is already here is kept.","Continue",SetUpAi);
+            Notice("",status+" What is already here is kept.","Continue",()=>{
+                if(other)FetchAi(used.Profile,used.Model);
+                // Another one was chosen since: that one has its own size, so it gets its own card.
+                else if((brain.Profile,brain.Model)!=used){startSaid.Remove(StartNeed.Files);CheckStart(true);}
+                else SetUpAi();});
             story.Say(BarKind.Problem,"The AI setup stopped",Now,45000);
         }
         RefreshPill();

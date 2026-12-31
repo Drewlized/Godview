@@ -40,9 +40,12 @@ public static partial class Desktop{
         var term=m.Groups[1].Value;
         // "Search how to report a lost card" asks the web, unless the person names this page.
         if(!Regex.IsMatch(cmd,@"(?i)\b(?:here|this|current)\b") && Actions.AsksWeb(term))return null;
+        // "Find my next appointment with Anna" and "find a recipe and send it" are not for the box on this page.
+        if(!Regex.IsMatch(cmd,@"(?i)\b(?:here|this (?:page|site|website|tab)|current)\b") && (PlainSpeech.Own(term) || !Regex.IsMatch(cmd,@"(?i)\bsearch(?: up)? for\b") && (PlainSpeech.ForTheWeb(term) || Regex.IsMatch(term,@"(?i)\b(?:music|songs?)\b(?! (?:videos?|store))"))))return null;
         if(Regex.IsMatch(term,@"(?i)\binstead of\b") && !Regex.IsMatch(term,"^(?:“[^“”]+”|\"[^\"]+\")$"))return null;
         return Actions.WithoutPlease(term);
     }
+    internal static bool OnThisPage(string cmd)=>Regex.IsMatch(cmd,@"(?i)\b(?:this|the current) (?:page|tab|website|site)\b|^search here\b");
     internal static bool SearchFocus(string q)=>Regex.IsMatch(Words(Actions.CommandText(q)),@"^(?:go to|select|click|hit|focus|press|tap|activate)(?: on)? (?:the |this )?(?:website |page |wikipedia )?search (?:box|bar|field|input)$");
     // Chrome describes a page only after someone asks for it, so the first read after it
     // starts can be empty. Waits up to 600 ms, only before anything is sent, and stops

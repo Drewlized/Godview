@@ -38,8 +38,10 @@ internal sealed class OpeningSound
     volatile bool hush;
     /// <summary>Fades it out in a twentieth of a second.</summary>
     internal void Hush()=>hush=true;
+    internal static Func<bool>? Silent;
     internal static OpeningSound Play(short[] sound){
         var it=new OpeningSound();
+        if(Silent?.Invoke()==true)return it; // The person is in a call.
         _=Task.Run(()=>{
             try{
                 using var ended=new ManualResetEventSlim();
