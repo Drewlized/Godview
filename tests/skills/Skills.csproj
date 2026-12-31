@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/KnownStep.cs;../../src/FastPlan.cs;../../src/WindowsSettings.cs" />
-    <Compile Include="../../src/Skill.cs;../../src/SkillApps.cs;../../src/SkillPhrase.cs;../../src/SkillFinder.cs;../../src/SkillReply.cs" />
+    <Compile Include="../../src/Skill.cs;../../src/ShowsOnly.cs;../../src/SkillApps.cs;../../src/SkillPhrase.cs;../../src/SkillFinder.cs;../../src/SkillReply.cs" />
     <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv" />
     <EmbeddedResource Include="../../src/skills/*.json" LogicalName="skills/%(Filename)%(Extension)" />
   </ItemGroup>
