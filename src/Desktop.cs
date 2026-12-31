@@ -1268,7 +1268,7 @@ public static partial class Desktop
                     void Validate()
                     {
                         token.ThrowIfCancellationRequested();
-                        bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && TopAt(p)==hwnd;
+                        bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && OwnsPoint(hwnd,item,p);
                         // The strict rule for a link under an empty layer runs only after every normal try was refused.
                         if(!Settled(()=>Ready() && Receives(a,p),token) && !(Ready() && LinkUnderLayer(hwnd,a,p,view.DialogVisible,token)))
                             throw Error(Unchanged(item)?Covering(hwnd,p):"The target changed or is covered. I stopped.");
@@ -1381,7 +1381,12 @@ public static partial class Desktop
                 if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
                     var menu=(ExpandCollapsePattern)expand;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){
+                        ValidateClick();
+                        // A menu inside a menu of File Explorer closes again at once, unless the keyboard is on it first.
+                        if(item.Kind=="MenuItem" && ProcessName(pid)=="explorer")a.SetFocus();
+                        menu.Expand();checkInput?.Invoke(true);return;
+                    }
                 }
                 if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))

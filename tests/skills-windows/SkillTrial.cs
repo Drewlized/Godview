@@ -232,6 +232,24 @@ internal static class SkillTrial{
         return GetForegroundWindow();
     }
 
+    // Every control with this name in every window of the program, and what Windows says is at its middle.
+    static void Where(nint h,string name){
+        GetWindowThreadProcessId(h,out uint pid);
+        var windows=new List<nint>();EnumWindows((w,_)=>{GetWindowThreadProcessId(w,out uint p);if(p==pid && IsWindowVisible(w))windows.Add(w);return true;},0);
+        foreach(nint w in windows)try{
+            var c=new StringBuilder(120);GetClassName(w,c,120);GetWindowRect(w,out var b);
+            if(b.R-b.L<5)continue;
+            Log($"  place {w:X} {c} {b.L},{b.T},{b.R},{b.B} owner {GetWindow(w,4):X}");
+            foreach(AutomationElement a in AutomationElement.FromHandle(w).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name,PropertyConditionFlags.IgnoreCase))){
+                var r=a.Current.BoundingRectangle;
+                if(r.IsEmpty){Log($"    {Kind(a.Current.ControlType)} without a place");continue;}
+                var p=new Point((int)(r.Left+r.Width/2),(int)(r.Top+r.Height/2));
+                var at=new StringBuilder(120);nint under=WindowFromPoint(p);GetClassName(under,at,120);
+                var hit=AutomationElement.FromPoint(new(p.X,p.Y));
+                Log($"    {Kind(a.Current.ControlType)} {a.Current.ClassName} {r.Left:0},{r.Top:0},{r.Right:0},{r.Bottom:0} off={a.Current.IsOffscreen} on={a.Current.IsEnabled}, there: {under:X} {at}, {Kind(hit.Current.ControlType)} “{Cut(hit.Current.Name??"",30)}” {hit.Current.ClassName}");
+            }
+        }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException){Log("    "+e.GetType().Name);}
+    }
     // Watches a menu inside a menu of File Explorer after it is opened in one of four ways.
     static void Probe(string way){
         Log("--- probe "+way);
@@ -300,6 +318,7 @@ internal static class SkillTrial{
                 ran=$"{(r.Finished?"finished":r.Why.ToString())}, {r.Done} of {found.Skill.Steps.Length}, {(r.Confirmed?"checked":"not checked")}, {time.ElapsedMilliseconds} ms";
                 if(!r.Finished){Log("  trouble "+desk.Trouble);foreach(var n in notes.Read())Log($"  note {n.What} {n.Label} {n.Why}");Log("  godview saw: "+Cut(saw,2500));
                     if(row.App=="explorer")EnumWindows((w,_)=>{var c=new StringBuilder(120);GetClassName(w,c,120);if(IsWindowVisible(w) && c.ToString().Contains("PopupWindowSiteBridge"))try{int left=40;Log("  menu");Tree(AutomationElement.FromHandle(w),1,ref left);}catch(ElementNotAvailableException){}return true;},0);
+                    if(notes.Read().LastOrDefault(n=>n.What==FastEvent.HandedBack) is {Label.Length:>0} stuck)Where(h,stuck.Label);
                     // Menus and panels are windows of their own. Which ones GODVIEW counts as part of the program depends on this.
                     EnumWindows((w,_)=>{if(IsWindowVisible(w) && Process_(w)==process[row.App]){var c=new StringBuilder(120);GetClassName(w,c,120);Log($"  window {c} owner {(GetWindow(w,4)==0?"none":"yes")} style {GetWindowLong(w,-16):X}");}return true;},0);}
             }catch(Exception e) when(e is not OutOfMemoryException){ran=e.GetType().Name+" "+Cut(e.Message,200);Log("  trouble "+desk.Trouble);}

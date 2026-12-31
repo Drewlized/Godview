@@ -243,7 +243,7 @@ public static partial class Desktop{
             // An open menu or panel is in front. "Properties" in it is meant, not the one in the window behind it.
             if(target is {Role.Length:>0,In.Length:0} && controls.Count>1){
                 var open=OpenOver();
-                if(controls.Where(c=>open.Any(o=>o.Contains(c.Item3))).ToList() is {Count:1} front)controls=front;
+                if(controls.Where(c=>open.Any(o=>o.Contains(c.Item3))).DistinctBy(c=>c.Item3).ToList() is {Count:1} front)controls=front;
             }
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);
             var scope=WithMenus(window,area);
