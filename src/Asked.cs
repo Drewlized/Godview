@@ -171,7 +171,7 @@ internal static class Asked
         bool plain=false,talk=false;
         for(int i=0;i<parts.Length;i++){
             // "He yelled, turn it off", "the recipe is easy, mix the eggs".
-            if(i<parts.Length-1 && !kinds.Contains(Kind.Order) && Quotes.IsMatch(parts[i]) && !(Is(parts[i],@"^if (?:i|he|she) (?!say|said|tell)") && Question.IsMatch(parts[^1])) && !Is(parts[i],@"^(?:i|you) (?:already |just )?(?:said|told you|asked)|^like i said|\bi (?:said|asked for)\b") && !Starts.IsMatch(Bare(parts[i])))return Kind.Told;
+            if(i<parts.Length-1 && !kinds.Contains(Kind.Order) && Quotes.IsMatch(parts[i]) && !(Is(parts[i],@"^if (?:i|he|she) (?!say|said|tell)") && Question.IsMatch(parts[^1])) && !Is(parts[i],@"^what (?:do|does|did|are|is) (?:people|others|they|everyone|everybody|users|viewers|readers|buyers|critics|the \w+) (?:say|saying|says) about (?:it|this|that|these|those)\b|^(?:i|you) (?:already |just )?(?:said|told you|asked)|^like i said|\bi (?:said|asked for)\b") && !Starts.IsMatch(Bare(parts[i])))return Kind.Told;
             var kind=Part(parts[i]);
             // Words for somebody go on to the end: "text Bob I'm late, start without me".
             if(kind==Kind.Passed && !kinds.Contains(Kind.Order))return Kind.Passed;
@@ -194,7 +194,7 @@ internal static class Asked
         if(kinds.Count>1 && kinds[^1]==Kind.Told && Is(Bare(parts[^1]),@"^(?:please |just )*(?:(?:don'?t|do not)(?: (?:do|bother)(?: (?:it|that|this))?)?|stop(?: (?:it|that))?)$|^(?:please |just )*(?:don'?t|do not) \w+ (?:it|that|this|them)$") && (Is(Bare(parts[^1]),"(?:don'?t|not|do|bother|stop)(?: (?:it|that|this))?$") || Regex.Match(Bare(parts[^1]),@"(\w+) \w+$").Groups[1].Value is var verb && Is(Bare(parts[0]),"^"+Regex.Escape(verb)+"\\b")))return Kind.Told;
         // "What does it mean, end task" and "is this good, delete or keep" ask about the words.
         if(kinds[0]==Kind.Question && kinds.Count>1 && kinds[^1]==Kind.Order)
-            return Is(parts[0],@"^(?:what|why|how come) (?:would|does (?:it|this|that) (?:mean|say|ask)|do (?:you|they) mean)\b") || Life.IsMatch(Bare(parts[^1])) || Room.IsMatch(Bare(parts[^1])) || !Onscreen(Bare(parts[^1])) && !Is(parts[^1],@"\b(?:make (?:it|this|that|the|my)|turn|put|bring|show|scroll|play|open)\b")?Kind.Question:Kind.Order;
+            return Is(parts[0],@"^(?:what|why|how come) (?:would|does (?:it|this|that) (?:mean|say|ask)|do (?:you|they) mean)\b") || Life.IsMatch(Bare(parts[^1])) || Room.IsMatch(Bare(parts[^1])) || !Onscreen(Bare(parts[^1])) && !Is(parts[^1],@"\b(?:make (?:it|this|that|the|my)|turn|put|bring|show|scroll|play|open|go to the (?:cast|crew|reviews?|ratings?|trailers?|specs|specifications|ingredients|gallery|standings|lyrics|description|questions|answers))\b")?Kind.Question:Kind.Order;
         if(kinds.Contains(Kind.Order)){
             // "I'm fine, go to bed": after a remark, an order has to be about something here.
             int at=kinds.LastIndexOf(Kind.Order);
@@ -248,7 +248,9 @@ internal static class Asked
         if(HowTo.IsMatch(q) && !Is(q,"^see (?:if|whether|what)\\b"))return Kind.Question;
         if(Idiom.IsMatch(q))return Kind.Told;
         // "I no longer need milk on the list", "I don't need batteries on my shopping list anymore".
-        if(Is(q,@"^(?:i|we) don't (?:need|want) .+ (?:on|in) (?:my|the|our) (?:[\w-]+ )?list\b"))return Kind.Order;
+        if(Is(q,@"^(?:i|we) (?:don't|no longer) (?:need|want) .+ (?:on|in) (?:my|the|our) (?:[\w-]+ )?list\b"))return Kind.Order;
+        // "My shopping list needs milk", "bread is missing from the grocery list". Not "the guest list needs work".
+        if(Is(q,@"^(?:my|the|our) (?:shopping|grocery|groceries|packing|to[- ]?do) list (?:still |also |now )?(?:needs|is missing) (?!work\b|help\b|to\b|attention\b|updating\b)|^(?!(?:he|she|they)\b).+ (?:is|are) (?:still )?missing (?:from|on) (?:my|the|our) (?:shopping|grocery|packing|to[- ]?do) list$"))return Kind.Open;
         if(Is(q,@"^(?:i(?:'m| am) (?:curious|unsure|not sure)(?: about)?|(?:about|roughly|exactly)) (?:what|which|how|when|where|who|why|if)\b|\b(?:is|are|shows?|says|on|in|at) (?:what|which)(?: \w+){0,2}$"))return Kind.Question;
         if(Is(q,@"\bis (?:what|the one) (?:i|we) (?:want|need|meant)$"))return Kind.Order;
         if(Is(q,@"^(?:everything|all of (?:it|them)|(?:somewhere|something) (?:with|near|to|for|that) .+)$"))return Kind.Open;

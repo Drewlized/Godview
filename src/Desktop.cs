@@ -558,6 +558,7 @@ public static partial class Desktop
             if(pointed)
             {
                 if(!GetCursorPos(out var location) || !item.Rect.Contains(location.X,location.Y))return false;
+                if(AtStake(view,item))return false; // An act in a window with money, an account or other people asks once.
                 view.PointedAt=location;
             }
             return true;

@@ -72,6 +72,8 @@ public static partial class Desktop{
         var title=el.Current.Name??"";
         if(LastingEffect(title) || UnclearCommand(kind==ControlType.Hyperlink?"Hyperlink":kind==ControlType.MenuItem?"MenuItem":kind==ControlType.Button || kind==ControlType.Image?"Button":"",title) || Regex.IsMatch(title,@"(?i)\b(?:discard|erase|destroy|order|revoke|reboot|commit|invite|unsubscribe|withdraw|report|like|mail|drop|grant|dismiss|end task)\b"))return false;
         if(kind!=ControlType.Button && kind!=ControlType.Edit && kind!=ControlType.TabItem && kind!=ControlType.MenuItem && kind!=ControlType.Hyperlink && kind!=ControlType.TreeItem && kind!=ControlType.ListItem && kind!=ControlType.ComboBox && kind!=ControlType.Image)return false;
+        // The quick way reads no window. A name that sounds like an act takes the way that does.
+        if((kind==ControlType.Button || kind==ControlType.MenuItem || kind==ControlType.Image) && WindowRisk.Acts(title))return false;
         if(title.Length==0 && kind!=ControlType.Edit)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
         var current=CurrentHit();

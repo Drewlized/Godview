@@ -24,10 +24,11 @@ public static partial class Desktop
         @"(?:add|save|store|remember|edit|change|update|remove|delete|replace|use|enter|link|connect|verify|export)(?: \w+){0,3} (?:cards?|payment|payments|billing|bank|iban|paypal|wallets?)|(?:cards?|billing|payment) (?:numbers?|details?|information|info|methods?))\b",Meaning);
     internal static bool KeepsRefusal(string name)=>StaysClosed.IsMatch(Words(name)) || PlainLabel(name).Split(' ').Any(MixedScript);
     /// <summary>May this press be offered as a question? Only for a name the person said, or the place they pointed at.</summary>
-    internal static bool MayAsk(string kind,string name,string goal,bool pointed)
+    internal static bool MayAsk(string kind,string name,string goal,bool pointed)=>MayAskHere(kind,name,goal,pointed,false);
+    static bool MayAskHere(string kind,string name,string goal,bool pointed,bool atStake)
     {
         if(kind is not ("Button" or "MenuItem" or "SplitButton" or "Hyperlink" or "TabItem" or "ListItem" or "Image") || name.Length is <1 or >70 || KeepsRefusal(name))return false;
-        if(!(LastingEffect(name) || UnclearCommand(kind,name) || FormatsDisk(kind,name)))return false;
+        if(!(atStake || LastingEffect(name) || UnclearCommand(kind,name) || FormatsDisk(kind,name)))return false;
         if(Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t|dont|instead of)\b"))return false;
         return pointed || DirectLabel(goal)==ControlName(name) || Mentions(goal,name) || Mentions(goal,ControlName(name));
     }
@@ -39,8 +40,9 @@ public static partial class Desktop
             bool pointed=AtPointer(goal);
             if(pointed && !chosen && PointedTarget(h).Value!=value)return null;
             string own=Named(item),shown=Shown(item);
-            if(KeepsRefusal(own) || !MayAsk(item.Kind,shown,goal,pointed || chosen) && !(own!=shown && MayAsk(item.Kind,own,goal,pointed || chosen)))return null;
             var view=RequireView(h);
+            bool stake=pointed && AtStake(view,item);
+            if(KeepsRefusal(own) || !MayAskHere(item.Kind,shown,goal,pointed || chosen,stake) && !(own!=shown && MayAskHere(item.Kind,own,goal,pointed || chosen,stake)))return null;
             // The same name in the same place is one control that is listed twice.
             bool several=!pointed && view.Items.Any(i=>!ReferenceEquals(i,item) && i.Kind==item.Kind && ControlName(i.Label)==ControlName(item.Label) && PixelBox(i.Rect)!=PixelBox(item.Rect));
             return new(h,shown,PixelBox(item.Rect),several,Name(h),CurrentPage(h),item.Kind=="Hyperlink"?Val(item.Element):null,RowOf(item.Element),item,ChosenIn(h));

@@ -1790,3 +1790,36 @@ know	can you tell me how old the moon is
 know	do I have anything planned on Friday
 know	how much space is left on this drive
 know	where are my screenshots
+
+# From the form step, the practice windows and lists that are said to be missing something.
+ask	my shopping list needs milk
+ask	we no longer need olives on the grocery list
+ask	the shopping list needs eggs and flour
+ask	our grocery list could use some butter
+ask	I don't need batteries on my list anymore
+ask	we don't need onions on the shopping list any more
+ask	the packing list needs a towel
+ask	my to do list needs a dentist appointment
+ask	bread is missing from the shopping list
+ask	there should be coffee on the list
+ask	the milk can come off the list
+ask	what do people say about this recipe, open the reviews
+ask	who is in this movie, go to the cast
+ask	what are they saying about it, show me the comments
+ask	how do people rate this, go to the reviews
+talk	my shopping list is so long today
+talk	the guest list needs work
+talk	we no longer need a car
+talk	we no longer need the olives
+talk	my grandma needs milk
+talk	his shopping list needs milk
+talk	she needs eggs for the cake
+talk	the list of players was wrong
+talk	I never look at my shopping list
+talk	the grocery list was on the fridge
+talk	we didn't need olives on the list last week
+talk	what do people say about me, leave me alone
+talk	people say the reviews are fake, open your eyes
+talk	what did she say, go to the store then
+talk	who is coming, go to the door
+talk	what do they say at school, go to bed
