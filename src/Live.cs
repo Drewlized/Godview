@@ -31,7 +31,7 @@ public partial class Popup
         if(load==null || load.IsFaulted || load.IsCanceled)load=Task.Run(create);
         return load;
     }
-    Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion});
+    Task<Streaming> StartRecognizer()=>StartRecognizer(ref recognizer,static ()=>new Streaming{Completion=Completion,OneApp=Apps.OneName});
     // Set by Main, unless Godview starts hidden together with Windows.
     static bool hearSoon;
     static bool RoomToHear(){try{return EngineRest.FreeMemoryMiB() is >=4096 && !Edition.MicrophoneTaken;}catch(Exception){return false;}}
