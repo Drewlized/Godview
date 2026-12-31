@@ -114,6 +114,10 @@ Check(((string)Part(Next(Pc(speech: 3_000_000_000, disk: 3_800_000_000)), "Line"
 // A slow look at the screen steps aside for these, and not for what waits for its answer.
 foreach (var go in new[] { "Open Notepad.", "open paint", "turn the volume down", "mute the computer", "set a timer for five minutes", "pause it", "close it", "Type hello, this is my first note.", "what time is it" })
     Check((bool)Call("StepAside", "Simple", go)!, "goes first: " + go);
+foreach (var plain in new[] { "What is the capital of France?", "who wrote Hamlet", "how do plants grow" })
+    Check((bool)Call("StepAside", "Question", plain)!, "can be asked again: " + plain);
+foreach (var not in new[] { "what's on my screen?", "what does this mean", "can you open Notepad", "click the blue button", "when is my next meeting" })
+    Check(!(bool)Call("StepAside", "Question", not)!, "is not asked again: " + not);
 foreach (var waits in new[] { "read it to me", "click that one", "open that link", "and what about the left side?", "what's on my screen?", "what does this window say", "copy the answer", "don't open Notepad", "open the one you saw", "thank you", "stop" })
     Check(!(bool)Call("StepAside", "Simple", waits)!, "waits: " + waits);
 Check((bool)Call("FirstStart", "Small", 8_400_000_000L)! && !(bool)Call("FirstStart", "Small", 16_800_000_000L)! && !(bool)Call("FirstStart", "Small", 0L)!, "8 GB takes the small AI");

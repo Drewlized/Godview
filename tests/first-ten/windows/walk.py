@@ -31,6 +31,16 @@ def words(id):
         p=c.GetPattern(ui.PatternId.ValuePattern);return (p.Value if p else "") or c.Name
     except Exception:return ""
 def seen():return {k:v for k,v in ((n,words(n)) for n in ("PillTitle","PillText","CardText","CardAction","Headline","Hint","Status","Question","Answer")) if v}
+def answer_windows():
+    """The words of an answer stand in windows that no picture can show, so that Godview never reads its own answer. Their places can be listed."""
+    u=ctypes.windll.user32;got=[];ids={p.pid for p in procs()}
+    def one(h,_):
+        pid=ctypes.c_ulong();u.GetWindowThreadProcessId(ctypes.c_void_p(h),ctypes.byref(pid));mode=ctypes.c_ulong();r=(ctypes.c_long*4)()
+        if pid.value in ids and u.IsWindowVisible(ctypes.c_void_p(h)):
+            u.GetWindowDisplayAffinity(ctypes.c_void_p(h),ctypes.byref(mode));u.GetWindowRect(ctypes.c_void_p(h),r)
+            if mode.value and r[2]-r[0]>60 and r[3]-r[1]<900:got.append(tuple(r))
+        return 1
+    u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_int,ctypes.c_void_p,ctypes.c_void_p)(one),0);print("  words on the screen at",got)
 def step(name,what):
     print(f"\n== {clock()} {what}");s=seen();print("  sees:",s);picture(name);return s
 def click(c):
@@ -52,7 +62,7 @@ def request(name,text,wait=25,window=""):
         s=seen()
         if s!=last:
             if first is None:first=time.time()-said
-            if s.get("PillTitle")=="Speaking" and not any("Speaking" in x for x in states):picture("answers-"+name);time.sleep(1.5);picture("answers-more-"+name)
+            if s.get("PillTitle")=="Speaking" and not any("Speaking" in x for x in states):picture("answers-"+name);time.sleep(1.5);answer_windows()
             states.append(f"{time.time()-said:.1f} s {s}");last=s;still=time.time()
         time.sleep(.25)
     print("  first change after",f"{first:.1f} s" if first else "never");[print("   ",s) for s in states[:14]];print("  in front:",front());picture("says-"+name);return last
@@ -94,7 +104,7 @@ try:
     def later(name,limit,what):
         t=time.time()
         while time.time()-t<limit and "Speaking" not in words("PillTitle"):time.sleep(1)
-        print(f"  {what} came after {time.time()-t:.0f} s" if "Speaking" in words("PillTitle") else f"  {what} didn't come in {limit} s");picture(name);time.sleep(1.5);step(name+"-2",what);time.sleep(12)
+        print(f"  {what} came after {time.time()-t:.0f} s" if "Speaking" in words("PillTitle") else f"  {what} didn't come in {limit} s");time.sleep(1);answer_windows();step(name,what);time.sleep(12)
     request("capital","What is the capital of France?",8);request("paint","Open Paint.",25,"Paint");picture("still-thinking");later("late-capital",150,"the capital")
     request("screen","What's on my screen?",12);request("close","Close it.",25);print("  Paint is gone:",not ui.WindowControl(searchDepth=1,SubName="Paint").Exists(0,0));picture("still-looking");later("late-screen",420,"the answer about the screen")
     request("screen","What's on my screen?",12);request("stop","Stop.",15);step("stopped","after stop")
@@ -108,6 +118,6 @@ finally:
     for p in procs():
         try:p.kill()
         except psutil.Error:pass
-log=next(pathlib.Path(os.environ["LOCALAPPDATA"]).glob("*/voice-steps.log"),None)
+local=pathlib.Path(subprocess.run(["powershell","-NoProfile","-Command","[Environment]::GetFolderPath('LocalApplicationData')"],capture_output=True,text=True).stdout.strip());log=next(iter([*local.glob("*/voice-steps.log"),*downloads.rglob("voice-steps.log")]),None)
 print("\n== the steps");print(log.read_text("utf-8",errors="replace")[-9000:] if log else "no log")
 print("DONE",count,"pictures")

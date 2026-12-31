@@ -11,6 +11,12 @@ internal static class StepAside
 {
     const string Verbs="open|start|launch|close|minimi[sz]e|maximi[sz]e|restore|go to|visit|show|hide|switch to|mute|unmute|pause|play|resume|next|previous|skip|volume|louder|quieter|turn|lower|raise|increase|decrease|"+
         "set|scroll|type|write|search|google|take|start|remind|what time|what day|what['’]?s the (?:time|date)|zoom|make";
+    /// <summary>Asks for knowledge only: not about the screen, and not a job in the form of a question.</summary>
+    internal static bool Question(string words){
+        string cmd=Actions.CommandText(words).Trim();
+        return Regex.IsMatch(cmd,@"(?i)^(?:what|who|whose|when|where|why|which|how|is|are|was|were|does|do|did|explain|tell me (?:about|why|how|what|who))\b") &&
+            ScreenQuestion.About(cmd)!=ScreenQuestion.Sort.Yes && !Regex.IsMatch(cmd,@"(?i)\b(?:it|this|that|these|those|there|here|them|my|screen|window|page|tab)\b");
+    }
     /// <summary>Short, and nothing in it waits for the answer: "read it" or "click that one" does.</summary>
     internal static bool Simple(string words){
         string cmd=Actions.CommandText(words).Trim().TrimEnd('.','!','?');
@@ -47,20 +53,36 @@ public partial class Popup
             throw new OperationCanceledException(token);
         }finally{if(look==mine)look=null;}
     }
+    string? sorting; // A plain question while the AI still works out what kind of request it is. Nothing was done for it yet.
+    async Task<Intent> Sorting(string q,Func<Task<Intent>> route){
+        bool plain=!check && !fieldMode && brain.Online==null && StepAside.Question(q);
+        if(plain){sorting=q;LetFirstGo();}
+        try{return await route();}finally{if(plain && sorting==q)sorting=null;}
+    }
     /// <summary>The picture is taken. From now on nothing on the screen matters for the answer.</summary>
     void LookSeen(){
         if(look==null)return;
         look.Seen=true;
-        // It was said while the picture was being taken.
+        LetFirstGo();
+    }
+    // It was said just before.
+    void LetFirstGo(){
         if(pendingTurns.TryPeek(out var first) && StepAside.Simple(first.words))
             Dispatcher.BeginInvoke(()=>{if(pendingTurns.TryPeek(out var still) && StepsAside(still.words))ContinueSpeech();});
     }
     void LookBegan(){if(look!=null)look.Began=true;}
     /// <summary>Makes room for a simple request. False when the task that runs can't step aside.</summary>
     bool StepsAside(string words){
+        if(sorting is {} asked && look==null && aside==null && session!=null && mode==2 && pausedTask==null && possibleStop==null && pendingTurns.Count<=1 && StepAside.Simple(words)){
+            sorting=null;Flow(phrase,"question asked again after a short request");
+            EndTurn();
+            // It gets in line behind the simple request, which starts right after this.
+            Dispatcher.BeginInvoke(()=>{if(session!=null)QueueSpeech(asked,null,phrase);else Run(asked,fromMic:true,turn:phrase);});
+            return true;
+        }
         if(look is not {Seen:true,Began:false,Left:false} now || aside!=null || session==null || mode!=2 || pausedTask!=null || possibleStop!=null || !StepAside.Simple(words))return false;
         now.Left=true;look=null;aside=now;
-        Flow(phrase,"the question steps aside");
+        Flow(phrase,"question stepped aside");
         now.Leave.TrySetResult();EndTurn();
         return true;
     }
@@ -71,10 +93,10 @@ public partial class Popup
         try{answer=later(await work);}
         catch(Exception e){
             if(aside!=mine)return;
-            aside=null;Flow(0,"the question that stepped aside failed · "+e.GetType().Name);
+            aside=null;Flow(0,"question that stepped aside failed · "+e.GetType().Name);
             Caption(mine.Screen?"I couldn’t finish looking at your screen.":"I couldn’t finish the answer to “"+(mine.Question.Length>60?mine.Question[..59]+"…":mine.Question)+"”.");return;
         }
-        Flow(0,"the question that stepped aside is ready");mine.Done=true;
+        Flow(0,"question that stepped aside is ready");mine.Done=true;
         // Not into a sentence, another task or a question, and not over what the last request just answered.
         while(aside==mine && !(NothingOpen && !standby && mode is 0 or 1 && !Unheard() && Now>=quietUntil && pendingTurns.Count==0)){
             if(Dispatcher.HasShutdownStarted)return;
@@ -89,7 +111,7 @@ public partial class Popup
             Thread(mine.Question,answer);BarAnswers(answer);
             if(Speak.IsChecked==true && await MaySpeak(token))await ReadAloud(answer,token);
         }catch(Voice.Hushed){}
-        catch(Exception e){if(!token.IsCancellationRequested)Flow(0,"late answer · "+e.GetType().Name);}
+        catch(Exception e){if(!token.IsCancellationRequested)Flow(0,"question answered late · "+e.GetType().Name);}
         finally{if(session==current)await FinishWithSpeech(current);if(session==null)BarEnds();}
     }
 }
