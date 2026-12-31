@@ -27,6 +27,7 @@ public static partial class Desktop
 }
 public partial class Popup
 {
+    bool CancelsBox(string words)=>CancelsBox(words,StopIsForSomethingElse);
     bool CancelsBox(string words,bool other)=>!other && !check && !fieldMode && !standby && mode!=3 && !waiting.Any && watchFor.Count==0 && Navigate.IsChecked==true &&
         System.Text.RegularExpressions.Regex.IsMatch(words.Trim().TrimEnd('.','!'),@"^(?:(?:please|just|ok(?:ay)?),? )*cancel(?: (?:it|that|this))?(?:,? please)?$",System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant) &&
         // Over a video or a call the word may be somebody else's.

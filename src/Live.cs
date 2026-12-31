@@ -908,7 +908,7 @@ public partial class Popup
             CutReply();DropReplyAsk();EndTurn();State(1,"Listening");Caption("Listening…");return;
         }
         if(final && StopWords(cmd)){
-            if(session==null && CancelsBox(cmd,StopIsForSomethingElse)){heard="";int own=++phrase;StampTurn(own,samples);NotePhrase(own,samples);SubmitSpeech("click cancel",null,own);return;}
+            if(session==null && CancelsBox(cmd)){heard="";int own=++phrase;StampTurn(own,samples);NotePhrase(own,samples);SubmitSpeech("click cancel",null,own);return;}
             StopSaid(cmd);return;
         }
         if(mode==4){
@@ -1229,7 +1229,7 @@ public partial class Popup
                 // A longer utterance reduced to an ambiguous fragment cannot justify a command.
                 NotHeard(HearReason.ReadingsDiffer,decoded);return;
             }
-            if(StopWords(words)){if(session==null && CancelsBox(words,StopIsForSomethingElse))SubmitSpeech("click cancel",reference,id);else StopSaid(words);return;}
+            if(StopWords(words)){if(session==null && CancelsBox(words))SubmitSpeech("click cancel",reference,id);else StopSaid(words);return;}
             if(TakenBack(words,streaming,decoded,id) || AnswerHeard(words,id))return;
             if(!ForMe(words,samples)){predictions.Reset();Flow(id,"not meant for me");return;}
             if(HeardRequest.Refuses(words) || NeedsCompleteSpeech(words) && HeardRequest.Negative(words)){

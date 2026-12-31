@@ -100,6 +100,7 @@ partial class Popup{
     static void RefreshPill(){}
     static string OfferFiles(FileList list)=>"Which one should I open?";
     void StopSaid(string words)=>Cancel(this,EventArgs.Empty);
+    internal bool BoxWaits;bool CancelsBox(string words)=>BoxWaits && words.Trim('.').Equals("cancel",StringComparison.OrdinalIgnoreCase);
     // The small card and its Yes button.
     Action? cardYes;
     void Notice(string text,string more,string button,Action yes)=>cardYes=yes;
@@ -437,6 +438,7 @@ partial class Popup{
         SpeakerFilter.Enabled=true;SpeakerFilter.Same=false;Hear(Room.Playing);
         Is(!Open().TrustsVoice(new float[8000],SpeakerFilter.Matches(new float[8000])),"early opening: trained, other voice");
         // Anyone may stop, whatever the profile says.
+        var box=Open();box.BoxWaits=true;await box.Say("cancel");Is(box.live!=null && box.ran.Contains("click cancel"),"cancel presses the waiting box and the microphone stays on");
         var other=Open();other.mode=2;other.session=new();await other.Say("stop");Is(other.live==null,"stop by another voice");
         SpeakerFilter.Same=true;SpeakerFilter.Enabled=false;
 
