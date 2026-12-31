@@ -5,7 +5,7 @@ a="        try{\n            await Task.Delay(1000);\n            var report=awa
 assert s.count(a)==1
 s=s.replace(a,'''        string fault=Environment.GetEnvironmentVariable("GODVIEW_TEST_FAULT")??"";
         if(fault=="crash")Environment.FailFast("made-up crash");
-        if(fault=="hang")Thread.Sleep(Timeout.Infinite);
+        if(fault=="hang")System.Threading.Thread.Sleep(Timeout.Infinite);
         if(fault=="later")_=Task.Run(async ()=>{while(!System.IO.File.Exists(file))await Task.Delay(50);await Task.Delay(6000);Environment.Exit(3);});
 '''+a+'''            if(fault=="deaf")report=report with{Hears=false,Why="speech"};
 ''')
