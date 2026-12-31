@@ -237,10 +237,10 @@ public partial class Popup{
     }
     MenuOverlay NewMenuLight(){var light=new MenuOverlay();Closed+=(_,_)=>light.Dispose();return light;}
     static readonly Dictionary<(string,Moment),short[]?> menuSounds=new();
-    void MenuSound(MenuStyle style,Moment moment){
+    async void MenuSound(MenuStyle style,Moment moment){
         // Not into an open microphone.
         if(!openingChoice.Sound || Live || mode is 1 or 3)return;
         if(!menuSounds.TryGetValue((style.Id,moment),out var pcm))menuSounds[(style.Id,moment)]=pcm=OpeningScore.Render(style,moment);
-        if(pcm!=null)OpeningSound.Play(pcm);
+        if(pcm!=null && !await InCallNow())OpeningSound.Play(pcm);
     }
 }
