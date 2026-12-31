@@ -1,0 +1,48 @@
+name: First ten minutes on a clean Windows
+on:
+  push:
+    branches: [windows-tests/first-ten]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-first-ten
+  cancel-in-progress: true
+jobs:
+  walk:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build what a person would download
+        shell: pwsh
+        run: |
+          pip install -q psutil numpy sounddevice uiautomation comtypes pillow
+          dotnet publish src -c Release --self-contained -r win-x64 -o out/program; if ($LASTEXITCODE) { throw 'Build failed' }
+          Compress-Archive out/program/* out/Godview.zip
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "The screen stays as it is: $_" }
+      - name: Install a pretend sound card
+        shell: pwsh
+        run: |
+          # VB-CABLE (donationware) gives Windows a microphone with a level. Nothing is recorded.
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+          $at='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
+          "Microphones for apps before: $((Get-ItemProperty $at -ErrorAction SilentlyContinue).Value)"
+          New-Item -Force $at | Out-Null; Set-ItemProperty $at Value Allow
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - name: The first ten minutes
+        shell: pwsh
+        env:
+          PYTHONUTF8: 1
+        run: ./tests/windows-trial/AsUser.ps1 -Script tests/first-ten/windows/Walk.ps1 -Minutes 25
