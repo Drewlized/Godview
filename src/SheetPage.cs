@@ -14,8 +14,13 @@ public static partial class Desktop
 {
     /// <summary>The key of the Google sheet that this browser window shows, or "". The title is asked first, because it costs nothing.</summary>
     internal static string SheetKey(IntPtr h){
-        try{return Browser(h) && Name(h).Contains(" - Google ",StringComparison.Ordinal)?GoogleSheet.KeyOf(Val(WebPage(h))):"";}
-        catch(Exception e)when(TextGone(e)){return "";}
+        if(!Browser(h) || !Name(h).Contains(" - Google ",StringComparison.Ordinal))return "";
+        // A browser only starts to describe its page when somebody asks for the first time, and then it needs a moment.
+        for(int i=0;;i++){
+            try{return GoogleSheet.KeyOf(Val(WebPage(h)));}
+            catch(Exception e)when(TextGone(e)){if(i>=8)return "";}
+            Thread.Sleep(150);
+        }
     }
     /// <summary>The sheet with this key in any browser window, or for null the one in this window.</summary>
     internal static ISheetPage? SheetPage(IntPtr front,string? key){
@@ -62,9 +67,10 @@ public static partial class Desktop
         }
         void Ready(){if(!Wait(InGrid,500))throw new InvalidOperationException("the cursor isn’t in the sheet any more, so I stopped");}
         public string Copy(){
-            Ready();uint before=GetClipboardSequenceNumber();
-            Keys(Chord(67,true));
-            if(!Wait(()=>GetClipboardSequenceNumber()!=before,4000))throw new InvalidOperationException("the sheet didn’t copy the cells");
+            uint before=GetClipboardSequenceNumber();bool came=false;
+            // Another program may hold the clipboard for a moment, and then the browser's copy is lost without a word. Asking again changes nothing.
+            for(int i=0;i<3 && !came;i++){Ready();Keys(Chord(67,true));came=Wait(()=>GetClipboardSequenceNumber()!=before,i==2?4000:1500);}
+            if(!came)throw new InvalidOperationException("the sheet didn’t copy the cells");
             for(int i=0;;i++){
                 try{
                     if(Clipboard.GetDataObject() is {} data && data.GetData(DataFormats.Html,false) is string html){ours=GetClipboardSequenceNumber();return html;}
@@ -92,12 +98,12 @@ public static partial class Desktop
         }
         AutomationElement? bar;
         public string Bar(){
-            bar??=Part("t-formula-bar-input");
+            // The line above the sheet has no name of its own. It is the other box for a cell's content, beside the one in the grid.
+            bar??=WebPage(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit)).Cast<AutomationElement>()
+                .FirstOrDefault(x=>x.Current.ClassName.Contains("cell-input",StringComparison.Ordinal) && x.Current.AutomationId!="waffle-rich-text-editor");
             if(bar==null)return "";
-            // The line itself is a frame, and the text is the box in it.
-            var line=bar.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit))??bar;
             Thread.Sleep(60);
-            return Val(line).Trim('\r','\n','\u200b');
+            return Val(bar).Trim('\r','\n','\u200b');
         }
 
         // ---- The person's clipboard
