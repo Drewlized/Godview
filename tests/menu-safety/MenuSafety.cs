@@ -132,6 +132,12 @@ internal static class MenuSafety{
             Files();a=Say("open the file menu and choose open");{string did=Did();Check(did=="Open ;" && a?.Ask=="","what only opens goes at once",did+" "+a?.Text);}
             Files();a=Say("open the edit menu and choose uppercase");{string did=Did();Check(did=="" && a?.Ask=="Uppercase" && a.Text=="Choose “Uppercase”?","what could change something is one short question first",did+" "+a?.Text);}
             if(a!=null){Say("open the edit menu and choose uppercase",a);string did=Did();Check(did=="Uppercase ;","after the yes it is chosen once",did);}
+            // The switch for the test version: a name that was said goes at once when one Undo takes it back. The rest asks as before.
+            NamedAtOnce.On=true;
+            Files();a=Say("open the edit menu and choose uppercase");{string did=Did();Check(did=="Uppercase ;" && a?.Ask=="","with the switch a named entry goes at once",did+" "+a?.Text);}
+            Files();Ask("select|notes.txt");a=Say("open the edit menu and choose delete");{string did=Did();Check(did=="" && a?.Ask=="Delete","with the switch Delete still asks",did+" "+a?.Text);}
+            Files();a=Say("open the edit menu and choose broken");{string did=Did();Check(did=="" && a?.Ask=="Broken","with the switch an unknown name still asks",did+" "+a?.Text);}
+            NamedAtOnce.On=false;
             Files();a=Say("open the edit menu and choose broken");if(a?.Ask!="")a=Say("open the edit menu and choose broken",a);{string did=Did();Check(did=="Broken ;","an entry whose program fails is chosen once",did+" "+a?.Text);}
             Files();a=Say("open the edit menu and choose paste");{string did=Did();Check(did=="","an entry that is turned off is not chosen",did+" "+a?.Text);}
 

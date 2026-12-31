@@ -553,8 +553,8 @@ public static partial class Desktop
                !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
                !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
-               !(bounded && !pointed && !toggle && PlainNamePress(view,item,said)))return false;
-            if(!pointed && PlainStepAsks(view,item,goal))return false;
+               !(bounded && !pointed && (!toggle || NamedAtOnce.On && (item.Kind is "MenuItem" or "CheckBox")) && PlainNamePress(view,item,said)))return false;
+            if(!pointed && (PlainStepAsks(view,item,goal) || NamedAtOnce.On && OlderMenuAsks(view,item)))return false;
             if(pointed)
             {
                 if(!GetCursorPos(out var location) || !item.Rect.Contains(location.X,location.Y))return false;
