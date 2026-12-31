@@ -488,9 +488,13 @@ public static partial class Desktop
         if(terms.Length is <2 or >180 || !SearchField(name) || Sensitive(terms) ||
             Regex.IsMatch(terms,@"[\p{C}:/\\]|\d{6,}"))return false;
         if(!Regex.IsMatch(Words(goal),@"\b(?:search|find|look up|look for|filter|show results for|bring up results for)\b"))return false;
+        // The piece to search can leave out the word that says what it is: "find my password hunter2".
+        if(NamesOwnSecret(goal))return false;
         if(Regex.IsMatch(Words(goal),@"\b(?:don t|do not|never|without|before|instead of)\b"))return false;
         return Mentions(goal,terms) && goal.Contains(terms,StringComparison.OrdinalIgnoreCase);
     }
+    /// <summary>The person's own password, code or card is in the sentence. A search about passwords is an ordinary one.</summary>
+    internal static bool NamesOwnSecret(string goal)=>Regex.IsMatch(Words(goal),@"\b(?:(?:my|our|his|her|their) (?:\w+ ){0,2}|the (?=[a-z ]+ \w*\d))(?:pass ?(?:word|code|phrase|key)|pin|pin code|secret|api key|private key|recovery (?:code|key|phrase)|seed phrase|verification code|one time (?:code|password)|credit card(?: number)?|social security(?: number)?|account number|iban) (?:is )?(?!reset\b|manager\b|generator\b|settings?\b|checker\b|rules?\b|on\b|in\b|for\b|from\b|page\b|option\b|field\b|help\b|and\b|or\b)\w");
     static string SearchText(AutomationElement f)
     {
         if(f.Current.ControlType!=ControlType.Edit && f.Current.ControlType!=ControlType.ComboBox || f.Current.IsPassword ||
@@ -730,6 +734,7 @@ public static partial class Desktop
                 long from=timer.ElapsedMilliseconds;var name=BorrowedName.Of(a);spent+=timer.ElapsedMilliseconds-from;return name;
             }
             var root=AutomationElement.FromHandle(hwnd);
+            AutomationElement? readPage=null; // The page that the browser part below has read already.
             if(ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera"){
                 using(cache.Activate()){
                     // One search that ends at the first visible document.
@@ -737,7 +742,7 @@ public static partial class Desktop
                         new PropertyCondition(AutomationElement.IsOffscreenProperty,false)));
                     var doc=preview?Visible():FirstRead(Visible,d=>d!=null,QuietWait(ct));
                     if(doc!=null){
-                        view.Page=MarkPage(doc);
+                        view.Page=MarkPage(doc);readPage=doc;
                         var types=new[]{ControlType.Button,ControlType.Hyperlink,ControlType.ComboBox,ControlType.Edit,ControlType.CheckBox,ControlType.RadioButton,ControlType.Image,ControlType.TabItem,ControlType.MenuItem,ControlType.TreeItem,ControlType.ListItem,ControlType.Slider,ControlType.Text,ControlType.SplitButton};
                         var roles=types.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t));
                         var filter=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
@@ -808,7 +813,7 @@ public static partial class Desktop
                     // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
                     // The same goes for the area of File Explorer's toolbar, and of each menu that it opens.
                     if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu")) && c.ClassName!="InputSiteWindowClass"){if(!string.IsNullOrWhiteSpace(c.Name))view.Below.Add(Clean(c.Name,300));continue;}
-                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue((a,Chromium(a,bulk),inMenu,false));}
+                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0 && !UnreadPage(a,readPage,Chromium(a,bulk)))){pending.Enqueue((a,Chromium(a,bulk),inMenu,false));}
                     if(c.IsOffscreen) continue;
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;

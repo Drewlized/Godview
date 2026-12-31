@@ -39,6 +39,9 @@ public static partial class Desktop {
         var name=new StringBuilder(80);
         return h!=0 && GetClassName(h,name,name.Capacity)>0 && name.ToString().StartsWith("Chrome_",StringComparison.Ordinal);
     }
+    /// <summary>Discord, Spotify, Slack and VS Code are one page inside a small frame of buttons, and everything in them is in that
+    /// page. Only a page that was read already is left out, and the text of an ordinary document.</summary>
+    static bool UnreadPage(AutomationElement document,AutomationElement? read,bool chromium)=>chromium && (read==null || !Automation.Compare(document,read));
     // A window inside another can belong to a different framework.
     static bool Chromium(AutomationElement element,bool parent)=>element.Cached.NativeWindowHandle is var h && h!=0?Chromium((IntPtr)h):parent;
 }
