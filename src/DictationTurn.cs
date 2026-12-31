@@ -81,7 +81,7 @@ public partial class Popup
         dropRest=w.Talking && !w.Once;
         if(why!=null && !w.Once && live==w.Mic)Caption(why);
     }
-    void DropDictation(){if(writing is not {} w)return;writing=null;w.End.Cancel();}
+    void DropDictation(){dropRest=false;if(writing is not {} w)return;writing=null;w.End.Cancel();}
     // What was said before "stop writing" is still read and written.
     async void FinishDictation(Writing w,string? say=null){
         if(writing==w)writing=null;
