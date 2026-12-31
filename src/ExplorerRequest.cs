@@ -27,7 +27,7 @@ internal sealed record FileSet(string Which)
     internal FileSet? Except{get;init;}
     internal string Place{get;init;}="";     // "" is the folder in front
 }
-internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle}
+internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Search,Properties}
 internal sealed record FileJob(FileVerb Verb)
 {
     internal FileSet? Items{get;init;}
@@ -61,7 +61,7 @@ internal static class ExplorerRequest
         if(q.Length is 0 or >240 || q.IndexOfAny(['\n','\r'])>=0)return null;
         bool explorer=M(q,@"\b(?:in|from) (?:the |my )?(?:windows |file )?explorer(?: window)?\b").Success;
         q=Regex.Replace(q,@" (?:in|from) (?:the |my )?(?:windows |file )?explorer(?: window)?$","",Options);
-        var job=Create(q,now)??Rename(q,now)??Recycle(q,now)??Carry(q,now)??Sort(q)??View(q)??Select(q,now)??Count(q,now);
+        var job=Create(q,now)??Rename(q,now)??Recycle(q,now)??Carry(q,now)??Sort(q)??View(q)??Select(q,now)??Count(q,now)??Search(q,now)??Properties(q,now);
         if(job==null)return null;
         // A condition or a later time belongs to other routes. A name may have any words in it.
         string outside=q;
@@ -204,6 +204,42 @@ internal static class ExplorerRequest
         // "Select all" is a key press, and it works in every app.
         if(!m.Success || M(m.Groups["what"].Value,"^(?:all|it|this|them|these|those)$").Success || Set(m.Groups["what"].Value,now) is not {Which:not "selected"} set)return null;
         return new(m.Groups["not"].Success?FileVerb.Deselect:FileVerb.Select){Items=set};
+    }
+    // With a folder in front, "search for pancakes" is about that folder. Naming the web, an app or a kind of file is not.
+    static FileJob? Search(string q,DateTime now)
+    {
+        const string here=@"(?:this|the|that|the current|the open) folder|here|in here|this window";
+        var m=M(q,$@"^(?:do a )?(?:search|look)(?: (?:in |inside |through )?(?<here>{here}))? for (?<what>.+)$");
+        if(!m.Success && !(m=M(q,$@"^(?:search|look|find)(?: for)? (?<what>.+?) (?:(?:in|inside) (?<here>{here})|(?<here>here))$")).Success)return null;
+        string what=m.Groups["what"].Value.Trim(),place=m.Groups["here"].Value;
+        if(M(what,$@"^(?<what>.+?) (?:(?:in|inside) (?<here>{here})|(?<here>here))$") is {Success:true} end){what=end.Groups["what"].Value;place=end.Groups["here"].Value;}
+        // "Here" and "anything with" are about the window in front. Only the words folder and file mean a folder from anywhere.
+        bool plain=place=="",sure=place.EndsWith("folder",StringComparison.OrdinalIgnoreCase);
+        bool quoted=M(what,"^[\"“][^\"“”]+[\"”]$").Success;
+        var named=M(what,@"^(?:(?:the|a|an|any|all(?: the)?|my|some) )?(?:(?<file>files?|folders?)|items?|anything|everything|something)(?: (?:that (?:is|are) )?(?:called|named|with)| (?:that )?(?:contain(?:s|ing)?|ha(?:s|ve))) (?:the (?:word|name) )?(?<what>.+)$");
+        if(named.Success){what=named.Groups["what"].Value;plain=false;sure|=named.Groups["file"].Success;}
+        if(!quoted && plain){
+            if(M(what,@"\b(?:online|google|bing|youtube|wikipedia|amazon|reddit|ebay|netflix|spotify|(?:the|this) (?:web|internet|net|page|site|website|store|screen)|\w+\.(?:com|org|net|io))\b|\b(?:on|in|with|using) (?:the |my )?(?:chrome|edge|firefox|browser|settings|start menu|pc|computer|laptop|c drive|app store|microsoft store|maps|gmail|email|inbox|outlook)$|^(?:how|what|why|who|when|where|which|is|are|can|does|do)\b|\b(?:tomorrow|tonight|later)$|\b(?:near me|weather|flights?|news|price of)\b|\bapp$|^(?:the )?(?:settings|control panel|task manager)$").Success)return null;
+            // "The PDF I saved yesterday" describes a file, and GODVIEW's own file search understands that.
+            if(FileRequest.Read(q,false,now)!=null)return null;
+        }
+        if(!quoted && (TakePlace(what).Place!="" || M(what,@"^(?:this|that|it|them|him|her|these|those|something|anything)$|(?:,| and| then) (?:then )?(?:move|copy|put|open|delete|sort|select|rename|drag|save|send|share|play|show|tell|read)\b|, then\b").Success))return null;
+        what=Clean(what);
+        return what.Length is 0 or >120 || what.Any(char.IsControl)?null:new(FileVerb.Search){Names=[what],Sure=sure};
+    }
+    static FileJob? Properties(string q,DateTime now)
+    {
+        const string show="(?:open(?: up)?|show(?: me)?|see|view|bring up|pull up|get|check|display)";
+        var m=M(q,$@"^{show} (?:the )?properties(?: (?:of|for|on) (?<what>.+))?$");
+        if(!m.Success)m=M(q,$@"^{show} (?<what>.+?)(?:['’]s?)? properties$");
+        if(!m.Success)return null;
+        string what=m.Groups["what"].Value.Trim();
+        // Speech often drops the mark: "this folders properties".
+        if(M(what,"^(?:this|the|that) (?:folder|file)s$").Success)what=what[..^1];
+        if(what=="" || M(what,"^(?:the|its?|this|that)$").Success)return new(FileVerb.Properties);
+        if(M(what,"^(?:this|the|the current|the open|that) folder$").Success)return new(FileVerb.Properties){By="folder",Sure=true};
+        if(M(what,"^(?:the|that) (?:selected )?(?:file|item)$").Success)what="this file";
+        return Set(what,now) is {} set?new(FileVerb.Properties){Items=set with{One=true}}:null;
     }
     static FileJob? Count(string q,DateTime now)
     {
