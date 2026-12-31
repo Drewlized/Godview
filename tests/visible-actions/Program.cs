@@ -3,16 +3,6 @@ using DrewOrbit;
 int passed=0,failed=0;
 void Check(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+what);}}
 
-// Light
-Check(ActionLight.Alpha(0,false)==0 && ActionLight.Alpha(ActionLight.Appear,false)==1 && ActionLight.Alpha(ActionLight.Ends,false)==0,"comes, stays and fades");
-for(double t=ActionLight.Appear+ActionLight.Hold;t<ActionLight.Ends;t+=5)Check(ActionLight.Alpha(t+5,false)<=ActionLight.Alpha(t,false),"only fades at the end");
-Check(ActionLight.Ends<=800,"brief");
-Check(ActionLight.Alpha(1,true)==1 && ActionLight.Alpha(ActionLight.Ends-1,true)==1 && ActionLight.Next(3,true)==ActionLight.Ends,"without movement it just appears and goes");
-Check(ActionLight.Next(200,false)==ActionLight.Appear+ActionLight.Hold,"sleeps while nothing changes");
-var display=new Rectangle(0,0,1920,1080);
-Check(ActionLight.Around(new(100,100,80,30),display,1)==new Rectangle(100,100,80,30),"close around a button");
-Check(ActionLight.Around(new(100,100,4,4),display,1) is {} small && small.Contains(new Rectangle(100,100,4,4)) && small.Width>=14,"a tiny thing gets room");
-Check(ActionLight.Around(new(0,0,1900,1000),display,1)==null && ActionLight.Around(new(5000,0,10,10),display,1)==null && ActionLight.Around(new(5,5,0,10),display,1)==null,"nothing around a whole page, off the display or nothing");
 Check(ActionNote.Box(System.Windows.Rect.Empty)==null && ActionNote.Box(null)==null && ActionNote.Box(new System.Windows.Rect(double.NaN,0,5,5))==null && ActionNote.Box(new System.Windows.Rect(1.4,2.6,10,10))==new Rectangle(1,2,11,11),"odd rectangles");
 // Words
 bool Secret(string s)=>s.Contains("Bank",StringComparison.OrdinalIgnoreCase);

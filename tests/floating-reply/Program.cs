@@ -111,6 +111,11 @@ foreach(double scale in new[]{1,1.25,1.5,2,3})foreach(var look in new[]{S.Trail,
     Check(drawn<round && round<marked.Ends && marked.RingPart(drawn)<.01 && marked.HeadPart(marked.Ends)==1,"arrow first, then the ring, then the words");
     Check(marked.Ring.All(p=>ReplyTrip.Distance(p,new(930,630)) is >26 and <34) && ReplyTrip.Upto(marked.Ring,.5).Length is >20 and <50 && ReplyTrip.Upto(marked.Ring,0).Length==0,"the ring goes around the thing");
     Check(new ReplyTrip(to,S.Trail,18,false,null,null) is {Ends:0} here && here.At(0).At==(PointF)to,"already there");
+    // "Where is …": the arrow alone.
+    var pointed=new ReplyTrip(to,S.Trail,18,true,null,(new(700,690),new(895,640)));
+    Check(pointed.Ring.Length==0 && pointed.Arrow.Length>0 && pointed.Drawn(pointed.Ends) && !pointed.Drawn(S.Trail.Appear) && pointed.Ends<marked.Ends && marked.Drawn(marked.Ends),"an arrow without a ring is drawn to its end, and sooner");
+    foreach(var q in new[]{"where is the save button","Where’s the total?","wheres my cart","show me where the download is","where do I click"})Check(ReplyTrip.ArrowAlone(q),"arrow alone: "+q);
+    foreach(var q in new[]{"what does this mean","which plan is cheapest","is it everywhere"})Check(!ReplyTrip.ArrowAlone(q),"with a ring: "+q);
 }
 // Place
 Rectangle one=new(0,0,1920,1040),left=new(-2560,-200,2560,1400);

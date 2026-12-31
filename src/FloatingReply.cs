@@ -11,9 +11,9 @@ namespace DrewOrbit;
 // thread of its own, so it keeps moving evenly while the window is busy.
 internal sealed class FloatingReply:IDisposable{
     // Where and beside what. Work is the usable part of one display. Ring is drawn
-    // around the thing when it is on the screen right now.
+    // around the thing when it is on the screen right now. ArrowOnly leaves the ring away.
     internal sealed record Scene(Rectangle Work,double Scale,Rectangle? About,Rectangle[] KeepClear,ReplyPlace.Cover[] Windows,
-        Rectangle? Ring=null,Func<Rectangle,int>? Busy=null,Func<Size,Point>? Spot=null);
+        Rectangle? Ring=null,Func<Rectangle,int>? Busy=null,Func<Size,Point>? Spot=null,bool ArrowOnly=false);
     const int Patience=2000;
     readonly F.Control door=new();
     readonly ManualResetEventSlim open=new();

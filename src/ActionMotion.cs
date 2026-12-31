@@ -12,25 +12,6 @@ internal readonly record struct ActionNote(ActionKind Kind,Point At,Rectangle? A
         Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom)):null;
 }
 
-// A line close around the thing, never over it. It comes, stays a moment and fades.
-internal static class ActionLight{
-    internal const double Appear=120,Hold=380,Fade=260,Ends=Appear+Hold+Fade;
-    internal const double Gap=3,Line=2.4,Edge=1.2,Glow=5;   // Pixels on a display at 100%.
-    internal static double Alpha(double t,bool still)=>t<0 || t>=Ends?0:still?1:
-        t<Appear?ReplyMotion.Out(t/Appear):t<Appear+Hold?1:1-ReplyMotion.Ease((t-Appear-Hold)/Fade);
-    // Nothing changes until this time, so the timer can sleep.
-    internal static double Next(double t,bool still)=>still?Ends:t<Appear?t+15:t<Appear+Hold?Appear+Hold:t+15;
-    internal static int Room(double scale)=>(int)Math.Ceiling((Gap+2*Edge+Line+Glow)*scale);
-    // A very big thing has no useful outline, and a very small one gets a bit more room.
-    internal static Rectangle? Around(Rectangle thing,Rectangle display,double scale){
-        if(!thing.IntersectsWith(display))return null;
-        if(thing.Width<=0 || thing.Height<=0 || (long)thing.Width*thing.Height*4>(long)display.Width*display.Height)return null;
-        int least=(int)(14*scale),x=Math.Max(0,(least-thing.Width+1)/2),y=Math.Max(0,(least-thing.Height+1)/2);
-        return Rectangle.Inflate(thing,x,y);
-    }
-    internal static bool Same(Rectangle a,Rectangle b)=>Math.Abs(a.X-b.X)<=4 && Math.Abs(a.Y-b.Y)<=4 && Math.Abs(a.Width-b.Width)<=4 && Math.Abs(a.Height-b.Height)<=4;
-}
-
 // The step of a longer job in a few words. Typed text and private names are never in them.
 internal static class ActionWords{
     const int Longest=26;

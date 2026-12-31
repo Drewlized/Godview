@@ -152,11 +152,15 @@ internal sealed class ReplyStage:IDisposable{
         (Point,Point)? arrow=null;
         if(where.Ring is {} ring){
             var body=new Rectangle(new(at.X+paint.Soft,at.Y+paint.Soft),Size.Ceiling(motion.Size));
-            if(where.Work.Contains(new Point(ring.Left+ring.Width/2,ring.Top+ring.Height/2)))arrow=ReplyPlace.Arrow(body,ring,where.Scale);
+            if(where.Work.Contains(new Point(ring.Left+ring.Width/2,ring.Top+ring.Height/2))){
+                arrow=ReplyPlace.Arrow(body,ring,where.Scale);
+                // Without a ring the arrow must be there. Close to the words it goes on to the middle of the thing.
+                if(arrow==null && where.ArrowOnly)arrow=ReplyPlace.Arrow(body,new(ring.Left+ring.Width/2,ring.Top+ring.Height/2,0,0),where.Scale);
+            }
         }
-        trip=new(to,look,motion.Em,!stays,where.Ring,arrow);
+        trip=new(to,look,motion.Em,!stays,where.ArrowOnly?null:where.Ring,arrow);
         began=clock.Elapsed.TotalMilliseconds;drawn=null;marksDone=true;stage=Stage.Trip;
-        if(trip.Ring.Length>0){marksBox=paint.MarksBox(trip);marksDone=false;}
+        if(trip.Ring.Length+trip.Arrow.Length>0){marksBox=paint.MarksBox(trip);marksDone=false;}
         if(motion.Still){
             // No movement: the finished ring, arrow and text.
             if(!marksDone)DrawMarks(double.MaxValue/4,1);
@@ -304,7 +308,7 @@ internal sealed class ReplyStage:IDisposable{
         using var image=paint!.Marks(trip!,marksBox,t);
         using var faded=alpha<1?ReplyPaint.Faded(image,alpha):null;
         if(!marks.Frame(faded??image,marksBox.Location) || !OwnOverlay.SeeThrough(marks.Handle)){Drop();return false;}
-        if(alpha==1 && trip!.RingPart(t)>=1)marksDone=true;
+        if(alpha==1 && trip!.Drawn(t))marksDone=true;
         return true;
     }
     // The thing moved, or it is gone. The words stay.
