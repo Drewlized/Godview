@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 string src=Path.GetFullPath(args.Length>0?args[0]:Path.Combine(AppContext.BaseDirectory,"../../../../../src"));
 // Only what the person asked for: "take a screenshot", an edited picture, a made picture.
 string[] allowed=["StudioTasks.cs|b.Save(path,ImageFormat.Png)","StudioTasks.cs|b.Save(file,ImageFormat.Png)","AreaPick.cs|cut.Save(path,ImageFormat.Png)"];
+// Looked at: these make a picture or a clip in memory only. What the person said yes to is saved by Desktop.KeepShot.
+string[] memory=["ShotTake.cs|MediaTranscoder","CameraLook.cs|MediaCapture","InsideFile.cs|BitmapEncoder"];
 // Checks that a developer starts by hand, never part of a session.
 string[] checks=["Verify.cs","LocalChecks.cs","FieldTrial.cs","SpeechAudit.cs","VirtualPointerTest.cs"];
 var picture=new Regex(@"\w[\w.!)(?]*\.Save\((?<to>[^,;()]+),\s*(?<format>[\w.]*ImageFormat\.\w+|format)\)");
@@ -18,7 +20,7 @@ foreach(string file in Directory.EnumerateFiles(src,"*.cs",SearchOption.AllDirec
         if(allowed.Any(a=>a.Split('|')[0]==name && Regex.Replace(m.Value,@"\s","").EndsWith(a.Split('|')[1]))){asked++;continue;}
         failed++;Console.WriteLine($"LOOK {name}: {m.Value}");
     }
-    foreach(Match m in sound.Matches(text)){failed++;Console.WriteLine($"LOOK {name}: {m.Value}");}
+    foreach(Match m in sound.Matches(text)){if(memory.Contains(name+"|"+m.Value) && text.Contains("InMemoryRandomAccessStream")){streams++;continue;}failed++;Console.WriteLine($"LOOK {name}: {m.Value}");}
 }
 if(files<100){failed++;Console.WriteLine("The source was not found");}
 if(asked!=allowed.Length){failed++;Console.WriteLine($"{asked} of {allowed.Length} known places were found, so the search may be blind");}
