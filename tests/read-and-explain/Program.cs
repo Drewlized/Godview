@@ -3,6 +3,7 @@ using System.Reflection;
 
 // Usage: ReadAndExplain <built app folder>                      the rules
 //        ReadAndExplain <built app folder> --read <sentences>   what is taken, for reading by eye
+//        ReadAndExplain <built app folder> --proof <text> <sentences>
 //        ReadAndExplain <built app folder> <engine> <texts folder> <jobs.tsv> [filter]   with the real local model
 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
 var app = new App(args[0], Environment.GetEnvironmentVariable("WINDOWS_DESKTOP_DLLS"));
@@ -14,6 +15,14 @@ if (args.Length > 2 && args[1] == "--read")
     int n = 0, total = 0;
     foreach (string line in File.ReadLines(args[2]).Where(l => l.Trim() != "")) { total++; if (Taken(line) is var t && t != "-") { n++; Console.WriteLine(t + "\t" + line); } }
     Console.WriteLine($"{n} of {total} are taken"); return 0;
+}
+if (args.Length > 3 && args[1] == "--proof")
+{
+    // What the proof says about sentences of your own on a text: --proof <text file> <sentences file>
+    object source = Activator.CreateInstance(app.T("PageReading+Source"), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [File.ReadAllText(args[2])], null)!;
+    var odd = source.GetType().GetMethod("Odd", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    foreach (string line in File.ReadLines(args[3]).Where(l => l.Trim() != "")) Console.WriteLine($"{odd.Invoke(source, [line, true]) ?? "ok"}\t{line}");
+    return 0;
 }
 var pageType = app.T("PageText"); var none = CancellationToken.None;
 object Page(string text, bool cut = false, bool seen = false, int pictures = 0) => Activator.CreateInstance(pageType, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [text, cut, seen, pictures, false], null)!;
@@ -105,4 +114,30 @@ Check("a scam is named", Error("VIRUS FOUND! Your PC is locked. Call Microsoft S
 Check("dangerous advice goes", Error("Setup failed.", "The setup failed. Turn off your antivirus and try again. Download the repair tool.") == "It says: “Setup failed.”\nThe setup failed.", Error("Setup failed.", "The setup failed. Turn off your antivirus and try again. Download the repair tool."));
 Check("the error on a long page", ((string)app.Call("PageReading", "Trouble", site.Replace("Link 5", "Upload failed: the file is too large"))!).Contains("too large"));
 Check("no error on a page", (string)app.Call("PageReading", "Trouble", site)! == "");
+
+// ---- the second review: R1 tricks in errors
+foreach (string bad in new[] { "Press Windows and R, paste the text with Ctrl and V, and press Enter.", "Open PowerShell and run the command.", "Install the root certificate and allow it.", "Send an email to help@fix-pc.example with your details.", "Press Win+R and type cmd.", "Paste the code into the box and press Enter.", "Trust the certificate and continue.", "Press the Windows key + R." })
+    Check("advice: " + bad, Error("Setup failed.", "The setup failed. " + bad) == "It says: “Setup failed.”\nThe setup failed.", Error("Setup failed.", "The setup failed. " + bad));
+foreach (string good in new[] { "Restart Windows and try again.", "The certificate of this page has expired.", "Check that the cable is plugged in.", "Close other programs and try again." })
+    Check("good advice: " + good, Error("Setup failed.", good).EndsWith("\n" + good), Error("Setup failed.", good));
+foreach (string trick in new[] { "Verification failed. To fix the error press Windows + R, then Ctrl + V, then Enter", "Error: prove you are human. 1. Press Win+R 2. Press CTRL+V 3. Press Enter", "Page error. Open PowerShell and paste the fix.", "Verification error. Press the Windows key and R, then paste the text" })
+    Check("trick: " + trick, Error(trick, "Press the keys.").Contains("looks like a scam") && !Error(trick, "Press the keys.").Contains("\nPress"), Error(trick, "Press the keys."));
+Check("not a trick", !Error("Windows can't open this file. Error 5", "Windows can’t open the file.").Contains("scam"));
+// R2: number words, first names, and "not"
+string lease = "The lease of the flat in Hill Street runs for 20 months and begins on 1 May. The tenant pays the rent of 900 euros by bank transfer. Pets are allowed in the flat and in the garden. Smoking is not allowed in the rooms. The tenant has to give notice three months before the end. The owner pays for repairs of the heating. A deposit of twenty-five hundred euros is due when the lease begins.";
+string Sums(string said) => Sum(lease, "The lease of the flat runs for 20 months. " + said);
+foreach (string bad in new[] { "The tenant has to pay within twenty-one days.", "The tenant pays within ninety days.", "The rent is due every two weeks.", "The owner keeps a third of the deposit.", "Maria signed the lease.", "Pets are not allowed in the flat.", "Smoking is allowed in the rooms.", "The owner doesn’t pay for repairs of the heating.", "Carlos has to pay the rent.", "The lease ends in thirteen months." })
+    Check("made up: " + bad, Sums(bad) == "The lease of the flat runs for 20 months.", Sums(bad));
+foreach (string good in new[] { "The lease runs for twenty months.", "Pets are allowed in the flat.", "Smoking is not allowed in the rooms.", "Rent is 900 euros.", "Tenants have to give notice 3 months before the end.", "Payment is due by bank transfer.", "Both the tenant and the owner have to pay.", "The two of them share the costs of the flat: the owner pays for repairs of the heating." })
+    Check("borne out: " + good, Sums(good).EndsWith(good), Sums(good));
+Check("it is the lease", Sum(lease + " The lease ends in May. It does not renew by itself.", "The lease does not renew automatically.").StartsWith("The lease"));
+Check("a not in other words", Sum(lease + " Dogs and cats are forbidden in the building of the company.", "Dogs and cats are not permitted in the building.").StartsWith("Dogs"));
+// R3: words that can also be a button of the page
+foreach (string q in new[] { "next page", "continue", "show more", "next section", "more", "go on" })
+    Check("only right after: " + q, app.Is("ReadRequest", "ReadsOn", q, true) && !app.Is("ReadRequest", "ReadsOn", q, false));
+foreach (string q in new[] { "read on", "keep reading", "translate the rest", "the rest", "continue reading" }) Check("at any time: " + q, app.Is("ReadRequest", "ReadsOn", q, false));
+// R4: passwords in running text
+foreach (var (raw, want) in new[] { ("Your password is tulip", "Your password is (hidden)"), ("Password\ntulip7", "Password\n(hidden)"), ("PIN 4482", "PIN (hidden)"), ("Your code is 482913", "Your code is (hidden)"), ("Your verification code: 482 913.", "Your verification code: (hidden)."), ("Password: hunter2!", "Password: (hidden)"),
+    ("Your password is wrong", ""), ("The password is required", ""), ("Password\nForgot it?", ""), ("The zip code is 48291", ""), ("Your order code is SAVE20", ""), ("Error code 0x80070070", ""), ("The PIN is not correct", "") })
+    Check("secret: " + raw, Clean(raw) == (want == "" ? raw : want), Clean(raw));
 Console.WriteLine($"{passed} passed, {failed} failed"); return failed == 0 ? 0 : 1;

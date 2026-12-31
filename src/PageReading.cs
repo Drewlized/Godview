@@ -37,7 +37,10 @@ internal static class PageReading
         var kept=new List<string>();
         // The same line twice in a row is a link with its own title.
         foreach(string l in lines)if(l.Length>0 && (kept.Count==0 || kept[^1]!=l))kept.Add(l);
-        return string.Join('\n',Joined(kept).Select(Hidden));
+        kept=Joined(kept).Select(Hidden).ToList();
+        // The name of the box, and what is in it on the next line.
+        for(int i=1;i<kept.Count;i++)if(label.IsMatch(kept[i-1]) && Regex.IsMatch(kept[i],@"^(?=\S*[\d!#$%&*+=@^_~-])\S{3,40}$"))kept[i]="(hidden)";
+        return string.Join('\n',kept);
     }
     // A PDF breaks its lines in the middle of a sentence, and sometimes of a word.
     static IEnumerable<string> Joined(List<string> lines)
@@ -55,12 +58,18 @@ internal static class PageReading
     }
     [ThreadStatic] static int LastLength;
     static readonly Regex card=new(@"(?<![\d.,])(?:\d[ -]?){12,18}\d(?![\d.,])"),secret=new(@"(?<n>\b(?:pass ?(?:word|code|phrase)|pin(?: code)?|cvv|cvc|security code|api key|secret key|contraseña|passwort|kennwort|mot de passe|senha)\b\s*(?:[:=]| is:?(?= \S*\d))\s*)(?<it>\S+)",Loose);
+    const string Secret="pass ?(?:word|code|phrase)|pin(?: code)?|cvv|cvc|security code|api key|secret key|contraseña|passwort|kennwort|mot de passe|senha";
+    static readonly Regex label=new(@"^(?:your |the |my |new |current |temporary )*(?:"+Secret+@"|(?:\w+ )?code)\s*:?$",Loose),
+        // "Your password is tulip", but not "your password is wrong".
+        plainly=new(@"(?<n>\b(?:"+Secret+@")(?: for (?:\S+ ){1,3}| )(?:is|was|will be|ist|es|est)(?: now)?:? )(?!(?:the|an?|your|my|not|now|too|required|needed|necessary|incorrect|correct|wrong|right|invalid|valid|expired|weak|strong|missing|empty|blank|different|case|only|never|always|at|in|on|for|to|used|set|safe|secure|hidden|optional|about|being|what|how|kept|stored|saved|sent|shown|changed|reset|encrypted|protected|asked|obligatorio|falsch|incorrecta?)\b)(?<it>\S+)",Loose),
+        digits=new(@"(?<n>\b(?:pin|(?:(?:your|verification|security|login|log-in|sign-in|one[- ]time|access|confirmation|authentication|sms|2fa) )+(?:\w+ )?(?:code|pin|passcode))(?: (?:number|code))?(?: is|:)?:? *)(?<it>\d(?:[ -]?\d){3,9})(?![\d.,]\d)",Loose);
     /// <summary>Passwords, codes and card numbers stay out of everything that is said or shown.</summary>
     static string Hidden(string line)
     {
         if(PrivateText.IsKey(line) && !line.Contains(' '))return "(hidden)";
         line=card.Replace(line,m=>Luhn(m.Value)?"(hidden)":m.Value);
-        return secret.Replace(line,m=>m.Groups["n"].Value+"(hidden)");
+        foreach(var kind in new[]{secret,plainly,digits})line=kind.Replace(line,m=>m.Groups["it"].Value.StartsWith("(hidden)",StringComparison.Ordinal)?m.Value:m.Groups["n"].Value+"(hidden)");
+        return line;
     }
     static bool Luhn(string s)
     {
@@ -111,26 +120,70 @@ internal static class PageReading
     // ---- The proof
     static string Bare(string number)=>Regex.Replace(number,@"\D","");
     static readonly string[] low="two three four five six seven eight nine ten eleven twelve".Split(' ');
+    static readonly string[] tens="twenty thirty forty fifty sixty seventy eighty ninety".Split(' '),teens="thirteen fourteen fifteen sixteen seventeen eighteen nineteen".Split(' ');
+    static readonly Regex spelled=new(@"\b(?:(?<ten>"+string.Join('|',tens)+@")(?:[- ](?<one>one|"+string.Join('|',low.Take(8))+@"))?|(?<teen>"+string.Join('|',teens)+@")|(?<low>"+string.Join('|',low)+@"))\b",Loose);
+    /// <summary>"Twenty-one" is 21.</summary>
+    static IEnumerable<(string Word,int Value,int After)> Spelled(string s)=>spelled.Matches(s.ToLowerInvariant()).Select(m=>(m.Value,
+        m.Groups["ten"].Success?(Array.IndexOf(tens,m.Groups["ten"].Value)+2)*10+(m.Groups["one"].Success?Array.IndexOf(low,m.Groups["one"].Value)+2:0):
+        m.Groups["teen"].Success?Array.IndexOf(teens,m.Groups["teen"].Value)+13:Array.IndexOf(low,m.Groups["low"].Value)+2,m.Index+m.Length));
     static HashSet<string> Numbers(string s)=>Regex.Matches(s,@"\d(?:[\d.,:/’' ](?=\d)|\d)*").SelectMany(m=>Regex.Split(m.Value,@"[ /:]").Append(m.Value)).Select(Bare).Where(n=>n.Length>0).Select(n=>n.TrimStart('0') is {Length:>0} t?t:"0").ToHashSet();
     static string Flat(string s)=>s.ToLowerInvariant().Replace('’','\'').Replace('–','-').Replace('—','-');
     static readonly Regex sentence=new(@"(?:[^.!?\n]|[.!?](?!\s|$)|(?<=\b(?:mr|mrs|ms|dr|prof|st|no|vs|e\.g|i\.e|approx|inc|ltd|[a-z]))\.(?=\s))+[.!?]*[”""')]*",Loose);
     internal static string[] Sentences(string s)=>sentence.Matches(s).Select(m=>m.Value.Trim()).Where(x=>x.Length>1).ToArray();
     internal sealed class Source
     {
-        internal readonly string Flat;readonly HashSet<string> numbers,stems;internal readonly bool English;
+        internal readonly string Flat;readonly HashSet<string> numbers,stems;readonly (HashSet<string> Topics,bool No)[] lines;internal readonly bool English;
         internal Source(string text){Flat=PageReading.Flat(text);numbers=Numbers(text);English=PageReading.English(text);
-            foreach(Match m in Regex.Matches(Flat,@"\b(?:"+string.Join('|',low)+@")\b"))numbers.Add((Array.IndexOf(low,m.Value)+2).ToString(CultureInfo.InvariantCulture));
+            foreach(var (_,value,_) in Spelled(Flat))numbers.Add(value.ToString(CultureInfo.InvariantCulture));
+            var all=new List<(HashSet<string>,bool)>();HashSet<string> last=[];
+            // "The lease ends in May. It does not renew by itself." The second one is about the lease, too.
+            foreach(string x in Sentences(text)){var on=Topics(x);if(Regex.IsMatch(x,@"^\W*(?:it|they|this|these|that|he|she)\b",Loose))on.UnionWith(last);last=on;if(on.Count>1)all.Add((on,No(x,true)));}
+            lines=[..all];
             stems=Regex.Matches(Flat,@"\p{L}{4,}").Select(m=>Stem(m.Value)).ToHashSet();}
+        static HashSet<string> Topics(string s)=>Regex.Matches(PageReading.Flat(s),@"\p{L}{4,}").Where(m=>!common.Contains(m.Value) && !english.IsMatch(m.Value) && !Regex.IsMatch(m.Value,"^(?:never|none|cannot|without|except|also|more|very|some|other|each|every|because|however|while|make|made)$")).Select(m=>Stem(m.Value)).ToHashSet();
+        /// <summary>Whether a sentence says no. Wide: also in other words, such as "forbidden" or "only".</summary>
+        static bool No(string s,bool wide)=>Regex.IsMatch(PageReading.Flat(s),@"\b(?:not|no|never|none|neither|nor|nobody|nothing|cannot|without)\b|n't\b"+(wide?@"|\b(?:except|unless|only|until|forbidden|prohibited|banned|excluded|refus\w+|den(?:y|ied|ies)|fail\w*|lacks?|missing|absent|lost|stopp?\w*|end(?:s|ed)|less|least|too|un(?!der|til|ion|it|ique|ivers)\w{3,}|in(?:valid|correct|complete|active|eligible|sufficient)\w*|non\w*|\w+less|closed|free|void|avoid\w*|instead|rather|exempt\w*|waive\w*)\b":""));
+        /// <summary>The words of a sentence turned around: "pets are not allowed" where the text allows them, or the other way.</summary>
+        bool Turned(string said)
+        {
+            var own=Topics(said);
+            bool no=No(said,false);
+            if(no){
+                var near=lines.Where(l=>l.Topics.Count(own.Contains)>=Math.Min(2,Math.Max(1,own.Count))).ToArray();
+                return own.Count>0 && !near.Any(l=>l.No);
+            }
+            if(own.Count<2 || No(said,true))return false;
+            var all=lines.Where(l=>own.All(l.Topics.Contains)).ToArray();
+            return all.Length>0 && all.All(l=>l.No) && all.All(l=>l.Topics.Count<=own.Count+2);
+        }
+        // "Maria signed the lease": without "the" or "a", a word before such a verb is a name. "Rent is due" isn't.
+        string? FirstName(string said)
+        {
+            var m=Regex.Match(said,@"^[“""]?(?<n>\p{Lu}\p{Ll}{2,})(?= (?:(?:also|then|later|never|always) )?(?:is|was|has|had|will|can|must|may|says?|said|signed|owns?|wants?|agrees?|\w{3,}ed|gave|gives|made|makes|took|takes|wrote|writes|paid|pays|bought|buys|sold|sells|sent|sends|lives|works|asks|and \p{Lu})\b)");
+            if(!m.Success)return null;
+            string w=PageReading.Flat(m.Groups["n"].Value);
+            // "Tenants have", but "Carlos has".
+            bool single=w[^1]=='s' && !Regex.IsMatch(w,"(?:ss|us|ics|this|news|always|sometimes|perhaps|its|ours|yours)$") && Regex.IsMatch(said[m.Length..],@"^ (?:(?:also|then|later|never|always) )?(?:is|was|has|\w{2,}s)\b");
+            if(single && !stems.Contains(w.Length>=4?Stem(w):w))return m.Groups["n"].Value;
+            if(stems.Contains(w.Length>=4?Stem(w):w) || Flat.Contains(w,StringComparison.Ordinal) || common.Contains(w) || english.IsMatch(w) ||
+                Regex.IsMatch(w,"(?:ment|tion|sion|ness|ing|ity|ship|ance|ence|age|ure|ly|s|one|body|thing)$|^(?:she|they|there|here|who|what|which|both|each|all|some|most|many|few|none|another|other|either|neither|half|people|staff|rent|money|water|food|work|help|access|time|part|text|page|email|data|heat|power|smoke|interest|notice|support|delivery|proof|tax|anger|love|life|death|war|law|history|research|science|traffic|news|music|art|god|today|tomorrow|yesterday|now|then|later|but|and|if|when)$"))return null;
+            return m.Groups["n"].Value;
+        }
         static string Stem(string w)=>w.Length>5?w[..5]:w[..4];
         /// <summary>The first thing that this sentence claims and the text doesn't hold, or null.</summary>
         internal string? Odd(string said,bool sameTongue)
         {
             foreach(string n in Numbers(said))if(!numbers.Contains(n))return n;
             if(!sameTongue)return null;
-            foreach(Match m in Regex.Matches(said,@"\b(?:"+string.Join('|',low.Skip(1))+@"|hundreds?|thousands?|millions?|billions?|dozens?|half|twice)\b",Loose)){
-                int i=Array.IndexOf(low,m.Value.ToLowerInvariant());
-                if(!Regex.IsMatch(Flat,@"\b"+m.Value.ToLowerInvariant().TrimEnd('s')) && !(i>=0 && numbers.Contains((i+2).ToString(CultureInfo.InvariantCulture))))return m.Value;
+            foreach(var (word,value,after) in Spelled(said)){
+                // "The two of them" only counts what the text names. "Two weeks" is a claim.
+                if(value==2 && !Regex.IsMatch(said[after..],@"^[- ](?:more |full |whole |business |working )?(?:seconds?|minutes?|hours?|days?|nights?|weeks?|months?|years?|times?|percent|per cent|thirds?|euros?|dollars?|pounds?|miles?|kilomet\w+|met\w+|degrees?)\b",Loose))continue;
+                if(!numbers.Contains(value.ToString(CultureInfo.InvariantCulture)))return word;
             }
+            foreach(Match m in Regex.Matches(said,@"\b(?:hundreds?|thousands?|millions?|billions?|dozens?|half|halves|thirds?|quarters?|twice|double[ds]?|triple[ds]?)\b",Loose))
+                if(!Regex.IsMatch(Flat,@"\b"+m.Value.ToLowerInvariant().TrimEnd('s','d')) && !(m.Value.ToLowerInvariant() switch{"half" or "halves"=>numbers.Contains("50") || Flat.Contains("1/2") || Flat.Contains('½'),"third" or "thirds"=>numbers.Contains("33") || Flat.Contains("1/3") || Flat.Contains("2/3") || Flat.Contains("3rd"),"quarter" or "quarters"=>numbers.Contains("25") || Flat.Contains("1/4") || Flat.Contains("3/4"),"hundred"=>numbers.Contains("100"),"thousand"=>numbers.Contains("1000"),_=>false}))return m.Value;
+            if(FirstName(said) is {} person)return person;
+            if(English && Turned(said))return No(said,false)?"not":"the opposite";
             foreach(Match m in Regex.Matches(said,@"(?<=[\p{L}\p{N},;’')] )\p{Lu}[\p{L}\p{N}-]{2,}|\p{Lu}[\p{L}-]{2,}(?= \p{Lu})")){
                 string name=PageReading.Flat(m.Value);
                 if(name is "the" or "this" or "god" or "english" || Flat.Contains(name.Length>5?name[..^1]:name,StringComparison.Ordinal))continue;
@@ -302,10 +355,14 @@ internal static class PageReading
     // Real warnings of Windows and of banks never ask for a call.
     static readonly Regex scam=new(@"(?=[\s\S]*\b(?:virus(?:es)?|infected|trojan|spyware|malware|hacked|locked|blocked|suspended|compromised)\b)(?=[\s\S]*\b(?:call|dial|phone|contact|toll[- ]free|support|helpline)\b)(?=[\s\S]*(?:\+?\d[\d() .-]{8,}\d))",Loose);
     internal static bool Scam(string text)=>scam.IsMatch(text);
+    // "To prove that you are human press Windows + R, then Ctrl + V": what the page put on the clipboard is run that way.
+    static readonly Regex paste=new(@"(?=[\s\S]*(?:\b(?:win|windows)\b(?: ?(?:key|button|logo key))?\W{0,6}(?:(?:and|plus|then)\W{0,3})?(?:\bpress\b\W{0,3})?\b[rx]\b|\b(?:powershell|terminal|command prompt|cmd|run (?:box|window|dialog))\b))(?=[\s\S]*(?:\b(?:ctrl|control|strg)\b\W{0,6}(?:and\W{0,3}|plus\W{0,3})?\bv\b|\bpaste\b))",Loose);
+    internal static bool PasteTrick(string text)=>paste.IsMatch(text);
     internal static async Task<Reply> Error(string message,string program,string style,Asking ask,CancellationToken token)
     {
         string shown=Regex.Replace(message,@"\s*\n\s*"," ").Trim(),said="It says: “"+(shown.Length>260?shown[..shown.LastIndexOf(' ',259)]+"…":shown)+"”";
         if(Scam(message))return new(said+"\nThis looks like a scam. Real warnings from Windows or an antivirus never ask you to call a number. Don’t call, don’t type anything in and don’t install anything. Close the page.");
+        if(PasteTrick(message))return new(said+"\nThis looks like a scam. A real page never asks you to paste something into a Windows box to fix it or to prove that you’re human. Don’t press those keys. Close the page.");
         string rules=Data+"It is an error or a warning"+(program!=""?" in "+program:"")+". Say in two or three short sentences and plain words what went wrong and one safe thing to try. If the text doesn't make the cause clear, or you don't know a code in it, say that it doesn't say why. Never guess what a code means. Never tell the person to call a number, download something, turn off protection, delete files, or give a password. No Markdown, no introduction."+Simply(style);
         var source=new Source(message+"\n"+program+"\nWindows");
         string answer=Plain(await ask(rules,PictureOrders.Without(message),200,token));
@@ -315,7 +372,7 @@ internal static class PageReading
         if(good.Length>0 && Regex.Matches(message,@"\p{L}{3,}").Count(m=>!Regex.IsMatch(m.Value,"^(?:something|went|wrong|error|errors|code|please|try|again|later|reload|retry|cancel|close|unknown|unexpected|occurred|has|have|sorry|and|the|this|was|contact|page|help)$",Loose))<=1 && Regex.IsMatch(message,@"\b(?:code|error)\b\W*(?:\w+\W+)?[A-Z]*-?\d",Loose) && !good.Any(g=>Regex.IsMatch(g,@"n['’]t|\bnot\b",Loose)))good=[..good,"It doesn’t say what the code means."];
         return new(said+(good.Length==0?"\nIt doesn’t say more than that, and I don’t want to guess.":"\n"+string.Join(' ',good)));
     }
-    static bool Advice(string s)=>!Regex.IsMatch(s,@"\b(?:call|phone|dial)\b.{0,30}\b(?:number|support|microsoft)\b|\bdownload\b|\b(?:disable|turn off|deactivate|uninstall)\b.{0,40}\b(?:antivirus|firewall|protection|defender|security)\b|\b(?:registry|regedit|format|system32)\b|\b(?:enter|type|give|share|provide)\b.{0,30}\b(?:password|card|pin)\b|https?:|\bwww\.|\bdelet(?:e|ing)\b",Loose);
+    static bool Advice(string s)=>!Regex.IsMatch(s,@"\b(?:call|phone|dial)\b.{0,30}\b(?:number|support|microsoft)\b|\bdownload\b|\b(?:disable|turn off|deactivate|uninstall)\b.{0,40}\b(?:antivirus|firewall|protection|defender|security)\b|\b(?:registry|regedit|format|system32)\b|\b(?:enter|type|give|share|provide)\b.{0,30}\b(?:password|card|pin)\b|https?:|\bwww\.|\S@\S+\.\w|\be-?mail\b.{0,40}\b(?:to|your|us|them|support)\b|\b(?:win|windows)\b(?: (?:key|button|logo key))?\W{0,4}(?:\+|and|plus|then)?\W{0,3}\br\b|\b(?:powershell|terminal|command (?:prompt|line|window)|cmd|run (?:box|window|dialog)|mshta|msiexec)\b|\b(?:run|paste|copy|enter|type|execute)\b.{0,40}\b(?:commands?|scripts?|code|text|line)\b|\bctrl\b\W{0,4}(?:\+|and|plus)?\W{0,3}\bv\b|\b(?:root |security )?certificates?\b.{0,40}\b(?:install|trust|allow|accept|import)|\b(?:install|trust|allow|accept|import)\w*\b.{0,40}\bcertificates?\b|\bdelet(?:e|ing)\b",Loose);
 
     // ---- A question to a long text
     static readonly HashSet<string> common=[.."what when where which whose does this that with from have about into than then they there their them will would could should says said tell mention mentions anything something much many long page document article contract website email letter report your must need were been being also only over under after before between according file".Split(' ')];

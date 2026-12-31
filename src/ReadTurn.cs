@@ -14,7 +14,7 @@ namespace DrewOrbit;
 // Nothing is pressed, scrolled, saved or sent. The text stays in memory for "read on", for a few minutes.
 public partial class Popup
 {
-    sealed record ReadRest(ReadKind Kind,string Rest,string Language,long Until);
+    sealed record ReadRest(ReadKind Kind,string Rest,string Language,long Until,int Turn);
     ReadRest? readRest;
     /// <summary>Null leaves the request to the rest of GODVIEW.</summary>
     async Task<PageReading.Reply?> ReadTurn(string q,string? asked,IntPtr target,Desktop.Pointing? point,CancellationToken token)
@@ -23,12 +23,13 @@ public partial class Popup
         var rest=readRest;readRest=null;
         if(wish==null)return null;
         PageReading.Reply Keep(PageReading.Reply reply,ReadKind kind){
-            if(reply.Rest!="")readRest=new(kind,reply.Rest,reply.Language,Now+300000);
+            if(reply.Rest!="")readRest=new(kind,reply.Rest,reply.Language,Now+300000,ownTurns);
             screenTopic=null;return reply;
         }
         void Progress(string words)=>Thread(q,words+"…");
         if(wish.Kind==ReadKind.More){
             if(rest==null || Now>rest.Until)return null;
+            if(!ReadRequest.ReadsOn(q,ownTurns==rest.Turn+1)){readRest=rest;return null;}
             windowsPrivate=true;
             return Keep(rest.Kind==ReadKind.Aloud?PageReading.Read(new(""),rest.Rest):await PageReading.Translate(new(""),rest.Language,Ask,Progress,token,rest.Rest),rest.Kind);
         }
