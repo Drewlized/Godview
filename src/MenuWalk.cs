@@ -92,7 +92,7 @@ public static partial class Desktop
     // Only while a menu is open. Without one, Escape means something else.
     static void CloseMenus(ProgramWay way,nint[] before)
     {
-        for(int i=0;i<5 && MenuInFront(way) && OpenMenus(way.Process).Except(before).Any();i++){Send(Key(27),Key(27,2));Thread.Sleep(120);}
+        for(int i=0;i<5 && MenuInFront(way) && OpenMenus(way.Process).Except(before).Any();i++){SendEscape();Thread.Sleep(120);}
     }
     static void MenuKey(ProgramWay way,char key,CancellationToken ct,Action guard)
     {
@@ -155,7 +155,7 @@ public static partial class Desktop
         if(act==ProgramAct.LeaveFullScreen){
             if(!FillsAny(way.Process))return "VLC isn’t full screen.";
             guard();ct.ThrowIfCancellationRequested();RequireFocus(way.Handle);
-            Send(Key(27),Key(27,2));
+            SendEscape(ct);
             if(Until(()=>!FillsAny(way.Process),1200,ct))return "VLC is no longer full screen.";
             // A window made full screen from the View menu has its own key.
             guard();ct.ThrowIfCancellationRequested();RequireFocus(way.Handle);

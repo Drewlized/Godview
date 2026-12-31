@@ -7,8 +7,8 @@ namespace DrewOrbit;
 // a stop and keeps its last picture, so an idle bar costs no drawing at all.
 internal sealed class OrbRest{
     const float Near=.003f,Stopped=.01f;
-    // The shortest time between two pictures, in seconds. On battery that is about 15 a second.
-    internal static double Gap(bool reduced,bool software,bool saving)=>saving?.06:reduced?.041:software?.033:.005;
+    // The time between two pictures, in seconds. On battery that is about 15 a second.
+    internal static double Pause(bool reduced,bool half,bool saving)=>saving?1/15d:reduced?1/24d:half?1/30d:1/60d;
     // Eased, so that starting and stopping never show as a jump.
     internal float Drive {get;private set;}=1;
     internal static bool Moving(int mode,bool held,bool showcase,bool parked)=>

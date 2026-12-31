@@ -608,6 +608,7 @@ internal sealed class Brain : IDisposable
                         // Nobody has to ask again for a fault of the engine. A second long wait would help nobody.
                         // It has to go first: a dying engine can look ready for a moment, and the next question would fail on it too.
                         lock(lifecycle)if(running==0)Release("the engine stopped");
+                        if(twice && !begun && e is (HttpRequestException or HttpIOException))throw new EngineFaultException("The local engine stopped working. Please try again.",e);
                         if(begun || twice || e.InnerException is OperationCanceledException)throw;
                         twice=true;
                         continue;

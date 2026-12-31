@@ -7,6 +7,7 @@ partial class Popup{
     internal sealed class Output{internal long LastSound=long.MinValue/2;}
     internal sealed class Engine{internal AutoLevel? Level;}
     static readonly Engine Heard=new();readonly Task<Engine>? recognizer=Task.FromResult(Heard);readonly SemaphoreSlim decodeLock=new(1,1);
+    void HearCalm(bool final,float[] samples){} void BindCalm(float[] samples){} // "Don't save" has its own test.
     static class PhraseGuard{internal static bool Lasting(string s)=>false;} // Has its own test.
     internal sealed class Plans{internal void Reset(){}}
     internal bool Keeps;internal string? Kept;partial void KeepForAfter(string first,string more,ref bool kept){if(Keeps){Kept=more;kept=true;}}
