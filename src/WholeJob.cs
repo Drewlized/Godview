@@ -208,6 +208,23 @@ internal static class WholeJob
         return label=="" || Desktop.LastingEffect(label) || Desktop.UnclearCommand(Regex.Match(desc,@"^Click (\w+)").Groups[1].Value,label) || Acts(label);
     }
 
+    static string Key(string text)=>" "+Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim()+" ";
+    static bool Named(string goal,string kind,string label){
+        string key=Key(label).Trim(),all=Key(WithoutLimit(goal));
+        // "Open" or "Add" is mostly a verb of the sentence, so one word counts only for a choice or right after "press".
+        return key.Length>2 && all.Contains(" "+key+" ") && (kind is "CheckBox" or "RadioButton" || key.Contains(' ') || Regex.IsMatch(all,@" (?:press|click|tap|hit|push|tick|choose|select|pick)(?: on)?(?: the)? "+Regex.Escape(key)+" ",Loose));
+    }
+    /// <summary>What the request names, this window offers and nobody pressed yet. A small model often starts over instead of going on with it.</summary>
+    internal static string[] StillNamed(string goal,IEnumerable<(string Kind,string Label)> shown,IEnumerable<string> pressed){
+        if(Regex.IsMatch(Plain(WithoutLimit(goal)),@"\b(?:don't|do not|doesn't|not|never|without|except|instead of|unless|if)\b",Loose))return [];
+        var done=pressed.Select(p=>Key(p)).ToHashSet();
+        return shown.Where(s=>s.Kind is "Button" or "CheckBox" or "RadioButton" && Named(goal,s.Kind,s.Label) && !done.Contains(Key(s.Label))).Select(s=>s.Label.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToArray();
+    }
+    /// <summary>"Black" when the person said green: another choice that is here too was named, and this one was not. Null when it is fine.</summary>
+    internal static string? OtherOption(string goal,string kind,string label,IEnumerable<(string Kind,string Label)> shown)=>
+        kind!="RadioButton" || Named(goal,kind,label)?null:shown.Where(s=>s.Kind=="RadioButton" && Named(goal,s.Kind,s.Label)).Select(s=>s.Label.Trim()).FirstOrDefault();
+    internal static string Missing(string[] names)=>names.Length==0?"":" The request names these, and they were not pressed yet: "+string.Join(", ",names.Select(n=>"“"+n+"”"))+".";
+
     /// <summary>"The details from my note" and a form: the person named both ends.</summary>
     internal static bool FillsForm(string goal)=>Regex.IsMatch(goal,@"\b(?:form|fields|boxes)\b|\bfill (?:in|out)\b",Loose);
     /// <summary>Whether the request names this app, such as Word for winword.</summary>
