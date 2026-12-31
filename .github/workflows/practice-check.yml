@@ -12,8 +12,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - id: pr34
-            revision: 04ad16c1b313b4e27c5fec97d90c51811ee4dff5
+          - id: pr36
+            revision: be8ecc75e9c88c5147e177e28f5e4d5febb5e54b
+          - id: pr37
+            revision: 66751292050598b52914cd1d94aa706df6cf65e4
+          - id: pr39
+            revision: 12ae2324c7ab43ce50d76de587e633c60f2d48e7
     steps:
       - uses: actions/checkout@v4
         with:
