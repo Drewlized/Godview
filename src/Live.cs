@@ -393,7 +393,7 @@ public partial class Popup
             Streaming.Feed.Watched=(voiced,quiet)=>onset.Hear(voiced,quiet,Now,mode==2 && session!=null,voice.RecentOutput);
             Streaming.Feed.Ignored=reason=>Dispatcher.InvokeAsync(()=>Flow(phrase+1,reason));
             if(!check)_=FollowPointer(engineLoad,token);
-            if(!check){_=ObserveWindow(token);_=FollowMouse(token);}
+            if(!check){_=ObserveWindow(token);_=FollowMouse(token);if(LiveScreen.On){LiveScreen.Finished=(ms,parts)=>Dispatcher.InvokeAsync(()=>Flow(phrase,$"live screen read {parts} parts in {ms:0} ms"));LiveScreen.Start(()=>!standby && mode!=4 && jobWatch?.State!="Not looking" && live?.Token==token && brain.Profile!="Gaming" && !OnBattery,token);}}
             RefreshPill();CheckNumbers();
             _=Task.Run(voice.LoadCommandModel);
             Streaming.SetLow=()=>MicrophoneNow().Level<LowLevel;

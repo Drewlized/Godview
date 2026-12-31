@@ -10,5 +10,6 @@
     <Compile Include="../../src/DisplayPatch.cs" />
     <Compile Include="../../src/DisplayPhrase.cs" />
     <Compile Include="../../src/OcrSlots.cs" />
+    <Compile Include="../../src/WordMemory.cs" />
   </ItemGroup>
 </Project>

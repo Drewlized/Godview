@@ -62,6 +62,43 @@ internal static class DetailReader {
             return SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(0,size),BitmapPixelFormat.Bgra8,w,h,BitmapAlphaMode.Ignore);
         }finally{ArrayPool<byte>.Shared.Return(pixels,true);}
     }
+    // Filled only by the live screen, which reads the front window before anybody asks. Without it this stays empty.
+    static readonly WordMemory<OcrResult> memory=new();
+    internal static void ForgetAhead()=>memory.Clear();
+    static string KeyOf(Bitmap input,Rectangle tile,int scale){
+        var bits=input.LockBits(tile,ImageLockMode.ReadOnly,PixelFormat.Format24bppRgb);
+        try{
+            using var hash=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            unsafe{for(int y=0;y<bits.Height;y++)hash.AppendData(new ReadOnlySpan<byte>((byte*)bits.Scan0+(nint)y*bits.Stride,checked(bits.Width*3)));}
+            return WordMemory<OcrResult>.Key(hash.GetHashAndReset(),$"{scale} {tile.X} {tile.Y} {tile.Width} {tile.Height}");
+        }finally{input.UnlockBits(bits);}
+    }
+    static async Task<OcrResult> Recognize(OcrEngine engine,Bitmap input,Rectangle tile,int scale,CancellationToken token){
+        if(memory.Count>0 && memory.Find(KeyOf(input,tile,scale)) is {} known)
+            try{return await known.WaitAsync(token).ConfigureAwait(false);}
+            catch(Exception) when(!token.IsCancellationRequested){} // Read here instead.
+        using var image=Prepare(input,tile,scale);
+        token.ThrowIfCancellationRequested();
+        return await engine.RecognizeAsync(image);
+    }
+    // Reads the picture the way a request for a named place does, part by part. A request that comes meanwhile
+    // waits for one part at most. Returns how many parts were new.
+    internal static async Task<int> Ahead(Bitmap input,Func<bool> current,CancellationToken token){
+        int read=0;
+        foreach(int scale in new[]{1,2})foreach(var (_,tile) in Regions(input.Size,scale)){
+            token.ThrowIfCancellationRequested();
+            if(!current())return read;
+            string key=KeyOf(input,tile,scale);
+            if(memory.Find(key)!=null)continue;
+            await lanes.Run(()=>memory.Keep(key,async()=>{
+                var engine=OcrEngine.TryCreateFromUserProfileLanguages()??throw new InvalidOperationException("Windows needs an OCR language pack.");
+                using var image=Prepare(input,tile,scale);
+                return await engine.RecognizeAsync(image);
+            }),token).ConfigureAwait(false);
+            read++;
+        }
+        return read;
+    }
     static bool Same(RectangleF one,RectangleF other){
         var overlap=RectangleF.Intersect(one,other);
         return overlap.Width*overlap.Height>.55f*Math.Max(one.Width*one.Height,other.Width*other.Height);
@@ -118,9 +155,7 @@ internal static class DetailReader {
         foreach(int scale in search?new[]{1,2}:new[]{detail?2:1}){
             foreach(var (core,tile) in Regions(input.Size,scale)){
                 token.ThrowIfCancellationRequested();
-                using var image=Prepare(input,tile,scale);
-                token.ThrowIfCancellationRequested();
-                var result=await engine.RecognizeAsync(image);
+                var result=await Recognize(engine,input,tile,scale,token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 // Windows reports boxes in deskewed coordinates. Map each word back
                 // around the padded tile center before comparing scales or tiles.
@@ -128,7 +163,7 @@ internal static class DetailReader {
                 double sin=Math.Sin(radians),cos=Math.Cos(radians);
                 RectangleF Map(OcrWord w){
                     var r=w.BoundingRect;
-                    double x=r.X+r.Width/2-image.PixelWidth/2d,y=r.Y+r.Height/2-image.PixelHeight/2d;
+                    double x=r.X+r.Width/2-(tile.Width*scale/2d+Pad),y=r.Y+r.Height/2-(tile.Height*scale/2d+Pad);
                     double cx=tile.Left+tile.Width/2d+(cos*x-sin*y)/scale;
                     double cy=tile.Top+tile.Height/2d+(sin*x+cos*y)/scale;
                     var width=(float)((Math.Abs(cos)*r.Width+Math.Abs(sin)*r.Height)/scale);

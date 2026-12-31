@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/DetailReader.cs;../../src/WordMemory.cs;../../src/Stillness.cs;../../src/ScreenFeed.cs;../../src/OcrSlots.cs;../../src/DisplayPatch.cs;../../src/DisplayPhrase.cs" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3"/>
+  </ItemGroup>
+</Project>
