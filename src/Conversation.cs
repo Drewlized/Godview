@@ -427,11 +427,7 @@ internal sealed class Conversation
             // Just after a close, "close it" is most likely the same request heard twice.
             if(things.Count==0 && last is {Kind:"close",Done:true})return new(s,Reply:kind=="close"?"I already closed "+last.Thing!.Name+". Say the name of anything else to close.":"I closed "+last.Thing!.Name+". Say the name of the window you mean.");
             if(things.Count==0)return null;
-            if(Subject(pc) is not {} it){
-                // "This window" is the one the person looks at, whatever was done before. It needs no memory.
-                if(word is "this window" or "this app" or "this program" && pc.Front!=null)return null;
-                return new(s,Reply:Gone(things[0]));
-            }
+            if(Subject(pc) is not {} it)return new(s,Reply:Gone(things[0]));
             bool front=pc.Front?.Handle==it.Now.Handle;
             // In a browser "bigger" is the page, unless the window itself was just opened or moved.
             if(size && front && it.Now.Browser && last?.Kind!="maximize" && (kind=="restore" || it.Now.Max || last?.Kind is not ("open" or "site" or "show" or "move" or "restore")))

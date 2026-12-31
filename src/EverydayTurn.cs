@@ -16,7 +16,6 @@ public partial class Popup
 
     async Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)
     {
-        if(await CancelTurn(q,target,token) is string cancelled)return cancelled;
         if(await CodeTurn(q,target,token) is string inCode)return inCode;
         if(CommonAction.Read(q) is {} common && await CommonTurn(q,common,target,token) is {} said)return said;
         if(await SystemTurn(q,target,token) is {} system)return system;

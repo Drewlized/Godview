@@ -120,7 +120,7 @@ public partial class Popup
     }
     /// <summary>Word or PowerPoint is in front and does this itself, so the text on the screen isn't read for it.</summary>
     static bool OfficeTakes(string q,IntPtr target)=>AcrossTakes(q,target) || DirectFront(target) is FrontApp.Word or FrontApp.PowerPoint && DirectAsked(Actions.CommandText(q),target) is {Office.Length:>0};
-    static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?DrewOrbit.Office.Google && Desktop.SheetKey(target)!=""?FrontApp.Excel:FrontApp.Browser:Desktop.AppOf(target) switch{
+    static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
         "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,"winword" when DrewOrbit.Office.Microsoft=>FrontApp.Word,"powerpnt" when DrewOrbit.Office.Microsoft=>FrontApp.PowerPoint,
         "soffice.bin" or "soffice" when DrewOrbit.Office.Libre=>Desktop.Name(target) is var title && LibreOffice.Writer(title)?FrontApp.Word:LibreOffice.Impress(title) || LibreOffice.Presenting(title)?FrontApp.PowerPoint:LibreOffice.Calc(title)?FrontApp.Excel:FrontApp.Other,_=>FrontApp.Other};
     /// <summary>

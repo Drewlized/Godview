@@ -78,6 +78,7 @@ public partial class Popup : Window
         }
         if(args.Contains("--verify-model-routing")){CheckRecognitionRoutes().GetAwaiter().GetResult();return;}
         if(args.Contains("--benchmark-asr")){SpeechAudit.Benchmark().GetAwaiter().GetResult();return;}
+        if(StartCheck.File(args,StartCheck.Before) is {} report){Environment.ExitCode=StartCheck.Run(report);return;}
         if(args.Contains("--speech-audit")){SpeechAudit.Listen().GetAwaiter().GetResult();return;}
         if(args.Contains("--verify-displays") || args.Contains("--verify-grounding")){Desktop.Probe(args.Contains("--verify-grounding"));return;}
         check=args.Contains("--verify");
@@ -234,6 +235,7 @@ public partial class Popup : Window
         PrepareMenuLight();
         GetReadyToHear();
         PlayOpeningSoon();
+        ReportStart();
     }
     async Task Prepare(){
         // The first request would wait half a second for the list of skills.
@@ -855,7 +857,6 @@ public partial class Popup : Window
             TraceStep("route");askedOverSound=windowsAsked.Click || partList?.Click==true;
             if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=asSaid.Form(SpokenSites.Normalize(q));
             string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
-            if(StopWords(cmd) && CancelsBox(cmd,stopTaken)){TraceStep("cancel is a button here");q=cmd="click cancel";}
             if(StopWords(cmd)){StopSaid(cmd,stopTaken);return;}
             if(HoldNegatedSpeech(q,fromMic || spoken,originalRequest)){
                 predictions.Reset();TraceStep("negative instruction held");
