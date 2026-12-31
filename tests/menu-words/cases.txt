@@ -67,3 +67,16 @@ right click budget and choose rename and type holiday | none
 open the file menu, choose save as and press enter | none
 right click the picture and choose copy image, then paste it | none
 open the tools menu and choose effects and filters | tools > effects and filters
+# From the fresh requests.
+sort menu, size | sort > size
+open the application menu, then more tools, then task manager | @main > more tools > task manager
+under file choose new | file > new unsure
+under scene collection pick new | scene collection > new unsure
+open chrome's three dot menu and click bookmarks and lists, then bookmark manager | @main > bookmarks and lists > bookmark manager
+print from the chrome menu | @main > print
+save as in the file menu | file > save as
+right click recipes, choose open in new tab | [recipes] open in new tab
+open the file menu and choose new tab | file > new tab
+there is a bug in the file menu | none
+in the kitchen choose a pan | none
+the lunch menu, please read it | none
