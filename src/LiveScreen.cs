@@ -108,14 +108,8 @@ public static partial class Desktop{
             if(!token.IsCancellationRequested)Trace.WriteLine("Live screen read: "+e.GetType().Name);
         }
     }
-    // A window with a password box, also one that shows its password, is not read ahead. Neither is one that gives no answer.
-    static async Task<bool> ShowsSecret(nint h,CancellationToken token)=>await secretFields.TryRead(stop=>{
-        var cache=new CacheRequest{AutomationElementMode=AutomationElementMode.None};
-        cache.Add(AutomationElement.NameProperty);cache.Add(AutomationElement.IsPasswordProperty);
-        var root=AutomationElement.FromHandle(h);
-        using(cache.Activate())
-            return (object)root.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
-                new OrCondition(new PropertyCondition(AutomationElement.IsPasswordProperty,true),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit))))
-                .Cast<AutomationElement>().Any(e=>e.Cached.IsPassword || ScreenSecrets.Name.IsMatch(e.Cached.Name??""));
-    },TimeSpan.FromMilliseconds(900),token).ConfigureAwait(false) is not false;
+    // A window with a password box, also one that shows its password, is not read ahead. Neither is one that gives no answer, or whose
+    // page has no controls yet.
+    static async Task<bool> ShowsSecret(nint h,CancellationToken token)=>
+        await secretFields.TryRead(stop=>ShowsPassword(h,stop)?"yes":"no",TimeSpan.FromMilliseconds(900),token).ConfigureAwait(false)!="no";
 }
