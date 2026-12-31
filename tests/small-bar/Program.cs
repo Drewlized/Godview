@@ -56,7 +56,7 @@ string[] Lines(string pattern)=>code.SelectMany(f=>f.Value.Split('\n').Where(l=>
 var opens=Lines(@"SetMini\(false\)");
 Check(opens.Length==2 && opens.All(l=>l.StartsWith("Preferences.cs")),"only New chat and Settings open the menu directly: "+string.Join(" | ",opens));
 var reveals=Lines(@"(?<!void )\bReveal\((?!true)");
-Check(reveals.Length==4 && reveals.All(l=>l.Contains("tray.") || l.Contains("--open") || l=="Live.cs: Reveal(false);"),"only the tray, Open menu and Settings reveal it: "+string.Join(" | ",reveals));
+Check(reveals.Length==4 && reveals.All(l=>l.Contains("tray.") || l.Contains("--open") || l=="SettingsPanelTurn.cs: Reveal(false);"),"only the tray, Open menu and the panel's Full menu reveal it: "+string.Join(" | ",reveals));
 Check(Lines(@"SetMini\((?!false\)|true\)|talk\)|!mini\)|bool)").Length==0,"no other way to change size");
 var popup=code["Popup.cs"];
 string Body(string text,string start){int i=text.IndexOf(start);Check(i>=0,start+" exists");return text[i..text.IndexOf("\n    }",i)];}
@@ -73,8 +73,15 @@ XElement Named(string name)=>xaml.Descendants().Single(e=>(string?)e.Attribute(x
 var pill=Named("Pill");
 Check(Named("SmallCard").Ancestors().Contains(pill),"the card belongs to the bar");
 foreach(var name in new[]{"CardTitle","CardText","CardAction","CardClose","CardStack"})Check(Named(name).Ancestors().Contains(Named("SmallCard")),name+" is in the card");
-Check(pill.Descendants().Count(e=>(string?)e.Attribute("Click")=="Mini")==1 && !xaml.ToString().Contains("ExpandClick"),"one clearly named button on the bar opens the menu");
+Check(pill.Descendants().Count(e=>(string?)e.Attribute("Click")=="TogglePanel" && (string?)e.Attribute("ToolTip")=="Settings")==1 && !pill.Descendants().Any(e=>(string?)e.Attribute("Click")=="Mini") && !xaml.ToString().Contains("ExpandClick"),"one clearly named button on the bar opens the small settings panel, never the big menu");
+// Requests are ignored while "modal" is set or the old Settings page is open. The panel sets neither.
+Check(!Regex.IsMatch(code["SettingsPanelTurn.cs"],@"modal\s*=|ShowDialog|IsEnabled\s*=") && !code["SettingsPanel.xaml.cs"].Contains("ShowDialog"),"voice and typing keep working while the small panel is open");
+Check(code["Live.cs"].Contains("if(action==\"--settings\")ShowPanel();"),"Settings from the taskbar opens the small panel");
 Check((int)double.Parse((string)Named("SmallCard").Attribute("Width")!)<424,"the card fits the window");
+var turn=code["ReplyTurn.cs"];
+Check(!turn.Contains("FloatAllowed=>mini") && !code["FollowCaption.cs"].Contains("CaptionsAllowed=>mini"),"answers float beside the open window too");
+Check(Body(code["FollowCaption.cs"],"void ShowWords(").Contains("if(!mini)return;"),"the open window gets no second line of heard words");
+Check(Body(popup,"void SetMini(bool").Contains("MakeWay();") && !Body(popup,"void SetMini(bool").Contains("EndReply"),"opening the window ends an answer only when it covers it");
 Console.WriteLine($"PASS {passed} small bar checks");
 static string Here([CallerFilePath] string path="")=>path;
 namespace DrewOrbit{static class LabelSurface{internal static double ScaleAt(System.Drawing.Rectangle area)=>1;}}

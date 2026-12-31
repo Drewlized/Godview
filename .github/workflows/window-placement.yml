@@ -31,7 +31,7 @@ jobs:
       - name: Exercise production placement verification with isolated layouts
         shell: pwsh
         run: |
-          dotnet run --project tests/window-placement/WindowPlacement.csproj -c Release -- artifacts/program/DrewOrbit.dll
+          dotnet run --project tests/window-placement/WindowPlacement.csproj -c Release -- artifacts/program/Godview.dll
           if ($LASTEXITCODE -ne 0) { throw 'Window placement topology regression failed' }
       - name: Original offline suite without substitutions
         id: offline

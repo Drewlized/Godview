@@ -84,6 +84,11 @@ internal sealed record KeyRequest(string Name,int Key,bool Ctrl=false,bool Shift
 public static partial class Desktop
 {
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int CountClipboardFormats();
+    /// <summary>Whether the keyboard is in a password field, in any app. Slow apps can hold this up, so never on the interface thread.</summary>
+    internal static bool KeyboardInSecret(){
+        try{return AutomationElement.FocusedElement is {} a && a.Current.IsPassword;}
+        catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return true;} // Not known, so the words stay hidden.
+    }
     internal sealed record KeyTarget(nint Handle,uint Process,string App,string Element,bool Field,bool Secret,bool Selection,bool Explorer,string Button);
     internal static KeyTarget ReadKeyTarget(nint h)
     {

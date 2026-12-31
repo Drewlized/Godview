@@ -6,6 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/OrbRest.cs" />
+    <Compile Include="../../src/OrbRest.cs;../../src/Glance.cs;../../src/OrbSight.cs" />
   </ItemGroup>
 </Project>

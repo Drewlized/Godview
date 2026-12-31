@@ -19,7 +19,7 @@ public partial class Popup
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,OwnQuestion? Own=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -108,7 +108,8 @@ public partial class Popup
         if(open.Each is {} each){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
-                if(!agreed)return "Okay. I left it alone.";
+                // "No" means the wrong task was guessed. "Not now", "skip it" and "no thanks" mean that nothing should happen.
+                if(!agreed)return each.No!=null && WindowsSettings.Words(cmd) is "no" or "nope" or "nah"?await each.No(token):"Okay. I left it alone.";
                 return await each.Run(token);
             }
         }
