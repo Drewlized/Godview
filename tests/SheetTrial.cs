@@ -77,6 +77,7 @@ public partial class Popup
             fresh();await Ask("Go to B4.");Is(await At()=="B4","go to a cell: "+await At());
             // Changes the page itself, as a person would, after GODVIEW's own change.
             fresh();await Ask("Put 77 in E5.");await DirectTurns.Sta(()=>{var p=Desktop.SheetPage(window,null)!;p.Go("H9");p.Paste("mine");return 0;});await Task.Delay(300);await turn("Undo that.");if(Answer.Text.EndsWith('?'))await turn("Yes.");string both=await Sheet();Is(both.Contains("mine") && both.Contains("77"),"a later change of the person stays: "+Answer.Text);
+            System.Windows.Clipboard.SetText("the person's own");
             // A sheet that this person may only look at.
             nint second=await Open(file.Replace("/edit#","/edit?look=1#").Replace("Tests000","Tests111"),2);second=Desktop.WindowsOf("chrome").FirstOrDefault(w=>w!=window && Desktop.Name(w).Contains("Budget - Google Sheets"));
             if(second!=0){ExplorerProbe.Window=window=second;string same=await Sheet();fresh();await Ask("Put 5 in E5.");Is(await Sheet()==same && !Answer.Text.Contains("is now"),"only allowed to look: "+Answer.Text);}else note("the second window didn't come");
