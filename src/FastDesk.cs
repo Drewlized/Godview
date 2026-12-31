@@ -32,7 +32,7 @@ public static partial class Desktop{
         // The kinds that the screen index reads, and text for what should appear.
         static readonly ControlType[] kinds=[ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,
             ControlType.ListItem,ControlType.TreeItem,ControlType.Hyperlink,ControlType.RadioButton,ControlType.CheckBox,ControlType.Text];
-        sealed record Checked(KnownStep Step,FastSeen At,string Id,object? View,nint Window,string Text,bool Menu=false,AutomationElement? Above=null);
+        sealed record Checked(KnownStep Step,FastSeen At,string Id,object? View,nint Window,string Text,bool Menu=false,AutomationElement? Above=null,ListItemLook? Folder=null);
         readonly nint window;
         readonly FastHost host;
         readonly Func<Activity> measure;
@@ -471,7 +471,7 @@ public static partial class Desktop{
                         bool shows=act=="double" && OnlyShows(target,item);
                         return Both(verdict.Refuse!=null?FastMay.Person:verdict.Auto || shows?FastMay.Go:FastMay.Ask,Facts(target,act,id));
                     }
-                    ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0),item.Kind=="MenuItem");
+                    ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0),item.Kind=="MenuItem",Folder:step.Do==KnownDo.Press && item.Kind=="TreeItem"?Folder(target,item):null);
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
                     string label=Shown(item);
                     // An answer such as OK can be agreed to. What changes, sends or removes something is the person's.
@@ -480,6 +480,9 @@ public static partial class Desktop{
                 },token).WaitAsync(TimeSpan.FromMilliseconds(CheckMs),token).ConfigureAwait(false);
             }catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){ready=null;return FastMay.Lost;}
         }
+        // In File Explorer's list of folders, choosing one marks it and shows nothing. It is opened the way ListItemOpen.cs does it.
+        static ListItemLook? Folder(nint h,Item item)=>AutomationClass(h)=="CabinetWClass" && ProcessName((uint)item.Element.Current.ProcessId)=="explorer"?
+            new(){Window=h,Title=Desktop.Name(h),File=Shown(item),Label=(item.Element.Current.Name??"").Trim(),Element=item.Element,Tree=true,Explorer=true}:null;
         static FastMay MayFill(View view,Item item,string words){
             var c=item.Element.Current;
             if(c.IsPassword || !c.IsEnabled || c.IsOffscreen)return FastMay.Person;
@@ -561,6 +564,12 @@ public static partial class Desktop{
                         if(Above(step,at) is not {} still || !Automation.Compare(still,target.Above))throw Error("That control moved or changed, so I stopped.");
                         Gate(false);token.ThrowIfCancellationRequested();
                         Choose(still);Gate(true);
+                    }
+                    else if(target.Folder is {} folder){
+                        // Its Enter is a key of ours, like the ones above.
+                        string told=OpenListItem(folder,token,()=>{RequireUnchanged();if(active!=target.Window)throw Error("The window changed. I stopped.");host.RequireReady();},()=>{near=sent=true;Typed();});
+                        if(!sent)throw Error(told);
+                        if(!told.StartsWith("Opened “",StringComparison.Ordinal)){host.Did?.Invoke(act,at.Label,target.Text);throw new FastStop(told);}
                     }
                     else{
                         // Ctrl+F already puts the keyboard in the field. Then a click adds nothing, and the bar may still be sliding in.

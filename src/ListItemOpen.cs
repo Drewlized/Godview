@@ -256,7 +256,7 @@ public static partial class Desktop
         catch(Exception e)when(e is ElementNotAvailableException or COMException or InvalidOperationException or ArgumentException){return "";}
     }
     /// <summary>Opens the item once, in the way the program offers, and says what was seen after it.</summary>
-    internal static string OpenListItem(ListItemLook look,CancellationToken ct,Action guard)
+    internal static string OpenListItem(ListItemLook look,CancellationToken ct,Action guard,Action? sent=null)
     {
         var h=look.Window;var a=look.Element!;
         // A typed request leaves this app in front. Any other window means the person moved on.
@@ -278,7 +278,7 @@ public static partial class Desktop
             }
             if(look.Expand)return $"“{look.File}” has nothing to expand.";
             if(CanInvoke(a)){
-                Ready();((InvokePattern)a.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                Ready();((InvokePattern)a.GetCurrentPattern(InvokePattern.Pattern)).Invoke();sent?.Invoke();
                 return Opened(look,rows,ct);
             }
             if(!a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s))return $"I found “{look.File}”, but the program gives me no way to open it.";
@@ -296,7 +296,7 @@ public static partial class Desktop
             Ready();
             if(!Still() || !Alone() || !Focused())return "The list changed, so I opened nothing. Please ask again.";
             idle.RequireUnchanged();RequireFocus(h);
-            Send(Key(13),Key(13,2));
+            Send(Key(13),Key(13,2));sent?.Invoke();
             return Opened(look,rows,ct);
         }catch(ElementNotAvailableException){return "The list changed while I was working. Check it before you ask again.";}
     }
