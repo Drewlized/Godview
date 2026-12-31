@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
+using System.Windows.Media;
+using F=System.Windows.Forms;
+using Point=System.Drawing.Point;
+
+namespace DrewOrbit;
+
+// Opens everything of Godview that one can see, on every display, takes pictures of the real screen and checks places and words.
+//   --arrange "2560x1440@150;1024x768@100"   the main display first, the others to its left. Only on a throwaway computer.
+//   --reduce / --contrast                    switches Windows' animations off / high contrast on. Only there too.
+//   --tour <folder> <name>                   the pictures and report.txt
+static class ScreenTour{
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Mode{
+        [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Name;public ushort Spec,Driver,Size,Extra;public uint Fields;
+        public int X,Y;public uint Orientation,Fixed;public short Color,Duplex,YRes,TT,Collate;
+        [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Form;public ushort Log;public uint Bits;public int W,H;public uint Flags,Hz,a,b,c,d,e,f,g,h;}
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Device{public int Size;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)] public string Text;public uint State;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)] public string Id;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=128)] public string Key;}
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool EnumDisplayDevicesW(string? n,uint i,ref Device d,uint f);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettingsExW(string n,int i,ref Mode m,uint f);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettingsExW(string? n,ref Mode m,nint h,uint f,nint p);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="ChangeDisplaySettingsExW")] static extern int Apply(string? n,nint m,nint h,uint f,nint p);
+    [StructLayout(LayoutKind.Sequential)] struct Luid{public uint Low;public int High;}
+    [StructLayout(LayoutKind.Sequential)] struct Header{public int Type,Size;public Luid Adapter;public uint Id;}
+    [StructLayout(LayoutKind.Sequential)] struct ScaleGet{public Header H;public int Min,Now,Max;}
+    [StructLayout(LayoutKind.Sequential)] struct ScaleSet{public Header H;public int Rel;}
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct SourceName{public Header H;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Name;}
+    [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint f,out uint p,out uint m);
+    [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint f,ref uint p,byte[] paths,ref uint m,byte[] modes,nint z);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref ScaleGet g);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref SourceName g);
+    [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(ref ScaleSet g);
+    [StructLayout(LayoutKind.Sequential)] struct Contrast{public int Size,Flags;public nint Scheme;}
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool SystemParametersInfoW(uint a,uint n,ref Contrast c,uint f);
+    [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a,uint n,nint v,uint f);
+    static readonly int[] Steps=[100,125,150,175,200,225,250,300,350,400,450,500];
+    static void Say(string s){Console.WriteLine(s);Console.Out.Flush();}
+
+    static List<(string Name,string Text,uint State)> Devices(){
+        var all=new List<(string,string,uint)>();var d=new Device{Size=Marshal.SizeOf<Device>()};
+        for(uint i=0;EnumDisplayDevicesW(null,i,ref d,0);i++)all.Add((d.Name,d.Text,d.State));return all;
+    }
+    static bool Has(string name,int w,int h){
+        var m=new Mode{Size=(ushort)Marshal.SizeOf<Mode>()};for(int i=0;EnumDisplaySettingsExW(name,i,ref m,0);i++)if(m.W==w && m.H==h)return true;return false;
+    }
+    static Dictionary<string,Header> Sources(){
+        var all=new Dictionary<string,Header>();GetDisplayConfigBufferSizes(2,out uint np,out uint nm);var paths=new byte[np*72];var modes=new byte[nm*64];
+        if(QueryDisplayConfig(2,ref np,paths,ref nm,modes,0)!=0)return all;
+        for(int i=0;i<np;i++){
+            var luid=new Luid{Low=BitConverter.ToUInt32(paths,i*72),High=BitConverter.ToInt32(paths,i*72+4)};uint id=BitConverter.ToUInt32(paths,i*72+8);
+            var name=new SourceName{H=new(){Type=1,Size=Marshal.SizeOf<SourceName>(),Adapter=luid,Id=id}};DisplayConfigGetDeviceInfo(ref name);all[name.Name]=name.H;
+        }
+        return all;
+    }
+    static int Arrange(string wanted){
+        if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted"){Say("Only for a throwaway GitHub computer.");return 1;}
+        var list=wanted.Split(';').Select(p=>Regex.Match(p,@"^(\d+)x(\d+)@(\d+)$")).Select(m=>(W:int.Parse(m.Groups[1].Value),H:int.Parse(m.Groups[2].Value),Percent:int.Parse(m.Groups[3].Value))).ToArray();
+        var free=Devices().Where(d=>(d.State&8)==0).Select(d=>d.Name).ToList();foreach(var d in Devices())Say($"{d.Name} {d.Text} {d.State:x}");
+        var chosen=new List<string>();
+        foreach(var w in list.OrderByDescending(w=>w.W)){var name=free.FirstOrDefault(n=>Has(n,w.W,w.H));if(name==null){Say($"No display can show {w.W}x{w.H}");return 1;}free.Remove(name);chosen.Add(name);}
+        var order=list.OrderByDescending(w=>w.W).ToList();int left=0;
+        for(int i=0;i<list.Length;i++){
+            int at=order.IndexOf(list[i]);order[at]=(-1,-1,-1);string name=chosen[at];if(i>0)left-=list[i].W;
+            var m=new Mode{Size=(ushort)Marshal.SizeOf<Mode>(),Fields=0x20|0x80000|0x100000,X=left,Y=i==0?0:Math.Max(0,(list[0].H-list[i].H)/2),W=list[i].W,H=list[i].H};
+            Say($"{name} {list[i].W}x{list[i].H} at {left}: "+ChangeDisplaySettingsExW(name,ref m,0,i==0?0x10000011u:0x10000001u,0));
+        }
+        // The others go dark.
+        foreach(var n in free){var m=new Mode{Size=(ushort)Marshal.SizeOf<Mode>(),Fields=0x20|0x80000|0x100000};ChangeDisplaySettingsExW(n,ref m,0,0x10000001,0);}
+        Say("applied: "+Apply(null,0,0,0,0));Thread.Sleep(3000);
+        order=list.OrderByDescending(w=>w.W).ToList();var sources=Sources();bool good=true;
+        for(int i=0;i<list.Length;i++){
+            int at=order.IndexOf(list[i]);order[at]=(-1,-1,-1);
+            if(!sources.TryGetValue(chosen[at],out var h)){Say(chosen[at]+" is dark");good=false;continue;}
+            var get=new ScaleGet{H=h with{Type=-3,Size=Marshal.SizeOf<ScaleGet>()}};DisplayConfigGetDeviceInfo(ref get);
+            var set=new ScaleSet{H=h with{Type=-4,Size=Marshal.SizeOf<ScaleSet>()},Rel=Math.Clamp(Array.IndexOf(Steps,list[i].Percent)+get.Min,get.Min,get.Max)};DisplayConfigSetDeviceInfo(ref set);
+        }
+        Thread.Sleep(3000);
+        foreach(var s in F.Screen.AllScreens)Say($"now: {s.DeviceName} {s.Bounds} work {s.WorkingArea} {LabelSurface.ScaleAt(s.Bounds)*100:0}% primary {s.Primary}");
+        if(F.Screen.AllScreens.Length!=list.Length)good=false;
+        for(int i=0;i<list.Length;i++)good&=F.Screen.AllScreens.Any(s=>s.Bounds.Width==list[i].W && s.Primary==(i==0) && Math.Abs(LabelSurface.ScaleAt(s.Bounds)*100-list[i].Percent)<1);
+        return good?0:1;
+    }
+    static int Change(string what){
+        if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 1;
+        if(what=="--reduce")return SystemParametersInfoW(0x1043,0,(nint)0,3)?0:1;
+        if(what=="--moving")return SystemParametersInfoW(0x1043,0,(nint)1,3)?0:1;
+        var c=new Contrast{Size=Marshal.SizeOf<Contrast>(),Flags=what=="--contrast"?0x7F:0x7E,Scheme=Marshal.StringToHGlobalUni("High Contrast Black")};bool ok=SystemParametersInfoW(0x43,(uint)c.Size,ref c,3);Thread.Sleep(5000);return ok?0:1;
+    }
+    [STAThread] static int Main(string[] args){
+        F.Application.SetHighDpiMode(F.HighDpiMode.PerMonitorV2);
+        if(args.Length>1 && args[0]=="--arrange")return Arrange(args[1]);
+        if(args.Length>0 && args[0]!="--tour")return Change(args[0]);
+        Folder=args[1];Name=args[2];Directory.CreateDirectory(Folder);
+        AppPaths.UseIsolatedLocalDataRoot(Path.Combine(Path.GetTempPath(),"tour-"+Guid.NewGuid().ToString("N")));
+        F.Application.EnableVisualStyles();
+        var app=new System.Windows.Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+        app.DispatcherUnhandledException+=(_,e)=>{Note("ERROR "+e.Exception);e.Handled=true;};
+        app.Startup+=async(_,_)=>{try{await Popup.Tour();}catch(Exception e){Note("ERROR "+e);}finally{Note($"{Shots} pictures, {Found} things to look at");Environment.Exit(0);}};
+        // It may never hang the computer.
+        new Thread(()=>{Thread.Sleep(TimeSpan.FromMinutes(6));Note("ERROR it took too long");Environment.Exit(9);}){IsBackground=true}.Start();
+        app.Run();return 0;
+    }
+
+    // ---- pictures and checks
+    internal static string Folder="",Name="";internal static int Shots,Found;static readonly HashSet<string> said=new();
+    internal static void Note(string s){Say(s);try{File.AppendAllText(Path.Combine(Folder,Name+".txt"),s+"\n");}catch(IOException){}}
+    static void Look(string what){if(!said.Add(what))return;Found++;Note("LOOK "+what);}
+    [StructLayout(LayoutKind.Sequential)] struct Box{public int L,T,R,B;}
+    delegate bool Each(nint h,nint p);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each e,nint p);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out Box r);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out int id);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowTextW(nint h,StringBuilder s,int n);
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(nint h,uint a);
+    [DllImport("user32.dll")] internal static extern bool SetCursorPos(int x,int y);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h,int a,out int v,int n);
+    static List<(nint H,string Title,Rectangle At)> Own(){
+        var all=new List<(nint,string,Rectangle)>();
+        EnumWindows((h,_)=>{GetWindowThreadProcessId(h,out int id);if(id!=Environment.ProcessId || !IsWindowVisible(h))return true;
+            GetWindowRect(h,out var r);var at=Rectangle.FromLTRB(r.L,r.T,r.R,r.B);if(at.Width<8 || at.Height<8)return true;
+            if(DwmGetWindowAttribute(h,14,out int hidden,4)==0 && hidden!=0)return true;
+            var s=new StringBuilder(200);GetWindowTextW(h,s,200);all.Add((h,s.ToString(),at));return true;},0);
+        return all;
+    }
+    internal static async Task Shot(string scene,F.Screen on,bool inside=true,bool whole=false,int wait=650){
+        await Task.Delay(wait);
+        var own=Own();foreach(var w in own)SetWindowDisplayAffinity(w.H,0);await Task.Delay(120);
+        string label=$"{(on.Primary?"main":"left")} {scene}";
+        foreach(var w in own){
+            if(w.Title is "Godview menu light" || w.At.Width<=1)continue;
+            Note($"  {label}: \"{w.Title}\" {w.At}");
+            if(!inside)continue;
+            if(!on.Bounds.IntersectsWith(w.At)){Look($"{label}: \"{w.Title}\" is on another display, {w.At}");continue;}
+            if(!on.WorkingArea.Contains(w.At))Look($"{label}: \"{w.Title}\" {w.At} is outside the free part {on.WorkingArea}");
+            if(Regex.IsMatch(w.Title,"drew ?orbit|orbit",RegexOptions.IgnoreCase))Look($"{label}: old name in the title \"{w.Title}\"");
+        }
+        foreach(Window w in System.Windows.Application.Current.Windows)if(w.IsVisible)Words(w,label+" / "+w.Title);
+        var mine=own.Where(w=>w.At.IntersectsWith(on.Bounds)).Select(w=>w.At).ToArray();if(mine.Length==0){Look(label+": nothing is seen");return;}
+        var area=whole?on.Bounds:mine.Aggregate(Rectangle.Union);if(!whole){area.Inflate(24,24);area.Intersect(on.Bounds);}
+        using var b=new Bitmap(area.Width,area.Height);using(var g=Graphics.FromImage(b))g.CopyFromScreen(area.Location,Point.Empty,area.Size);
+        b.Save(Path.Combine(Folder,$"{Name}-{label.Replace(' ','-')}.png"),ImageFormat.Png);Shots++;
+    }
+    static IEnumerable<DependencyObject> Tree(DependencyObject from){
+        yield return from;int n=from is Visual?VisualTreeHelper.GetChildrenCount(from):0;for(int i=0;i<n;i++)foreach(var more in Tree(VisualTreeHelper.GetChild(from,i)))yield return more;
+    }
+    // Words that don't fit, and the old name anywhere.
+    static void Words(Window w,string label){
+        foreach(var item in Tree(w)){
+            if(item is not FrameworkElement e || !e.IsVisible || e.ActualWidth<=0)continue;
+            string tip=e.ToolTip as string??"",name=AutomationProperties.GetName(e)??"",text=e is TextBlock t0?t0.Text:"";
+            foreach(string s in new[]{tip,name,text})if(Regex.IsMatch(s,@"\borbit\b|drew ?orbit|O R B I T",RegexOptions.IgnoreCase))Look($"{label}: old name \"{s}\"");
+            if(item is not TextBlock t || t.Text.Trim().Length==0 || t.Text.All(c=>c>=0xE000 && c<0xF900))continue;
+            var clip=LayoutInformation.GetLayoutClip(t);bool cut=clip!=null && (clip.Bounds.Width<t.ActualWidth-1 || clip.Bounds.Height<t.ActualHeight-1);
+            if(t.TextTrimming!=TextTrimming.None || cut){
+                var f=new FormattedText(t.Text,System.Globalization.CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,new Typeface(t.FontFamily,t.FontStyle,t.FontWeight,t.FontStretch),t.FontSize,System.Windows.Media.Brushes.Black,VisualTreeHelper.GetDpi(t).PixelsPerDip);
+                if(t.TextWrapping!=TextWrapping.NoWrap)f.MaxTextWidth=Math.Max(1,t.ActualWidth);
+                if(cut || f.Width>t.ActualWidth+1 || t.TextWrapping!=TextWrapping.NoWrap && f.Height>t.ActualHeight+2)Look($"{label}: cut \"{t.Text}\"{(t.ToolTip is string full && full.Contains(t.Text)?" (whole in its tip)":"")}");
+            }
+            // Something around it, other than a list one can scroll, may cut it too.
+            var r=new Rect(0,0,t.ActualWidth,t.ActualHeight);
+            for(DependencyObject? up=VisualTreeHelper.GetParent(t);up is Visual v && up is not ScrollContentPresenter;up=VisualTreeHelper.GetParent(up)){
+                if(up is not FrameworkElement p || LayoutInformation.GetLayoutClip(p)==null && !p.ClipToBounds)continue;
+                var at=t.TransformToAncestor(v).TransformBounds(r);var room=LayoutInformation.GetLayoutClip(p)?.Bounds??new Rect(0,0,p.ActualWidth,p.ActualHeight);room.Inflate(1.5,1.5);
+                if(!room.Contains(at)){Look($"{label}: \"{t.Text}\" goes over the edge of {p.GetType().Name} {p.Name}");break;}
+            }
+        }
+    }
+}
+public partial class Popup{
+    // The scenes. Everything is opened the way a click opens it.
+    internal static async Task Tour(){
+        SetupBlank();var p=new Popup();p.Opacity=0;p.Show();
+        await Task.Delay(6000);ScreenTour.Note("mini "+p.mini+", less motion "+p.ReducedMotion);
+        foreach(var on in F.Screen.AllScreens.OrderByDescending(s=>s.Primary)){
+            var a=on.WorkingArea;ScreenTour.Note($"== {(on.Primary?"main":"left")} {on.Bounds} work {a} {LabelSurface.ScaleAt(on.Bounds)*100:0}%");
+            ScreenTour.SetCursorPos(a.X+a.Width/3,a.Y+a.Height*2/3);await Task.Delay(500);
+            await p.Scenes(on);
+        }
+    }
+    static void SetupBlank(){Directory.CreateDirectory(Folder);}
+    async Task Scenes(F.Screen on){
+        Task Shot(string s,bool inside=true,bool whole=false,int wait=650)=>ScreenTour.Shot(s,on,inside,whole,wait);
+        async Task Try(string what,Func<Task> go){try{await go();}catch(Exception e){ScreenTour.Note($"ERROR {what}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()}");}}
+        SetMini(true);ClearCard();await Shot("bar",whole:true);
+        await Try("caption",async()=>{Caption("I put the window on the left half of the screen, and the browser is next to it now.");await Shot("bar-caption");});
+        await Try("card",async()=>{Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>{});await Shot("bar-card");ClearCard();});
+        await Try("box",async()=>{ShowBox(true);await Shot("bar-typing");ShowBox(false);});
+        await Try("news",async()=>{OpenNews(WhatsNew.Latest(WhatsNew.All()).ToArray());await Shot("bar-news");CloseNews();});
+        SetMini(false);await Shot("window",whole:true);
+        await Try("answer",async()=>{
+            Question.Text="How many people live in the ten largest cities of the world, and which one grows fastest?";Answer.Text="Tokyo is still the largest with about 37 million people, followed by Delhi with about 33 million and Shanghai with about 29 million. Delhi grows fastest.\n\nThe others are Dhaka, São Paulo, Cairo, Mexico City, Beijing, Mumbai and Osaka.";
+            ThreadPane.Visibility=Visibility.Visible;await Shot("window-answer");ThreadPane.Visibility=Visibility.Collapsed;Home();});
+        await Try("options",async()=>{
+            Settings(this,new());await Shot("full-settings");General.ScrollToEnd();await Shot("full-settings-end");General.ScrollToHome();
+            Switch(1);await Shot("full-voices");Switch(3);await Shot("full-models",wait:1200);ModelsPane.ScrollToEnd();await Shot("full-models-end");Switch(4);await Shot("full-cloud");
+            Switch(2);await Shot("full-look");if(Inside(Looks).OfType<ScrollViewer>().FirstOrDefault(v=>v.ScrollableHeight>1) is {} look){look.ScrollToEnd();await Shot("full-look-end");}
+            CloseOptions();SetMini(true);});
+        await Try("panel",async()=>{
+            foreach(string page in PanelPages().Select(x=>x.Name).Prepend("")){
+                ShowPanel(page);await Shot("panel"+(page==""?"":"-"+page.Replace(' ','-')),wait:900);
+                if(panel is {} open && Inside(open).OfType<ScrollViewer>().FirstOrDefault(v=>v.ScrollableHeight>1) is {} s){s.ScrollToEnd();await Shot("panel-"+page.Replace(' ','-')+"-end",wait:300);}
+                panel?.Leave(true);await Task.Delay(150);
+            }});
+        async Task Other(string name,Func<Window> make){await Try(name,async()=>{var w=make();w.Owner=this;w.Show();await Shot(name,wait:1500);
+            if(Inside(w).OfType<ScrollViewer>().FirstOrDefault(v=>v.ScrollableHeight>1) is {} s){s.ScrollToEnd();await Shot(name+"-end",wait:300);}w.Close();await Task.Delay(300);});}
+        await Other("sound",()=>new AudioSetup(voice));await Other("hands",()=>new Gestures());await Other("memory",()=>new MemoryWindow(Path.Combine(Folder,"tour.bin")));
+        await Try("tray",async()=>{var m=tray!.ContextMenuStrip!;m.Show(new Point(on.WorkingArea.Right-4,on.WorkingArea.Bottom-4),F.ToolStripDropDownDirection.AboveLeft);await Shot("tray-menu");m.Close();});
+        await Try("waiting",async()=>{var b=new WaitingBoard(_=>{},_=>{});var now=DateTimeOffset.Now;
+            b.Update([new(Guid.NewGuid(),DelayKind.Timer,"tea",now,now.AddMinutes(4)),new(Guid.NewGuid(),default,"open the weekly report and send me a summary of it",now,now.AddHours(2))],now);await Shot("waiting",inside:on.Primary);b.Close();});
+        await Try("arrow",async()=>{var g=GuideOverlay.Create(new(on.WorkingArea.X+on.WorkingArea.Width/2,on.WorkingArea.Y+on.WorkingArea.Height/2,80,30),"The Save button is here");g?.Show();await Shot("arrow");g?.Close();});
+        await Try("answers",async()=>{foreach(string look in new[]{"Trail","Ink"}){replyChoice=replyChoice with{Look=look};FloatReply("This is how answers look now.",true);await Shot("reply-"+look,wait:3500);floating?.Drop();await Task.Delay(300);}});
+        if(menuLight!=null || !ReducedMotion)await Try("light",async()=>{
+            foreach(var style in Openings.Menus){
+                openingChoice=openingChoice with{Menu=style.Id};var before=SeeBefore();SetMini(true);Hide();await Task.Delay(500);
+                Reveal(false);await Shot("light-"+style.Id,inside:false,wait:60);await Task.Delay(700);
+                Dismiss(this,new());await Task.Delay(500);ShowBar();await Task.Delay(300);
+            }});
+        SetMini(true);
+    }
+    static IEnumerable<DependencyObject> Inside(DependencyObject from){
+        yield return from;int n=VisualTreeHelper.GetChildrenCount(from);for(int i=0;i<n;i++)foreach(var more in Inside(VisualTreeHelper.GetChild(from,i)))yield return more;
+    }
+}

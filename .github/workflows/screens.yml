@@ -17,28 +17,50 @@ jobs:
           persist-credentials: false
       - run: ./tests/screens/Displays.ps1 -Build
         shell: pwsh
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: ./tests/screens/Build.ps1 -Out tour
+        shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
-          name: displays
-          path: displays
+          name: programs
+          path: |
+            displays
+            tour
           retention-days: 3
-  probe:
+  look:
     needs: displays
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    runs-on: windows-2025
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        include:
+          - name: small
+            rounds: "'=moving','1920x1080@100','1024x768@100;1920x1080@150','1600x900@150;2560x1440@100'"
+          - name: large
+            rounds: "'=moving','3840x2160@200;1920x1080@100','=reduce','2560x1440@150;1024x768@100'"
+          - name: contrast
+            rounds: "'=moving','=contrast','2560x1440@100;1920x1080@150'"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
       - uses: actions/download-artifact@v4
         with:
-          name: displays
-          path: displays
+          name: programs
       - run: ./tests/screens/Displays.ps1
         shell: pwsh
-      - run: ./tests/screens/Probe.ps1
+      - run: ./tests/screens/Run.ps1 -Rounds ${{ matrix.rounds }}
         shell: pwsh
+      # Only Godview itself and an empty desktop are in these pictures.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.name }}
+          path: pictures
+          retention-days: 3
