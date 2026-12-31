@@ -866,6 +866,8 @@ public partial class Popup : Window
             if(continued!=null){q=continued.Goal;TraceStep("continued after takeover");}
             string originalRequest=q;
             if(!check && !fieldMode && !conversationOnly && request!=1)q=KnownName(q);
+            // The X in the title bar closes the window, with the same questions as "close this window".
+            if(!check && !conversationOnly && request!=1)q=BarRequest.Said(q);
             bool discussingName=AssistantAddress.Discussion(q);
             // A typed answer to "The Save in the toolbar?" is read like a spoken one.
             pick=guess??pick;
@@ -1019,10 +1021,10 @@ public partial class Popup : Window
                 answer=await RunWindowGoal(windowGoal,target,token,traceId);
                 if(windowGoal.Kind!="reopen"){recentPage=priorPage;restoredLinks=contextLinks;}
             }
-            else if(menu!=null && !discussingName && await MenuTurn(q,menu,target,token) is string chosen){
+            else if(menu!=null && !discussingName && BarRequest.Read(q)==null && await MenuTurn(q,menu,target,token) is string chosen){
                 TraceStep("through a menu");answer=chosen;read=true;
             }
-            else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && MouseWords.Read(cmd) is {} gesture && !Intent.IsDiscussion(q)){
+            else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && BarRequest.Read(q)==null && MouseWords.Read(cmd) is {} gesture && !Intent.IsDiscussion(q)){
                 answer=await MouseTurn(gesture,q,target,point,token,traceId);
             }
             else if(!check && !conversationOnly && !discussingName && request!=1 && LongerJobs.On && !Intent.IsDiscussion(q) && WholeJob.Painting(q,Desktop.IsPaint(target)) is {} painting){

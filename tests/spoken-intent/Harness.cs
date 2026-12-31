@@ -22,6 +22,9 @@ internal static class SpokenProbe{
     internal static TaskCompletionSource Reached=new();
     internal static Action<Popup>? Fresh;
     internal static Action<string>? After; // A richer imitation PC follows what was done.
+    internal static bool HiddenOpen;
+    internal static string[] Bar(bool tray)=>!tray?["Start","Search","Task View","File Explorer - 1 running window","Google Chrome - 2 running windows pinned","Spotify - 1 running window","Discord pinned"]:
+        ["Show Hidden Icons","Discord","OneDrive - Personal","Volume: 40%","Updater - Restart now","Network Internet access","Clock 10:32 AM",..HiddenOpen?new[]{"Steam","Safely Remove Hardware and Eject Media"}:[]];
     internal static bool Sound;           // Another app plays while the person talks.
     internal static void Act(string name){lock(Effects)Effects.Add(name);After?.Invoke(name);}
     internal static T Act<T>(string name,T result){Act(name);return result;}
@@ -103,7 +106,7 @@ public partial class Popup{
         using var mic=new CancellationTokenSource();
         live=mic;previous=SpokenProbe.Window;
         recent=lastLive=earlyDone=echo="";issuedAt=echoEnd=0;negativeUntil=0;recentPage=null;restoredLinks=null;pendingChoice=null;lastSpoken=null;standby=false;
-        SpokenProbe.Effects.Clear();SpokenProbe.Models.Clear();SpokenProbe.Fresh?.Invoke(this);
+        SpokenProbe.HiddenOpen=false;SpokenProbe.Effects.Clear();SpokenProbe.Models.Clear();SpokenProbe.Fresh?.Invoke(this);
         lock(turnLog)turnLog.Clear();
         int last=0;
         for(int i=0;i<p.Say.Length;i++){

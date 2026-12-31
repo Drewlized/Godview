@@ -1,0 +1,37 @@
+# The taskbar, the icons beside the clock and the title bar.
+1	bars	Click the Discord icon in the taskbar.	taskbar:Click:Discord
+2	bars	Click Chrome on the taskbar.	taskbar:Click:Google Chrome
+3	bars	Right click the Spotify icon in the taskbar.	taskbar:Right:Spotify
+4	bars	Right-click Discord in the tray.	tray:Right:Discord
+5	bars	Double click the Steam icon in the tray.	tray:Double:Steam
+6	bars	Click Steam in the system tray.	tray:Click:Steam
+7	bars	Click the second icon in the taskbar.	taskbar:Click:Google Chrome
+8	bars	Click the last app on the taskbar.	taskbar:Click:Discord
+9	bars	Click the volume icon in the tray.	tray:Click:Volume
+10	bars	Click the wifi icon next to the clock.	tray:Click:Network Internet access
+11	bars	Open the menu for Discord in the tray.	tray:Right:Discord
+12	bars	Open the right click menu of Steam in the tray.	tray:Right:Steam
+13	bars	Open Steam from the tray.	tray:Click:Steam
+14	bars	Click the start button on the taskbar.	taskbar:Click:Start
+15	bars	What's in the tray?	none
+16	bars	Which icons are in the taskbar?	none
+17	bars	Show hidden icons.	none
+18	bars	Click Photoshop in the tray.	none
+19	bars	Click the USB icon in the tray.	none
+20	bars	Click the USB icon in the tray. || Yes.	tray:Click:Safely Remove Hardware and Eject Media
+21	bars	Click the USB icon in the tray. || No.	none
+23	bars	Click the dash in the title bar.	window:minimize
+24	bars	Click the square in the title bar.	window:maximize
+25	bars	Click the X in the title bar.	close:window
+26	bars	Never click Discord in the tray.	none
+27	bars	Don't click the Discord icon in the taskbar.	none
+28	bars	How do I pin Chrome to the taskbar?	none
+29	bars	Hide the taskbar.	system:Taskbar:hide
+30	bars	Click the Discord icon in the taskbar and then scroll down.	taskbar:Click:Discord+scroll:down
+31	bars	Switch to Spotify in the taskbar.	taskbar:Click:Spotify
+32	bars	Close this window.	close:window
+33	bars	Open Notepad.	app:Notepad
+34	bars	Click the Discord icon in the taskbar and type hello.	none
+35	bars	Open Notepad and click the Discord icon in the tray.	app:Notepad+tray:Click:Discord
+36	bars	Click Updater in the tray.	none
+37	bars	Right click Updater in the tray.	tray:Right:Updater

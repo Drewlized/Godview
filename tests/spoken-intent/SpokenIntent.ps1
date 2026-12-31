@@ -140,6 +140,13 @@ try{
     Set-Stub 'CommentDraft.cs' 'internal static string DraftComment(' 'return SpokenProbe.Act("comment:"+text,"Drafted.");'
     Set-Stub 'ExplorerRename.cs' 'async Task<string> RenameFolder(' 'await Task.CompletedTask;return SpokenProbe.Act("rename:"+name,"Renamed.");'
     if(Test-Path "$work/SystemTurn.cs"){Set-Stub 'SystemTurn.cs' 'async Task<string> RunSystem(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();return SpokenProbe.Act("system:"+job.Kind+":"+job.Action,"Done.");'}
+    # A taskbar with four programs and three icons beside the clock. Two more are hidden until somebody opens them.
+    if(Test-Path "$work/BarTurn.cs"){
+        Set-Stub 'BarTurn.cs' 'internal static List<BarButton> ReadBars(BarRequest.At place)' 'return SpokenProbe.Bar(place==BarRequest.At.Tray).Select(n=>new BarButton(null!,1,new(n,"",place==BarRequest.At.Tray),new(0,0,40,40),!BarRequest.OfWindows(new(n)))).ToList();'
+        Set-Stub 'BarTurn.cs' 'internal static bool HiddenOpen()' 'return SpokenProbe.HiddenOpen;'
+        Set-Stub 'BarTurn.cs' 'internal static bool ShowHidden(bool show,CancellationToken token,Action ready)' 'token.ThrowIfCancellationRequested();ready();SpokenProbe.HiddenOpen=show;return true;'
+        Set-Stub 'BarTurn.cs' 'internal static string PressInBar(' 'token.ThrowIfCancellationRequested();ready();return SpokenProbe.Act((b.Named.Tray?"tray:":"taskbar:")+act+":"+b.Named.Short,"Pressed.");'
+    }
     Set-Stub 'WindowControl.cs' 'async Task<string> RunWindowGoal(' 'await Task.CompletedTask;return SpokenProbe.Act("window:"+request.Kind,"Done.");'
     Set-Stub 'CopyText.cs' 'internal static string Commit(string text,string message)' 'return SpokenProbe.Act("copy:"+text,message);'
     Set-Stub 'Playback.cs' 'async Task<string> Playback(' 'await TaskCheckpoint(token);return SpokenProbe.Act(SpokenProbe.Video(goal),"Playing.");'

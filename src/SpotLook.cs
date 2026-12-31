@@ -26,6 +26,8 @@ internal static partial class SmallIcon{
     internal static bool Together=true;
     // Words is the look for the same name in the text of the window. It goes first: the mouse rests nowhere before it has ended.
     internal static async Task<Proposal?> Find(Brain brain,IntPtr h,string goal,string picture,SeenControls seen,CancellationToken token,Task<Proposal?>? words=null){
+        // "In the toolbar" says where. The icon is what comes before it.
+        (goal,string bar)=BarRequest.InWindow(goal);
         string named=Named(goal);
         if(named=="")return null;
         try{
@@ -37,7 +39,10 @@ internal static partial class SmallIcon{
             var list=seen.Items.Where(c=>c.Kind!="Text" && c.Name.Trim().Length>0 && !WindowButtons.NotMeant(named,c.Name,c.WindowOwn)).ToArray();
             // One picture for every look, so they all show the same moment.
             string full="";
-            Task<(List<Rectangle>,Size,string)> Copied()=>Task.Run(()=>{full=Operator.Capture(h,true);var sheet=Sheet(full);Took.Note("sheet of icons made");return sheet;},limit.Token);
+            Task<(List<Rectangle>,Size,string)> Copied()=>Task.Run(()=>{full=Operator.Capture(h,true);var sheet=Sheet(full);
+                // Only the icons in that part of the window, when there are any.
+                if(bar!="" && sheet.Icons.Where(i=>Thousandths(sheet.Window,i) is var (x,y) && BarRequest.Inside(bar,x,y)).ToList() is {Count:>0} there)sheet=Sheet(full,-1,there);
+                Took.Note("sheet of icons made");return sheet;},limit.Token);
             var ahead=Together?Copied():null;_=ahead?.ContinueWith(t=>t.Exception,TaskScheduler.Default);
             string names=string.Join("\n",list.Select((c,i)=>$"{i+1} {c.Kind} {c.Name.ReplaceLineEndings(" ")}"));
             if(list.Length is >0 and <=400 && names.Length<=9000 && int.TryParse(await AskOnce(brain,Pick(names,named),null,PickGrammar,6,limit.Token,PickRules),out int n) && n<=list.Length)
@@ -54,7 +59,7 @@ internal static partial class SmallIcon{
                     string hint=await Desktop.Hint(h,one.At.X,one.At.Y,limit.Token);
                     // With more words in it than the name, the person hears them and decides. What the picture showed counts too.
                     if(hint!="" && Related(named,hint))return new Proposal("click","",one.At.X,one.At.Y){Image=full,Seen=named,Calls=hint,
-                        Sure=Names(named,hint) && Harmless(named,hint) && !Risky(one.Shows) && (await Twins(brain,full,one.At,named,limit.Token)).Count==0};
+                        Sure=BarRequest.Inside(bar,one.At.X,one.At.Y) && Names(named,hint) && Harmless(named,hint) && !Risky(one.Shows) && (await Twins(brain,full,one.At,named,limit.Token)).Count==0};
                 }
                 // What it looks like is easily taken for what was asked, such as a monitor for a TV. That is worth one question.
                 if(search.Tried.Where(t=>t.Maybe).Cast<Seen?>().FirstOrDefault() is {} like)return new Proposal("click","",like.At.X,like.At.Y){Image=full,Seen=named};
@@ -71,7 +76,7 @@ internal static partial class SmallIcon{
             if(Together)_=Task.Run(()=>Desktop.ReadAhead(full,found.At.X,found.At.Y,token),token).ContinueWith(t=>t.Exception,TaskScheduler.Default);
             // So does the arrow. It only shows where, and it stays away when the words in the window won.
             if(Together)_=Task.Run(async()=>{await Alone();Desktop.LeadPointer(h,found.At.X,found.At.Y,token);},token).ContinueWith(t=>t.Exception,TaskScheduler.Default);
-            bool sure=Harmless(named,found.Shows);
+            bool sure=Harmless(named,found.Shows) && BarRequest.Inside(bar,found.At.X,found.At.Y);
             // The same drawing elsewhere, such as on every row, or another icon that fits as well. Then the person decides.
             bool several=(await Twins(brain,full,found.At,named,limit.Token)).Count>0 || sure && await Another(brain,full,picture,search.Icons,found,named,limit.Token);
             await Alone();Took.Note("second one looked for");

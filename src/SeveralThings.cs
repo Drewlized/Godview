@@ -363,7 +363,8 @@ internal static partial class SeveralThings
             if(saved && (part.Kind is PartKind.Type or PartKind.Copy || part.Kind==PartKind.Key && common==null))return true;
             if(common==CommonAction.Do.Bookmark)saved=true;
             if(part.Opens){opened=true;gone=tab=saved=false;}
-            else if(common==CommonAction.Do.Print)gone=true;
+            // Nobody knows which window an icon on the taskbar brings forward.
+            else if(common==CommonAction.Do.Print || part.Kind==PartKind.Named && BarRequest.Read(part.Text)!=null)gone=true;
             else if(part.Kind is PartKind.Named or PartKind.Front or PartKind.Windows or PartKind.Close && Regex.IsMatch(part.Text,@"\b(?:close|quit|exit|shut|minimi[sz]e|desktop)\b",Loose) && !Regex.IsMatch(part.Text,@"\btab\b",Loose))gone=true;
         }
         return false;
@@ -496,6 +497,7 @@ internal static partial class SeveralThings
         if(Wait(q) is {} wait)return wait.Text==""?Is(PartKind.Wait,wait.Kind):null;
         if(Intent.IsDiscussion(q) || q.Contains('?'))return null;
         if(CommonAction.Read(q) is {} common)return Is(common.Kind==CommonAction.Do.Lock?PartKind.Windows:PartKind.Key);
+        if(BarRequest.Read(q) is {} bar)return bar.Act is BarRequest.Do.List or BarRequest.Do.Window?null:Is(PartKind.Named);
         if(SystemJob.Read(q) is {Reads:false} job)return job.InList is {} kind?Is(kind):null;
         if(KeyRequest.Read(q) is {Key:not null})return Is(PartKind.Key);
         if(PlayerJob.Read(cmd)!=null)return Is(PartKind.Control);
