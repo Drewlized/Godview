@@ -27,6 +27,33 @@ internal static class MoveWords
     // Told, asked about or quoted, not wanted.
     static bool Told(string q)=>Has(q,"says?|said|told|heard|he|she|they|(?<!i )was|were|nobody|everybody|always|yesterday") || Regex.IsMatch(q,@"^(?:(?:so|well|ok|okay|alright|hey|yo|um+|uh+|please|now|and|then|just) )*(?:is|are|does|do|did|why|how|who|when|i (?!need)\w+ed)\b",Options);
 
+    const string Upward="up|upwards|above|higher|top",Downward="down|downwards|below|beneath|underneath|lower|bottom";
+    // "Scroll down to the bigger picture", "go up to the video", "page down to the sound section": the way that was said, and what comes behind it is only the place.
+    // Whoever only tells about it ("she said scroll down", "we scroll all day") does so before the way, so only that part is looked at.
+    static bool Way(string text,string way)=>Regex.Split(text,@"[,.;!?]+\s").Select(Plain).Any(q=>{
+        bool asks=Regex.IsMatch(q,Please,Options);
+        var m=Regex.Match(q,@"\bscroll\w*(?: \w+){0,3}? (?:"+way+@")\b",Options);
+        if(!m.Success && asks)m=Regex.Match(q,@"\b(?:page|go|get|move|jump|hop|head|skip|slide)(?: (?:me|us|back|right|just|further|all|the|way|a|bit|little|tad))* (?:"+way+@")(?: (?:a|bit|little|tad|more|further|again|back|page|screen))*(?: (?:to|until|till|past)\b(?! \d)|$)",Options);
+        if(!m.Success)return false;
+        string before=q[..m.Index].Trim();
+        return !Told(before) && !Has(before,"never|dont|do not|not|without|instead") && (asks || !Regex.IsMatch(before,@"\b(?:we|they|you|i|people|users|always|often|usually|to|who|when|if)$",Options));
+    });
+    // "Back to the headline" stays on the page. "Back to the start page" leaves it.
+    static readonly Regex Beginning=new(@"\b(?:back|return)(?: up)?(?: over)? to (?:the |its |this )?(?:(?:very )?(?:beginning|start|top|headline|title|heading|introduction|intro|opening)|first (?:paragraph|line|sentence|section|part|heading|row))\b(?! (?:page|screen|menu|site|tab|song|track|video)|(?: of)? (?:the |this |that )?(?:song|track|video|movie|film|album|playlist))",Options);
+    // The wish is about the sound itself: "turn the music down", "louder", "too loud". "Down to the sound section" is a place.
+    static bool Sounded(string q)=>Has(q,"louder|quieter|softer|(?:too|so|very) (?:loud|quiet|soft)|mute|unmute|silence|(?:turn|crank|keep) (?:it|this|that|them) (?:up|down)|(?:volume|sound|audio|music) (?:up|down|higher|lower|on|off|back)") ||
+        Has(q,"(?:turn|bring|put|crank|drop|lower|raise|increase|decrease|reduce|boost|lift|cut|set|make|get|take|give|keep|want|need|more|less|higher|lower|up|down)(?: (?!to|until|past|page|scroll|go|find)\\w+){0,3} (?:volume|sound|audio|music|song|video|movie|speakers?|headphones?|playback)") && !Way(q,Upward+"|"+Downward);
+    // The step's own words are in the sentence: "scroll" with its direction, "pause", "zoom in". Nothing else there overrules it.
+    static bool Named(string text,string q,string value)=>value switch{
+        "scroll up" or "page up"=>Way(text,Upward) || Has(q,"page up") && !Told(q) || Has(q,"(?:previous|last) page|page before"),
+        "scroll down" or "page down"=>Way(text,Downward) || Has(q,"page down") && !Told(q) || Has(q,"next page|page after"),
+        _ when Told(q) || Has(q,"never|dont|do not|not|without|instead")=>false,
+        "zoom in" or "zoom out"=>Has(q,"zoom\\w*(?: \\w+)? "+value[5..]),
+        "pause"=>Has(q,"pause"),
+        "play"=>Has(q,"(?:play|start|resume|continue)(?: \\w+){0,3} (?:"+Film+")") && !Has(q,"full ?screen|next|previous|another|(?:fill|whole|entire) screen"),
+        "find"=>Has(q,"find|look for|locate"),
+        _=>false};
+
     // "I missed that paragraph, go up": the last part is the request when the first only tells why.
     static string Last(string text)
     {
@@ -40,6 +67,18 @@ internal static class MoveWords
         var found=new HashSet<string>(StringComparer.Ordinal);
         string q=Plain(Last(text));
         int length=q.Split(' ').Length;
+        // The way comes first, and what stands behind it is a place: "scroll down to where it says delete". Words about size
+        // count beside it only as a wish of their own: "zoom in and scroll down".
+        if(length<=20 && text.IndexOfAny(['"','“','”'])<0){
+            if(Way(text,Upward))found.Add("scroll up");
+            if(Way(text,Downward))found.Add("scroll down");
+            if(length<=14 && !Told(q) && Beginning.IsMatch(q)){found.Remove("scroll down");found.Add("scroll up");}
+        }
+        if(found.Count>0){
+            if(Has(q,"zoom\\w*(?: \\w+)? in|(?:make|get)(?: \\w+){1,3} (?:bigger|larger)"))found.Add("zoom in");
+            if(Has(q,"zoom\\w*(?: \\w+)? out|(?:make|get)(?: \\w+){1,3} smaller"))found.Add("zoom out");
+            return found;
+        }
         // A long sentence tells a story or holds several jobs. A quote is somebody else's.
         if(length is 0 or >14 || text.IndexOfAny(['"','“','”'])>=0 || Told(q) || Has(q,"never|dont|do not|not|without|instead"))return found;
         bool tab=Has(q,"tabs?"),song=Has(q,Song) || Has(q,"play the one (?:after|before)"),film=Has(q,Film),sound=Has(q,Sound),other=Has(q,Other);
@@ -60,19 +99,25 @@ internal static class MoveWords
             if(Has(q,"pause|freeze|hold")|| Has(q,"stop (?:the|this|that)"))found.Add("pause");
             else if(Has(q,"resume|continue|unpause"))found.Add("play");
             if(film && Has(q,"exit|leave|smaller|shrink|out of"))found.Add("exit full screen");
-            else if(film && Has(q,"bigger|full ?screen|full|big|larger|fill"))found.Add("full screen");
+            else if(film && (Has(q,"full ?screen|fill (?:\\w+ ){0,3}screen|(?:whole|entire) screen") || !Has(q,"play|start|watch|resume|see|show") && Has(q,"bigger|larger|(?:make|get|want|need|put)(?: \\w+){1,3} (?:big|full)")))found.Add("full screen");
             return found;
         }
+        if(Regex.IsMatch(q,"^(?:please |ok |okay |now |and )*(?:go )?back to (?!(?:the )?(?:last |first |next )?(?:"+Song+"|"+Film+@")\b)",Options) && !sound){found.Add("back");return found;}
         if(other || sound || song || film)return found;
-        if(Has(q,"zoom (?:\\w+ )?in|zoom closer|closer|bigger|larger|enlarge|magnify|blow (?:\\w+ ){0,3}up|(?:too|so|very) (?:\\w+ )?(?:small|tiny)|(?:hardly|barely|cant|cannot) (?:\\w+ )?read|is tiny"))found.Add("zoom in");
-        if(Has(q,"zoom (?:\\w+ )?out|smaller|shrink|(?:too|so) (?:big|large|huge)|more of (?:the|this) page"))found.Add("zoom out");
+        // "Find the bigger number" and "the page with the bigger pictures" name a thing by its size.
+        bool thing=Has(q,"find|look for|where|locate|with (?:the |a |those )?(?:bigger|larger|smaller)") && !Has(q,"zoom|make|enlarge|magnify|shrink");
+        if(!thing && Has(q,"zoom (?:\\w+ )?in|zoom closer|closer|bigger|larger|enlarge|magnify|blow (?:\\w+ ){0,3}up|(?:too|so|very) (?:\\w+ )?(?:small|tiny)|(?:hardly|barely|cant|cannot) (?:\\w+ )?read|is tiny"))found.Add("zoom in");
+        if(!thing && Has(q,"zoom (?:\\w+ )?out|smaller|shrink|(?:too|so) (?:big|large|huge)|more of (?:the|this) page"))found.Add("zoom out");
+        // "Zoom out, the pictures are too big" says it itself. The rest only tells why.
+        if(found.Count>1 && Has(q,"zoom\\w*(?: \\w+)? in"))found.Remove("zoom out");
+        else if(found.Count>1 && Has(q,"zoom\\w*(?: \\w+)? out"))found.Remove("zoom in");
         if(found.Count>0)return found;
         bool bare=Bare(q);
         bool asks=Regex.IsMatch(q,Please,Options);
         // "The stairs go up to the roof" asks for nothing. "Scroll" always does.
-        bool Way(string way)=>Has(q,"scroll\\w*(?: \\w+){0,3} (?:"+way+")") || asks && Has(q,"(?:page|go|move|slide|nudge|jump|head)(?: (?!to)\\w+){0,3} (?:"+way+")") || bare && Has(q,way);
-        if(Way("up|upwards|above|higher|top"))found.Add("scroll up");
-        if(Way("down|downwards|below|beneath|underneath|lower|bottom") || bare && Has(q,"comes (?:after|next)"))found.Add("scroll down");
+        bool Toward(string way)=>asks && Has(q,"(?:page|go|move|slide|nudge|jump|head)(?: (?!to)\\w+){0,3} (?:"+way+")") || bare && Has(q,way);
+        if(Toward(Upward))found.Add("scroll up");
+        if(Toward(Downward) || bare && Has(q,"comes (?:after|next)"))found.Add("scroll down");
         if(found.Count>0)return found;
         if(Has(q,"(?:go|take me|bring me|get me|hop|jump|return|head|step|move)(?: \\w+){0,3} (?:back|previous page|page before)|return to|previous page|(?:the )?page before|(?:page|where) (?:that )?i (?:came from|was)|last page") || q is "back" or "back please")found.Add("back");
         if(Has(q,"(?:go|take me|bring me|hop|jump|step|move)(?: \\w+){0,3} forward|page after") || q is "forward" or "forward please")found.Add("forward");
@@ -101,12 +146,15 @@ internal static class MoveWords
         bool sound=v is "volume up" or "volume down" or "mute" or "unmute",clock=v is "time" or "date",move=Moves.Contains(v) || v=="find";
         // Any other view is a button of the page and has its own checks.
         if(kind is not ("navigation" or "system" or "view") || !sound && !clock && !move && !Media.Contains(v) || q.Length==0)return (kind,value);
-        if(sound && audio(text,v))return (kind,value);
+        bool heard=Sounded(q);
+        // "Go up to the video" is no wish about the volume, whatever the model says.
+        if(sound && audio(text,v) && (heard || !Way(text,Upward+"|"+Downward)))return (kind,value);
+        if(move && Named(text,q,v) || kind=="view" && Named(text,q,v))return (kind,value);
         var said=Said(text);
         if(said.Any(s=>Family(v)==s))return (kind,value);
-        if(clock && (said.Count==0 && !English(text,q) || Has(q,v=="time"?"time|late|clock|hour|oclock":"date|day|today|month|year|week\\w*")))return (kind,value);
+        if(clock && (said.Count==0 && !English(text,q) || Has(q,v=="time"?"time|late|clock|hours?|minutes?|oclock|(?:until|till) (?:midnight|noon|midday|\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)":"date|days?|today|tomorrow|month|year|week\\w*|until|till")))return (kind,value);
         if(said.Count==1)return Step(said.First());
-        var other=Told(q) || !Regex.IsMatch(q,Please,Options) && q.Split(' ').Length>5?null:new[]{"volume up","volume down","unmute","mute"}.FirstOrDefault(a=>audio(text,a));
+        var other=!heard || Told(q) || !Regex.IsMatch(q,Please,Options) && q.Split(' ').Length>5?null:new[]{"volume up","volume down","unmute","mute"}.FirstOrDefault(a=>audio(text,a));
         if(other!=null)return ("system",other);
         if(sound)return (kind,value); // The caller refuses it, as before.
         if(kind=="view" || !clock && (said.Count>1 || !English(text,q) || (!Told(q) || v.EndsWith(" tab",StringComparison.Ordinal)) && Could(q,v)))return (kind,value);
