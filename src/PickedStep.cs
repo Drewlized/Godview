@@ -104,5 +104,12 @@ public static partial class Desktop {
     internal static bool PickedPress(string kind,string label,string goal,bool toggle,bool? on,(string Kind,string Name)[] controls,string title,string program,string address)=>
         (PickFits(kind,label,goal,toggle,on,controls.Where(c=>c.Name!=label && c.Kind is not ("Edit" or "Document" or "Text")).Select(c=>c.Name).ToArray()) ||
          address=="" && LooksUnder(kind,label,goal,controls)) &&
-        !FormatsDisk(kind,label) && !WindowRisk.Asks(kind,label,controls,title,program,address);
+        !FormatsDisk(kind,label) && PickControl.SaysChange(goal,label) && !OnlyNamesIt(kind,label,goal) && !WindowRisk.Asks(kind,label,controls,title,program,address);
+    /// <summary>"Show my deposit" wants to see it. A button that only says "Deposit" makes one.</summary>
+    internal static bool OnlyNamesIt(string kind,string label,string goal)
+    {
+        if(kind is not ("Button" or "SplitButton" or "MenuItem") || !Regex.IsMatch(label.Trim(),@"^\p{L}+$") || PickControl.SaysChange("",label))return false;
+        return !Regex.IsMatch(goal,@"\b(?:click|press|tap|hit|push|select|choose)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant) &&
+            Regex.IsMatch(goal,@"\b(?:the|my|a|an|our|your|this|that)\s+(?:\p{L}+\s+)?"+Regex.Escape(label.Trim())+@"\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    }
 }

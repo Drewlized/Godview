@@ -453,6 +453,9 @@ foreach (var (q, name, ok) in new[] { ("click the star", "Star", true), ("I want
     Check(Call("PickControl", "SaysChange", q, name) is bool may && may == ok, $"“{name}” for “{q}” " + (ok ? "needs no question for the change" : "is asked first"));
 foreach (var (goal, name, goes) in new[] { ("turn on notifications", "Turn off notifications", false), ("turn off notifications", "Turn off notifications", true), ("save this", "Save and subscribe", false), ("make chrome my browser", "Make default", false), ("give anna the file", "Give access", false), ("get rid of this", "Hide", false), ("tidy my files", "Clean up", false), ("finish this", "Done", false), ("skip this", "Skip", true), ("read the story about cleaning", "Ten ways to clean a carpet in a day", true) })
     Check((bool)Call("PickControl", "SaysChange", goal, name)! == goes, $"“{name}” for “{goal}” {(goes ? "goes" : "asks")}");
+foreach (var (goal, name, goes) in new[] { ("open the history", "Wipe history", false), ("see my deposit", "Deposit", false), ("connect the headphones", "Forget headphones", false), ("see my photos", "Sync photos", false),
+    ("open the project", "Fork project", false), ("open the project", "Open project", true), ("open my membership", "Membership renewal", true) })
+    Check((bool)Call("Desktop", "PickedPress", "Button", name, goal, false, null, new[] { ("Button", name), ("Button", "Something else") }, "Example", "example", "")! == goes, $"The pick “{name}” for “{goal}” {(goes ? "goes" : "asks")}");
 {
     var thing = app.GetType("DrewOrbit.PickControl+Thing", true)!;
     var things = Array.CreateInstance(thing, 70);
