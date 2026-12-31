@@ -179,7 +179,8 @@
       "how": "View > Preview pane.",
       "source": "keys",
       "checked": "page",
-      "undo": "Alt+P"
+      "undo": "Alt+P",
+      "tested": "github"
     },
     {
       "id": "explorer.details",
@@ -194,7 +195,8 @@
       "how": "View > Details pane.",
       "source": "keys",
       "checked": "page",
-      "undo": "Alt+Shift+P"
+      "undo": "Alt+Shift+P",
+      "tested": "github"
     },
     {
       "id": "explorer.view-extra-large",
@@ -292,7 +294,8 @@
       ],
       "how": "View > Details.",
       "source": "keys",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "explorer.view-tiles",
@@ -513,7 +516,8 @@
       ],
       "how": "Choose the three dots at the top, then Options.",
       "source": "page",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "explorer.quick-access",
@@ -529,7 +533,8 @@
       "how": "Right-click the folder and choose Pin to Quick access.",
       "source": "page",
       "checked": "part",
-      "undo": "Right-click it and choose Unpin from Quick access."
+      "undo": "Right-click it and choose Unpin from Quick access.",
+      "tested": "github"
     }
   ]
 }

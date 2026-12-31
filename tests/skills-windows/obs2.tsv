@@ -1,0 +1,21 @@
+# app	skill	start	words	expect
+# The second half of the OBS plan, in an OBS of its own. The last two open a folder in File Explorer.
+# Not run: GODVIEW leaves buttons with start, stop, save, camera and reset in the name to the person, and nobody is there to press them.
+# record, record-stop, stream, stream-stop, replay-start, replay-stop, replay-save, vcam-start, vcam-stop, vcam-setup, docks-reset.
+# The last step of these is the person's. OBS has to be ready for it.
+# Not run: these need a running recording, a chosen source, a second scene or two different scenes: record-pause, record-resume, properties, filters, fit, scene, transition. mute only tells the person which button it is.
+obs	obs.add-source	-	add a source	title:^Add Source
+obs	obs.add-scene	-	add a scene	title:^Add Scene
+obs	obs.language	-	change the language of obs	title:^Settings$ ; +Language
+obs	obs.replay-setup	-	set up the replay buffer	title:^Settings$ ; +Output Mode
+obs	obs.collection-new	-	make a new scene collection	title:^Add Scene Collection
+obs	obs.profile-new	-	make a new profile	title:^Add Profile
+obs	obs.collection	-	switch the scene collection	+Check for Missing Files
+obs	obs.profile	-	switch the profile	+Duplicate...
+obs	obs.on-top	-	keep obs on top	+Always On Top
+obs	obs.docks	-	show the audio mixer	+Full-Height Docks
+obs	obs.docks-lock	-	lock the docks	+Lock Docks
+obs	obs.grid	-	show my scenes as a grid	+Grid
+obs	obs.transition-choose	-	change the scene transition	+Cut
+obs	obs.logs	-	open the log folder	title:^logs
+obs	obs.recordings	-	open the recordings folder	title:^Videos

@@ -200,7 +200,7 @@ internal static class SkillTrial{
         if(process!="explorer")foreach(var p in Process.GetProcessesByName(process))using(p)try{p.Kill();}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
         Thread.Sleep(300);
     }
-    static int profile;static bool drawn;
+    static int profile;static bool drawn;static Process? obs;
     static string Url(string page)=>"file:///"+Path.Combine(Files,page).Replace('\\','/');
     static readonly Dictionary<string,string> process=new(){["chrome"]="chrome",["edge"]="msedge",["explorer"]="explorer",["settings"]="systemsettings",["obs"]="obs64",["youtube"]="chrome",["firefox"]="firefox",["vlc"]="vlc",["audacity"]="audacity",["npp"]="notepad++",["calculator"]="applicationframehost",["mediaplayer"]="applicationframehost",["snipping"]="snippingtool",["notepad"]="notepad",["paint"]="mspaint",["photos"]="photos"};
     // The programs that come with Windows 11: how they start, the program to end, and their window.
@@ -270,19 +270,32 @@ internal static class SkillTrial{
             foreach(nint w in Windows(name))if(!Regex.IsMatch(Desktop.Name(w),@"^OBS (Studio )?\d"))PostMessage(w,0x10,0,0);
             Thread.Sleep(400);
             h=Windows(name,@"^OBS (Studio )?\d").FirstOrDefault();
-            if(h==0)CloseAll(name);
+            if(h==0){
+                foreach(var p in Process.GetProcessesByName(name))using(p)Log($"  still runs, answers {p.Responding}, windows "+string.Join(" | ",Windows(name).Select(Desktop.Name)));
+                if(obs is {HasExited:true})Log($"  OBS ended by itself at {obs.ExitTime:HH:mm:ss} with {obs.ExitCode:X}");
+                CloseAll(name);
+            }
             if(h==0){
                 string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\obs-studio\bin\64bit\obs64.exe");
-                using(Process.Start(new ProcessStartInfo(file,"--disable-shutdown-check --disable-updater --disable-missing-files-check"){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(file)})){}
+                obs=Process.Start(new ProcessStartInfo(file,"--disable-shutdown-check --disable-updater --disable-missing-files-check"){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(file)});
                 h=Wait(name,@"^OBS (Studio )?\d",[],60000);Thread.Sleep(6000);
                 Log("  windows: "+string.Join(" | ",Windows(name).Select(Desktop.Name)));
             }
         }
-        Front(h);
+        Consoles();Front(h);
         if(row.App=="explorer" && !drawn){drawn=true;int left=130;var top=AutomationElement.FromHandle(h);Tree(top,0,ref left);Hits(top);}
         foreach(string key in row.Setup.Split(' ').Skip(1)){if(key[0]=='"')Type(key.Trim('"').Replace('_',' '));else if(key[0]=='~')Thread.Sleep(int.Parse(key[1..]));else Press(key);}
         Thread.Sleep(500);
-        return GetForegroundWindow();
+        if(Consoles()){Front(h);Thread.Sleep(300);}
+        nint last=GetForegroundWindow();
+        if(Desktop.SkillPlace(last).Length==0){var c=new StringBuilder(120);GetClassName(last,c,120);Log($"  in front: {last:X} “{Desktop.Name(last)}” {c} of {Process_(last)}, wanted {h:X} “{Desktop.Name(h)}” of {Process_(h)}, visible {IsWindowVisible(h)}");}
+        return last;
+    }
+    // GitHub's Windows 11 opens a black window of its own now and then, in front of the program.
+    static bool Consoles(){
+        bool any=false;
+        EnumWindows((w,_)=>{if(IsWindowVisible(w) && (GetWindowLong(w,-16)&0x20000000)==0 && Desktop.Name(w).EndsWith(@"\wsl.exe",StringComparison.OrdinalIgnoreCase)){any=true;ShowWindow(w,6);}return true;},0);
+        return any;
     }
 
     // Every control with this name in every window of the program, and what Windows says is at its middle.
@@ -354,10 +367,9 @@ internal static class SkillTrial{
     }
 
     sealed class Free:IDisposable{public void Dispose(){}}
+    static readonly Stopwatch clock=Stopwatch.StartNew();
     static async Task<string> One(Row row){
-        Log($"--- {row.App} {row.Id}: “{row.Words}”");
-        // GitHub's Windows 11 opens a black window of its own now and then, in front of the program.
-        EnumWindows((w,_)=>{if(IsWindowVisible(w) && Desktop.Name(w).EndsWith(@"\wsl.exe",StringComparison.OrdinalIgnoreCase))ShowWindow(w,6);return true;},0);
+        Log($"--- {row.App} {row.Id}: “{row.Words}” at {clock.Elapsed:mm\\:ss}");
         nint h=Open(row);
         string app=SkillBook.All.Single(s=>s.Id==row.Id).Apps.Contains(row.App)?row.App:row.Id.Split('.')[0];
         var front=Desktop.SkillPlace(h);
