@@ -18,6 +18,6 @@ public static partial class Desktop{
         var reading=await ScreenReader.Read(h,null,token).ConfigureAwait(false);
         // Another page can have come while it was read. Then nothing of it is kept.
         if(!same() || await MayBePrivate(h,token).ConfigureAwait(false) || await ShowsSecret(h,token).ConfigureAwait(false) || !same())return;
-        JustHappened.Mine.Add(JustHappened.From(reading.Notes,at,h,program,app,box));
+        JustHappened.Mine.Add(JustHappened.From(reading.Notes,at,h,program,app,box,reading.Secrets.Length>0));
     }
 }

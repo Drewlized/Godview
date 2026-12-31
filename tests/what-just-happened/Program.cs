@@ -94,9 +94,9 @@ foreach(var q in new[]{"what happened in 1989","what happened to my file","what 
 }
 // ---- What must stay out
 {
-    void Out(string secret,ScreenNotes n,bool own,string what){
+    void Out(string secret,ScreenNotes n,bool own,string what,bool left=false){
         var j=Fresh();See(j,1000,Notes("Mail",page));See(j,3000,n,own?2:1,1,"Mail",own);
-        var kept=JustHappened.From(n,3000,2,1,"Mail",own);
+        var kept=JustHappened.From(n,3000,2,1,"Mail",own,left);
         Check(!string.Join("\n",kept.Lines.Concat(kept.Box??[]).Append(kept.Title)).Contains(secret),"kept: "+what);
         Not(j.Answer(Pop,4000),secret,what);Not(j.Answer(Happened,4000),secret,what);
         Check(kept.Hidden,"says that something was left out: "+what);
@@ -111,8 +111,20 @@ foreach(var q in new[]{"what happened in 1989","what happened to my file","what 
     Out("Tr0ub4dor",Notes("Mail",page,more:[Text("Password",6),Text("",7,"Edit",value:"Tr0ub4dor&3")]),false,"shown password");
     Out("sk-abc",Notes("Mail",["sk-abcdef1234567890abcd"]),true,"a key");
     Out("482913",Notes("482913 is your code",["Hello there"]),true,"code in the title");
+    // A secret made of ordinary words, on the same line or below. The first three are the reviewer's.
+    Out("Tulip",Notes("Mail",["Your new password is:","Tulip-Regen"]),true,"password under its label");
+    Out("eight",Notes("Mail",["Your PIN is four four eight two"]),true,"spelled PIN");
+    Out("river",Notes("Mail",["Write down these words: river apple stone moon tiger"]),true,"recovery words");
+    Out("Tulip",Notes("Mail",["Your new password is","Tulip Regen"]),true,"no colon");
+    Out("Tulip",Notes("Mail",["Wi-Fi password for Guest","Tulip"]),true,"password for something");
+    Out("Tulip",Notes("Mail",["The passphrase is Tulip Regen Haus"]),true,"passphrase in words");
+    Out("tiger",Notes("Mail",["Recovery phrase","river apple","stone moon","tiger"]),true,"phrase over several lines");
+    Out("tiger",Notes("Mail",["Write down these 12 words in order.","1 river","2 apple","3 tiger","Keep them in a safe place at home"]),true,"numbered words");
+    Out("nine",Notes("Mail",["Enter the PIN nine-one-one-two on the TV"]),true,"spelled with hyphens");
+    Out("Tulip",Notes("Mail",[],drawn:["Your new password is:","Tulip-Regen"]),true,"drawn words",true);
+    Out("Regen",Notes("Mail",["Tu contraseña es:","Regen"]),true,"in Spanish");
     // What is no secret stays.
-    foreach(var l in new[]{"Update failed with error code 0x80070005","Setup ended with exit code 1603","Copied 12 files in 2026","Meeting at 10:45pm in Room B12","Your download of report-v2.pdf is done"}){
+    foreach(var l in new[]{"Update failed with error code 0x80070005","Setup ended with exit code 1603","Copied 12 files in 2026","Meeting at 10:45pm in Room B12","Your download of report-v2.pdf is done","Your password is incorrect","The password must have 8 characters","Your PIN was changed","Your password is not saved yet","Room one two three is free now","These words are too long"}){
         var j=Fresh();See(j,1000,Notes("Setup",page));See(j,3000,Notes("Setup",[l]),2,1,"Setup",true);
         Has(j.Answer(Pop,4000),l,"no secret");Not(j.Answer(Pop,4000),"left something out","no secret: "+l);
     }

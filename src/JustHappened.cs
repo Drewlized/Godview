@@ -45,22 +45,48 @@ internal sealed class JustHappened{
         return PrivateText.Details(ErrorCode.Replace(s,""))?"":s;
     }
 
+    // A password, a PIN or the words of a recovery phrase are ordinary words. Only what is said about them tells them apart.
+    const string SecretName=@"(?:pass ?(?:words?|codes?|phrases?)|pins?(?: codes?)?|(?:recovery|seed|backup|secret|security|mnemonic|master) (?:phrases?|words?|codes?|keys?|answers?|pins?)|(?:contraseña|passwort|kennwort|mot de passe|senha))",
+        ListName=@"(?:(?:these|the|those|following|this)(?: (?:following|\d+|twelve|twenty four))* (?:words?|phrase)(?: (?:down|in (?:this )?order|somewhere safe|below))*)",
+        Number=@"(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|double|triple|\d)";
+    static readonly Regex Names=new(@"\b"+SecretName+@"\b",RegexOptions.IgnoreCase),
+        // The secret itself comes next: "Your new password is:", "Recovery phrase", "Write down these words".
+        Announces=new(@"\b(?:"+SecretName+"|"+ListName+@")(?: (?:is|are|es|ist|est|for [\p{L}\p{N} .'-]{1,40}|below|here|follows?|as follows|now))*\s*[:=.…-]*$",RegexOptions.IgnoreCase),
+        Lists=new(@"\b(?:(?:recovery|seed|backup|secret|mnemonic) (?:phrases?|words?|codes?)|"+ListName+@")\b",RegexOptions.IgnoreCase),
+        // What can be said of a password without saying it.
+        Told=new(@"\b(?:"+SecretName+"|"+ListName+@")(?: for [\p{L}\p{N} .'-]{1,40}?)?\s*(?>(?:[:=]|\b(?:is|are|was|es|ist|est)\b:?)\s*)(?<it>(?!(?:not|now|never|no|in|on|too|so|very|wrong|correct|incorrect|invalid|expired|expiring|weak|strong|short|long|required|missing|empty|needed|optional|changed|updated|reset|saved|set|safe|being|going|about|already|still|only|ready|hidden|protected|case|different|the same|used|stored|sent|important|private|secret|your|a|an|at|must|should|longer|older|blocked|locked|disabled|enabled|off)\b)[^\s:=].*)$",RegexOptions.IgnoreCase),
+        Spelled=new(@"\b"+Number+@"(?:[ ,-]+"+Number+@"){2,}\b",RegexOptions.IgnoreCase);
+    static string WithoutSaid(string s){
+        if(Told.Match(s) is {Success:true} m)s=s[..m.Groups["it"].Index]+"(hidden)";
+        return Names.IsMatch(s)?Spelled.Replace(s,"(hidden)"):s;
+    }
+
     /// <param name="own">The window itself is a message box of another window.</param>
-    internal static Look From(ScreenNotes notes,long at,nint window,nint program,string app,bool own){
-        bool hidden=notes.Hidden;
+    /// <param name="left">Words were left out before, when the window was read.</param>
+    internal static Look From(ScreenNotes notes,long at,nint window,nint program,string app,bool own,bool left=false){
+        bool hidden=notes.Hidden || left;
         string Clean(string s){
             s=Plain(s);
-            string left=Without(s);
+            string left=WithoutSaid(Without(s));
             if(left!=s){hidden=true;s=left;}
             return s.Length>LongLine?s[..LongLine]+"…":s;
         }
         string title=Clean(notes.Title);
         string titleKey=Key(title);
         var said=new List<string>();var lines=new List<string>();
+        int below=0; // How many of the next lines belong to a secret that was announced.
         foreach(var p in notes.Pieces){
             if(p.Text.Length==0 || lines.Count>=MostLines)continue;
             string text=Clean(p.Text);
-            if(text.Length==0)continue;
+            if(text.Length==0){below=0;continue;}
+            // The line after "Your new password is", and all the short ones after "Write down these words".
+            bool announces=Announces.IsMatch(text);
+            if(below>0 && !announces){
+                bool one=below==1 || text.Split(' ').Length>4;
+                below=one?0:below-1;
+                if(p.Kind is not ("Button" or "SplitButton" or "CheckBox" or "TabItem" or "MenuItem")){hidden=true;continue;}
+            }
+            if(announces)below=Lists.IsMatch(text)?30:1;
             lines.Add(text);
             // The text reader also reads the title bar.
             if((own || p.Front) && p.Kind is "Text" or "Document" && !(p.Read && own && Key(text) is var k && (k.Length==0 || titleKey.StartsWith(k))))said.Add(text);
