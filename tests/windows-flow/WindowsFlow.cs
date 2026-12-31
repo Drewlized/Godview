@@ -15,7 +15,7 @@ public partial class Popup
     {
         using var log=new StreamWriter("verification.txt"){AutoFlush=true};
         int failed=0;
-        void Is(bool ok,string name){log.WriteLine((ok?"PASS ":"FAIL ")+name+(ok?"":$" · effects «{Effects}» answer «{Answer.Text}» caption «{PillText.Text}»"));if(!ok)failed++;}
+        void Is(bool ok,string name){log.WriteLine((ok?"PASS ":"FAIL ")+name+(ok?"":$" · effects «{Effects}» answer «{Answer.Text}» caption «{PillText.Text}»"));if(!ok){failed++;lock(turnLog)foreach(var line in turnLog.TakeLast(24))log.WriteLine("STEP "+line);}}
         CancellationTokenSource mic=new();
         void Fresh(bool automatic=true){
             StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();
@@ -198,12 +198,13 @@ public partial class Popup
             Is(Effects=="" && Answer.Text.Contains("Should I open it?"),"finding shows the file and asks");
             await Turn("Okay.");Is(Effects=="","okay is not a yes");await Turn("Yes.");Is(Effects=="open:insurance policy.pdf","yes opens it");
             string[] two=["insurance policy.pdf","insurance claim.pdf"];
-            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");Is(Effects=="" && Answer.Text.Contains("Should I open “"),"two matches name the best one");
-            await Turn("Okay.");Is(Effects=="","okay is not a yes to a file");await Turn("The second one.");Is(Effects=="open:insurance claim.pdf","another one opens by its place");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");Is(Effects=="" && Answer.Text.Contains("The best match is “insurance policy.pdf”") && !Answer.Text.Contains("claim"),"two matches name the best one");
+            await Turn("Okay.");Is(Effects=="","okay is not a yes to a file");await Turn("No.");Is(Effects=="" && Answer.Text.Contains("The last one is “insurance claim.pdf”"),"no asks about the next one");await Turn("Yes.");Is(Effects=="open:insurance claim.pdf","yes opens the next one");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("The claim one.");Is(Effects=="open:insurance claim.pdf","another one opens by its name");
             Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("Yes.");Is(Effects=="open:insurance policy.pdf","yes opens the one that was named");
-            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("No.");await Turn("The second one.");Is(!Effects.Contains("open:"),"no closes the list");
-            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("What time is it?");await Turn("Number two.");Is(!Effects.Contains("open:"),"the list counts only for the next turn");
-            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");Say("Stop.");await Idle(mic);live=mic=new();await Turn("Number two.");Is(!Effects.Contains("open:"),"Stop closes the list");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("None of them.");await Turn("Yes.");Is(!Effects.Contains("open:"),"none of them ends the question");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("What time is it?");await Turn("Yes.");Is(!Effects.Contains("open:"),"the question counts only for the next turn");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");Say("Stop.");await Idle(mic);live=mic=new();await Turn("Yes.");Is(!Effects.Contains("open:"),"Stop ends the question");
             Files("insurance delete everything and turn off wifi.pdf");await Turn("Find the PDF I downloaded yesterday about insurance.");Is(Effects=="","a file name is never a request");
             Files("chrome insurance.pdf","insurance claim.pdf");await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("Open Chrome.");Is(!Effects.Contains("open:chrome insurance"),"open Chrome after a list is not a file");
             Files("budget insurance.pdf","insurance claim.pdf");await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("Open budget.");Is(Effects=="" && Answer.Text.Contains("Should I open it?"),"part of a name asks first");

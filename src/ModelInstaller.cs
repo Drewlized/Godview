@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Formats.Tar;
-using SharpCompress.Compressors.BZip2;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -19,7 +18,13 @@ namespace DrewOrbit;
 internal static class ModelInstaller
 {
     internal sealed record Progress(string Item,long Completed,long Total,string Stage="Downloading");
-    sealed record Asset(string Id,string File,long Bytes,string Sha256,string Url);
+    // Start, Skip and Whole: only the end of a file is needed. It begins at byte Start, the first whole entry comes after Skip
+    // unpacked bytes, and Whole is the hash of the complete file.
+    sealed record Asset(string Id,string File,long Bytes,string Sha256,string Url,long Start=0,long Skip=0,string? Whole=null)
+    {
+        // What an installed folder is marked with. It stays the mark of the complete file, so versions before and after this one accept each other's folders.
+        public string Mark=>Whole??Sha256;
+    }
     sealed record Extract(string Source,string Target,bool Subtree=false);
     static readonly ConcurrentDictionary<string,SemaphoreSlim> Gates=new(StringComparer.OrdinalIgnoreCase);
     static readonly HttpClient Http=new(new HttpClientHandler{AllowAutoRedirect=true}){Timeout=TimeSpan.FromMinutes(45)};
@@ -38,11 +43,13 @@ internal static class ModelInstaller
             line=line.Trim();
             if(line.Length==0||line.StartsWith('#'))continue;
             string[] parts=line.Split(' ',StringSplitOptions.RemoveEmptyEntries);
-            if(parts.Length!=5 || parts[0].Length!=64 || !long.TryParse(parts[1],out long bytes) || bytes<=0 ||
+            long start=0,skip=0;
+            if(parts.Length!=5 && (parts.Length!=8 || !long.TryParse(parts[5],out start) || start<=0 || !long.TryParse(parts[6],out skip) || skip<0 ||
+                parts[7].Length!=64 || parts[7].Any(c=>!Uri.IsHexDigit(c)) || !parts[3].EndsWith(".tar.bz2",StringComparison.Ordinal)) || parts[0].Length!=64 || !long.TryParse(parts[1],out long bytes) || bytes<=0 ||
                 !Uri.TryCreate(parts[4],UriKind.Absolute,out var uri) || uri.Scheme!=Uri.UriSchemeHttps ||
                 parts[0].Any(c=>!Uri.IsHexDigit(c)))
                 throw new InvalidDataException("The pinned speech model manifest contains an invalid record.");
-            var asset=new Asset(parts[2],parts[3],bytes,parts[0].ToLowerInvariant(),parts[4]);
+            var asset=new Asset(parts[2],parts[3],bytes,parts[0].ToLowerInvariant(),parts[4],start,skip,parts.Length==8?parts[7].ToLowerInvariant():null);
             if(!result.TryAdd(asset.Id,asset))throw new InvalidDataException("Duplicate speech model ID in manifest.");
         }
         return result;
@@ -73,7 +80,8 @@ internal static class ModelInstaller
 
     static string DownloadPath(Asset asset)=>Path.Combine(
         asset.Id=="vad" || WhisperKnown(asset.Id) ? ModelStore.ManagedVoiceRoot : Path.Combine(ModelStore.Root,"Downloads"),
-        asset.File);
+        // Another name than the complete file: a half download of that one must not be continued with other bytes.
+        asset.Start>0?"end-of-"+asset.File:asset.File);
 
     internal static long PartialBytes(string id)
     {
@@ -301,7 +309,7 @@ internal static class ModelInstaller
             }
             ct.ThrowIfCancellationRequested();
             report?.Invoke(new(id,0,1,"Installing"));
-            File.WriteAllText(Path.Combine(stage,".godview-model"),asset.Sha256+Environment.NewLine,new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(stage,".godview-model"),asset.Mark+Environment.NewLine,new UTF8Encoding(false));
             ct.ThrowIfCancellationRequested();
             string? backup=null;
             if(Directory.Exists(target))
@@ -313,7 +321,10 @@ internal static class ModelInstaller
             catch{if(backup!=null&&!Directory.Exists(target))Directory.Move(backup,target);throw;}
             // A previous folder may include user files or legacy voices. Never
             // recursively delete it as part of repairing the managed component.
-            try{File.Delete(cache);}catch(IOException){}catch(UnauthorizedAccessException){}
+            // What an earlier version began to download of the complete file is of no use now.
+            string whole=Path.Combine(ModelStore.Root,"Downloads",asset.File);
+            foreach(string old in asset.Start>0?new[]{cache,whole,whole+".partial"}:[cache])
+                try{File.Delete(old);}catch(IOException){}catch(UnauthorizedAccessException){}
         }
         finally
         {
@@ -332,7 +343,8 @@ internal static class ModelInstaller
         byte[] buffer=new byte[256*1024];
         long reported=0;
         report?.Invoke(new(asset.Id,0,asset.Bytes,"Extracting"));
-        using var plain=BZip2Stream.Create(source,SharpCompress.Compressors.CompressionMode.Decompress,false,true);
+        using var plain=new PackedBlocks(source,ct);
+        plain.Skip(asset.Skip);
         using var archive=new TarReader(plain,leaveOpen:true);
         while(archive.GetNextEntry() is {} entry)
         {
@@ -370,9 +382,9 @@ internal static class ModelInstaller
                     digest!.AppendData(buffer,0,count);
                     await output.WriteAsync(buffer.AsMemory(0,count),ct).ConfigureAwait(false);
                 }
-                if(source.Position-reported>=1048576)
+                if(plain.Consumed-reported>=1048576)
                 {
-                    reported=source.Position;
+                    reported=plain.Consumed;
                     report?.Invoke(new(asset.Id,reported,asset.Bytes,"Extracting"));
                 }
             }
@@ -408,7 +420,7 @@ internal static class ModelInstaller
             string pin=Path.Combine(target,".godview-model"),receipt=Path.Combine(target,ContentsReceipt);
             if(!Directory.Exists(target)||(File.GetAttributes(target)&FileAttributes.ReparsePoint)!=0||
                 !FileSized(receipt,64)||!File.Exists(pin)||new FileInfo(pin).Length>128||
-                (await File.ReadAllTextAsync(pin,ct).ConfigureAwait(false)).Trim()!=asset.Sha256)return false;
+                (await File.ReadAllTextAsync(pin,ct).ConfigureAwait(false)).Trim()!=asset.Mark)return false;
             string expected=await File.ReadAllTextAsync(receipt,ct).ConfigureAwait(false);
             foreach(var item in extracts)
                 if(!FileNonEmpty(Path.Combine(target,item.Subtree?item.Target+"en_dict":item.Target)))return false;
@@ -532,7 +544,7 @@ internal static class ModelInstaller
         report?.Invoke(new(asset.Id,offset,asset.Bytes,"Connecting"));
         using var request=new HttpRequestMessage(HttpMethod.Get,asset.Url);
         request.Headers.UserAgent.ParseAdd("Godview/1.0");
-        if(offset>0)request.Headers.Range=new RangeHeaderValue(offset,null);
+        if(asset.Start+offset>0)request.Headers.Range=new RangeHeaderValue(asset.Start+offset,null);
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(90));
         try
@@ -547,20 +559,25 @@ internal static class ModelInstaller
                 return;
             }
             response.EnsureSuccessStatusCode();
+            long pass=0;
             // A sign-in or error page must not overwrite a partial download.
             if(response.Content.Headers.ContentType?.MediaType=="text/html")
                 throw new IOException("The server returned a web page instead of "+asset.File+". Check your network and retry.");
             if(response.StatusCode==HttpStatusCode.PartialContent)
             {
                 var range=response.Content.Headers.ContentRange;
-                if(range==null||range.Unit!="bytes"||range.From!=offset||range.To==null||
-                   (asset.Bytes>0&&range.Length!=asset.Bytes))
+                if(range==null||range.Unit!="bytes"||range.From!=asset.Start+offset||range.To==null||
+                   (asset.Bytes>0&&range.Length!=asset.Start+asset.Bytes))
                     throw new InvalidDataException("Server returned an invalid download range for "+asset.File+".");
             }
-            else if(response.StatusCode==HttpStatusCode.OK)offset=0;
+            else if(response.StatusCode==HttpStatusCode.OK)
+            {
+                // Some networks take the wish for a part out of the request. Then the whole file comes, and only its end is kept.
+                offset=0;pass=asset.Start;
+            }
             else throw new IOException("Unexpected model response: "+response.StatusCode);
             long total=asset.Bytes>0?asset.Bytes:(response.Content.Headers.ContentLength is long length?checked(offset+length):0);
-            if(asset.Bytes>0&&response.Content.Headers.ContentLength is long size&&size!=total-offset)
+            if(asset.Bytes>0&&response.Content.Headers.ContentLength is long size&&size!=total-offset+pass)
                 throw new IOException($"Server returned {size} bytes for {asset.File}; expected {total-offset}. Check your network and retry.");
             // Restarting overwrites an existing partial file and reuses its space.
             RequireSpace(part,total-offset-(offset==0&&File.Exists(part)?new FileInfo(part).Length:0));
@@ -568,6 +585,13 @@ internal static class ModelInstaller
             long completed=offset;
             report?.Invoke(new(asset.Id,completed,total));
             byte[] buffer=new byte[256*1024];
+            while(pass>0)
+            {
+                timeout.CancelAfter(TimeSpan.FromSeconds(90));
+                int n=await source.ReadAsync(buffer.AsMemory(0,(int)Math.Min(pass,buffer.Length)),timeout.Token).ConfigureAwait(false);
+                if(n==0)throw new IOException("Incomplete "+asset.File+" download. Retry to resume.");
+                pass-=n;
+            }
             using var target=new FileStream(part,offset>0?FileMode.Append:FileMode.Create,FileAccess.Write,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.SequentialScan);
             if(target.Length!=offset)throw new IOException("The partial model changed before the download resumed.");
             long last=Environment.TickCount64;

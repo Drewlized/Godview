@@ -7,6 +7,7 @@ namespace DrewOrbit;
 
 // One model load, or one image, at a time on this PC. The lock is an open file, so
 // a second copy of Godview waits too, and Windows frees it if the holder crashes.
+internal sealed class CardBusyException():IOException("Another AI model is still loading. Please try again in a minute.");
 internal sealed class GraphicsTurn:IDisposable{
     static readonly SemaphoreSlim here=new(1,1);
     internal static readonly string Shared=Path.Combine(Path.GetTempPath(),"godview-graphics.lock");
@@ -32,7 +33,7 @@ internal sealed class GraphicsTurn:IDisposable{
         }catch(OperationCanceledException){
             if(entered)here.Release();
             token.ThrowIfCancellationRequested();
-            throw new IOException("Another AI model is still loading. Please try again in a minute.");
+            throw new CardBusyException();
         }
     }
     public void Dispose(){

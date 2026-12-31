@@ -12,6 +12,7 @@ namespace DrewOrbit;
 internal sealed class Streaming : IDisposable
 {
     internal Action<float[]>? Observe;
+    internal Action? Hushed;    // "Shhh" was heard while GODVIEW talked.
     internal int Dropped;
     internal volatile MicHealth? Health;
     /// <summary>The microphone is set so high that the tops of the sound are cut off. At most once in ten minutes.</summary>
@@ -41,6 +42,7 @@ internal sealed class Streaming : IDisposable
         foreach(string path in new[]{cfg.ModelConfig.Transducer.Encoder,cfg.ModelConfig.Transducer.Decoder,
             cfg.ModelConfig.Transducer.Joiner,cfg.ModelConfig.Tokens})
             if(!File.Exists(path))throw new FileNotFoundException("Live speech models are not installed. Open Audio settings and install speech models.",path);
+        cfg.ModelConfig.ModelType=ReaderKind.Of(cfg.ModelConfig.Transducer.Encoder);
         cfg.ModelConfig.NumThreads=3;
         cfg.EnableEndpoint=1;
         cfg.Rule1MinTrailingSilence=2.2f;
@@ -181,6 +183,8 @@ internal sealed class Streaming : IDisposable
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
             if(!silent && !noiseTimeout && !rested && recorded.Count<24*16000)return;
             var said=near.Mine(recorded.ToArray());
+            // The end may be cut off, because it was another voice.
+            if(near.CutAfter>0)Interlocked.Add(ref soundEnd,-(recorded.Count-near.CutAfter)/16);
             if(LoudStop())pendingText="STOP";
             else if(near.CutBefore>=8000)pendingText=After(near.CutBefore,pendingText);
             if(said.Length==0){Suppressed++;pause?.Invoke(null);Ignored?.Invoke("feed softer voice only");}
@@ -234,6 +238,9 @@ internal sealed class Streaming : IDisposable
     // in the queue and is read as soon as the model is ready.
     // How long the sound now being read has waited, in milliseconds.
     internal static volatile int Late;
+    /// <summary>When the last sound of the sentence came from the microphone. For use inside the callbacks of Listen.</summary>
+    internal static long SoundEnd=>Interlocked.Read(ref soundEnd);
+    static long soundEnd;
     // The words now given out follow a gap in the sound and may be half a sentence. They may only stop something.
     internal static volatile bool Half;
     internal static async Task Listen(Task<Streaming> load,Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null,Action? ready=null)
@@ -273,6 +280,7 @@ internal sealed class Streaming : IDisposable
             var order=new PacketOrder(mic.NumberOfBuffers);
             var clean=new MicrophoneFilter(voice.OutputReference);
             var loudness=engine?.Level is {} known && known.Device==deviceName?known:AutoLevel.For(deviceName);
+            var ear=new HushEar();
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var callbacks=new object();
             bool retired=false,started=false;
@@ -317,6 +325,7 @@ internal sealed class Streaming : IDisposable
             {
                 if(health.TooLoud(bytes.AsSpan(0,count),Environment.TickCount64))Volatile.Read(ref engine)?.TooLoud?.Invoke();
                 float gain=Math.Clamp(voice.Gain,.25f,4f);
+                MicLevel.Mine.Offer(bytes,count,gain);
                 float[] block=converter?.Convert(bytes.AsSpan(0,count),gain)??new float[count/2];
                 if(converter==null)
                 {
@@ -391,6 +400,8 @@ internal sealed class Streaming : IDisposable
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();
                     Late=queue.Waiting*SpeechBacklog.PacketMs;
+                    Interlocked.Exchange(ref soundEnd,queue.Came);
+                    if(ear.Push(pcm,at!=0))reader.Hushed?.Invoke();
                     feed.Behind=queue.Behind;
                     feed.Push(pcm);
                 },ct).ConfigureAwait(false);

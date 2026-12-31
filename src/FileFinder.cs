@@ -63,7 +63,7 @@ internal sealed class PcFiles:IFiles
         return (files.Select((f,i)=>f with{Downloaded=known[i]}).ToArray(),all);
     }
 
-    static string Downloads()=>Registered("{374DE290-123F-4565-9164-39C4925E467B}")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
+    internal static string Downloads()=>Registered("{374DE290-123F-4565-9164-39C4925E467B}")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
     static string? Registered(string name)
     {
         try{return OperatingSystem.IsWindows()?Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",name,null) as string:null;}

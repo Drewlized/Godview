@@ -7,7 +7,7 @@ int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else failed++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 object? Call(string type, string name, params object?[] a)
 {
@@ -24,6 +24,23 @@ object? Part(object? o, string name) => o?.GetType().GetProperty(name, BindingFl
     var given = m.GetParameters().Select((p, i) => i == 0 ? Spoken(q) : p.HasDefaultValue ? p.DefaultValue : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray();
     return m.Invoke(null, given) is { } r ? ((string)Part(r, "Text")!, Part(r, "Button") as string ?? "") : null;
 }
+
+// Print, bookmark, full screen and lock.
+string? Common(string q) => Call("CommonAction", "Read", q) is { } c ? c is string bad ? bad : Part(c, "Kind") + ((string)Part(c, "App")! is { Length: > 0 } name ? " " + name : "") : null;
+foreach (var (q, want) in new[] { ("print", "Print"), ("print this page please", "Print"), ("can you print the document", "Print"), ("print it out", "Print"), ("open the print window", "Print"), ("bookmark this page", "Bookmark"), ("bookmark this", "Bookmark"), ("add this page to my bookmarks", "Bookmark"), ("save this site as a favourite", "Bookmark"), ("add this to my bookmarks", "Bookmark"),
+    ("make chrome full screen", "FullScreen Chrome"), ("make the browser fullscreen", "FullScreen"), ("put edge in full screen", "FullScreen Edge"), ("take chrome out of full screen", "LeaveFullScreen Chrome"), ("exit full screen in the browser", "LeaveFullScreen"),
+    ("lock the computer", "Lock"), ("lock my pc please", "Lock"), ("could you lock the screen", "Lock"), ("lock this laptop", "Lock"), ("lock windows", "Lock") })
+    Check(Common(q) == want, $"“{q}” is {want}, got {Common(q) ?? "nothing"}");
+foreach (string q in new[] { "print three copies", "print hello world", "print money", "print this and send it", "printer settings", "don't print this", "how do I print this page", "did you print this page", "print this page?", "how do I bookmark a page", "open my bookmarks", "delete this bookmark", "bookmark folder", "don't bookmark this", "add this to my favorites", "add it to favorites", "save this to my favourites", "save this to my documents", "make this a favourite",
+    "lock", "lock it", "lock the door", "lock the file", "lock the taskbar", "lock screen settings", "unlock the computer", "don't lock the computer", "is the computer locked", "lock the computer when I leave", "lock the computer in ten minutes", "he locked the computer", "never lock the screen", "the screen lock is annoying", "full screen", "make it full screen", "exit full screen", "make the video full screen", "make chrome bigger" })
+    Check(Common(q) == null, $"“{q}” is something else, got {Common(q) ?? "nothing"}");
+bool Fits(string q, string where) => (bool)Call("CommonAction", "Read", q)!.GetType().GetMethod("Fits", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Call("CommonAction", "Read", q), [where])!;
+string? Not(string q, string where) => (string?)Call("CommonAction", "Read", q)!.GetType().GetMethod("Not", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Call("CommonAction", "Read", q), [where]);
+Check(new[] { "Chrome", "Edge", "Word", "Excel", "Notepad", "Photos", "Outlook", "Acrobat", "WordPad" }.All(a => Fits("print this", a)) && new[] { "File Explorer", "Discord", "Code", "Windowsterminal", "Spotify", "LibreOffice" }.All(a => !Fits("print this", a)), "printing only where Ctrl+P prints, elsewhere the ordinary way");
+Check(Fits("bookmark this", "Chrome") && new[] { "File Explorer", "Word", "Discord" }.All(a => !Fits("bookmark this", a)), "Ctrl+D only in a browser. In File Explorer it deletes");
+Check(new[] { "Budget - Google Sheets - Google Chrome", "Deck - Google Slides", "Book 3.xlsx - Google Chrome", "Book - Microsoft Excel Online - Google Chrome", "Untitled – Figma", "Poster - Canva - Google Chrome" }.All(t => (bool)Call("CommonAction", "OwnKeys", t)!) && new[] { "Best pizza dough - Google Chrome", "How to use Excel tables - YouTube", "Google Search", "" }.All(t => !(bool)Call("CommonAction", "OwnKeys", t)!), "Ctrl+D is something else in a web spreadsheet or drawing");
+Check(new[] { ("olk", "Outlook"), ("microsoft.photos", "Photos"), ("acrord32", "Acrobat"), ("wordpad", "WordPad") }.All(p => (string?)Call("Desktop", "AppLabel", p.Item1, "", 0u) == p.Item2), "names of apps that print");
+Check(Not("make chrome full screen", "Edge") is { } other && other.Contains("Edge is in front, not Chrome") && Not("make the browser full screen", "Edge") == null, "the browser that was named");
 
 // Copying: words that name something on screen never replace the clipboard with themselves.
 foreach (string q in new[] { "copy the email address", "copy everything", "copy it all", "copy this file", "copy the second paragraph", "copy that link", "copy my address", "copy all of it", "copy the phone number from this page", "copy the error message" })
@@ -65,6 +82,15 @@ Check(!Names("word", "notepad", "word - Notepad"), "A note called word is not Wo
 Check(Names("spotify", "spotify", "Artist - Song"), "An app is found by its program name");
 Check(!Names("spotify", "chrome", "Playlist - Spotify", browser: true), "A web page is not the Spotify app");
 Check(!Names("file explorer", "explorer", "Program Manager", "Progman") && Names("file explorer", "explorer", "Downloads", "CabinetWClass"), "The desktop is not a File Explorer window");
+foreach (string q in new[] { "search steps for how to report a card lost", "search up how to tie a tie", "search for how to tie a tie" })
+    Check(Plan(q) is { Button: "Search" } p && !p.Text.Contains("\n\nup "), $"“{q}” asks the web");
+// A question goes to the web, a word to the page in front, and mail to neither.
+foreach (string q in new[] { "search steps for how to report a card lost", "search how to tie a tie", "search for what is the tallest building", "search up tips for better sleep", "search email for contact", "search mail from Anna", "search my inbox for Anna" })
+    Check(Call("Desktop", "PageQuery", Command(q)) == null, "not typed into the page: " + q);
+foreach (string q in new[] { "search for rainy days", "search shoes", "find red shoes", "search here for how to return an item", "search this site for how to return an item", "search where is my order", "search emails", "look for recipes" })
+    Check(Call("Desktop", "PageQuery", Command(q)) is string, "still asks the page: " + q);
+foreach (var (q, web) in new[] { ("steps for how to report a card lost", true), ("how to tie a tie", true), ("shoes", false), ("how to", false), ("where is my order", false), ("what", false) })
+    Check(Call("Actions", "AsksWeb", q) is bool b && b == web, "asks the web: " + q);
 Check(Call("Desktop", "CloseQuestion", "Word", 1, false) is "Close Word?", "Closing asks by name");
 Check(Call("Desktop", "CloseQuestion", "Google Chrome", 2, true) is string c2 && c2.Contains("2 are open") && c2.Contains("All tabs"), "Closing a browser says how many windows and that its tabs close");
 

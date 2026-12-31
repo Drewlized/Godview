@@ -9,7 +9,7 @@ using Point=System.Drawing.Point;
 namespace DrewOrbit;
 
 internal readonly record struct DockArea(nint Monitor, Rectangle Bounds, Rectangle Work, double Scale){
-    internal (Rectangle Box,double Fit) Place(double width,double height,bool corner=false){
+    internal (Rectangle Box,double Fit) Place(double width,double height,bool corner=false,double space=12){
         var work=Rectangle.Intersect(Bounds,Work);
         if(work.IsEmpty || work.Width<=0 || work.Height<=0 || Scale<=0 || width<=0 || height<=0)
             throw new ArgumentOutOfRangeException(nameof(Work));
@@ -18,7 +18,7 @@ internal readonly record struct DockArea(nint Monitor, Rectangle Bounds, Rectang
         int h=Math.Clamp((int)Math.Round(height*Scale*fit),1,work.Height);
         if(corner){
             // The menu opens beside the tray, in the lower right corner.
-            int gap=(int)Math.Round(12*Scale);
+            int gap=(int)Math.Round(space*Scale);
             return(new Rectangle(work.Right-w-Math.Min(gap,work.Width-w),work.Bottom-h-Math.Min(gap,work.Height-h),w,h),fit);
         }
         return(new Rectangle(work.Left+(work.Width-w)/2,work.Top+Math.Min(work.Height-h,(int)Math.Round(14*Scale)),w,h),fit);
@@ -49,6 +49,7 @@ public partial class Popup{
         DpiChanged+=(_,_)=>dockLast=null;
         Closed+=(_,_)=>dockPoll.Stop();
         if(IsVisible){PollDock();dockPoll.Start();}
+        WatchFilms();
     }
     void PollDock(bool initial=false){
         if((!initial && !IsVisible) || modal || WindowState!=WindowState.Normal || Mouse.Captured!=null ||
@@ -56,7 +57,7 @@ public partial class Popup{
            Mouse.MiddleButton==MouseButtonState.Pressed || !DockArea.GetCursorPos(out var p))return;
         // The small bar follows the pointer to another display. The open menu stays.
         var here=!mini && dockLast is {} last?DockArea.Of(last.area.Monitor):null;
-        if((here??DockArea.At(p)) is {} area)ApplyDock(area);
+        if((here??AwayFromFilms(p)) is {} area)ApplyDock(area);
     }
     double designWidth;
     bool dockCorner;
@@ -64,19 +65,19 @@ public partial class Popup{
         // Native window resizes feed back into WPF Width and Height. Never reuse
         // those scaled values as the natural size on the next monitor.
         if(designWidth==0)designWidth=Width;
-        double designHeight=mini?SmallHeight:552;
-        if(dockLast==(area,designWidth,designHeight) && dockCorner==!mini)return false;
+        double designHeight=mini?SmallHeight:552,scale=mini?barScale:1;
+        if(dockLast==(area,designWidth*scale,designHeight*scale) && dockCorner==!mini)return false;
         var h=new WindowInteropHelper(this).Handle;
         if(h==0)return false;
-        var (box,fit)=area.Place(designWidth,designHeight,!mini);dockCorner=!mini;
+        var (box,fit)=area.Place(designWidth*scale,designHeight*scale,!mini);dockCorner=!mini;fit*=scale;
         MaxWidth=fit<1?designWidth*fit:double.PositiveInfinity;
         MaxHeight=fit<1?designHeight*fit:double.PositiveInfinity;
         Width=designWidth*fit;
         Height=designHeight*fit;
-        PanelRoot.LayoutTransform=fit<1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
-        dockLast=(area,designWidth,designHeight);
+        PanelRoot.LayoutTransform=fit!=1?new System.Windows.Media.ScaleTransform(fit,fit):System.Windows.Media.Transform.Identity;
+        dockLast=(area,designWidth*scale,designHeight*scale);
         // Physical pixels, no activation, preserve z-order and owner.
-        if(DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214))return true;
+        if(DockMove(h,0,box.X,box.Y,box.Width,box.Height,0x214)){MakeWay();return true;}
         dockLast=null;
         return false;
     }

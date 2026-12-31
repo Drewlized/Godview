@@ -7,7 +7,10 @@ using System.Threading;
 using System.Windows.Automation;
 namespace DrewOrbit;
 public static partial class Desktop{
+    // "Insert a table" asks for a table. It is not the words "a table". Quotation marks keep the words.
+    internal static bool InsertsThing(string q)=>Regex.IsMatch(Actions.CommandText(q),@"(?i)^insert (?:(?:an?|another|one|the|some|new|blank|empty|small|big|\d+) )*(?:tables?|pictures?|images?|photos?|charts?|graphs?|diagrams?|shapes?|text ?box(?:es)?|(?:\w+ )?(?:rows?|columns?|cells?)|(?:page|section|line|column) breaks?|page numbers?|(?:hyper)?links?|comments?|headers?|footers?|footnotes?|endnotes?|bookmarks?|equations?|formulas?|symbols?|slides?|(?:work)?sheets?|watermarks?|captions?|table of contents|video|audio|emojis?)(?: (?:here|now|please|(?:above|below|before|after|with|from|to the) .{1,80}))?[.!]?$");
     internal static string? Dictated(string q){
+        if(InsertsThing(q))return null;
         var m=Regex.Match(Actions.CommandText(q),@"(?i)^(?:type|dictate|insert)(?: this text| the following| here| this:)?[: ,]+(.{1,800})$");
         if(!m.Success)return null;
         string text=m.Groups[1].Value.Trim();
@@ -30,7 +33,7 @@ public static partial class Desktop{
         if(a.TryGetCurrentPattern(ValuePattern.Pattern,out var v)){
             if(((ValuePattern)v).Current.IsReadOnly)return false;
         }else if(a.Current.ControlType!=ControlType.Edit && ProcessName(pid) is not ("notepad" or "winword" or "wordpad"))return false;
-        if(a.TryGetCurrentPattern(TextPattern.Pattern,out var pattern) && ((TextPattern)pattern).GetSelection().Any(r=>r.GetText(1).Length>0))return false;
+        if(HasSelection(a)==true)return false;
         if(look)return true; // Only asked whether the cursor is in a text box.
         var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
         ct.ThrowIfCancellationRequested();RequireFocus(h);
@@ -72,7 +75,7 @@ public static partial class Desktop{
         var current=CurrentHit();
         if(current==null || !Automation.Compare(el,current) || current.Current.Name!=title || current.Current.BoundingRectangle!=rect || current.Current.ControlType!=kind)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
-        AnnounceIndependent(p,ct);
+        AnnounceIndependent(p,ct,area:rect);
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
         // UIA pattern lookup can block. Resolve it before the final hit and queue checks.
         SelectionItemPattern? selection=null;

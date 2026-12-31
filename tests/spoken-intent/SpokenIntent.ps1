@@ -8,6 +8,7 @@ param(
     [int]$MaxWrong=-1,     # fail when more wrong actions than this are seen
     [int]$MinPass=-1,
     [string]$Flow,         # a C# file with its own Flow() to run in place of the phrase list
+    [string]$World,        # a script that changes the imitation PC further, after the replacements below
     [switch]$Trace
 )
 $ErrorActionPreference='Stop'
@@ -17,6 +18,8 @@ $work=Join-Path $project ('artifacts/spoken-'+[guid]::NewGuid().ToString('N').Su
 New-Item -ItemType Directory -Path $work | Out-Null
 Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $work
 Copy-Item "$PSScriptRoot/../PrivateDesktop.ps1","$PSScriptRoot/Harness.cs" $work
+# Hundreds of conversations take a slow PC longer than the usual two and a half minutes.
+if($Flow){(Get-Content "$work/PrivateDesktop.ps1" -Raw).Replace('150000','900000') | Set-Content "$work/PrivateDesktop.ps1"}
 Get-Content -LiteralPath $Phrases | Where-Object {
     if($_ -match '^#' -or !$_){return $false}
     $held=[int]($_ -split "`t")[0] % 3 -eq 0
@@ -69,7 +72,7 @@ try{
     }
     # Several requests in one sentence are skipped in this field mode too. What a part opened is in front at once.
     if(Test-Path "$work/SeveralTurn.cs"){
-        Set-Once 'Popup.cs' '!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)' '!mine && !check && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)'
+        Set-Once 'Popup.cs' '!mine && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)' '!mine && !presses && !check && !conversationOnly && request==0 && !AssistantAddress.Discussion(q)'
         Set-Stub 'SeveralTurn.cs' 'internal static bool ShowsOpened(nint h,SentencePart opened,(nint Window,string Title) before)' 'return true;'
         Set-Once 'SteeringWindow.cs' 'internal static IntPtr Front()=>' 'internal static IntPtr Front()=>SpokenProbe.Window!=0?SpokenProbe.Window:'
     }
@@ -80,7 +83,7 @@ try{
     if((Get-Code 'Popup.cs').Contains('PaceTurn(q)')){Set-Once 'Popup.cs' '!fieldMode && !conversationOnly && !discussingName && request!=1 && PaceTurn' '!conversationOnly && !discussingName && request!=1 && PaceTurn'}
     # No other app plays sound here.
     if(Test-Path "$work/VoiceTrust.cs"){
-        Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' "static bool SoundWithin(float[] audio,int late=0)=>SpokenProbe.Window!=0?false:"
+        Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' "static bool SoundWithin(float[] audio,int late=0)=>SpokenProbe.Window!=0?SpokenProbe.Sound:"
     }
     # Spotify, Notepad and Word are open on the imitation PC.
     if(Test-Path "$work/NamedWindows.cs"){
@@ -118,7 +121,7 @@ try{
     Set-Stub 'WindowActions.cs' 'internal static string CloseRequested(' 'ct.ThrowIfCancellationRequested();return SpokenProbe.Act(goal is "tab" or "browser tab"?"tab:close":"close:"+goal,"Closed.");'
     Set-Stub 'DirectInput.cs' 'internal static bool InsertFocused(' 'ct.ThrowIfCancellationRequested();SpokenProbe.Act("type:"+text);return true;'
     Set-Stub 'DirectInput.cs' 'internal static bool AccessibleClick(' 'SpokenProbe.Act("click");return true;'
-    Set-Stub 'WorkDisplay.cs' 'internal static string Place(IntPtr h,string q,CancellationToken ct)' 'return SpokenProbe.Act("place:"+q,"Moved.");'
+    Set-Stub 'WorkDisplay.cs' 'internal static string Place(IntPtr h,string q,' 'return SpokenProbe.Act("place:"+q,"Moved.");'
     Set-Stub 'StudioTasks.cs' 'internal static string PaintWork(' 'return SpokenProbe.Act(shape==""?"app:Paint":"paint:"+shape,"Drew.");'
     Set-Stub 'StudioTasks.cs' 'internal static string Shot(' 'return SpokenProbe.Act("screenshot","Saved.");'
     Set-Stub 'FineControl.cs' 'internal static string SetSlider(' 'return SpokenProbe.Act("slider:"+label+":"+percent,"Moved.");'
@@ -129,6 +132,17 @@ try{
     Set-Stub 'Playback.cs' 'async Task<string> Playback(' 'await TaskCheckpoint(token);return SpokenProbe.Act(SpokenProbe.Video(goal),"Playing.");'
     Set-Stub 'Intent.cs' 'public string Launch(string utterance="")' 'return SpokenProbe.Act(SpokenProbe.Launched(this),"Opening.");'
     Set-Stub 'Apps.cs' 'public static void Open(string exactName)' 'SpokenProbe.Act("app:"+exactName);return;'
+    if(Test-Path "$work/QuickDoTurn.cs"){
+        # Nothing opens, no list is written and Windows keeps its colors.
+        Set-Stub 'QuickDoTurn.cs' 'internal static void OpenPage(string url)' 'SpokenProbe.Act("web:"+url);return;'
+        Set-Stub 'PcFacts.cs' 'internal static void Open(string tool)' 'SpokenProbe.Act("app:"+tool);return;'
+        Set-Stub 'HalfWindow.cs' 'internal static string HalfWindow(nint h,bool left,CancellationToken ct)' 'return SpokenProbe.Act("window:"+(left?"left":"right")+" half","Done.");'
+        Set-Stub 'PcFacts.cs' 'internal static void SetDark(bool dark)' 'SpokenProbe.Act("dark:"+dark);return;'
+        Set-Stub 'PcFacts.cs' 'internal static string Read(string fact,nint window,CancellationToken token)' 'return "This PC: "+fact+".";'
+        Set-Stub 'ListStore.cs' 'internal bool Ours(ListAsk ask)' 'return ask.Mine || ask.Kind==ListAsk.Do.Add;'
+        Set-Stub 'ListStore.cs' 'internal string? Question(ListAsk ask)' 'return ask.Kind==ListAsk.Do.Clear?"Delete the list?":null;'
+        Set-Stub 'ListStore.cs' 'internal string Do(ListAsk ask)' 'return SpokenProbe.Act("list:"+ask.Kind+":"+ask.Name+":"+ask.Text,"Done.");'
+    }
     Set-Stub 'Actions.cs' 'private static void Open(string path)' 'SpokenProbe.Act(SpokenProbe.Opened(path));return;'
     Set-Once 'Actions.cs' 'public static void Apply(string? mode, int percent) =>' 'public static void Apply(string? mode, int percent) { if(SpokenProbe.Window!=0)SpokenProbe.Act(SpokenProbe.Volume(mode,percent)); else Unused(mode,percent); } static void Unused(string? mode, int percent) =>'
     Set-Stub 'Actions.cs' 'public static Reply Read()' 'return new("Volume.");'
@@ -143,6 +157,7 @@ try{
     Set-Stub 'Brain.cs' 'async Task<string> Generate(' 'await Task.CompletedTask;token.ThrowIfCancellationRequested();if(route)return SpokenProbe.Model("route:"+(prompt.Contains("Newest user utterance: ")?prompt[(prompt.LastIndexOf("Newest user utterance: ",StringComparison.Ordinal)+23)..]:"windows "+prompt),SpokenProbe.Proposal);return planner!=null?SpokenProbe.Model("plan","{}"):"Answer.";'
     if((Get-Code 'Brain.cs').Contains('public Task Prepare()=>')){Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>SpokenProbe.Window!=0?Task.CompletedTask:'}
     else{Set-Stub 'Brain.cs' 'public Task Prepare()' 'return Task.CompletedTask;'}
+    if($World){. $World}
     foreach($file in Get-ChildItem $work -File -Filter '*.cs'){
         $s=Get-Code $file.Name
         if($file.Name -notin 'Harness.cs','WindowsStub.cs','FilesStub.cs','Flow.cs'){

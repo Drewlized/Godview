@@ -15,7 +15,7 @@ void Check(string id,bool ok,string what){used.Add(id);if(ok)passed++;else{faile
 void Gap(string id,bool works,string what){used.Add(id);if(works)closed++;else gaps++;Console.WriteLine($"{(works?"NOW ":"GAP ")} {id} {what}");}
 
 string folder=Path.GetFullPath(args.Length>0?args[0]:".");
-string dll=Path.Combine(folder,"DrewOrbit.dll");
+string dll=Path.Combine(folder,"Godview.dll");
 // Types that touch WPF need its assemblies, even though no window is made.
 string shared=Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!,"..","..","Microsoft.WindowsDesktop.App",Environment.Version.ToString()));
 string[] places=[folder,args.Length>1?Path.GetFullPath(args[1]):shared,shared];
@@ -128,12 +128,24 @@ using(var file=File.OpenRead(dll))using(var pe=new PEReader(file)){
     // A2. The limit is written in the reply that the person sees.
     var texts=new List<string>();
     for(var h=MetadataTokens.UserStringHandle(0);;){h=data.GetNextHandle(h);if(h.IsNil)break;texts.Add(data.GetUserString(h));}
-    Gap("A2",!texts.Any(t=>t.StartsWith("Stopped at eight steps")),"tasks continue past eight steps");
+    // Eight steps is still the end while longer jobs are switched off.
+    Check("A2",texts.Any(t=>t.StartsWith("That is the most I do for one job")),"a task always ends at eight steps again");
 }
 // A1. What the general planner can choose.
 var rules=(string)Of("Operator").GetField("Rules",Any)!.GetRawConstantValue()!;
 foreach(string action in new[]{"click","type","key","scroll","switch","open"})Check("A1",rules.Contains("\n"+action),$"the planner can {action}");
-foreach(string action in new[]{"drag","double","right"})Gap("A1",System.Text.RegularExpressions.Regex.IsMatch(rules,@"(?im)^"+action+@"[\w -]*:"),$"the planner can {action}{(action=="drag"?"":"-click")}");
+foreach(string action in new[]{"drag","double","right"})Check("A1",System.Text.RegularExpressions.Regex.IsMatch(rules,@"(?m)^"+action+":"),$"the planner can {action}");
+// Said out loud, with the lead-ins people use. Windows, sliders and sound keep their own routes.
+foreach(string q in new[]{"Could you double-click report for me?","please right click this","okay, drag report.pdf to the Trip folder","drag all photos into Trip"}){
+    string words=(string)Call("Actions","CommandText",q)!;
+    Check("A1",Call("MouseWords","Read",words)!=null && Call("Desktop","WindowGoal",q)==null && Call("Desktop","ToolbarIntent",q)==null,$"“{q}” doesn't reach the mouse");
+}
+foreach(string q in new[]{"drag this window to monitor 2","drag the volume slider to 50","please don't right click save"})
+    Check("A1",Call("MouseWords","Read",(string)Call("Actions","CommandText",q)!)==null,$"“{q}” must not reach the mouse");
+// A3. The old blue shapes keep their own way. Everything else is drawn with the mouse.
+foreach(string q in new[]{"Could you open Paint and draw a red star for me?","draw a house and a tree in Paint please","draw a dragon in paint"})
+    Check("A3",Call("PaintSketch","Read",(string)Call("Actions","CommandText",q)!,false)!=null && Call("Desktop","PaintGoal",q)==null && Call("Apps","AppRequest",q)==null && Call("Desktop","WindowGoal",q)==null,$"“{q}” isn't drawn in Paint");
+Check("A3",Call("Desktop","PaintGoal","Open Paint and draw a blue circle") is "circle","the blue circle lost its own way");
 
 // The map itself. A behavior may not be claimed without a check that exists.
 string root=AppContext.BaseDirectory;
