@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);DIRECT</DefineConstants>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/UndoRecord.cs;../../src/UndoKept.cs;../../src/UndoFiles.cs;../../src/FileNumber.cs;../../src/RecycleOnly.cs;../../src/UndoRequest.cs;../../src/DirectYes.cs;../../src/WindowsControls.cs;../../src/WindowsSettings.cs"/>
+    <Compile Include="../../src/UndoDirect.cs"/>
+    <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
+  </ItemGroup>
+</Project>

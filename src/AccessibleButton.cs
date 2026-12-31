@@ -37,7 +37,7 @@ public static partial class Desktop {
         }catch(COMException){return false;}catch(NotImplementedException){return false;}
         commit();
         token.ThrowIfCancellationRequested();
-        PressAndSee(host,()=>element.accDoDefaultAction(child));
+        PressThrough(host,()=>element.accDoDefaultAction(child),token);
         // Providers can enqueue activation and return before the UI thread handles it.
         // Recheck user ownership and require a responsive target before continuation.
         if(input!=null){

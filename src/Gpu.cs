@@ -52,6 +52,9 @@ sealed partial class Gpu : IDisposable {
         internal readonly ID3D11SamplerState Sample;
         readonly Dictionary<string,ID3D11VertexShader> corners=new();
         readonly Dictionary<string,ID3D11PixelShader> colors=new();
+        // What a compute program works out before the drawing: the program, where it writes, and how the drawing reads it.
+        internal sealed record Prepared(ID3D11ComputeShader Program,ID3D11UnorderedAccessView Write,ID3D11ShaderResourceView Read);
+        readonly Dictionary<string,Prepared> prepared=new();
         T Keep<T>(T item) where T:IDisposable {all.Push(item);return item;}
         Card(bool soft){
             this.soft=soft;
@@ -70,6 +73,17 @@ sealed partial class Gpu : IDisposable {
         }
         internal ID3D11VertexShader Corner(string name,string file)=>corners.TryGetValue(file+name,out var s)?s:corners[file+name]=Keep(Device.CreateVertexShader(Shader(name,"vs_5_0",file)));
         internal ID3D11PixelShader Color(string name,string file)=>colors.TryGetValue(file+name,out var s)?s:colors[file+name]=Keep(Device.CreatePixelShader(Shader(name,"ps_5_0",file)));
+        internal Prepared Before(string name,string file,uint count,uint size){
+            if(prepared.TryGetValue(file+name,out var one))return one;
+            var program=Keep(Device.CreateComputeShader(Shader(name,"cs_5_0",file)));
+            var buffer=Keep(Device.CreateBuffer(new BufferDescription(count*size,BindFlags.ShaderResource|BindFlags.UnorderedAccess,ResourceUsage.Default,CpuAccessFlags.None,ResourceOptionFlags.BufferStructured,size)));
+            return prepared[file+name]=new(program,Keep(Device.CreateUnorderedAccessView(buffer)),Keep(Device.CreateShaderResourceView(buffer)));
+        }
+        StarNoise? stars;
+        internal ID3D11ShaderResourceView Stars(float t){
+            if(stars==null)stars=Keep(new StarNoise(Device,Context,t));else stars.Follow(Context,t);
+            return stars.View;
+        }
         internal static Card Take(bool soft){
             var card=now[soft?1:0]??=new Card(soft);
             card.users++;return card;
@@ -127,12 +141,13 @@ sealed partial class Gpu : IDisposable {
         Span<float> all=stackalloc float[20];all.Clear();values.CopyTo(all);
         fixed(float* p=all)ctx.UpdateSubresource(card.Constants,0,null,(IntPtr)p,0,0);
         int design=(int)(values[6]/16);
-        if(OrbLooks.Own(design)){DrawOwn(design);Send();return;}
+        if(OrbLooks.Own(design)){DrawOwn(design,values[0]);Send();return;}
         NeedLight(true);
         ctx.OMSetRenderTargets(sceneTarget!,null);ctx.OMSetBlendState(card.Add);
         ctx.ClearRenderTargetView(sceneTarget!,new Color4(0,0,0,0));
         ctx.RSSetViewport(0,0,w*ss,h*ss);
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleStrip);
+        Prepare("strandMiddles","Field.hlsl",385*133,32,5,133);
         ctx.VSSetShader(card.Corner("strands","Field.hlsl"));ctx.PSSetShader(card.Color("shine","Field.hlsl"));ctx.DrawInstanced(770,133,0,0);
         ctx.OMSetRenderTargets(outputTarget,null);ctx.OMSetBlendState(null);
         ctx.GenerateMips(light!);ctx.PSSetShaderResource(0,light!);
@@ -140,6 +155,15 @@ sealed partial class Gpu : IDisposable {
         ctx.VSSetShader(card.Corner("plane","Field.hlsl"));ctx.PSSetShader(card.Color("composite","Field.hlsl"));ctx.Draw(3,0);
         ctx.PSSetShaderResource(0,null!);
         Send();
+    }
+    // Runs a compute program and hands its result to the corners that are drawn next.
+    void Prepare(string name,string file,uint count,uint size,uint x,uint y){
+        var one=card.Before(name,file,count,size);
+        ctx.VSSetShaderResource(1,null!);
+        ctx.CSSetConstantBuffer(0,card.Constants);ctx.CSSetShader(one.Program);
+        ctx.CSSetUnorderedAccessView(0,one.Write);ctx.Dispatch(x,y,1);
+        ctx.CSSetUnorderedAccessView(0,null!);
+        ctx.VSSetShaderResource(1,one.Read);
     }
     void Send(){
         ctx.CopyResource(staging[(first+waiting++)%Ahead],output);

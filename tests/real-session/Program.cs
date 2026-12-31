@@ -30,6 +30,7 @@ static partial class Program{
         var keys=codes.Select(c=>new Key{Type=1,Code=c}).Concat(codes.Reverse().Select(c=>new Key{Type=1,Code=c,Flags=2})).ToArray();
         if(SendInput((uint)keys.Length,keys,Marshal.SizeOf<Key>())!=keys.Length)Say("  Windows refused the keys");
     }
+    static void Hold(ushort code,bool down){if(SendInput(1,[new Key{Type=1,Code=code,Flags=down?0u:2u}],Marshal.SizeOf<Key>())!=1)Say("  Windows refused the key");}
     static bool Until(Func<bool> done,int ms){var c=Stopwatch.StartNew();while(!done()){if(c.ElapsedMilliseconds>ms)return false;Thread.Sleep(10);}return true;}
 
     // ---- the app, seen from outside
@@ -263,11 +264,11 @@ static partial class Program{
         foreach(string? root in new[]{Environment.GetEnvironmentVariable("USERPROFILE"),Path.GetDirectoryName(exe)}){var x=new FileSystemWatcher(root!){IncludeSubdirectories=true,InternalBufferSize=65536};void Add(object _,FileSystemEventArgs e){lock(changed)changed.Add(e.FullPath);}x.Created+=Add;x.Renamed+=(o,e)=>Add(o,e);x.Error+=(_,_)=>Say("  the watcher missed something");x.EnableRaisingEvents=true;watchers.Add(x);}
         try{
             Start();
-            foreach(var (name,job) in new(string,Action)[]{("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("attach",Attaching),("upload",Uploading),("memory",Remembering),("draw",Drawing),("continue",Continuing),("behind",Behind),("steer",SteerByTyping),("mute",Muting),("first",FirstJob),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
+            foreach(var (name,job) in new(string,Action)[]{("every",EveryTime),("inside",Inside),("bills",Bills),("tabs",Tabs),("names",LongerNames),("enter",()=>{TwoStepMind();EmptyEnter();SlowTyping();}),("typed",Typed),("shortcut",Shortcut),("speed",Speed),("look",Look),("attach",Attaching),("upload",Uploading),("shots",Shots),("paper",Paper),("memory",Remembering),("draw",Drawing),("continue",Continuing),("behind",Behind),("steer",SteerByTyping),("mute",Muting),("first",FirstJob),("disk",()=>Disk(start,changed))}.Where(t=>args.Length<2 || args[1..].Contains(t.Item1))){
                 Say("== "+name);try{job();}catch(Exception e){Check(false,name+" stopped: "+e.GetType().Name+" "+e.Message);if(app.HasExited)Start();}
             }
         }catch(Exception e){Check(false,"stopped: "+e.Message);}
-        if(!app.HasExited)app.Kill();
+        if(!app.HasExited)app.Kill(true); // With the stand-in for the AI, or this computer waits for it.
         Say($"{(failed==0?"PASS":"FAILED")} {passed} checks, {failed} failed");return failed==0?0:1;
     }
 }

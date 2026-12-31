@@ -43,34 +43,55 @@ static partial class Program{
             Press(0x11,0x12,0x49);if(Until(InBox,6000)){Keys("click the list view button");Press(0x0D);Ends("typing still works then","List view;Map view;List view;");}else Check(false,"the box did not open after muting");
         }
         if(Working("muted, then stopped") && Listening() && Mute("muted, then stopped")){Press(0x1B);Ends("Esc still stops it then","List view;",1000);}
+        // A key for the program while Ctrl is still down from the shortcut. The job must see that as the person's own hand.
+        if(Working("muted, then Ctrl + S") && Listening()){
+            Hold(0x11,true);Hold(0x12,true);Hold(0x4D,true);Thread.Sleep(60);Hold(0x4D,false);Hold(0x12,false);Thread.Sleep(150);
+            Hold(0x53,true);Thread.Sleep(40);Hold(0x53,false);Thread.Sleep(120);Hold(0x11,false);
+            Ends("a key pressed for the program while Ctrl is still down ends it","List view;",1000);
+        }
         // Switching it on again fails here, because there is no microphone. The job must not care.
         if(Working("on again") && Listening() && Mute("on again")){Press(0x11,0x12,0x4D);Ends("a microphone that can't be switched on doesn't end the job","List view;Map view;");}
     }
+    static bool OpensBox(string what){
+        Press(0x11,0x12,0x49);bool ok=Until(InBox,6000);
+        Check(ok,what+": Ctrl + Alt + I opens the box while it works");if(!ok){Photo("steer-box");Log("no box");}
+        return ok;
+    }
+    static void EmptyEnter(){
+        foreach(int wait in new[]{0,60,150,400})if(Working("nothing typed") && OpensBox("nothing typed")){
+            Thread.Sleep(wait);string from=DateTime.Now.ToString("HH:mm:ss.fff");Press(0x0D);
+            Ends($"Enter in the empty box after {wait} ms lets it go on","List view;Map view;");if(garden.Heard!="List view;Map view;" || wait==150)Story(from);
+        }
+    }
+    // People also type with pauses between the letters.
+    static void SlowTyping(){
+        if(!Working("slow typing") || !OpensBox("slow typing"))return;
+        Thread.Sleep(1500);string from=DateTime.Now.ToString("HH:mm:ss.fff");
+        foreach(char c in "click the list view button"){Press(c==' '?(ushort)0x20:(ushort)char.ToUpperInvariant(c));Thread.Sleep(c==' '?900:220);}
+        bool there=InBox();Check(there,"after slow typing the box is still there: “"+Bar()+"”");
+        Press(0x0D);Ends("words typed slowly come after the job","List view;Map view;List view;");
+        if(garden.Heard!="List view;Map view;List view;")Story(from);
+    }
     static void SteerByTyping(){
         TwoStepMind();
-        bool Box(string what){
-            Press(0x11,0x12,0x49);bool ok=Until(InBox,6000);
-            Check(ok,what+": Ctrl + Alt + I opens the box while it works");if(!ok){Photo("steer-box");Log("no box");}
-            return ok;
-        }
 
-        if(Working("adding") && Box("adding")){
+        if(Working("adding") && OpensBox("adding")){
             Thread.Sleep(5000);Check(garden.Heard=="List view;","while the box is open nothing is pressed: "+garden.Heard);Photo("steer-open");
             Keys("click the list view button");Press(0x0D);
             Check(Until(()=>GetForegroundWindow()==garden.Window,4000),"after Enter the program is in front again");
             Ends("the job goes on, and what was typed comes after it","List view;Map view;List view;");
         }
         // Enter as soon as the box is there, a few times, because this once stopped the job.
-        foreach(int wait in new[]{0,60,150,400})if(Working("nothing typed") && Box("nothing typed")){Thread.Sleep(wait);Press(0x0D);Ends($"Enter in the empty box after {wait} ms lets it go on","List view;Map view;");}
-        if(Working("the shortcut again") && Box("the shortcut again")){Press(0x11,0x12,0x49);Ends("the shortcut again lets it go on","List view;Map view;");}
-        if(Working("correcting") && Box("correcting")){Keys("actually click the list view button");Press(0x0D);Ends("a correction takes the place of the job","List view;List view;");}
-        if(Working("pausing") && Box("pausing")){
+        EmptyEnter();SlowTyping();
+        if(Working("the shortcut again") && OpensBox("the shortcut again")){Press(0x11,0x12,0x49);Ends("the shortcut again lets it go on","List view;Map view;");}
+        if(Working("correcting") && OpensBox("correcting")){Keys("actually click the list view button");Press(0x0D);Ends("a correction takes the place of the job","List view;List view;");}
+        if(Working("pausing") && OpensBox("pausing")){
             Keys("pause");Press(0x0D);Thread.Sleep(7000);Check(garden.Heard=="List view;","“pause” holds it: "+garden.Heard);
-            if(Box("resuming")){Keys("resume");Press(0x0D);Ends("“resume” lets it go on","List view;Map view;");}
+            if(OpensBox("resuming")){Keys("resume");Press(0x0D);Ends("“resume” lets it go on","List view;Map view;");}
         }
-        if(Working("stopping") && Box("stopping")){Keys("stop");Press(0x0D);Ends("“stop” ends it","List view;",1000);}
-        if(Working("Esc") && Box("Esc")){Press(0x1B);Ends("Esc in the box ends it","List view;",1000);}
-        if(Working("clicking elsewhere") && Box("clicking elsewhere")){
+        if(Working("stopping") && OpensBox("stopping")){Keys("stop");Press(0x0D);Ends("“stop” ends it","List view;",1000);}
+        if(Working("Esc") && OpensBox("Esc")){Press(0x1B);Ends("Esc in the box ends it","List view;",1000);}
+        if(Working("clicking elsewhere") && OpensBox("clicking elsewhere")){
             var at=new Point();garden.Invoke(()=>at=garden.PointToScreen(new(garden.ClientSize.Width/3,garden.ClientSize.Height/2)));
             Click(at);Ends("a click in the program ends it, also with the box open","List view;",1000);
         }

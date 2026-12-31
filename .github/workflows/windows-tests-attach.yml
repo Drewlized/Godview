@@ -1,4 +1,4 @@
-name: Attach a file on real windows
+name: Files by what is in them, on real Windows
 on:
   push:
     branches: ["windows-tests/attach"]
@@ -10,12 +10,12 @@ concurrency:
 jobs:
   session:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 38
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        parts: [upload, attach]
+        parts: [tabs]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +33,7 @@ jobs:
         shell: pwsh
       - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
         shell: pwsh
-      - run: ./tests/windows-trial/AsUser.ps1 tests/real-session/Run.ps1 -ScriptArgs '${{ matrix.parts }}' -Minutes 16
+      - run: ./tests/windows-trial/AsUser.ps1 tests/real-session/Run.ps1 -ScriptArgs '${{ matrix.parts }}' -Minutes 24
         shell: pwsh
       # Only made-up windows are on this computer's screen.
       - if: always()

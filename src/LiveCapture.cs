@@ -38,7 +38,29 @@ internal sealed class LiveCapture(TaskScheduler? scheduler=null){
     Task? worker;
     bool awaiting;
     long generation;
+    IntPtr observedTarget;
+    // Observe every dispatcher tick, including those skipped while native capture is busy.
+    // A return to the same HWND cannot undo an intervening target change.
+    internal bool ObserveTarget(IntPtr target){
+        if(target==observedTarget)return false;
+        observedTarget=target;
+        Invalidate();
+        return true;
+    }
     internal bool Busy=>awaiting || worker is { IsCompleted:false };
+    const long StuckMs=10_000;
+    const int MostLost=3;
+    readonly System.Collections.Generic.List<Task> lost=new();
+    long began;
+    // A capture that Windows never finishes would block every later one. It can't be ended, so it is
+    // left behind, but only a few times: each one keeps a thread.
+    internal bool Restart(long now){
+        if(awaiting || worker is not {IsCompleted:false} stuck || now-began<StuckMs)return false;
+        lost.RemoveAll(t=>t.IsCompleted);
+        if(lost.Count>=MostLost)return false;
+        lost.Add(stuck);worker=null;
+        return true;
+    }
     internal void Invalidate(){
         generation++;
         pending?.Cancel();
@@ -51,7 +73,7 @@ internal sealed class LiveCapture(TaskScheduler? scheduler=null){
         long started=generation;
         using var admission=CancellationTokenSource.CreateLinkedTokenSource(token);
         pending=admission;
-        awaiting=true;
+        awaiting=true;began=Environment.TickCount64;
         try{
             // Cancel queued work without pretending an in-flight native call stopped.
             var operation=Task.Factory.StartNew(capture,admission.Token,
@@ -59,7 +81,7 @@ internal sealed class LiveCapture(TaskScheduler? scheduler=null){
             // Keep no reference to a completed screenshot after the wait expires.
             worker=operation.ContinueWith(done=>{_ = done.Exception;},
                 CancellationToken.None,TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
-            var frame=await operation.WaitAsync(timeout,token);
+            var frame=await operation.WaitAsync(timeout,admission.Token);
             token.ThrowIfCancellationRequested();
             return started==generation?frame:null;
         }catch(OperationCanceledException)when(started!=generation && !token.IsCancellationRequested){

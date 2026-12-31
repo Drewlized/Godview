@@ -64,6 +64,22 @@ public partial class Popup{
         var literal=new Popup();
         literal.SubmitSpeech("type scratch that",null,5);
         Check(literal.pendingTurns.Peek().words=="type scratch that" && literal.ends==0,"literal dictation");
+        foreach(string outcome in new[]{"accepted","capacity","expiry","discarded"}){
+            var p=new Popup{Now=100};
+            using var owner=p.session!;
+            if(outcome=="capacity")for(int i=0;i<MostQueued;i++)p.SubmitSpeech("queued "+i,null,i);
+            if(outcome=="expiry"){
+                p.SubmitSpeech("open Chrome",null,1);
+                p.Now+=121000;
+            }
+            p.SubmitSpeech("set volume to 20",null,4);
+            if(outcome=="discarded")p.ClearQueuedSpeech();
+            var correction=SpokenRepair.Resolve("wait, 30",p.priorSpeech,true,p.replacementExpected);
+            Check((correction.Text=="set the volume to 30")==(outcome is "accepted" or "expiry") &&
+                (outcome is "accepted" or "expiry" || p.priorSpeech=="") && p.dispatches==0 &&
+                p.pendingTurns.Count==(outcome is "accepted" or "expiry"?1:outcome=="capacity"?MostQueued:0),
+                "only an accepted follow-up can supply a correction target "+outcome);
+        }
         var full=new Popup{Now=100};
         var pointer=new Desktop.Pointing(1,new(-10,20),new(-1200,0,1200,800),100,5,"Document");
         Check(pointer.Matches(pointer with{At=8099,Cursor=new(-4,26)}),"negative display and tolerated drift");
@@ -125,7 +141,7 @@ public partial class Popup{
         foreach(string scenario in new[]{"stable","missing","lost","changed title","expired","drift","different process"}){
             var p=new Popup{expected="click that",Now=100};
             using var owner=p.session!;
-            p.QueueSpeech("click that",scenario=="missing"?null:pointer,5);
+            p.SubmitSpeech("click that",scenario=="missing"?null:pointer,5);
             p.QueueSpeech("dependent",null,6);
             Desktop.Observation=scenario switch{
                 "lost"=>null,
@@ -137,7 +153,7 @@ public partial class Popup{
             };
             await p.FinishWithSpeech(owner);
             Check(scenario=="stable"?p.dispatches==1 && p.pendingTurns.Count==1:
-                p.dispatches==0 && p.pendingTurns.Count==0 && p.caption==BarStory.Text(HearReason.PointerMoved) && p.lastLive=="",
+                p.dispatches==0 && p.pendingTurns.Count==0 && p.caption==BarStory.Text(HearReason.PointerMoved) && p.lastLive=="" && p.priorSpeech=="",
                 "queued pointer "+scenario);
         }
         Desktop.Observation=null;

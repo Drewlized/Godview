@@ -99,9 +99,11 @@ internal sealed class OpeningStage
     static int Hertz(){nint dc=GetDC(0);try{return GetDeviceCaps(dc,116);}finally{ReleaseDC(0,dc);}}
     // Looks twice a second at what else the card does, beside the pictures. The AI makes them fewer, a game ends them.
     void Watch(CardUse use,CancellationToken gone){
-        int crowded=0;
+        int crowded=0,missed=0;
         while(!gone.WaitHandle.WaitOne(500)){
-            if(use.Look() is not {} now)return;
+            // The list of programs can change while it is read. That is no reason to stop looking.
+            if(use.Look() is not {} now){if(++missed>=3)return;continue;}
+            missed=0;
             if(how!=OpeningPace.How.Short)how=now.Engine>=.15 || now.Others>=OpeningPace.Busy?OpeningPace.How.Gentle:OpeningPace.How.Whole;
             crowded=now.Others>=OpeningPace.Full?crowded+1:0;if(crowded>1)full=true;
         }

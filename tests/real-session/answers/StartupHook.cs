@@ -21,6 +21,40 @@ internal class StartupHook{
                 lock(typeof(StartupHook))File.AppendAllText(said+".faults",$"{DateTime.Now:HH:mm:ss.fff} fault {e.Exception.GetType().Name} in {at}: {e.Exception.Message[..Math.Min(120,e.Exception.Message.Length)].Replace('\n',' ')}\n");
             }catch(IOException){}
         };
+        // When Windows last saw input, and what the program counted as its own while its box is open. The test prints it when something didn't work.
+        new Thread(()=>{
+            object? hold=null;Type? kind=null;Window? main=null;uint was=0,counted=0;bool open=false;
+            void Note(string s){try{lock(typeof(StartupHook))File.AppendAllText(said+".faults",$"{DateTime.Now:HH:mm:ss.fff} input: {s}\n");}catch(IOException){}}
+            uint Last(){var i=new LastInput{Size=8};return GetLastInputInfo(ref i)?i.Time:0;}
+            for(;;Thread.Sleep(5))try{
+                if(hold==null){
+                    Thread.Sleep(200);if(Application.Current is not {} program)continue;
+                    program.Dispatcher.Invoke(()=>main=program.MainWindow);if(main?.GetType().Name!="Popup")continue;
+                    hold=main.GetType().Assembly.GetType("DrewOrbit.Desktop")!.GetField("Typing",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!;kind=hold.GetType();
+                    main.Dispatcher.Invoke(()=>{
+                        foreach(var (e,name) in new[]{(UIElement.PreviewKeyDownEvent,"down"),(UIElement.PreviewKeyUpEvent,"up")})
+                            main.AddHandler(e,new System.Windows.Input.KeyEventHandler((_,k)=>{if((bool)kind.GetProperty("Holding",All)!.GetValue(hold)!)Note($"key {name} {k.Key} at {unchecked((uint)k.Timestamp)}, Windows says {Last()}, counted {kind.GetField("until",All)!.GetValue(hold)}");}),true);
+                    });
+                }
+                bool now=(bool)kind!.GetProperty("Holding",All)!.GetValue(hold)!;uint at=Last(),until=(uint)kind.GetField("until",All)!.GetValue(hold)!;
+                if(now!=open || now && (at!=was || until!=counted))Note($"holding {now}, Windows says {at}, counted {until}, front {GetForegroundWindow()}, chord {kind.GetField("chord",All)!.GetValue(hold)}");
+                open=now;was=at;counted=until;
+            }catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
+        }){IsBackground=true}.Start();
+        // This computer has no camera. A picture that the test made stands for one, and the test hears when it goes on and off.
+        // Without that picture the program looks for a real camera, as it always does.
+        new Thread(()=>{
+            for(;;Thread.Sleep(100))if(AppDomain.CurrentDomain.GetAssemblies().Select(a=>a.GetType("DrewOrbit.PaperLook")).FirstOrDefault(t=>t!=null) is {} kind){
+                var field=kind.GetField("Eye",BindingFlags.Static|BindingFlags.NonPublic)!;string paper=said+".paper.png",seen=said+".camera";
+                var real=(Func<CancellationToken,Task<(Func<CancellationToken,Task<System.Drawing.Bitmap>>,Func<ValueTask>)>>)field.GetValue(null)!;
+                Func<CancellationToken,Task<(Func<CancellationToken,Task<System.Drawing.Bitmap>>,Func<ValueTask>)>> made=async token=>{
+                    if(!File.Exists(paper))return await real(token);
+                    File.AppendAllText(seen,"on\n");
+                    return (_=>{using var file=new System.Drawing.Bitmap(paper);File.AppendAllText(seen,"look\n");return Task.FromResult(new System.Drawing.Bitmap(file));},()=>{File.AppendAllText(seen,"off\n");return default;});
+                };
+                field.SetValue(null,made);return;
+            }
+        }){IsBackground=true}.Start();
         // What the program answers, for the test to read. Its floating answer is a picture without words for other programs.
         new Thread(()=>{
             Window? main=null;string was="?",bar="?";bool seen=false;
@@ -39,7 +73,7 @@ internal class StartupHook{
                 if(line!=bar || now!=was)File.AppendAllText(said+".times",$"{DateTime.Now:HH:mm:ss.fff} bar “{line}” answer “{now[..Math.Min(70,now.Length)].Replace('\n',' ')}”\n");
                 if(line!=bar){File.AppendAllText(said+".bar",line+"\n");bar=line;}
                 if(now!=was){File.WriteAllText(said+".new",now);File.Move(said+".new",said,true);was=now;}
-            }catch(IOException){}catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
+            }catch(Exception e) when(e is IOException or UnauthorizedAccessException){}catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
         }){IsBackground=true}.Start();
         if(string.IsNullOrEmpty(place))return;
         new Thread(()=>{
@@ -60,12 +94,15 @@ internal class StartupHook{
                 lock(gate){
                     kind.GetField("process",All)!.SetValue(brain,engine);
                     kind.GetField("client",All)!.SetValue(brain,new HttpClient(new HttpClientHandler{UseProxy=false}){BaseAddress=new Uri(place)});
-                    kind.GetProperty("ActiveModel",All)!.SetValue(brain,"4B");
+                    kind.GetProperty("ActiveModel",All)!.SetValue(brain,"4B");if(Environment.GetEnvironmentVariable("ORBIT_DIRECT_PRESSES")=="1")kind.GetProperty("Backend",All)!.SetValue(brain,"made up"); // Names are only asked about on a graphics card.
                     kind.GetField("startup",All)!.SetValue(brain,Task.CompletedTask);
                 }
             }catch(Exception e){Note(e.ToString());if(e is TaskCanceledException)return;}
         }){IsBackground=true}.Start();
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
+    struct LastInput{public uint Size,Time;}
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput i);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern nint GetForegroundWindow();
     const BindingFlags All=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
 }

@@ -34,6 +34,12 @@ public static partial class Desktop
         try{return SkillApps.InFront(ProcessOf(h),Name(h),PageAddress(h));}
         catch(Exception e) when(e is InvalidOperationException or ArgumentException or COMException){return [];}
     }
+    /// <summary>Asked again right before every input. Only for a website does the address matter, and reading that takes time.</summary>
+    internal static bool SkillStill(IntPtr h,string app){
+        if(SkillApps.Find(app)?.Site!=null)return SkillPlace(h).Contains(app);
+        try{return h!=0 && SkillApps.InFront(ProcessOf(h),Name(h),"").Contains(app);}
+        catch(Exception e) when(e is InvalidOperationException or ArgumentException or COMException){return false;}
+    }
     /// <summary>Open windows of an app. A website counts only when it is the tab that shows.</summary>
     internal static IntPtr[] SkillWindows(string app)=>Windows().Where(h=>SkillPlace(h).Contains(app)).Take(3).ToArray();
 }
@@ -47,7 +53,7 @@ public partial class Popup
     /// </summary>
     async Task<string?> CarrySkill(string goal,IntPtr window,string app,KnownStep[] steps,CancellationToken token,int traceId)
     {
-        var r=await RunKnown(goal,window,steps,token,traceId,h=>Desktop.SkillPlace(h).Contains(app));
+        var r=await RunKnown(goal,window,steps,token,traceId,h=>Desktop.SkillStill(h,app));
         // A button such as "Start Recording" is never pressed by known steps. The planner may, after the question that it asks today.
         bool own=steps[^1].Do==KnownDo.Yours;
         // The words about the last press may still be on their way to the window. The answer comes after them.

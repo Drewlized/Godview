@@ -25,10 +25,10 @@ try{
     [Array]::Sort($records,[StringComparer]::Ordinal)
     $digest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($records -join "`n")))
 
-    foreach($file in 'AppPaths.cs','ModelStore.cs','ModelInstaller.cs','ModelSafety.cs','LocalModelSetup.cs','Brain.cs','AdapterBudget.cs'){
+    foreach($file in 'AppPaths.cs','OldName.cs','ModelStore.cs','ModelInstaller.cs','HushModel.cs','ModelSafety.cs','LocalModelSetup.cs','Brain.cs','AdapterBudget.cs'){
         Copy-Item (Join-Path $Source $file) "$root/app/"
     }
-    foreach($file in 'PortOwner.cs','EngineJob.cs','GraphicsGuard.cs','GraphicsPause.cs','EngineRest.cs','GraphicsTurn.cs'){if(Test-Path (Join-Path $Source $file)){Copy-Item (Join-Path $Source $file) "$root/app/"}}
+    foreach($file in 'PortOwner.cs','EngineJob.cs','GraphicsGuard.cs','GraphicsPause.cs','EngineRest.cs','GraphicsTurn.cs','CardRoom.cs','PartHealth.cs','WhySlow.cs','OrbRest.cs','OldName.cs','CardWatch.cs'){if(Test-Path (Join-Path $Source $file)){Copy-Item (Join-Path $Source $file) "$root/app/"}}
     $installer=Get-Content -Raw "$root/app/ModelInstaller.cs"
     $installer=Swap $installer '6C7B5B12A95352B7F1B58A3BC073A11B221CB269228636E250296BF2D9E00E54' $digest
     Set-Content -NoNewline -LiteralPath "$root/app/ModelInstaller.cs" $installer
@@ -52,6 +52,7 @@ try{
         $safety=$safety.Replace($sizes[$key]+'L',"${length}L")
     }
     Set-Content -NoNewline -LiteralPath "$root/app/ModelSafety.cs" $safety
+    Copy-Item (Join-Path $Source 'PackedBlocks.cs') "$root/app/" # The installer unpacks with it.
     $seed=0
     $models=Get-Content (Join-Path $Source 'strong-models.txt') | Where-Object{$_.Trim()} | ForEach-Object{
         $name=($_ -split '\s+')[1]

@@ -11,7 +11,7 @@ using System.Windows.Controls;
 namespace DrewOrbit;
 public partial class Popup
 {
-    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,ReplyChoice? Floating=null,string? OpenKeys=null,int VoiceLoudness=100,OpeningChoice? Opening=null,bool? LargeAi=null,bool AiChosen=false,string StartNo="",bool MemoryOff=false);
+    internal sealed record Pref(bool Read=true, bool FollowUp=true, bool Top=true,bool Auto=true,string Speaker="", double Rate=1,int Colors=0,bool Dust=true,bool Slow=false,bool Glow=true,double Corners=26,int Version=0,string Model="8B",double MouseSpeed=1,string Reply="",bool Web=true,int Design=0,int MiniStyle=0,bool ListenGlow=false,int Skin=0,string Profile="",bool? AnimateGlow=null,bool? FollowWindowsMotion=null,string? PointerPace=null,ReplyChoice? Floating=null,string? OpenKeys=null,int VoiceLoudness=100,OpeningChoice? Opening=null,bool? LargeAi=null,bool AiChosen=false,string StartNo="",double BarScale=1,bool QuietCalls=true,bool SaveBattery=true,bool MemoryOff=false);
     private static readonly object PreferenceWriteGate=new();
     bool savedReferencePreference;
     bool updatingVoicePicker;
@@ -56,7 +56,7 @@ public partial class Popup
         memoryOff=p.MemoryOff || preferencesLoadFailed;if(memoryOff)brain.Preferences=null;
         brain.Use(null);
         ModelInfo();
-        skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,OrbLooks.Last);miniStyle=Math.Clamp(p.MiniStyle,0,2);
+        skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,OrbLooks.Last);barScale=SettingWays.BarScale.Contains(p.BarScale)?p.BarScale:1;miniStyle=Math.Clamp(p.MiniStyle,0,2);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;FollowWindowsMotion.IsChecked=MotionPolicy.Follow(p.FollowWindowsMotion);Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
         var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
         if(!Voice.IsVoiceAvailable(voiceResolution.Selected))
@@ -71,6 +71,20 @@ public partial class Popup
             : "";
         Examples.Text="Live voice sees all displays. Esc stops capture.";
         AudioSetup.Restore(voice);
+        if(!persistenceCloseGuardAttached)
+        {
+            Closing+=(_,args)=>{
+                if(loaded && !check && !fieldMode && !Save())
+                {
+                    args.Cancel=true;
+                    if(!Options.IsVisible)Settings(this,new RoutedEventArgs());
+                }
+            };
+            persistenceCloseGuardAttached=true;
+        }
+        RestorePace(p);RestoreReply(p);RestoreOpening(p);RestoreShortcut(p);RestoreCalls(p);RestorePower(p);voice.Loudness=p.VoiceLoudness;RestoreStart(p);SetLook();GlowButtons(); SoundIcon();
+        // Everything above sets controls too. Only what the person changes from here on may replace a damaged file.
+        preferencesRecoveryAuthorized=false;
         if(preferencesLoadFailed && !preferencesRecoveryTrackingAttached)
         {
             // Track actual user changes after Restore has populated controls. Navigation and Done
@@ -87,18 +101,6 @@ public partial class Popup
                 (RoutedPropertyChangedEventHandler<double>)AuthorizePreferenceRecovery, true);
             preferencesRecoveryTrackingAttached=true;
         }
-        if(!persistenceCloseGuardAttached)
-        {
-            Closing+=(_,args)=>{
-                if(loaded && !check && !fieldMode && !Save())
-                {
-                    args.Cancel=true;
-                    if(!Options.IsVisible)Settings(this,new RoutedEventArgs());
-                }
-            };
-            persistenceCloseGuardAttached=true;
-        }
-        RestorePace(p);RestoreReply(p);RestoreOpening(p);RestoreShortcut(p);voice.Loudness=p.VoiceLoudness;RestoreStart(p);SetLook();GlowButtons(); SoundIcon();
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
@@ -186,7 +188,7 @@ public partial class Popup
             if(preferencesLoadFailed && File.Exists(PrefFile))
                 recoveryBackup=PreserveCorruptPreferences(PrefFile);
             var speaker=savedVoiceUnavailable?savedVoiceIdentity:voice.Selected;
-            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo),memoryOff);
+            var prefs=new Pref(Speak.IsChecked==true,Follow.IsChecked==true,Pin.IsChecked==true,Navigate.IsChecked==true,speaker,voice.Speed,theme,Spark.IsChecked==true,Motion.IsChecked==true,Edge.IsChecked==true,Radius.Value,4,brain.Model,savedMouseSpeed,ReplyStyle.Text,savedReferencePreference,design,miniStyle,ListenEdges.IsChecked==true,skin,brain.Profile,AnimateEdges.IsChecked==true,FollowWindowsMotion.IsChecked==true,chosenPace?.ToString(),replyChoice,savedShortcut,voice.Loudness,openingChoice,largeAi,aiChosen,string.Join(",",startNo),barScale,QuietCalls:quietCalls,SaveBattery:saveBattery,MemoryOff:memoryOff);
             AtomicWritePreferences(PrefFile,JsonSerializer.Serialize(prefs));
             if(recoveryBackup!=null)
             {

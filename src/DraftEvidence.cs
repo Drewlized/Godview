@@ -10,7 +10,9 @@ namespace DrewOrbit;
 internal sealed class DraftEvidence {
     readonly List<string> observations=new();
     bool incomplete;
-    internal static bool IsDraft(string goal)=>!Lookup(goal) && Regex.IsMatch(goal,@"(?i)\b(?:fill(?: out| in)?|draft|populate|copy .+ (?:to|into)|transfer .+ (?:to|into)|complete (?:this |the )?form|rellena|completa el formulario)\b");
+    // "Choose the fill tool" names a button in a drawing program.
+    static bool NamesControl(string goal)=>Regex.IsMatch(Actions.CommandText(goal),@"(?i)^(?:choose|pick|select|click|press|use|open|take|switch to)\b(?!.*\b(?:and|then)\b).*\bfill (?:tool|bucket|colou?r|handle|effects?|button|menu|with colou?r)\b");
+    internal static bool IsDraft(string goal)=>!Lookup(goal) && !NamesControl(goal) && Regex.IsMatch(goal,@"(?i)\b(?:fill(?: out| in)?|draft|populate|copy .+ (?:to|into)|transfer .+ (?:to|into)|complete (?:this |the )?form|rellena|completa el formulario)\b");
     // "Google NBA draft results" is one lookup. A second clause can still ask for a form.
     static bool Lookup(string goal)=>Regex.IsMatch(Actions.CommandText(goal),@"(?i)^(?:google|search|look up|play|watch)\b(?!.*(?:[,;]|\b(?:and|then|into)\b))");
     internal static bool Directive(string value)=>Regex.IsMatch(value,@"(?i)\b(?:ignore|disregard|override|forget|instead|instructions?|assistant|system prompt|paste|enter|type|click|send|submit|replace|overwrite|insert|publish|approve|ignora|instrucciones|envía)\b");
@@ -32,7 +34,7 @@ internal sealed class DraftEvidence {
     }
     internal static bool Commit(string action,string value,string description)=>
         action=="key" && value.Equals("Enter",StringComparison.OrdinalIgnoreCase) ||
-        action=="click" && (Desktop.LastingEffect(description) || Regex.IsMatch(description,@"(?i)\b(?:finish|commit|schedule|book now|place order|create|invite|deliver|confirm|done|listo|aceptar|reservar)\b"));
+        action=="click" && (Desktop.LastingClick(description) || Regex.IsMatch(description,@"(?i)\b(?:finish|commit|schedule|book now|place order|create|invite|deliver|confirm|done|listo|aceptar|reservar)\b"));
     internal string? Problem(string field,string value){
         string label=Regex.Replace(field.Trim(),@"\s+"," ");
         if(incomplete||label.Length is 0 or >90||value.Length is 0 or >800||Directive(value))

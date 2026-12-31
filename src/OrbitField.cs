@@ -11,7 +11,7 @@ public sealed class OrbitField : Image
 {
     // Every setting can change the picture, so each one wakes a resting orb.
     float input;int theme,design,mode;
-    bool acting,serious,held,demoHold,halo=true,reduced,still,floating,transparentPanel,showcase,parked;
+    bool acting,serious,held,demoHold,halo=true,reduced,still,floating,transparentPanel,showcase,parked,saving;
     void Set<T>(ref T field,T value) where T:struct,IEquatable<T>{
         if(field.Equals(value))return;
         field=value;gate.Wake();
@@ -48,6 +48,8 @@ public sealed class OrbitField : Image
     internal bool Parked {get=>parked;set=>Set(ref parked,value);}
     // One of many small pictures. It keeps no graphics memory while it stands still.
     internal bool Tile {get;set;}
+    // On battery.
+    internal bool Saving {get=>saving;set=>Set(ref saving,value);}
     public int Mode {get=>mode;set=>Set(ref mode,value);}
     readonly OrbRest rest=new();
     readonly RenderGate gate;
@@ -61,7 +63,7 @@ public sealed class OrbitField : Image
     double looked=double.NegativeInfinity;
     OrbSight.Seen sight=new(true,0,false,false);
     // Looks whether the orb can be seen again.
-    readonly System.Windows.Threading.DispatcherTimer back=new(System.Windows.Threading.DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(400)};
+    readonly System.Windows.Threading.DispatcherTimer back=new(System.Windows.Threading.DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(1)};
     // A hidden orb gives its graphics memory back after a while.
     readonly System.Windows.Threading.DispatcherTimer idle=new(System.Windows.Threading.DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(60)};
     readonly Glance glance=new(Random.Shared.NextDouble);
@@ -80,7 +82,7 @@ public sealed class OrbitField : Image
         SnapsToDevicePixels=true;
         IsVisibleChanged+=(_,_)=>{gate.Show(IsVisible);Watch();idle.Stop();if(!IsVisible)idle.Start();};
         idle.Tick+=(_,_)=>{idle.Stop();if(!IsVisible)Free();};
-        back.Tick+=(_,_)=>{if(!IsVisible || !Hidden(0)){back.Stop();gate.Away(false);}};
+        back.Tick+=(_,_)=>{if(unseen){back.Stop();return;}if(!IsVisible || !Hidden(0)){back.Stop();gate.Away(false);}};
         SizeChanged+=(_,_)=>gate.Wake();
         Unloaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;gate.Show(false);watching?.Stop();idle.Stop();back.Stop();gate.Away(false);Free();};
         Loaded+=(_,_)=>{GraphicsGuard.Changed-=GraphicsChanged;GraphicsGuard.Changed+=GraphicsChanged;FollowGraphics();gate.Show(IsVisible);Watch();};
@@ -88,12 +90,31 @@ public sealed class OrbitField : Image
     // The eye still looks at the mouse and blinks while the orb rests. Asking is cheap, and
     // pictures are only drawn when there is something to see.
     bool Watches=>Drawn==OrbLooks.Eye && !Still && !Reduced && !Parked && !Tile;
+    // The screen is locked or off. The window says so, and nothing has to look for it.
+    internal bool Unseen {get=>unseen;set{
+        if(unseen==value)return;
+        unseen=value;looked=double.NegativeInfinity;back.Stop();
+        gate.Away(unseen);Watch();
+    }}
+    bool unseen;
+    // Something changed in front of it. Without this it would find out up to a second later.
+    internal void LookNow(){
+        if(unseen || !back.IsEnabled || IsVisible && Hidden(0))return;
+        back.Stop();gate.Away(false);
+    }
+    System.Drawing.Point watched;long moved;
     void Watch(){
-        if(!IsVisible || !Watches){watching?.Stop();return;}
+        if(unseen || !IsVisible || !Watches){watching?.Stop();return;}
         if(watching==null){
             watching=new(System.Windows.Threading.DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(80)};
             watching.Tick+=(_,_)=>{
-                if(gate.Running || Look(1) is var seen && OrbSight.Busy(seen))return;
+                if(gate.Running)return;
+                bool busy=OrbSight.Busy(Look(1));
+                var mouse=System.Windows.Forms.Cursor.Position;long at=Environment.TickCount64;
+                if(mouse!=watched){watched=mouse;moved=at;}
+                var pace=TimeSpan.FromMilliseconds(RestPace.Eye(busy,at-moved));
+                if(watching.Interval!=pace)watching.Interval=pace;
+                if(busy)return;
                 if(glance.Due(clock.Elapsed.TotalSeconds,Toward()))gate.Wake();
             };
         }
@@ -130,7 +151,7 @@ public sealed class OrbitField : Image
     protected override void OnDpiChanged(DpiScale before,DpiScale after){base.OnDpiChanged(before,after);gate.Wake();}
     // The new orbs calculate more for each point. While the AI works on the same card, and for the
     // eye's looks at rest, half as many pictures are enough.
-    double Pause=>Reduced?1/24d:software || OrbLooks.Own(Drawn) && (Mode==2 || !OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked))?1/30d:1/60d;
+    double Pause=>OrbRest.Pause(Reduced,software || OrbLooks.Own(Drawn) && (Mode==2 || !OrbRest.Moving(Mode,Held||DemoHold,Showcase,Parked)),Saving);
     void Tick(object? sender,EventArgs e){
         double now=clock.Elapsed.TotalSeconds;
         // Windows Presentation Foundation can announce the same refresh twice.
@@ -152,9 +173,9 @@ public sealed class OrbitField : Image
         }
         if(!pace.Due(Pause) || renderer?.Waiting==Gpu.Ahead)return;
         // Reading a new orb's program takes a moment, so that happens beside the window.
-        if(OrbLooks.Own(Drawn) && !Gpu.Ready(Drawn,gate.Wake)){gate.Begin();if(!Gpu.Ready(Drawn,gate.Wake))gate.Rest();return;}
+        if(!Gpu.Ready(Drawn,gate.Wake)){gate.Begin();if(!Gpu.Ready(Drawn,gate.Wake))gate.Rest();return;}
         Watch();
-        float dt=(float)Math.Min(.055,pace.Draw());
+        float dt=(float)Math.Min(Saving?.07:.055,pace.Draw());
         gate.Begin();
         var dpi=VisualTreeHelper.GetDpi(this);
         var stillFrame=new StillFrame(Input,Mode,Theme,Design,Acting,Serious,Halo,Floating,TransparentPanel,

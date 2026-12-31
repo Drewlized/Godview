@@ -130,3 +130,22 @@ internal sealed class TypingHold{
         }
     }
 }
+
+// While the keys of a shortcut come up again, every input counts as part of it. This finds what isn't: another key, or
+// a wheel or a very quick key that is gone before anyone looks. Such an input has a time of its own and changes no key.
+internal sealed class ShortcutRelease(int own){
+    int[]? keys;
+    uint at;
+    int x,y;
+    bool unexplained;
+    static bool Modifier(int key)=>key is >=0x10 and <=0x12 or >=0xA0 and <=0xA5;
+    internal bool Foreign(int[] held,uint last,int cursorX,int cursorY){
+        if(Array.Exists(held,k=>k!=own && !Modifier(k)))return true;
+        // Held down, the letter repeats by itself.
+        bool same=keys!=null && held.AsSpan().SequenceEqual(keys) && !Array.Exists(held,k=>k==own);
+        bool foreign=same && unexplained;
+        unexplained=same && last!=at && cursorX==x && cursorY==y;
+        keys=held;at=last;x=cursorX;y=cursorY;
+        return foreign;
+    }
+}

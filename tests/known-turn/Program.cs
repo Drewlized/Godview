@@ -79,6 +79,12 @@ namespace DrewOrbit{
     }
     public partial class Popup{
         sealed class Part{internal bool? IsChecked=true;}
+        // What "continue" remembers has its own tests.
+        sealed class Remembered{internal void Sending(string d){}internal void Finished(string d){}}
+        readonly Remembered? workingTask=null;
+        // The answer to "is this a name or a headline?", and what was asked.
+        string? kind;readonly List<string> kinds=[];
+        partial void NameAsker(ref Func<string,string,string,CancellationToken,Task<string>>? ask){if(kind!=null)ask=(_,prompt,_,_)=>{kinds.Add(prompt);return kind=="fails"?throw new IOException("no model"):Task.FromResult(kind);};}
         readonly Part Navigate=new();bool check=false,Live=false,askedOverSound=false;string recent="";
         readonly List<string> asked=[],said=[],history=[];int complete;
         Func<bool> yes=()=>true;
@@ -110,8 +116,28 @@ namespace DrewOrbit{
             Check(await p.KnownPresses(ask,7,default) && Did(),"a list of presses is known before a model is asked, and looking presses nothing");
             var a=await Go(p,ask);
             Check(a.Answer=="Clicked “Library”, “Photos” and “Recent”." && Did("Library","Photos","Recent"),"three presses, once each: "+a.Answer);
+            Check(Desktop.Screens==1,"one reading of the window from the words to the plan: "+Desktop.Screens);
             Check(steps.Count==3 && job.Count==3 && pressed.Count==3 && p.history.Count==3 && p.complete==1 && a.Idle.At==4,"every press is counted for the whole job, in the history, and measured");
+            // The same words again, later: the window is read again.
+            Desktop.Did.Clear();Desktop.Shown.Clear();Desktop.Shown.Add("Library");Desktop.Screens=0;a=await Go(p,ask);
+            Check(Desktop.Screens==1 && Did("Library","Photos","Recent"),"a second time it reads the window anew");
+            // What was on the screen is not kept.
+            bool Kept()=>typeof(Popup).GetField("glimpse",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(p)!=null;
+            Check(!Kept(),"nothing read from the window is kept after the list");
+            Desktop.Shown.Clear();Desktop.Shown.Add("Something else");
+            Check(!await p.KnownPresses(ask,7,default) && !Kept(),"nor when it is no list for this window");
+            Desktop.Shown.Clear();Desktop.Shown.Add("Library");
+            bool list=await p.KnownPresses(ask,7,default),had=Kept();await Task.Delay(2300);
+            Check(list && had && !Kept(),"nor when the list is not carried out");
 
+            // A name on the screen that is longer than what was said.
+            const string near="click recent and then click albums";
+            foreach(var (kind,goes) in new[]{("name",true),("headline",false),("fails",false),((string?)null,false)}){
+                p=Fresh("Recent songs","Albums");p.kind=kind;bool known=await p.KnownPresses(near,7,default);a=await Go(p,near);
+                Check(known==goes && (goes?Did("Recent songs","Albums") && a.Answer=="Clicked “Recent songs” and “Albums”.":Did() && a.Answer==null),$"“recent” for “Recent songs”, the model says {kind??"nothing"}: {string.Join("|",Desktop.Did)} {a.Answer}");
+                Check(p.kinds.All(k=>!k.Contains("click")),"the model never sees the request");
+            }
+            p=Fresh("Library","Albums");p.kind="name";await p.KnownPresses("click library and then click albums",7,default);Check(p.kinds.Count==0,"the exact name costs no question");
             p=Fresh("Library");Desktop.FastDesk.PressesOn=false;Opens("Library","Photos");Opens("Photos","Recent");
             Check(!await p.KnownPresses(ask,7,default) && (await Go(p,ask)).Answer==null && Did() && Desktop.Screens==0,"switched off: nothing is read or pressed");
             foreach(string q in new[]{"click Library","click Library here then Photos","how do I click Library then Photos","click Library then Photos please thanks","double-click Library then Photos","draft Library then Photos","play Library then Photos","don't click Library then Photos","click Library and then delete it","click Library then scrap that"}){

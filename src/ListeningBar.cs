@@ -41,6 +41,13 @@ public partial class Popup
         if(Now-secretAt>=300)LookForSecretField();
         if(SecretKnown)ShowHeard(words,careful,whole);
     }
+    /// <summary>Somebody began to talk. Asked now, the answer about the keyboard is there before the first exact words are.</summary>
+    void BarReady(int sentence){
+        if(readyFor==sentence || mode is 3 or 4 || standby)return;
+        readyFor=sentence;lastHeard="";
+        if(Now-secretAt>=300)LookForSecretField();
+    }
+    int readyFor=-1;
     void ShowHeard(string words,bool careful,bool whole){
         if(BarHides(words))story.HearPrivate();else story.Hear(AppKnowledge.SpeechName(words),Now,careful,whole);
         RefreshPill();
@@ -120,16 +127,17 @@ public partial class Popup
     }
 
     // The last step of RefreshPill.
-    void TellBar(){
+    void TellBar(string plain,string dot,bool caption){
         bool loud=story.ShowsLoud(Now);
-        var view=story.Show(new(Now,mode,Live,standby,Live?MicState():"",waitsForAi && brain is {Online:null,Ready:false,Failed:false}),setupTitle);
+        // A request that was taken shows at once. The mode follows when its first step begins.
+        var view=story.Show(new(Now,mode is 0 or 1 && session!=null && story.Working?2:mode,Live,standby,Live?MicState():"",waitsForAi && brain is {Online:null,Ready:false,Failed:false}),setupTitle);
         if(!loud && story.ShowsLoud(Now))_=Dispatcher.InvokeAsync(()=>{if(mode is 0 or 1 && story.ShowsLoud(Now))Caption("Lower its volume in Windows Sound settings");});
         bool wide=view!=null && view.Value is not {Kind:BarKind.Listening,Tail:false};
         double room=wide?miniStyle==2?DockWords-(view!.Value.Level?DockLevel:0):BarWords:BarText;
         PillTitle.MaxWidth=room;
         // The words need the room. Both come back as soon as the bar is quiet.
         GlowMini.Visibility=VisibleIf(!wide);
-        if(wide)CaptureLabel.Visibility=Visibility.Collapsed;
+        CaptureLabel.Visibility=VisibleIf(Live && !wide);
         if(view is {} show){
             string title=show.Tail?BarStory.Tail(show.Title,room-4,WordsWidth):show.Title;
             if(brain.Online!=null && show is {Kind:BarKind.Listening,Tail:false})title+=" · "+(brain.CloudNotice??brain.Online.Provider);
@@ -140,14 +148,16 @@ public partial class Popup
                 if(show.Tail && !ReducedMotion)PillTitle.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(.35,1,TimeSpan.FromMilliseconds(160)){FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});
             }
             PillTitle.ToolTip=setupLine;
-            PillDot.Fill=Brush(barColors[show.Kind]);
-            if(Now>=quietUntil && (show.Kind==BarKind.Listening || show.Kind==BarKind.Working && PillText.Text==oldCaption))CaptionPill.Visibility=Visibility.Collapsed;
-            if(show.Tail)CaptionPill.Visibility=Visibility.Collapsed; // The bar has them already.
-        }else PillTitle.ToolTip=setupLine;
+            dot=barColors[show.Kind];
+            if(Now>=quietUntil && (show.Kind==BarKind.Listening || show.Kind==BarKind.Working && PillText.Text==oldCaption))caption=false;
+            if(show.Tail)caption=false; // The bar has them already.
+        }else{PillTitle.Text=plain;PillTitle.ToolTip=setupLine;}
+        PillDot.Fill=Brush(dot);
         bool idle=mode==0 && Now>=quietUntil && heard=="";
         if(setupLine!=null && mini && idle && !CardOpen && !setupHidden && view?.Tail!=true){
-            PillText.Text=setupShown=setupLine;PillText.ToolTip="Click to hide";CaptionPill.Visibility=Visibility.Visible;
-        }else if(setupShown!=null && PillText.Text==setupShown)CaptionPill.Visibility=Visibility.Collapsed;
+            PillText.Text=setupShown=setupLine;PillText.ToolTip="Click to hide";caption=true;
+        }else if(setupShown!=null && PillText.Text==setupShown)caption=false;
+        CaptionPill.Visibility=VisibleIf(caption);
         ShowMeter(mini && IsVisible && view?.Level==true);
     }
     string MicState()=>recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result.Health?.State(Now)??"Starting mic":"Starting mic";

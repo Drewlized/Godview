@@ -62,6 +62,8 @@ public sealed class Voice : IDisposable
         T? instance;
         internal bool IsValueCreated { get { lock(gate)return instance!=null; } }
         internal T Value { get { lock(gate)return instance??=create(); } }
+        /// <summary>The next use loads it again.</summary>
+        internal T? Drop(){lock(gate){var old=instance;instance=null;return old;}}
     }
     readonly RetryableModel<OfflineTts> kokoro = new(LoadKokoro);
     static readonly string[] SpeakerNames = [
@@ -183,6 +185,9 @@ public sealed class Voice : IDisposable
         return (binding.Token,Current,Resolve);
     }
     public float Gain { get; set; } = 1f;
+    /// <summary>Take what this PC plays out of the microphone. Off: only GODVIEW's own voice, as before.
+    /// Off until it has been tried on a real PC with a real voice.</summary>
+    internal bool RemovePcSound { get; set; }
     public double Speed { get; set; } = 1.0;
     int loudness=100;
     /// <summary>In percent, for its own voice only. It also changes a sentence that is being spoken.</summary>
@@ -432,7 +437,7 @@ public sealed class Voice : IDisposable
     // Leave capacity for capture and the UI on small machines. See tests/interrupt-replay.
     internal static int FinalDecoderThreads(int logical)=>logical<=4?Math.Clamp(logical,1,2):5;
 
-    static readonly Lazy<OfflineRecognizer> accurate=new(()=>{
+    static readonly RetryableModel<OfflineRecognizer> accurate=new(()=>{
         var cfg=new OfflineRecognizerConfig();
         string F(string file)=>AssetPath(Path.Combine("parakeet",file));
         foreach(string file in new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"})
@@ -445,12 +450,22 @@ public sealed class Voice : IDisposable
         cfg.ModelConfig.NumThreads=FinalDecoderThreads(Environment.ProcessorCount);
         cfg.ModelConfig.Provider="cpu";
         return new OfflineRecognizer(cfg);
-    },LazyThreadSafetyMode.PublicationOnly);
-    // PublicationOnly lets a later install recover from a missing-model exception.
-    // Serialize construction so racing callers never allocate redundant native sessions.
-    static OfflineRecognizer Recognizer()
+    });
+    static OfflineRecognizer Recognizer()=>accurate.Value;
+    // One that never came back from its last words can't be closed. It is left behind.
+    internal static void RestartReader()
     {
-        lock(accurate)return accurate.Value;
+        if(accurate.Drop() is {} old && Monitor.TryEnter(old))
+            try{old.Dispose();}finally{Monitor.Exit(old);}
+    }
+    internal async Task RestartVoice()
+    {
+        if(!await audio.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false))return;
+        try{DropQuick();
+            // A quick answer may be in the making. The voice isn't closed under it.
+            await Task.Run(()=>{lock(making)kokoro.Drop()?.Dispose();}).ConfigureAwait(false);}
+        catch(Exception e)when(e is not OutOfMemoryException){Debug.WriteLine(e);}
+        finally{audio.Release();}
     }
     /// <summary>Loads the careful reader, if it isn't loaded yet. A broken one is reported when it is first used.</summary>
     internal static void LoadReader(){try{_=Recognizer();}catch{}}
@@ -466,6 +481,15 @@ public sealed class Voice : IDisposable
             return stream.Result.Text.Trim();
         }
     }
+    // The most accurate reader writes the final words once it is installed. Parakeet reads until then.
+    static readonly FinalWords finalWords=new(()=>ModelInstaller.ComponentPresent(ModelInstaller.Cohere),()=>{
+        if(!ModelInstaller.VerifyCohere())throw new System.IO.InvalidDataException("The Cohere speech model failed SHA-256 verification. Verify it in Audio settings.");
+        return new CohereReader(AssetPath("cohere-nano"),FinalDecoderThreads(Environment.ProcessorCount));
+    },FinalSpeech,text=>RepeatedPhrase(text) || DenseLoop(text),StopRequest.Is);
+    /// <summary>Loads the most accurate reader in the background, if it is installed. Safe to call at any time.</summary>
+    internal static Task PrepareFinalWords()=>finalWords.Prepare();
+    /// <summary>A stop over a TV or another voice: the most accurate reader first, then the usual one. Null until Hush is installed.</summary>
+    internal static RoomStop? MakeRoomStop()=>!ModelInstaller.ComponentPresent(ModelInstaller.Hush)?null:new(()=>new MainVoice(AssetPath(HushModel.File)),finalWords.Read,FinalSpeech);
     /// <summary>The careful reader's words and their times for a sentence that isn't finished. Empty while a finished one is being read.</summary>
     internal static (string Text,string[] Tokens,float[] Times) ReadSoFar(float[] data)
     {
@@ -487,11 +511,14 @@ public sealed class Voice : IDisposable
         if(data.All(sample=>sample==0f))return "";
         if(Language!="en" || WhisperModel!="default")return await Whisper(data,ct);
         try{
-            var full=await Task.Run(()=>FinalSpeech(data,ct),ct);
+            var full=await Task.Run(()=>finalWords.Read(data,ct),ct);
             ct.ThrowIfCancellationRequested();
             if(string.IsNullOrWhiteSpace(full))return "";
             // A verifier can veto a primary hypothesis but cannot supply a new
             // command. Include the observed clothes -> Close this substitution.
+            // "Mute, mute." needs the same second look as "Mute.".
+            string once=Regex.Replace(full,@"(?i)^\W*(\w+)(?:\W+\1\b)+\W*$","$1.");
+            if(once!=full && (AudioControlAgreement.IsCandidate(once) || BareClose(once)))full=once;
             bool volume=AudioControlAgreement.IsCandidate(full);
             if(volume || BareClose(full) || Regex.IsMatch(full,@"(?i)^close (?:this|it)[.,!]*$"))
             {
@@ -735,6 +762,7 @@ public sealed class Voice : IDisposable
     public Task WarmupAsync() => Task.Run(() =>
     {
         try{_=Recognizer();}catch{}
+        _=PrepareFinalWords();
         if (shutdown.IsCancellationRequested || SystemVoice || PiperChoices.ContainsKey(Selected)) return;
         try { _ = kokoro.Value; }
         catch (Exception) { /* SpeakAsync reports selected model initialization failure. */ }
@@ -749,6 +777,7 @@ public sealed class Voice : IDisposable
             Sid = id, Speed = (float)speed, SilenceScale = .8f,
             Extra = new System.Collections.Hashtable { ["lang"] = id >= 20 ? "en" : "en-us" }
         };
+        bool quick = text == QuickReply;
         Exception? failure = null;
         int total = 0;
         // Managed exceptions must never cross the native synthesis callback boundary.
@@ -765,18 +794,43 @@ public sealed class Voice : IDisposable
                 for (int i = 0; i < n; ++i)
                     output[i] = (short)Math.Clamp(samples[i] * 32767f, short.MinValue, short.MaxValue);
                 append(bytes, bytes.Length);
+                if (total == 0 && quick) QuickSound?.Invoke();
                 total += n;
                 return 1;
             }
             catch (Exception ex) { failure = ex; return 0; }
         }
+        var ready = Interlocked.Exchange(ref readyAnswer, null);
+        if (ready != null && !(quick && ready.Text == text && ready.Index == index && ready.Speed == speed)) { ready.Dropped = true; ready = null; }
+        if (ready != null)
+        {
+            using var stopped = ct.Register(() => ready.Dropped = true);
+            // Made during the pause after the question. What isn't finished yet is waited for part by part.
+            bool sounded = false;
+            string[] words = QuickParts(text).ToArray();
+            foreach (var (part, said) in ready.Parts.Zip(words))
+            {
+                byte[]? bytes;
+                try { bytes = part.Task.WaitAsync(ct).GetAwaiter().GetResult(); }
+                catch (Exception) when (!ct.IsCancellationRequested) { bytes = null; }
+                ct.ThrowIfCancellationRequested();
+                if (bytes == null && !sounded) break;
+                if (bytes == null) throw new IOException("Kokoro could not synthesize this reply.");
+                reading?.Part(said);
+                append(bytes, bytes.Length);
+                reading?.PartDone();
+                if (!sounded) QuickSound?.Invoke();
+                sounded = true;
+            }
+            if (sounded) return;
+            ready.Dropped = true;
+        }
         // Bound sentence size so even long responses can start and cancel promptly.
-        foreach (string part in SpeechParts(text))
+        foreach (string part in quick ? QuickParts(text) : SpeechParts(text))
         {
             ct.ThrowIfCancellationRequested();
             reading?.Part(part);
-            var clip = synth.GenerateWithConfig(part, config, OnSamples);
-            clip?.Dispose();
+            lock (making) { synth.GenerateWithConfig(part, config, OnSamples)?.Dispose(); }
             reading?.PartDone();
             ct.ThrowIfCancellationRequested();
             if (failure != null) throw failure;
@@ -784,12 +838,70 @@ public sealed class Voice : IDisposable
         if (total == 0) throw new IOException("Kokoro could not synthesize this reply.");
     }
 
+    // One quick answer that is made before the turn is over. Nothing is heard until the answer is really given.
+    sealed record ReadyAnswer(string Text, int Index, double Speed, TaskCompletionSource<byte[]?>[] Parts) { internal volatile bool Dropped; }
+    volatile ReadyAnswer? readyAnswer;
+    readonly object making = new();
+    // Nobody waits for it any more, so its other parts aren't made and don't hold up the next reply.
+    internal void DropQuick()
+    {
+        if (Interlocked.Exchange(ref readyAnswer, null) is {} old) old.Dropped = true;
+    }
+    internal void PrepareQuick(string answer)
+    {
+        string selected; lock (selectionLock) selected = selectedVoice;
+        int index = Array.IndexOf(Voices, selected);
+        if (index < 0 || index >= SpeakerIds.Length || PiperChoices.ContainsKey(selected) || !kokoro.IsValueCreated || shutdown.IsCancellationRequested) return;
+        string text = PrepareSpeech(answer); double speed = Math.Clamp(Speed, .85, 1.25);
+        if (text.Length is 0 or > 160 || readyAnswer is {} now && now.Text == text && now.Index == index && now.Speed == speed) return;
+        string[] parts = QuickParts(text).ToArray();
+        var ready = new ReadyAnswer(text, index, speed, parts.Select(_ => new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously)).ToArray());
+        if (Interlocked.Exchange(ref readyAnswer, ready) is {} old) old.Dropped = true;
+        _ = Task.Run(() =>
+        {
+            var config = new OfflineTtsGenerationConfig { Sid = SpeakerIds[index], Speed = (float)speed, SilenceScale = .8f, Extra = new System.Collections.Hashtable { ["lang"] = SpeakerIds[index] >= 20 ? "en" : "en-us" } };
+            for (int i = 0; i < parts.Length; i++)
+            {
+                byte[]? made = null;
+                try
+                {
+                    // Looked at before each part, inside the lock, because it may have changed while this waited.
+                    lock (making)
+                        if (!shutdown.IsCancellationRequested && !ready.Dropped && kokoro.IsValueCreated)
+                        {
+                            var clip = kokoro.Value.GenerateWithConfig(parts[i], config, null);
+                            float[]? samples = clip?.Samples;
+                            clip?.Dispose();
+                            if (samples is { Length: > 0 })
+                            {
+                                made = new byte[2 * samples.Length];
+                                var output = MemoryMarshal.Cast<byte, short>(made.AsSpan());
+                                for (int k = 0; k < samples.Length; k++) output[k] = (short)Math.Clamp(samples[k] * 32767f, short.MinValue, short.MaxValue);
+                            }
+                        }
+                }
+                catch (Exception) { made = null; }
+                ready.Parts[i].TrySetResult(made);
+            }
+        });
+    }
     // Start synthesis at the first short sentence or natural clause. Keep following
     // phrases together for prosody. Avoid separating common titles from names.
     // Streaming and synthesis share these breaks. Closing quotes stay with their sentence.
     internal static readonly Regex SentenceBreaks=new(
         @"(?<!\b(?:Dr|Mr|Ms|Mrs|Prof|vs|e\.g|i\.e)\.)(?<=[.?!])\s+|(?<=[。！？।؟][」』”’）]*)(?![。！？।؟」』”’）])\s*",
         RegexOptions.CultureInvariant);
+    // A short answer, as it is spoken, whose first words may sound before the rest is ready. Only a quick answer sets it.
+    internal volatile string? QuickReply;
+    internal Action? QuickSound;
+    // "15 percent of 80" sounds while "is 12." is still being made. The pause falls where a person pauses too.
+    internal static IEnumerable<string> QuickParts(string text)
+    {
+        var cut=Regex.Match(text,@"^.{8,60}?(?= (?:is|are|was|means|can mean|has|until|since|in|with)\b.{3})",RegexOptions.CultureInvariant);
+        // The rest is made while the first part sounds, so it can't be much longer.
+        if(!cut.Success || (SentenceBreaks.Split(text)[0].Length-cut.Length)>2*cut.Length)return SpeechParts(text);
+        return new[]{cut.Value}.Concat(SpeechParts(text[cut.Length..].TrimStart()));
+    }
     internal static IEnumerable<string> SpeechParts(string text)
     {
         bool first=true;
@@ -828,6 +940,14 @@ public sealed class Voice : IDisposable
         spoken = Regex.Replace(spoken, @"\bEsc\b","Escape",RegexOptions.IgnoreCase);
         spoken = Regex.Replace(spoken, @"\b(?:GPU|CPU|USB|AI|PC|API|URL|HDMI|SSD|PDF|GPT|FPS|UI|TTS|ASR)\b",m=>string.Join(" ",m.Value.ToCharArray()));
         spoken = Regex.Replace(spoken, @"\b([0-9]+(?:\.[0-9]+)?)\s*%", "$1 percent");
+        // The voices read "$9.36" as "dollar nine point three six".
+        spoken = Regex.Replace(spoken, @"(?<s>[−-]?)(?<c>[$€£])(?<n>\d[\d,]*)(?:\.(?<d>\d\d))?(?!\.?\d)(?<big> (?:thousand|million|billion|trillion)\b)?",m=>{
+            bool one=m.Groups["n"].Value=="1" && !m.Groups["big"].Success;
+            string coin=m.Groups["c"].Value switch{"$"=>one?"dollar":"dollars","€"=>one?"euro":"euros",_=>one?"pound":"pounds"};
+            string cents=m.Groups["d"].Success && m.Groups["d"].Value!="00"?" and "+m.Groups["d"].Value.TrimStart('0')+(m.Groups["c"].Value=="£"?" pence":" cents"):"";
+            return (m.Groups["s"].Value!=""?"minus ":"")+m.Groups["n"].Value+m.Groups["big"].Value+" "+coin+cents;});
+        // Letters that are spelled out come one at a time.
+        spoken = Regex.Replace(spoken, @"\b[A-Z](?:-[A-Z]){2,}\b",m=>m.Value.Replace("-",", "));
         spoken = Regex.Replace(spoken, @"\s+\+\s+", " plus ");
         spoken = Regex.Replace(Regex.Replace(spoken.Replace('`',' '),@"(?m)^\s*#{1,6}\s+|(?<!\w)\*+|\*+(?!\w)",""), @"\s+", " ").Trim();
         if (spoken.Length > 3500) spoken = spoken[..(char.IsHighSurrogate(spoken[3499])?3499:3500)] + " … See the rest on screen.";
@@ -840,6 +960,10 @@ public sealed class Voice : IDisposable
     SpokenReply? reading;
     internal static BufferedWaveProvider CreatePlaybackBuffer(int rate)=>
         new(new WaveFormat(rate,16,1)){BufferDuration=TimeSpan.FromSeconds(12),ReadFully=true};
+    // "Shhh": whatever is being said or waits to be said ends. The work behind it doesn't.
+    internal sealed class Hushed():OperationCanceledException("The person asked for quiet.");
+    CancellationTokenSource quiet=new();
+    internal void Hush()=>Interlocked.Exchange(ref quiet,new()).Cancel();
     public async Task SpeakAsync(string text, Action<float> level, CancellationToken token, System.Threading.Channels.ChannelReader<string>? continuation=null,SpokenReply? told=null)
     {
         double speed = Math.Clamp(Speed, .85, 1.25);
@@ -848,6 +972,7 @@ public sealed class Voice : IDisposable
         lock(selectionLock) { selected=selectedVoice; generation=selection; binding=route; }
         string spoken=PrepareSpeech(text);
         if (spoken.Length == 0) return;
+        var hush=Volatile.Read(ref quiet).Token;
         void CheckSelection()
         {
             lock(selectionLock)
@@ -859,9 +984,10 @@ public sealed class Voice : IDisposable
         if (index < 0) throw new InvalidOperationException("Selected voice is unavailable. Choose an installed voice.");
         bool piper = PiperChoices.ContainsKey(selected);
         int rate = piper || system ? 22050 : 24000;
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token, generation.Token, binding.Token);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token, generation.Token, binding.Token, hush);
         var ct = linked.Token;
-        await audio.WaitAsync(ct).ConfigureAwait(false);
+        try { await audio.WaitAsync(ct).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (hush.IsCancellationRequested && !token.IsCancellationRequested) { throw new Hushed(); }
         try
         {
             reading=told;told?.Format(rate*2);
@@ -1003,6 +1129,7 @@ public sealed class Voice : IDisposable
                 }
             }, ct).ConfigureAwait(false);
         }
+        catch (OperationCanceledException) when (hush.IsCancellationRequested && !token.IsCancellationRequested) { throw new Hushed(); }
         finally { reading=null;audio.Release(); }
     }
 
@@ -1111,7 +1238,7 @@ public sealed class Voice : IDisposable
         OutputReference.Clear();
         void Close()
         {
-            if (kokoro.IsValueCreated) kokoro.Value.Dispose();
+            lock (making) if (kokoro.IsValueCreated) kokoro.Value.Dispose();
         }
         if (audio.Wait(0)) { Close(); audio.Release(); }
         else _ = Task.Run(async () => {
@@ -1166,7 +1293,7 @@ internal sealed class PlaybackReference
                         float hp=a-filtered;
                         filtered+=.032f*hp;
                         sink.ring[(int)at++&(sink.ring.Length-1)]=hp;
-                        audible|=Math.Abs(s)>30;
+                        audible|=Math.Abs((int)s)>30;
                         phase+=inputRate;
                     }
                     phase-=16000;

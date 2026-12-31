@@ -99,9 +99,10 @@ internal static class SkillFinder
         // "Would you mind freezing" and "the shortcut for freezing".
         forms.AddRange(forms.ToArray().SelectMany(f=>f.Bare()));
         foreach(var form in forms){
+            var places=new SkillPhrase.Places(form);
             var hits=new List<(Skill Skill,Dictionary<string,string> Values,int Loose)>();
             foreach(var e in entries)foreach(var way in e.Ways)
-                if(way.Match(form) is {} values && !values.Values.Any(v=>SeveralSteps(v) || Elsewhere.IsMatch(v+""))){hits.Add((e.Skill,values,values.Values.Sum(v=>v.Length)));break;}
+                if(way.Match(form,places) is {} values && !values.Values.Any(v=>SeveralSteps(v) || Elsewhere.IsMatch(v+""))){hits.Add((e.Skill,values,values.Values.Sum(v=>v.Length)));break;}
             if(hits.Count==0)continue;
             // The fewest words left to a slot explains the request best. A tie is not a choice to make alone.
             int least=hits.Min(h=>h.Loose);

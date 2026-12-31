@@ -37,6 +37,7 @@ public partial class Popup
         Closed+=(_,_)=>{waitClock?.Stop();waitBoard?.Close();waitBoard=null;};
         try{waiting.Load(waitingFile.Load());}
         catch(Exception ex) when(StorageProblem(ex)){TellWaiting("I couldn’t read the timers and reminders from before the restart. Please set them again.");}
+        LoadWhenever();
         KeepWaiting.IsChecked=waitingFile.Enabled;
         KeepWaiting.Click+=(_,_)=>KeepAfterRestart(KeepWaiting.IsChecked==true);
         WaitingChanged();
@@ -48,6 +49,7 @@ public partial class Popup
             if(keep)waitingFile.TurnOn(waiting.Items);else waitingFile.TurnOff();
             answer=keep?"Timers, reminders and waiting actions now survive a restart of Godview. They are encrypted on this PC. Godview has to be running when the time comes."
                 :"Timers, reminders and waiting actions now end when Godview closes. The saved list is deleted.";
+            SaveWhenever();
         }catch(Exception ex) when(StorageProblem(ex)){answer="I couldn’t change that setting. Nothing was changed.";}
         KeepWaiting.IsChecked=waitingFile.Enabled;
         return answer;
@@ -119,7 +121,7 @@ public partial class Popup
                 TellWaiting(asked?$"I didn’t do “{item.Title}”, because there was no answer.":$"I didn’t do “{item.Title}”. It was due {Clock(item.Due)}, and the PC was asleep, locked or busy then.");
             }
             else if(step==WaitingStep.Run){StartWaiting(item);break;}
-            if(item.State==WaitingState.Ringing && item.Sounds<5 && (now-item.Since).TotalSeconds>=item.Sounds*4){item.Sounds++;System.Media.SystemSounds.Exclamation.Play();}
+            if(item.State==WaitingState.Ringing && item.Sounds<5 && (now-item.Since).TotalSeconds>=item.Sounds*4){item.Sounds++;Chime(System.Media.SystemSounds.Exclamation);}
         }
         if(changed)WaitingChanged();else ShowWaiting();
     }
@@ -129,7 +131,8 @@ public partial class Popup
         if(IsVisible && session==null && !modal)Caption(message);
         // A watch must not read this message back from the screen.
         watchQuiet=DateTimeOffset.UtcNow+TimeSpan.FromSeconds(12);
-        tray?.ShowBalloonTip(6000,"Godview",message.Length>240?message[..240]+"…":message,Forms.ToolTipIcon.Info);
+        // What rings or asks also stays in the list in the corner.
+        Announce(message,IsVisible && session==null && !modal || waiting.Items.Any(i=>i.State!=WaitingState.Waiting));
     }
 
     async void StartWaiting(WaitingItem item)
@@ -150,7 +153,7 @@ public partial class Popup
             item.Question=$"It’s time for “{item.Title}”. "+(act.Question??"Should I do it now?");
             Ask(new(null,0,null,false,Each:new(item.Question,token=>RunAsked(item,item.Text,token))),180);
             WaitingChanged();TellWaiting(item.Question);
-            System.Media.SystemSounds.Asterisk.Play();return;
+            Chime(System.Media.SystemSounds.Asterisk);return;
         }
         waiting.Remove(item);WaitingChanged();
         if(!IsVisible)TellWaiting($"It’s time: {item.Title}.");
@@ -161,6 +164,7 @@ public partial class Popup
     {
         dueAct=(text,act);
         Run(text);
+        // Run takes it as soon as it begins. What is left here never began.
         if(dueAct==null)return;
         dueAct=null;TellWaiting($"I couldn’t start “{text}”. Nothing was changed.");
     }
@@ -187,7 +191,7 @@ public partial class Popup
     {
         string q=SpokenSites.Normalize(Desktop.FluentAction(text)),cmd=Actions.CommandText(q).TrimEnd('.','?','!');
         if(Intent.IsDiscussion(q) || Sensitive(q) || WindowsControl.OnlyAsks(q))return null;
-        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,_)=>{windows.ShowDesktop(show);return Task.FromResult(show?"Here’s the desktop.":"I brought the windows back.");});
+        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,ct)=>windows.ShowDesktop(show,ct));
         if(VolumeRequest.Read(q) is {} volume){
             int now=Actions.Volume.Current();
             return new(volume.Question(now),(_,_,_)=>{Actions.Volume.Apply(null,volume.Target(Actions.Volume.Current()));return Task.FromResult(Actions.Volume.Read().Text);});
@@ -211,11 +215,10 @@ public partial class Popup
         return app==null || app=="G-Helper" || Apps.NeedsReview(app) && !Apps.NamedLaunch(app,cmd)?null:new(null,null);
     }
 
-    async Task<string?> DelayTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
+    async Task<string?> DelayTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token,(string Text,DelayedAct Act)? dueNow=null)
     {
         waitBoard?.Hide();
-        if(dueAct is {} due){
-            dueAct=null;
+        if(dueNow is {} due){
             if(due.Act.Do==null)return null;
             await TaskCheckpoint(token);RequireReadyToDispatch();State(2,"Acting");
             return await due.Act.Do(q,target,token);
@@ -241,6 +244,8 @@ public partial class Popup
             var act=await ReadDelayed(wanted.Text,token);
             if(act==null){
                 if(!Regex.IsMatch(Actions.CommandText(wanted.Text),@"(?i)^"+GuardedAction+@"\b"))return null;
+                // "Add a paragraph saying we start tomorrow at 5". The time belongs to the text.
+                if(EndsInText(Actions.CommandText(q),target))return null;
                 return $"I can’t do “{wanted.Text}” later by myself, so I changed nothing. I can wait with music, sound, brightness, the desktop, or opening an app, site, folder or Settings page. For the rest, say “remind me” with the time.";
             }
             if(waiting.Full)return Many();

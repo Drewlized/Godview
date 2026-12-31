@@ -6,7 +6,34 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace DrewOrbit;
+// "Hey, so, can you please open the calculator for me?" is carried out as "open Calculator". What was said is still
+// what the person sees: above the answer, in the task history and while the request waits. Only showing, never acting.
+internal sealed class AsSaid{
+    readonly Dictionary<(int Turn,string Short),(string Words,bool Part)> kept=new();
+    readonly HashSet<string> forms=new();
+    string? said;
+    /// <summary>A request that will run in a shorter form than it was said.</summary>
+    /// <param name="part">Not the only request in the sentence. While it waits, it is called by its own name.</param>
+    internal void Keep(int turn,string shorter,string words,bool part=false){
+        if(shorter==words)return;
+        if(kept.Count>32)kept.Clear(); // Requests that were dropped before they ran.
+        kept[(turn,shorter)]=(words,part);
+    }
+    internal string Waiting(int turn,string request)=>kept.TryGetValue((turn,request),out var own) && !own.Part?own.Words:request;
+    /// <summary>A request begins. From now on its forms are shown as it was said.</summary>
+    internal void Begin(int turn,string? request){
+        forms.Clear();said=null;
+        if(request!=null && kept.Remove((turn,request),out var own)){said=own.Words;forms.Add(request);}
+    }
+    /// <summary>The same request, written once more for the rules.</summary>
+    internal string Form(string request){if(said!=null)forms.Add(request);return request;}
+    /// <summary>A title or anything else that isn't this request stays as it is.</summary>
+    internal string Show(string text)=>said!=null && forms.Contains(text)?said:text;
+    internal string? Said=>said;
+}
+
 public partial class Popup{
+    readonly AsSaid asSaid=new();
     // Already accepted follow-ups may depend on the interrupted action.
     // Invalidate in-flight decoders too, without stopping the microphone.
     bool EndForTakeover(CancellationTokenSource owner){
@@ -78,6 +105,7 @@ public partial class Popup{
     readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
     const int TypedLifetimeMs=10*60*1000;
     void ClearQueuedSpeech(){
+        priorSpeech="";replacementExpected=false;
         // The last accepted follow-up may now be retried with fresh audio.
         if(pendingTurns.Count==0)return;
         pendingTurns.Clear();
@@ -120,6 +148,7 @@ public partial class Popup{
         EndTurn();
         priorSpeech=prior;priorAt=Now;replacementExpected=prior.Length>0;
     }
+    partial void CorrectsRunning(string words,ref bool corrects);
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
         if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}
@@ -132,8 +161,15 @@ public partial class Popup{
         if(!active)AnswerWindowsTurn(words,ref prior);
         // The answer to an open question is compared with the question, so it stays as it was said.
         bool answering=false;Answering(ref answering);
-        var turn=SpokenRepair.Resolve(answering?words:PlainSpeech.Restart(words,PlainName),prior,active,replacementExpected);
+        string once=answering?words:PlainSpeech.Restart(words,PlainName);
+        var turn=SpokenRepair.Resolve(once,prior,active,replacementExpected);
+        // "Open the second tab. Open the second tab." is one request. Restart has joined it already, so Resolve finds nothing left
+        // to repair and the joined words would be lost. "Next, next" is meant twice, and Resolve never joined that.
+        if(turn.Kind==SpokenRepair.Kind.Same && once!=words && SpokenRepair.Resolve(words,prior,active,replacementExpected).Kind==SpokenRepair.Kind.Rewritten)turn=turn with{Kind=SpokenRepair.Kind.Rewritten};
         replacementExpected=false;
+        // "Don't send it, save it as a draft": what is under way ends first, and the second half is done instead.
+        bool corrects=false;if(active && id>=0 && turn.Kind is SpokenRepair.Kind.Rewritten or SpokenRepair.Kind.Same)CorrectsRunning(words,ref corrects);
+        if(corrects)turn=turn with{Kind=SpokenRepair.Kind.Replace};
         // "No, the second monitor" is clear when it is known what was just opened.
         // After "open Notepad" it is about the window. "Open the second monitor" is never meant.
         // Asked only when it matters, because it looks at the open windows.
@@ -168,6 +204,7 @@ public partial class Popup{
         // What was said around the request goes. A second and third request wait for the first.
         string[] next=[];
         if(!answering && PlainSpeech.Read(words,PlainName) is {Length:>0} plain && !OnVideoPage(plain) && !HasParts(plain,words)){words=plain[0];next=plain[1..];Flow(id,"request found in the sentence");}
+        asSaid.Keep(id,words,transcript,part:next.Length>0);foreach(var later in next)asSaid.Keep(id,later,transcript,part:true);
         priorSpeech=next.Length>0?next[^1]:words;priorAt=Now;
         SettleEarly(words);
         if(active && session!=null){
@@ -191,11 +228,14 @@ public partial class Popup{
     void QueueSpeech(string words,Desktop.Pointing? point,int id){
         long now=Now;
         // What was just said is new. Only a step that builds on the skipped ones goes with them.
+        string prior=priorSpeech;
         if(ExpireQueuedSpeech(now) && AboutNow(words)){
             Flow(id,"follow-up declined after queue expiry");
             return;
         }
+        priorSpeech=prior; // It counts, so "wait, 30" can still correct it.
         if(pendingTurns.Count>=MostQueued){
+            priorSpeech="";replacementExpected=false;
             Flow(id,"follow-up declined at capacity");
             NotHeard(HearReason.QueueFull,words);
             return;
@@ -205,7 +245,7 @@ public partial class Popup{
         pendingTurns.Enqueue((words,point,now,id));
         issuedAt=now;lastLive=words;
         Flow(id,"follow-up queued depth="+pendingTurns.Count);
-        Caption("Next · "+words);
+        Caption("Next · "+asSaid.Waiting(id,words));
     }
     void ContinueSpeech(){
         if(StrongHold && session==null){AbortUnresolved(possibleStop!,"task ended");return;}

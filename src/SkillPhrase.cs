@@ -14,7 +14,7 @@ namespace DrewOrbit;
 internal sealed class SkillPhrase
 {
     abstract record Node;
-    sealed record Word(string Text):Node;
+    sealed record Word(string Text):Node{internal string Key{get;}=Places.Bare(Text);}
     sealed record Slot(string Name):Node;
     sealed record All(Node[] Parts):Node;
     sealed record Any(Node[] Choices,bool Optional):Node;
@@ -122,9 +122,48 @@ internal sealed class SkillPhrase
         }
     }
 
-    /// <summary>The slots when the whole request fits, or null. Values keep the person's own spelling.</summary>
-    internal Dictionary<string,string>? Match(SkillWords said)
+    /// <summary>Where each word of a request stands. Bit n is the place before word n.</summary>
+    internal sealed class Places
     {
+        readonly Dictionary<string,UInt128> at=new();
+        readonly UInt128 all;
+        internal readonly UInt128 End;
+        // Longer requests go straight to the full comparison.
+        internal readonly bool Fits;
+        internal Places(SkillWords said)
+        {
+            var list=said.List();
+            Fits=list.Length<120;
+            if(!Fits)return;
+            for(int i=0;i<list.Length;i++){string w=Bare(list[i]);at[w]=at.GetValueOrDefault(w)|UInt128.One<<i;}
+            End=UInt128.One<<list.Length;all=(End<<1)-1;
+        }
+        internal static string Bare(string word)=>word.Replace("'","");
+        internal UInt128 After(string word,UInt128 from)=>(from & at.GetValueOrDefault(word))<<1;
+        // A slot takes one word or more.
+        internal UInt128 Beyond(UInt128 from)=>from==0?0:all & ~((((from & (~from+1))<<1)-1));
+    }
+    static UInt128 Walk(Node n,UInt128 from,Places p)
+    {
+        if(from==0)return 0;
+        switch(n){
+            case Word w:return p.After(w.Key,from);
+            case Slot:return p.Beyond(from);
+            case All a:foreach(var part in a.Parts)if((from=Walk(part,from,p))==0)return 0;return from;
+            case Any x:
+                UInt128 to=x.Optional?from:0;
+                foreach(var c in x.Choices)to|=Walk(c,from,p);
+                return to;
+            default:return 0;
+        }
+    }
+
+    /// <summary>The slots when the whole request fits, or null. Values keep the person's own spelling.</summary>
+    internal Dictionary<string,string>? Match(SkillWords said)=>Match(said,new(said));
+    internal Dictionary<string,string>? Match(SkillWords said,Places places)
+    {
+        // Building the pattern takes a millisecond or two, and there are thousands. Only one whose words fit is built.
+        if(places.Fits && (Walk(root,1,places) & places.End)==0)return null;
         var m=whole.Value.Match(" "+said.Plain);
         if(!m.Success)return null;
         var values=new Dictionary<string,string>();

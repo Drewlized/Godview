@@ -66,9 +66,11 @@ class Voice
     int controlSamples;
     Action? afterRead;
     static readonly string Dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
+    sealed class WhisperFactoryOptions { public bool UseGpu=true; }
     sealed class WhisperFactory : IDisposable {
         public bool Disposed;
-        public static WhisperFactory FromPath(string path)=>new();
+        public static WhisperFactory FromPath(string path,WhisperFactoryOptions options)=>
+            !options.UseGpu?new():throw new Exception("Expected CPU speech model");
         public void Dispose()=>Disposed=true;
     }
     Task<string> ReadWhisper(WhisperFactory model,float[] data,string lang,int context,CancellationToken ct,bool controls=false)

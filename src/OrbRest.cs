@@ -7,6 +7,8 @@ namespace DrewOrbit;
 // a stop and keeps its last picture, so an idle bar costs no drawing at all.
 internal sealed class OrbRest{
     const float Near=.003f,Stopped=.01f;
+    // The time between two pictures, in seconds. On battery that is about 15 a second.
+    internal static double Pause(bool reduced,bool half,bool saving)=>saving?1/15d:reduced?1/24d:half?1/30d:1/60d;
     // Eased, so that starting and stopping never show as a jump.
     internal float Drive {get;private set;}=1;
     internal static bool Moving(int mode,bool held,bool showcase,bool parked)=>
@@ -97,4 +99,15 @@ internal sealed class RenderGate(Action<Action> post,Action join,Action leave){
         if(!running)return;
         running=false;leave();
     }
+}
+
+// How often the window's own clocks look around, in milliseconds. Never for what the person waits for: whatever
+// happens sets them to their quick pace first.
+internal static class RestPace{
+    internal const int Quick=240,Slow=1000,Moved=2000;
+    // The small bar follows the mouse to another display. Nothing else moves it, and Windows says when the displays change.
+    internal static int Dock(int displays,bool bar,long sinceMouse)=>displays<2 || !bar?Slow:sinceMouse<Moved?60:250;
+    internal static int Clock(bool busy,bool words)=>busy || words?Quick:Slow;
+    // The resting eye. Busy: nobody can see it look.
+    internal static int Eye(bool busy,long sinceMouse)=>busy?Slow:sinceMouse<Moved?80:200;
 }

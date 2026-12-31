@@ -4,7 +4,7 @@ using DrewOrbit;
 int passed=0,failed=0;
 void Check(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+what);}}
 
-foreach(string q in new[]{"stop Godview","Stop Godview.","stop god view","please stop Godview now","stop it Godview","stop orbit","cancel that, Godview","can you stop Godview?","stop","stop right there","stop the task"})
+foreach(string q in new[]{"stop Godview","Stop Godview.","stop god view","please stop Godview now","stop it Godview","stop orbit","cancel that, Godview","can you stop Godview?","stop","stop right there","stop the task","o k stop","okay stop"})
     Check(StopRequest.Is(q),$"“{q}” stops everything");
 foreach(string q in new[]{"kill it","kill the task","kill this task","call it off","call off the task","no, call it off","please kill it now","end it","end the task","scrap that","drop it","that's enough"}){
     Check(SpokenRepair.Resolve(q,"open Notepad",active:true) is {Kind:SpokenRepair.Kind.Withdrawn},$"“{q}” ends the running task");

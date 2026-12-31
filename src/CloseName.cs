@@ -16,6 +16,12 @@ internal static class CloseName
     static readonly HashSet<string> plain=[..("it this that these those them everything all tab tabs window windows page file files folder folders link video videos picture photo image settings setting display music song screen menu door browser desktop email mail inbox app apps program programs game games one first second third last next previous other here there again up down left right top bottom back home new").Split(' ')];
 
     internal static string Fix(string text,IReadOnlyCollection<string> names){
+        // "God view open notepads" names the app after GODVIEW's own name, however that was written.
+        string asked=AssistantAddress.Body(text);
+        if(asked!=text && Fix(asked,names) is var known){
+            if(known==asked)return text;
+            return (text.EndsWith(asked,StringComparison.Ordinal)?text[..^asked.Length]:"Godview, ")+known;
+        }
         if(text.Length>120 || Request.Match(text) is not {Success:true} m)return text;
         string said=m.Groups["name"].Value.Trim();
         string[] words=said.ToLowerInvariant().Split(' ',StringSplitOptions.RemoveEmptyEntries);
@@ -46,6 +52,58 @@ internal static class CloseName
         string key=Letters(m.Groups["name"].Value);
         return key.Length>=4 && names.Any(n=>Letters(n)==key) && Alike(heard,full)>=.65;
     }
+    /// <summary>
+    /// A video garbles the first words most: "God here, open note" was "Godview, open Notepad" and "What opens pati for you?"
+    /// was "Open Spotify". Only the whole sentence counts, only for opening, only from its first words, and only when one
+    /// app that is on this PC fits clearly. Everything else stays as it was heard.
+    /// </summary>
+    internal static string Guess(string text,IReadOnlyCollection<string> here,Func<string,bool>? opens=null){
+        if(text.Length>60 || here.Count==0 || Risky.IsMatch(text))return text;
+        string body=AssistantAddress.Body(text);bool called=body!=text;
+        string[] words=Regex.Split(body.ToLowerInvariant(),@"[^a-z0-9+]+").Where(w=>w.Length>0).ToArray();
+        for(int at=0;at<Math.Min(words.Length-1,called?1:4);at++){
+            string verb=words[at];if(verb is not ("open" or "opens" or "spoken" or "launch"))continue;
+            // Looked at already. Only one word that is hardly a word, as "nepad", is worth a second look.
+            if(at==0 && !called && (verb is "open" or "launch") && (words.Length!=2 || words[1].Length<5 || plain.Contains(words[1])))return text;
+            bool named=called || at>0 && Called(string.Concat(words[..at]));
+            if(at>0 && !named && !(at==1 && Stray.Contains(words[0])))return text;
+            var rest=words[(at+1)..];
+            // What is left of the video may still follow the name.
+            var full=rest;while(rest.Length>1 && Tail.Contains(rest[^1]))rest=rest[..^1];
+            if(rest.Length>4 || Article.Contains(rest[0]) || rest.Any(Place.Contains) || rest.Length==1 && Maker.Contains(rest[0]))return text;
+            var heard=new HashSet<string>{string.Concat(rest),string.Concat(full)};
+            if(verb!="open" && verb!="launch")foreach(string h in heard.ToArray())heard.Add("s"+h);
+            string? best=null;double most=0,second=0;
+            foreach(var app in here.Where(n=>n.Length is >3 and <40).GroupBy(Letters)){
+                if(app.Key.Length<5)continue;
+                double near=heard.Max(h=>h.Length<4?0:Math.Max(at==0 && !called && (verb is "open" or "launch")?Share(h,app.Key):Near(h,app.Key),named && Cut(h,app.Key)?.85:0));
+                if(near>most){second=most;most=near;best=app.First();}else if(near>second)second=near;
+            }
+            if(most>.99 && called && verb=="open")return text;
+            return best!=null && most>=(named || at==0 || verb!="open"?.7:.8) && most-second>=.1 && opens?.Invoke(best)!=false?(named?"Godview, open ":"Open ")+best:text;
+        }
+        return text;
+    }
+    /// <summary>Both readings point the same way: the same guess, or much alike. "Open note" beside "OPEN NOTEPAD" is the longer one.</summary>
+    internal static string Meant(string full,string live,IReadOnlyCollection<string> here,Func<string,bool>? opens=null){
+        string guess=Guess(full,here,opens);
+        if(guess!=full)return Guess(live,here,opens)==guess || Alike(live,full)>=(live.Contains("open",StringComparison.OrdinalIgnoreCase)?.45:.6)?guess:full;
+        string[] a=Plain(full),b=Plain(live);
+        if(a.Length!=2 || b.Length<2 || a[0]!="open" || b[0]!="open")return full;
+        string key=string.Concat(b[1..]);
+        return key!=a[1] && Cut(a[1],key) && here.FirstOrDefault(n=>Letters(n)==key) is {} app && opens?.Invoke(app)!=false?"Open "+app:full;
+    }
+    static string[] Plain(string text)=>Regex.Split(text.ToLowerInvariant(),"[^a-z0-9]+").Where(w=>w.Length>0).ToArray();
+    // After GODVIEW's name, "note", "notes" and "notebook" are the beginning of one app's name.
+    static bool Cut(string heard,string app)=>app.Length-heard.TrimEnd('s').Length<=4 && heard.Length>=4 && heard.Length<=app.Length+1 && app.StartsWith(heard[..4],StringComparison.Ordinal) &&
+        (app.StartsWith(heard.TrimEnd('s'),StringComparison.Ordinal) || Share(heard,app)>=.6);
+    static bool Called(string first)=>first.Length is >5 and <13 && (first.Contains("godv") || first.StartsWith("god") && first.Length<9 || first[0] is 'g' or 'k' or 'c' && Near(first,"godview")>=.64);
+    static readonly Regex Risky=new(@"\b(?:not|never|no|don.?t|stop|cancel|wait|close|quit|exit|delete|remove|send|buy|pay|install|uninstall|if|because|when)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    // "WhatsApp web" is the page and not the app, and a maker's name alone is no app.
+    static readonly HashSet<string> Place=["web","website","site","online","page","tab","folder","file","dot","com"],Maker=["microsoft","google","adobe","windows","nvidia","apple"];
+    static readonly HashSet<string> Stray=["what","with","and","then","just","yes","yeah","well","oh","its","the","in"],
+        Tail=["it","for","you","though","please","now","anyway","then"],
+        Article=["the","a","an","my","your","his","her","our","their","its","this","that","these","those","it","up","to","for","with","and","all","every","some","any","new","me","us","in","on","at","of","as","about","so","are","is","was"];
     static readonly string[] commands=["next","back","skip","previous","new tab","next tab","previous tab","go back","go forward","go home","scroll up","scroll down","mute","unmute","pause","play","next video","previous video","volume up","volume down","turn it up","turn it down","refresh","reload","full screen","minimize","maximize","undo","undo that","redo","redo that","maximize it","minimize it","restore it","copy","copy that","paste","paste it","save","save it","select all","take a screenshot","press enter","zoom in","zoom out","show desktop","open settings"];
     // Two bad readings of the same short command can still point at one command together, as "New tables"
     // and "new tabit" do at "new tab". Closing and deleting are never guessed.
