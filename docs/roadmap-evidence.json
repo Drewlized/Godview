@@ -679,6 +679,18 @@
         "result": "[Inference 58](https://github.com/Drewlized/Godview/actions/runs/52887984294/job/163732792486) passed on Windows. The loopback plan retained target 12. The stream checks preserved a leading negation with a standalone finish and trailing usage and rejected five invalid or incomplete streams.",
         "limitations": "Loopback and synthetic data. No live throughput measurement.",
         "evidence": "docs/verification/stream-and-input-replay.md#streamed-action-fragments"
+      },
+      {
+        "revision": "183ec0628ac2e169b8eafcbcd2b45b0c4aa3225c",
+        "scope": "fixture",
+        "checks": [
+          "dotnet build src -p:EnableWindowsTargeting=true",
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "node tools/roadmap.cjs --check"
+        ],
+        "result": "[Windows startup job](https://github.com/Drewlized/Godview/actions/runs/52923154795/job/163847855892) at bae143f4c76e7a48b0ad65f82b6ce943d09785b3 with identical src. dotnet build src -p:EnableWindowsTargeting=true passed with zero warnings in 76.74 s. pwsh -NoProfile -File tests/Offline.ps1 passed 476 offline checks.",
+        "limitations": "No physical microphone, first-utterance reliability or launch timing measurement.",
+        "evidence": "docs/verification/speech-startup.md"
       }
     ]
   },
