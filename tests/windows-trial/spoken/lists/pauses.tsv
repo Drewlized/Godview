@@ -1,0 +1,25 @@
+# A short stop inside one request, <seconds>. What stands before it is a whole request itself, so ending too soon does the wrong thing.
+41001	pause	Scroll down <.4> to the bottom of the page.	scroll:bottom
+41002	pause	Open Notepad <.4> plus plus.	none
+41003	pause	Open Paint <.5> and then Calculator.	app:Paint+app:Calculator
+41004	pause	Go to the next tab <.4> after this one.	tab:next
+41005	pause	Turn the volume up <.4> to ninety percent.	volume:90
+41006	pause	Turn the volume down <.6> to forty percent.	volume:40
+41007	pause	Open settings <.4> for the display.	path:ms-settings:display
+41008	pause	Open settings <.6> and go to Windows Update.	path:ms-settings:windowsupdate
+41009	pause	Open Spotify <.6> no wait, open Notepad.	app:Notepad
+41010	pause	Go back <.4> to the first tab.	tab:1
+41011	pause	Open a new tab <.6> and go to YouTube.	site:YouTube
+41012	pause	Mute <.4> the sound and open Notepad.	volume:mute+app:Notepad
+41013	pause	Scroll up <.6> to the top.	scroll:top
+41014	pause	Open Calculator <.6> and Notepad.	app:Calculator+app:Notepad
+41015	pause	Go forward <.6> two tabs.	none
+41016	pause	What time is it <.4> in Tokyo?	none
+41017	pause	What's the date <.6> next Friday?	none
+41018	pause	Minimize this window <.4> and open Paint.	app:Paint
+41019	pause	Pause the music <.6> in ten minutes.	none
+41020	pause	Open downloads <.6> and sort them by date.	none
+41021	pause	Volume up <.5> just a tiny bit.	volume:up
+41022	pause	Refresh the page <.6> every five minutes.	none
+41023	pause	Open File Explorer <.4> and open my documents.	none
+41024	pause	Previous tab <.6> please, and close it.	none

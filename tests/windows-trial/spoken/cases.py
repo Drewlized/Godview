@@ -3,7 +3,7 @@
 import sys,json,hashlib,pathlib,re
 root=pathlib.Path(sys.argv[1]);here=pathlib.Path(__file__).parent;only=set(sys.argv[3].split(",")) if len(sys.argv)>3 and sys.argv[3] else None
 OFTEN=("seen-failing","short-words")
-LISTS={"seen-failing":here/"lists/seen-failing.tsv","short-words":here/"lists/short-words.tsv","tv":here/"lists/tv.tsv","second-voice":here/"lists/second-voice.tsv","after-request":here/"lists/after-request.tsv","spoken-intent":root/"tests/spoken-intent/phrases.tsv","endings":root/"tests/spoken-intent/endings.tsv","guards":root/"tests/spoken-intent/guards.tsv",
+LISTS={"seen-failing":here/"lists/seen-failing.tsv","short-words":here/"lists/short-words.tsv","tv":here/"lists/tv.tsv","second-voice":here/"lists/second-voice.tsv","pauses":here/"lists/pauses.tsv","after-request":here/"lists/after-request.tsv","spoken-intent":root/"tests/spoken-intent/phrases.tsv","endings":root/"tests/spoken-intent/endings.tsv","guards":root/"tests/spoken-intent/guards.tsv",
  "windows-flow":root/"tests/windows-flow/phrases.tsv","scorecard-1":here/"lists/scorecard-1.tsv","scorecard-2":here/"lists/scorecard-2.tsv","new-phrases":here/"lists/new-phrases.tsv"}
 # These computers have no brightness control, Wi-Fi, Bluetooth or second display. Such cases can't be judged here.
 CANNOT=re.compile(r"^(brightness|radio|slider|file|glide|key|desktop|window:move|page-search|tab-named):?")
@@ -23,10 +23,10 @@ for name,path in LISTS.items():
         if not line or line[0]=="#":continue
         i,group,say,want=line.split("\t")[:4];want=[] if want=="none" else want.split("+")
         if any(CANNOT.match(w) for w in want):skipped+=1;continue
-        for n in range(20 if name in OFTEN else 6 if name=="tv" else 2 if name=="after-request" else 3*(MORE if say.lower() in SHORT else REPEAT) if name=="second-voice" else 1):
-            key=f"{name}-{i}"+(f"-{n+1}" if name in OFTEN or name in("tv","second-voice","after-request") else "")
+        for n in range(20 if name in OFTEN else 6 if name=="tv" else 3 if name=="pauses" else 2 if name=="after-request" else 3*(MORE if say.lower() in SHORT else REPEAT) if name=="second-voice" else 1):
+            key=f"{name}-{i}"+(f"-{n+1}" if name in OFTEN or name in("tv","second-voice","after-request","pauses") else "")
             cases.append(dict(id=key,list=name,group=group,scene="desktop" if group.startswith("desktop") else "settings" if group=="settings-open" else "browser",
-              say=[s.strip() for s in say.split("||")],want=want,held=name in("spoken-intent","endings","guards","windows-flow","scorecard-1","scorecard-2") and int(i)%3==0,**pick(key)))
+              say=[re.sub(r"\s*<[.\d]+>","",s).strip() for s in say.split("||")],spoken=[s.strip() for s in say.split("||")],want=want,held=name in("spoken-intent","endings","guards","windows-flow","scorecard-1","scorecard-2") and int(i)%3==0,**pick(key)))
             # Once from across the room, once as loud as a person who sits close.
             if name=="tv":cases[-1].update(level=f"tv {[-40,-28][n%2]}",db=[-40,-28][n%2],room=True,speed=1)
             if name=="after-request":

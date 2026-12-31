@@ -1,6 +1,6 @@
 # Speaks every case with made-up voices. Usage: voices.py <cases.json> <models> <out> [part/parts]
 # Output: <case>-<n>.raw, 48 kHz mono 16-bit. Also checks each clip with a second, unrelated reader if one is given.
-import sys,json,pathlib,numpy as np,sherpa_onnx as so,soxr
+import re,sys,json,pathlib,numpy as np,sherpa_onnx as so,soxr
 cases=json.load(open(sys.argv[1]));models=pathlib.Path(sys.argv[2]);out=pathlib.Path(sys.argv[3]);out.mkdir(exist_ok=True,parents=True)
 a,b=map(int,(sys.argv[4] if len(sys.argv)>4 else "0/1").split("/"))
 l=models/"vits-piper-en_US-libritts_r-medium";k=models/"kokoro-int8-multi-lang-v1_0"
@@ -12,10 +12,18 @@ engines={"libritts":lambda:make(so.OfflineTtsModelConfig(vits=so.OfflineTtsVitsM
 ready={}
 for i,c in enumerate(cases):
     if i%b!=a:continue
-    for n,text in enumerate(c["say"]):
+    for n,text in enumerate(c.get("spoken") or c["say"]):
         s=dict(c,**(c["each"][n] if c.get("each") else {}))
         e=ready.get(s["engine"]) or ready.setdefault(s["engine"],engines[s["engine"]]())
-        r=e.generate(text,sid=s["voice"],speed=s["speed"]);x=np.asarray(r.samples,dtype=np.float64)
+        # "<.6>" is a stop of that many seconds. The parts are spoken one by one and trimmed, so the stop is as long as it says.
+        x=[]
+        for bit in re.split(r"(<[.\d]+>)",text):
+            if bit[:1]=="<":x.append(np.zeros(int(float(bit[1:-1])*r.sample_rate)));continue
+            if not bit.strip():continue
+            r=e.generate(bit.strip(),sid=s["voice"],speed=s["speed"]);y=np.asarray(r.samples,dtype=np.float64)
+            if "<" in text:w=np.flatnonzero(np.abs(y)>np.abs(y).max()*.02);y=y[w[0]:w[-1]+1]
+            x.append(y)
+        x=np.concatenate(x)
         x=soxr.resample(x,r.sample_rate,48000);loud=np.sqrt(np.mean(x[np.abs(x)>np.abs(x).max()*.05]**2))
         if s.get("room"):
             # A small loudspeaker across a room: no low or very high tones, and an echo of 0.4 seconds.

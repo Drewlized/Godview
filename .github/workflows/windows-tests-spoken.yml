@@ -1,7 +1,7 @@
 name: Spoken requests on real windows
 on:
   push:
-    branches: ["windows-tests/voice", "windows-tests/voice-short", "windows-tests/voice-second", "windows-tests/voice-near"]
+    branches: ["windows-tests/voice-speed"]
 permissions:
   contents: read
 concurrency:
