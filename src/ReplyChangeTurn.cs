@@ -91,7 +91,7 @@ public partial class Popup{
     // Without pushing away the answer it is about.
     void SayBeside(string q,string note){
         if(floating?.Visible!=true){Thread(q,note);return;}
-        Question.Text=q;Answer.Text=note;
+        Question.Text=asSaid.Show(q);Answer.Text=note;
         try{(floatingWords??=new FollowCaption()).Present(note,0,Desktop.Target(previous));}
         catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException){Thread(q,note);}
     }

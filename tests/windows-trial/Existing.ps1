@@ -8,6 +8,7 @@ $root=(Resolve-Path "$PSScriptRoot/../..").Path;Set-Location $root
 New-Item -ItemType Directory -Force out/logs | Out-Null
 $appDir=(Resolve-Path $App).Path;$dll=Join-Path $appDir 'DrewOrbit.dll'
 $scripts=@{
+  AsSaid=@('tests/spoken-intent/SpokenIntent.ps1','-Flow','tests/as-said/Flow.cs','-World','tests/as-said/World.ps1')
   Offline=@('tests/Offline.ps1');WindowsFlow=@('tests/windows-flow/WindowsFlow.ps1');SpokenIntent=@('tests/spoken-intent/SpokenIntent.ps1','-Set','All')
   FeatureTrial=@('tests/history-watch-hold/FeatureTrial.ps1');Takeover=@('tests/TakeoverTrial.ps1');Obstruction=@('tests/Obstruction.ps1')
   HitTest=@('tests/HitTest.ps1');StalledControls=@('tests/StalledControls.ps1');WindowReasons=@('tests/window-reasons/WindowReasons.ps1')
@@ -17,6 +18,7 @@ $scripts=@{
 # The spoken phrase list five times in a row, to see which phrases change between runs.
 1..5 | ForEach-Object {$scripts["SpokenIntent-$_"]=$scripts.SpokenIntent}
 $groups=@{
+  around=@('Takeover','Grounding');history=@('AsSaid','HistoryParts')
   takeover=@('Takeover')
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
   conversation=@('Conversation','ConversationFresh','ConversationPointing')
@@ -63,6 +65,7 @@ if($groups.ContainsKey($Group)){
   foreach($p in Get-ChildItem tests -Recurse -Filter *.csproj | Where-Object FullName -notmatch '\\(bin|obj)\\' | Sort-Object FullName){
     $n=$p.Directory.Name
     if($Group -match '^projects-(\d)-of-(\d)$' -and ($script:at++ % [int]$Matches[2]) -ne [int]$Matches[1]){continue}
+    if($Group -eq 'projects-words' -and $n -notin 'voice-trust','spoken-repair','stop-phrases','truncated-replies','speech-completion','task-history','task-recall','in-front-again','pointer-glide'){continue}
     if($skip -contains $n){$rows+="$n`tSKIPPED`t0`tneeds models, recordings or a second account";continue}
     $a=@('run','-c','Release','--project',"`"$($p.FullName)`"")
     if($folderArg -contains $n){$a+='--',"`"$appDir`""}elseif($dllArg -contains $n){$a+='--',"`"$dll`""}elseif($n -eq 'hidden-cover'){$a+='--','src'}

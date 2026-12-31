@@ -12,9 +12,12 @@ internal enum TaskOutcome{Interrupted,Ended,Complete,Stopped,Failed}
 
 // Changed stays true once any step could have altered something, even after
 // older step descriptions are trimmed. Whole is false when words were left out
-// of the saved request, so it can be shown but never run again.
+// of the saved request, so it can be shown but never run again. Said is how the person put it, when that is longer.
+// Empty means that it was longer but holds words that are not saved.
 internal sealed record PastTask(Guid Id,string Request,DateTimeOffset Started,DateTimeOffset Updated,
-    TaskOutcome Outcome,bool Traced,bool Changed,bool Whole,List<string> Steps);
+    TaskOutcome Outcome,bool Traced,bool Changed,bool Whole,List<string> Steps,string? Said=null){
+    internal string Shown=>Said switch{null=>Request,""=>Request+" (shortened)",_=>Said};
+}
 internal sealed record PastTasks(int Version,List<PastTask> Items);
 internal sealed record PastStep(string Text,bool Repeatable);
 
@@ -69,7 +72,18 @@ internal static class TaskHistoryRules{
         var (text,whole)=Keep(t.Request);
         var steps=t.Steps.Select(s=>Regex.Match(s,@"^Clicked (?<kind>\w+) “(?<label>.*)”$",RegexOptions.Singleline) is {Success:true} m?
             Clicked(m.Groups["kind"].Value,m.Groups["label"].Value):s).ToList();
-        return whole && steps.SequenceEqual(t.Steps)?t:t with{Request=text,Whole=t.Whole && whole,Steps=steps};
+        string? said=Own(t.Said,t.Request);
+        return whole && said==t.Said && steps.SequenceEqual(t.Steps)?t:t with{Request=text,Whole=t.Whole && whole,Steps=steps,Said=said};
+    }
+    // Their own words are kept whole or not at all. What people say around a request can be about their health, a person or a PIN,
+    // and no list of words can catch that. So only the request itself and these small words are kept.
+    static readonly HashSet<string> Around=[..("hey hi hello um uh er ah oh hmm so well ok okay alright right now then please can could would will you i im id was am just thinking want wanna wanted need like to the a an "+
+        "my this that it for me us and go ahead do quick quickly real really maybe actually thanks thank godview orbit man bro buddy again let lets up").Split(' ')];
+    internal static string? Own(string? said,string request){
+        if(said is not {Length:>0})return said;
+        static IEnumerable<string> Each(string s)=>Regex.Matches(s.ToLowerInvariant().Replace("'","").Replace("’",""),@"[\p{L}\p{N}]+").Select(m=>m.Value);
+        var own=Each(request).ToHashSet();
+        return Keep(said).Whole && Each(said).All(w=>Around.Contains(w) || own.Contains(w))?said:"";
     }
     static string Clicked(string kind,string label)=>
         kind is "Button" or "MenuItem" or "CheckBox" or "RadioButton" && Known(label) is {} name?$"Clicked {kind} “{name}”":$"Clicked a {kind}";
@@ -106,10 +120,10 @@ internal static class TaskHistoryRules{
     // to repeat. Otherwise the person decides what is left.
     internal static (string? Request,string Reply) Resume(PastTask? task,DateTimeOffset now){
         if(task==null)return (null,"There is no unfinished task to resume.");
-        if(now-task.Updated>TimeSpan.FromHours(12))return (null,$"The last unfinished task is from {task.Updated.LocalDateTime:g}: “{task.Request}” Ask for it again if you still want it.");
-        if(!task.Traced)return (null,$"“{task.Request}” stopped early and I didn’t record its steps. Check the result, then ask again if you still want it.");
-        if(task.Changed)return (null,$"“{task.Request}” stopped after steps I shouldn’t repeat:\n{string.Join("\n",task.Steps.TakeLast(6))}\nCheck the result, then tell me what is left.");
-        if(!task.Whole)return (null,$"“{task.Request}” stopped early. I don’t save the words you search for or ask me to write, so please ask for it again.");
+        if(now-task.Updated>TimeSpan.FromHours(12))return (null,$"The last unfinished task is from {task.Updated.LocalDateTime:g}: “{task.Shown}” Ask for it again if you still want it.");
+        if(!task.Traced)return (null,$"“{task.Shown}” stopped early and I didn’t record its steps. Check the result, then ask again if you still want it.");
+        if(task.Changed)return (null,$"“{task.Shown}” stopped after steps I shouldn’t repeat:\n{string.Join("\n",task.Steps.TakeLast(6))}\nCheck the result, then tell me what is left.");
+        if(!task.Whole)return (null,$"“{task.Shown}” stopped early. I don’t save the words you search for or ask me to write, so please ask for it again.");
         return (task.Request,"");
     }
 
@@ -117,7 +131,7 @@ internal static class TaskHistoryRules{
         if(items.Count==0)return "Task history is on. Nothing is saved yet.";
         static string Age(TimeSpan t)=>t.TotalMinutes<1?"just now":t.TotalHours<1?$"{(int)t.TotalMinutes} min ago":t.TotalDays<1?$"{(int)t.TotalHours} h ago":$"{(int)t.TotalDays} d ago";
         return string.Join("\n",items.OrderByDescending(t=>t.Updated).Take(8).Select(t=>
-            $"{t.Outcome switch{TaskOutcome.Complete=>"Reported complete",TaskOutcome.Ended=>"Ended",TaskOutcome.Stopped=>"Stopped by you",TaskOutcome.Failed=>"Stopped by a problem",_=>"Interrupted"}} · {Age(now-t.Updated)} · {t.Request}"+
+            $"{t.Outcome switch{TaskOutcome.Complete=>"Reported complete",TaskOutcome.Ended=>"Ended",TaskOutcome.Stopped=>"Stopped by you",TaskOutcome.Failed=>"Stopped by a problem",_=>"Interrupted"}} · {Age(now-t.Updated)} · {t.Shown}"+
             (t.Steps.Count>0?$" · {t.Steps.Count} step{(t.Steps.Count==1?"":"s")}":"")))+
             "\nSay “resume my last task” or “clear task history”.";
     }
@@ -200,13 +214,13 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         if(stale)Save(items);else DropCopies();
     }
 
-    internal Guid? Begin(string request){
+    internal Guid? Begin(string request,string? said=null){
         using var lease=Lease();
         if(!File.Exists(path))return null;
         var items=Load();
         var now=Time;
         var (text,whole)=TaskHistoryRules.Keep(request);
-        var task=new PastTask(Guid.NewGuid(),text,now,now,TaskOutcome.Interrupted,false,false,whole,[]);
+        var task=new PastTask(Guid.NewGuid(),text,now,now,TaskOutcome.Interrupted,false,false,whole,[],TaskHistoryRules.Own(said,request));
         items.Add(task);
         Save(items);
         return task.Id;

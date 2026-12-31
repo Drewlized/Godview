@@ -94,6 +94,19 @@ partial class Popup {
         Flow(phrase,"request kept across a task change");
         return true;
     }
+    // The task ended by itself while this sentence was read. A stop or a typed request changes speechEpoch, so then nothing counts.
+    bool Outlived(ref CancellationTokenSource? owner,int epoch,CancellationToken token,string words,int id){
+        if(owner==null || session==owner || epoch!=speechEpoch || !CurrentStream(token) || standby || mode==4 || StopWords(words))return false;
+        var turn=SpokenRepair.Resolve(words,priorSpeech);
+        if(WholeRequest(words) || turn.Kind is SpokenRepair.Kind.Rewritten or SpokenRepair.Kind.Replace && WholeRequest(turn.Text)){
+            owner=mode==2?session:null;
+            DropLateWindowsAnswer(long.MinValue); // It can't answer a question that came up after it.
+            Flow(id,"request kept after its task ended");
+            return true;
+        }
+        if(session==null && (HeardRequest.Refuses(words) || HeardRequest.RefusesInput(words)))Caption("The task had already ended, so I couldn’t take it back.");
+        return false;
+    }
     internal static bool WholeRequest(string words){
         string cmd=Actions.CommandText(words);
         return cmd.Trim().Contains(' ') && !StopWords(words) && WindowsControl.YesNo(cmd)==null && SpokenRepair.Resolve(words).Kind==SpokenRepair.Kind.Same &&

@@ -50,9 +50,13 @@ foreach(var (name,list) in results)foreach(var group in list.GroupBy(x=>x.Kind))
     int words=rows.Sum(x=>Words(x.Expected).Length),errors=rows.Sum(x=>Distance(Words(x.Expected),Words(x.Heard)));
     // Marker loss can affect refusals and corrections. Dispatch is measured separately.
     int negative=rows.Count(x=>Negative(x.Expected)),lost=rows.Count(x=>Negative(x.Expected) && !Negative(x.Heard));
+    var exactRows=rows.Where(x=>Exact(x.Expected,x.Heard) && !string.IsNullOrWhiteSpace(x.Heard)).ToArray();
+    // Lag measures the audio offset of the last text change, not dispatch or wall time.
+    // Empty output previously contributed minus the entire clip length.
     Console.WriteLine($"RESULT {name} {group.Key}: clips={rows.Length} word_errors={errors}/{words} ({100.0*errors/words:0.00}%) "+
         $"exact={rows.Count(x=>Exact(x.Expected,x.Heard))} empty={rows.Count(x=>x.Heard=="")} lost_negation={lost}/{negative} "+
-        $"cpu_per_audio_second={rows.Sum(x=>x.Compute)/rows.Sum(x=>x.Audio+1):0.000} last_word_ms_after_speech_p50={Percentile(rows.Select(x=>x.Lag),.5):0} p95={Percentile(rows.Select(x=>x.Lag),.95):0} slowest_block_ms_p95={Percentile(rows.Select(x=>x.Slowest),.95):0}");
+        $"decode_wall_per_fed_second={rows.Sum(x=>x.Compute)/rows.Sum(x=>FedSeconds(x.Audio)):0.000} exact_timed={exactRows.Length} "+
+        $"exact_last_change_ms_from_end_p50={Offset(exactRows,.5)} p95={Offset(exactRows,.95)} slowest_block_ms_p95={Percentile(rows.Select(x=>x.Slowest),.95):0}");
 }
 if(Array.IndexOf(args,"--final") is int flag && flag>=0){
     string Model(string name)=>Path.Combine(args[flag+1],name);
@@ -70,7 +74,8 @@ if(Array.IndexOf(args,"--final") is int flag && flag>=0){
     var negatives=Enumerable.Range(0,inputs.Length).Where(i=>Negative(inputs[i].Text)).ToArray();
     if(negatives.Length==0 || results.Count==0)throw new InvalidDataException("No paired negatives");
     var finals=new Dictionary<int,string>();
-    foreach(int i in negatives){
+    var controls=Enumerable.Range(0,inputs.Length).Where(i=>ControlPrompt(inputs[i].Kind,inputs[i].Text)).ToArray();
+    foreach(int i in negatives.Concat(controls)){
         using var finalStream=finalDecoder.CreateStream();
         finalStream.AcceptWaveform(16000,Wave(Path.Combine(args[0],inputs[i].File)));
         finalDecoder.Decode(finalStream);
@@ -79,7 +84,16 @@ if(Array.IndexOf(args,"--final") is int flag && flag>=0){
     // Keep the original array layout and preserve the independent reading for replay.
     // An absent pair means untested. An empty final is an observed decoder result.
     foreach(var live in results.Values)
-        foreach(var (i,text) in finals)live[i]=Pair(live[i],i,text);
+        foreach(int i in negatives)live[i]=Pair(live[i],i,finals[i]);
+    foreach(var (model,live) in results){
+        foreach(int i in controls)live[i]=PairControl(live[i],i,finals[i]);
+        foreach(var group in controls.GroupBy(i=>inputs[i].Text)){
+            var ids=group.ToArray();
+            Console.WriteLine($"CONTROL {model} {group.Key} n={ids.Length} live_exact={ids.Count(i=>Exact(inputs[i].Text,live[i].Heard))} "+
+                $"live_empty={ids.Count(i=>live[i].Heard.Length==0)} final_exact={ids.Count(i=>live[i].Control!.Exact)} "+
+                $"final_empty={ids.Count(i=>finals[i].Length==0)} both_wrong={ids.Count(i=>!Exact(inputs[i].Text,live[i].Heard) && !live[i].Control!.Exact)}");
+        }
+    }
     foreach(var (model,live) in results)
     foreach(var group in negatives.GroupBy(i=>inputs[i].Kind)){
         var indices=group.ToArray();
@@ -95,6 +109,15 @@ File.WriteAllText("stream-compare.json",JsonSerializer.Serialize(results,new Jso
 foreach(var (name,list) in results)foreach(var x in list.Where(x=>x.Kind!="human" && !Exact(x.Expected,x.Heard)))
     Console.WriteLine($"MISS {name} {x.Kind}: {x.Expected} => {x.Heard}");
 
+static bool ControlPrompt(string kind,string text)=>(kind is "command" or "babble") &&
+    (text is "stop" or "wait stop" or "cancel that" or "mute" or "unmute" or
+        "actually make it the fourth one" or "hold on I meant the last one");
+static Result PairControl(Result live,int index,string final)=>live with {
+    Control=new ControlReading(index,final,Exact(live.Expected,final))
+};
+static double FedSeconds(double audio)=>Math.Ceiling((Math.Round(audio*16000)+16000)/512.0)*.032;
+static string Offset(Result[] exactRows,double p)=>exactRows.Length==0?"NA":
+    Percentile(exactRows.Select(x=>x.Lag),p).ToString("0",System.Globalization.CultureInfo.InvariantCulture);
 static double Percentile(IEnumerable<double> values,double p){var v=values.Order().ToArray();return v[Math.Max(0,(int)Math.Ceiling(v.Length*p)-1)];}
 static string[] Words(string text){
     text=text.ToLowerInvariant().Replace('’','\'').Replace("don't","do not").Replace("you tube","youtube").Replace("note pad","notepad").Replace("ok ","okay ");
@@ -139,11 +162,23 @@ static void SelfTest(){
     Check(Pair(live with { Heard="do not close" },1,"close").Paired==new FullReading(1,"close",false,true,false),
         "only final lost the marker");
     Check(Negative("Don't close this tab") && !Negative("note this now"),"negation");
+    var unmute=live with {Expected="unmute",Heard="mute"};
+    var control=JsonSerializer.Deserialize<Result>(JsonSerializer.Serialize(PairControl(unmute,9,"Unmute.")))!;
+    Check(control.Control==new ControlReading(9,"Unmute.",true) && control.Paired==null &&
+        PairControl(unmute,10,"").Control==new ControlReading(10,"",false) &&
+        !JsonSerializer.Serialize(live).Contains("Control"),"positive controls are separate from refusals");
+    Check(ControlPrompt("command","stop") && ControlPrompt("babble","hold on I meant the last one") &&
+        !ControlPrompt("human","stop") && !ControlPrompt("command","do not unmute"),"control scope");
+    Check(Offset([],.95)=="NA" && Offset([unmute with {Heard="unmute",Lag=-12}],.5)=="-12" &&
+        Math.Abs(FedSeconds(1)-2.016)<.000001,"empty timing samples and padded blocks");
     Check(Percentile([3,1,2],.5)==2 && Percentile([1,2,3,4],.95)==4,"nearest rank");
 }
 record Input(string File,string Text,string Kind);
 record Result(string Kind,string Expected,string Heard,double Audio,double Compute,double Lag,double Slowest){
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public FullReading? Paired {get;init;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public ControlReading? Control {get;init;}
 }
+record ControlReading(int ClipIndex,string Heard,bool Exact);
 record FullReading(int ClipIndex,string Heard,bool LiveLost,bool FinalLost,bool Exact);
