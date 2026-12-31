@@ -8,7 +8,7 @@
     <NoWarn>$(NoWarn);CA1416;CS0649;CS8600;CS9113</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;StandIn.cs" />
+    <Compile Include="Program.cs;StandIn.cs;Usings.cs" />
     <Compile Include="../../src/LayerRule.cs;../../src/PageLayer.cs;../../src/HiddenCover.cs" />
   </ItemGroup>
   <!-- The real hit rule, taken from Desktop.cs so this test follows it. -->

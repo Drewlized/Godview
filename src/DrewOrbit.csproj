@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- The program file. The project and the namespace keep the old name for now, so that waiting patches still fit. -->
+    <AssemblyName>Godview</AssemblyName>
+    <RootNamespace>DrewOrbit</RootNamespace>
     <!-- What Windows shows for the file: Properties, Task Manager, "Open with". -->
     <Product>Godview</Product>
     <AssemblyTitle>Godview</AssemblyTitle>
@@ -22,15 +25,22 @@
     <Compile Include="*.cs" />
     <Content Include="catalog.tsv;symbols.dat;mdi-license.txt;apache-2.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Page Include="Popup.xaml"/>
+    <Page Include="SettingsPanel.xaml"/>
     <EmbeddedResource Include="free-models.txt" LogicalName="free-models.txt"/>
     <EmbeddedResource Include="settings.tsv" LogicalName="settings.tsv"/>
+    <EmbeddedResource Include="skills/*.json" LogicalName="skills/%(Filename)%(Extension)"/>
     <EmbeddedResource Include="windows-problems.json" LogicalName="windows-problems.json"/>
+    <EmbeddedResource Include="whats-new.json" LogicalName="whats-new.json"/>
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3"/>
+    <PackageReference Include="Vortice.DirectComposition" Version="3.8.3"/>
     <EmbeddedResource Include="Field.hlsl" LogicalName="Field.hlsl"/>
+    <EmbeddedResource Include="Orbs.hlsl" LogicalName="Orbs.hlsl"/>
+    <EmbeddedResource Include="Openings.hlsl" LogicalName="Openings.hlsl"/>
+    <EmbeddedResource Include="openings.jpg" LogicalName="openings.jpg"/>
     <EmbeddedResource Include="strong-models.txt" LogicalName="models.sha256"/>
     <EmbeddedResource Include="speech-models.txt" LogicalName="speech-models.txt"/>
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0"/>
-    <Content Include="wespeaker_en_voxceleb_resnet34.onnx;wespeaker-license.txt;smart-turn-v3.2-cpu.onnx;smart-turn-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="wespeaker_en_voxceleb_resnet34.onnx;wespeaker-license.txt;smart-turn-v3.2-cpu.onnx;smart-turn-LICENSE.txt;cohere-transcribe-LICENSE.txt;hush-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
     <PackageReference Include="NAudio.WinMM" Version="2.2.1"/>
     <PackageReference Include="System.Speech" Version="10.0.0"/>
     <PackageReference Include="System.Management" Version="10.0.0"/>

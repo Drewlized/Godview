@@ -31,6 +31,13 @@ public partial class Popup{
         Switch(EditTextSwitch,TextEdit.On,on=>TextEdit.On=on);
         Switch(BeforeAfterSwitch,BeforeAfter.On,on=>BeforeAfter.On=on);
         Switch(LongerJobsSwitch,LongerJobs.On,on=>LongerJobs.On=on);
+        // The same boxes, on the page "New abilities" of the settings panel.
+        Add("Watch for something","Say “tell me when the download is done”. It looks only at what you name, for an hour at most, and keeps nothing.","watch(?:ing)?(?: for (?:something|things))?|(?:the )?watch for",WatchForSwitch);
+        Add("Edit text by talking","Say “make the last sentence bold” or “replace blue with red”. “Undo that” takes it back.","edit(?:ing)? (?:my )?text(?: by (?:talking|voice))?|(?:text|voice) editing",EditTextSwitch);
+        Add("Show before and after","When much text changes, you see the old and the new text for a moment. It needs “Edit text by talking”.","before and after|showing before and after",BeforeAfterSwitch);
+        Add("Drag, draw and longer jobs","It may drag, double-click and draw, and work through up to 40 steps. Moving your mouse stops it.","drag(?:ging)?(?: and drawing)?|drawing|longer jobs|long jobs|double clicking",LongerJobsSwitch);
+        void Add(string name,string sentence,string words,System.Windows.Controls.CheckBox box)=>
+            NewAbilities.Add(new(name,sentence,words,()=>box.IsChecked==true,on=>box.IsChecked=on));
         void Switch(System.Windows.Controls.CheckBox box,bool on,Action<bool> set){
             box.IsChecked=on;
             // Not Click: a screen reader or voice control changes the box without one.

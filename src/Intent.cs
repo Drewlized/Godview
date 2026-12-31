@@ -134,6 +134,8 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         };
         if(kind is "search" or "youtube" && Regex.IsMatch(value,@"(?i)^(?:this|that|it|them|him|her|these|those|something|that up)[.?!]?$"))return new("chat");
         if(allowed==null)return new(kind=="app"?"control":"chat");
+        // "Open up pet" names something that isn't here. The model may not turn it into Settings.
+        if(kind=="app" && allowed=="Settings" && !WindowsIntent.Might(text) && Regex.IsMatch(Actions.CommandText(text),@"(?i)^(?:open|launch|start) (?:my |the )?(?!\w*(?:sett|config|prefer|option|control|panel|system|windows|gear|pc\b|computer|laptop|ajust|param|einstell|impost))[\p{L}\p{N}]+$"))return new("chat");
         if(kind=="system" && !SupportsAudio(text,allowed))return new("chat");
         if(kind=="site" && !MentionsSite(text,allowed))return new("chat");
         if(kind=="youtube" && !Regex.Matches(value,@"[\p{L}\d]+").Any(m=>m.Length>1 && (text+" "+recent).Contains(m.Value,StringComparison.OrdinalIgnoreCase)))return new("chat");

@@ -72,7 +72,7 @@ public static partial class Desktop{
         var current=CurrentHit();
         if(current==null || !Automation.Compare(el,current) || current.Current.Name!=title || current.Current.BoundingRectangle!=rect || current.Current.ControlType!=kind)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
-        AnnounceIndependent(p,ct);
+        AnnounceIndependent(p,ct,area:rect);
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
         // UIA pattern lookup can block. Resolve it before the final hit and queue checks.
         SelectionItemPattern? selection=null;

@@ -195,7 +195,7 @@ public partial class Popup
     }
     // Words spoken before the question was asked can't be its answer.
     partial void DropPick(long spokenAt){if(spokenAt<=pick?.Asked)pick=null;}
-    bool PickOpen=>pick!=null && Now<pick.Until;
+    bool PickOpen=>pick is {} open && Now<open.Until;
 
     string AskPick(Candidate[] things,int[] order,int at,ChoiceClues clues,Func<int,CancellationToken,int,Task<string>> run)
     {

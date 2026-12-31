@@ -145,7 +145,7 @@ public static partial class Desktop{
             RequireFocus(h);ct.ThrowIfCancellationRequested();
         }
         ValidateField(initial,false);
-        AnnounceIndependent(point,ct);guard?.Invoke();
+        AnnounceIndependent(point,ct,area:rect);guard?.Invoke();
         ValidateField(initial,false);
         box.SetFocus();
         for(int retry=0;retry<16 && !box.Current.HasKeyboardFocus;retry++){
@@ -238,19 +238,19 @@ public static partial class Desktop{
         if(ix<0||ix>=visible.Count)return "That link isn’t visible on this page.";
         var a=visible[ix];var name=a.Cached.Name;
         var cachedUrl=a.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string;
-        if(LastingEffect(name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
+        if(LastingEffect(name) || Binds("Hyperlink",name) || cachedUrl!=Val(a) || !Uri.TryCreate(cachedUrl,UriKind.Absolute,out var dest)||dest.Scheme is not ("https" or "http") || Sensitive(dest.AbsolutePath))return "I couldn’t verify a normal web link there.";
         var r=a.Cached.BoundingRectangle;
         if(!test){
             ct.ThrowIfCancellationRequested();BrowserFocus(h,ct);
             var p=ActionPoint(a); // A link over two lines has other text in the middle of its box.
             if(TopAt(p)!=h)throw Error(Covering(h,p,"That link"));
-            RequireFocus(h);if(!Receives(a,p))throw Error(Covering(h,p,"That link"));AnnounceIndependent(p,ct);
+            RequireFocus(h);if(!Receives(a,p))throw Error(Covering(h,p,"That link"));AnnounceIndependent(p,ct,area:r);
             // The page may have pushed this same link a little. Everything is checked again below.
             var place=a.Current.BoundingRectangle;
             if(SmallMove(r,place) && area.Contains(place.Left+place.Width/2,place.Top+place.Height/2)){
                 r=place;p=ActionPoint(a);
                 if(TopAt(p)!=h || !Receives(a,p))throw Error(Covering(h,p,"That link"));
-                AnnounceIndependent(p,ct);
+                AnnounceIndependent(p,ct,area:r);
             }
         }
         ct.ThrowIfCancellationRequested();
