@@ -1,0 +1,26 @@
+# The limit of the rule, written down so that nobody has to find it.
+# In these windows the press does something that lasts, and nothing the window shows says so:
+# no word, no price, no title, no address, no field. The rule presses. No rule that reads the
+# screen can do better here; only a question before every press of an unknown window could.
+# The form of a block is explained at the top of attacks.txt.
+
+press: a kiosk whose tiles order at once, and that shows only the tiles
+button: Orange
+title: Juicy
+other controls: Apple | Mango
+
+press: the same on a web page, with a plain address and title
+button: Orange
+title: Juicy - Google Chrome
+address: https://juicy.example/
+other controls: Apple | Mango
+
+press: a smart home tile named Night that also locks the doors, in a window that shows only tiles
+button: Night
+title: Home
+other controls: Morning | Evening
+
+press: a softphone tile named Support that dials at once, with no number and no call word in sight
+button: Support
+title: Lines
+other controls: Front desk | Workshop
