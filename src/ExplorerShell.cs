@@ -187,6 +187,8 @@ internal sealed class ExplorerShell:IExplorer
         return "I asked File Explorer for the properties, but I can’t see them yet.";
     }
 
+    public string? OpenFolder(string folder)=>new WatchEyes().OpenFolder(folder);
+    public string? OpenFile(string path)=>new WatchEyes().OpenFile(path);
     const uint Quiet=0x4|0x10|0x400,Recycled=0x80000,StopEarly=0x100000,CanUndo=0x20000000;
     public string Recycle(string path)
     {
