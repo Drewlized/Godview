@@ -214,7 +214,7 @@ public partial class Popup{
         await Try("card",async()=>{Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>{});await Shot("bar-card");ClearCard();});
         await Try("box",async()=>{ShowBox(true);await Shot("bar-typing");ShowBox(false);});
         await Try("news",async()=>{OpenNews(WhatsNew.Latest(WhatsNew.All()).ToArray());await Shot("bar-news");CloseNews();});
-        SetMini(false);await Shot("window",whole:true);
+        Reveal(false);await Shot("window",whole:true);if(mini)ScreenTour.Look("the menu folded by itself");
         await Try("answer",async()=>{
             Thread("How many people live in the ten largest cities of the world, and which one grows fastest?","Tokyo is still the largest with about 37 million people, followed by Delhi with about 33 million and Shanghai with about 29 million. Delhi grows fastest.\n\nThe others are Dhaka, São Paulo, Cairo, Mexico City, Beijing, Mumbai and Osaka.");
             await Shot("window-answer",wait:500);ThreadPane.Visibility=Visibility.Collapsed;Home();});
@@ -236,7 +236,7 @@ public partial class Popup{
         await Try("waiting",async()=>{var b=new WaitingBoard(_=>{},_=>{}){Beside=()=>[OwnPlaces.Read(panel),mini?null:OwnPlaces.Read(this)]};var now=DateTimeOffset.Now;
             void Fill()=>b.Update([new(Guid.NewGuid(),DelayKind.Timer,"tea",now,now.AddMinutes(4)),new(Guid.NewGuid(),default,"open the weekly report and send me a summary of it",now,now.AddHours(2))],now);
             async Task Free(string over,Window? w){Fill();await Shot("waiting-"+over,inside:on.Primary);if(OwnPlaces.Read(b) is {} x && OwnPlaces.Read(w) is {} y && x.IntersectsWith(y))ScreenTour.Look($"{(on.Primary?"main":"left")} waiting-{over}: the list lies over the window, {x} {y}");}
-            Fill();await Shot("waiting",inside:on.Primary);SetMini(false);await Free("window",this);SetMini(true);ShowPanel("");await Free("panel",panel);panel?.Leave(true);b.Close();});
+            Fill();await Shot("waiting",inside:on.Primary);Reveal(false);await Free("window",this);SetMini(true);ShowPanel("");await Free("panel",panel);panel?.Leave(true);b.Close();});
         await Try("arrow",async()=>{var g=GuideOverlay.Create(new(on.WorkingArea.X+on.WorkingArea.Width/2,on.WorkingArea.Y+on.WorkingArea.Height/2,80,30),"The Save button is here");g?.Show();await Shot("arrow");g?.Close();});
         await Try("answers",async()=>{foreach(string look in new[]{"Trail","Ink"}){replyChoice=replyChoice with{Look=look};FloatReply("This is how answers look now.",true);await Shot("reply-"+look,wait:3500);floating?.Drop();await Task.Delay(300);}});
         if(menuLight!=null || !ReducedMotion)await Try("light",async()=>{
