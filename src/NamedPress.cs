@@ -12,7 +12,8 @@ namespace DrewOrbit;
 /// <param name="Names">What the control may be called, most literal first.</param>
 /// <param name="On">Whether it must end up on or off. Null when that was not said.</param>
 /// <param name="Verb">The first word when it asks for the control, such as "use". Empty when only the name was said.</param>
-internal sealed record NamedPress(string[] Names,bool? On,string Verb)
+/// <param name="Place">"Go to the community": a place that a page may have as a link.</param>
+internal sealed record NamedPress(string[] Names,bool? On,string Verb,bool Place=false)
 {
     const string Polite=@"(?i)(?:[,. ]+(?:please|for me|now|right now|thanks|thank you))+$";
     // Talk, answers and questions. A dialog's "Yes" is never pressed because somebody said yes.
@@ -32,13 +33,13 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb)
         var verb=Regex.Match(said,@"^(?<verb>open|show|bring up|go to|switch to|choose|pick|select|use|grab|get|take)(?: up)? (?:the |my )?(?<name>.+)$");
         if(!verb.Success)return Name(said)?new([said],null,""):null;
         string name=verb.Groups["name"].Value;
-        return Name(name)?new([said,name],null,verb.Groups["verb"].Value):null;
+        return Name(name)?new([said,name],null,verb.Groups["verb"].Value,verb.Groups["verb"].Value is "go to" or "switch to" && Regex.IsMatch(said,"^(?:go|switch) to (?:the|my) ")):null;
     }
     // "It" and "this one" name nothing, and one letter is too little.
     static bool Name(string name)=>name.Length>1 && !Regex.IsMatch(name,@"^(?:it|this|that|them|these|those|one|me|all|everything|something|anything)(?: |$)");
 
     /// <summary>May a control of this kind be what was meant?</summary>
-    internal bool Fits(string kind,bool browser)=>On!=null?kind is "Button" or "CheckBox" or "MenuItem" or "RadioButton":
+    internal bool Fits(string kind,bool browser)=>browser && Place?kind is "Hyperlink" or "TabItem" or "Button" or "MenuItem":On!=null?kind is "Button" or "CheckBox" or "MenuItem" or "RadioButton":
         // A page is full of everyday words, and there "open cats" is far more often a search.
         !browser && (kind is "Button" or "MenuItem" or "TabItem" ||
             kind is "CheckBox" or "RadioButton" && Verb is "" or "choose" or "pick" or "select" ||
@@ -46,9 +47,17 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb)
             kind is "ListItem" or "TreeItem" && Verb is "go to" or "switch to" or "choose" or "pick" or "select" ||
             kind=="ComboBox" && Verb is "open" or "show");
 
+    /// <summary>"Add this to my wishlist" is the button "Add to your wishlist". Only a request that says what to do, with everything in it that the button says.</summary>
+    internal string? Whole=>On==null && Regex.IsMatch(Names[0],@"^(?:add|save|put|share|follow|report|move|pin|watch|view|show|see|find|manage|create|make|start|leave|join|clear|write|mark|upload|download|copy|edit|change|set) ") &&
+        Names[0].Split(' ').Length>2 && Bare(Names[0]) is var bare && bare.Split(' ').Length>1?bare:null;
+    static string Bare(string name)=>Regex.Replace(Regex.Replace(Desktop.PlainName(name),@"\b(?:this|that|it|these|the|a|an|my|your|me)\b"," ")," +"," ").Trim();
     /// <summary>The places of the controls with the wanted name. More than one means it must be asked.</summary>
     internal static int[] Find(NamedPress ask,IReadOnlyList<(string Kind,string Label)> seen,bool browser)
     {
+        if(ask.Whole is {} whole){
+            var same=Enumerable.Range(0,seen.Count).Where(i=>seen[i].Kind is "Button" or "MenuItem" or "Hyperlink" or "CheckBox" && Bare(seen[i].Label)==whole).ToArray();
+            if(same.Length>0)return same;
+        }
         foreach(string name in ask.Names){
             var hits=Enumerable.Range(0,seen.Count).Where(i=>ask.Fits(seen[i].Kind,browser) && Desktop.CalledExactly(name,seen[i].Label)).ToArray();
             if(hits.Length>0)return hits;
@@ -121,9 +130,9 @@ public static partial class Desktop
         try{
             string process=ProcessName(Check(h));
             bool browser=Browser(h);
-            if(process=="explorer" || IsIconic(h) || browser && ask.On==null)return null;
-            var kinds=new[]{ControlType.Button,ControlType.MenuItem,ControlType.TabItem,ControlType.CheckBox,ControlType.RadioButton,ControlType.ListItem,ControlType.TreeItem,ControlType.ComboBox}
-                .Where(k=>ask.Fits(KindOf(k),browser)).Select(k=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,k)).ToArray();
+            if(process=="explorer" || IsIconic(h) || browser && ask.On==null && !ask.Place && ask.Whole==null)return null;
+            var kinds=new[]{ControlType.Button,ControlType.MenuItem,ControlType.TabItem,ControlType.CheckBox,ControlType.RadioButton,ControlType.ListItem,ControlType.TreeItem,ControlType.ComboBox,ControlType.Hyperlink}
+                .Where(k=>ask.Fits(KindOf(k),browser) || ask.Whole!=null && KindOf(k) is "Button" or "MenuItem" or "Hyperlink" or "CheckBox").Select(k=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,k)).ToArray();
             var cache=new CacheRequest();
             cache.Add(AutomationElement.NameProperty);cache.Add(AutomationElement.ControlTypeProperty);
             AutomationElement[] all;
@@ -135,6 +144,8 @@ public static partial class Desktop
             token.ThrowIfCancellationRequested();
             var hits=NamedPress.Find(ask,all.Select(a=>(KindOf(a.Cached.ControlType),Clean(a.Cached.Name??"",300))).ToArray(),browser);
             if(hits.Length==0)return null;
+            // The same link at the top and at the bottom of a page.
+            if(hits.Length>1 && hits.All(i=>all[i].Cached.ControlType==ControlType.Hyperlink) && hits.Select(i=>Val(all[i])).Distinct().ToArray() is {Length:1} one && one[0]!="")hits=hits[..1];
             var found=all[hits[0]];
             string label=Clean(found.Cached.Name??"",300),kind=KindOf(found.Cached.ControlType),goal="click "+ControlName(label);
             bool toggle=found.TryGetCurrentPattern(TogglePattern.Pattern,out _);
