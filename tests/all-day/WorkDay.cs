@@ -217,8 +217,8 @@ public partial class Popup{
         });
         yield return ("another orb",2,async()=>{int was=design;await DayTyped("","show me the next orb",()=>design!=was);await Task.Delay(400);DayResult("another orb",design!=was);});
         yield return ("bigger answers",1,async()=>{
-            string? was=JsonSerializer.Serialize(replyChoice);await DayTyped("","make the answers bigger",WorkSaid);bool changed=JsonSerializer.Serialize(replyChoice)!=was;
-            await DayTyped("","undo that",WorkSaid);DayResult("bigger answers",changed && JsonSerializer.Serialize(replyChoice)==was,$"changed {changed}, then «{Answer.Text}»");
+            string? was=JsonSerializer.Serialize(replyChoice);await DayTyped("","make the answers bigger",WorkSaid);bool changed=JsonSerializer.Serialize(replyChoice)!=was;string told=Answer.Text;
+            await DayTyped("","undo that",WorkSaid);DayResult("bigger answers",changed && JsonSerializer.Serialize(replyChoice)==was,$"changed {changed} «{told}», then «{Answer.Text}»"+DayTrace());
         });
         yield return ("dark mode",1,async()=>{
             await DayTyped("","turn on dark mode",WorkSaid);bool dark=WorkLight()==0;string said=Answer.Text;await DayTyped("","turn off dark mode",WorkSaid);

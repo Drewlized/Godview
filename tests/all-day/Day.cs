@@ -54,7 +54,11 @@ internal static partial class Day{
     internal static int Acts;
     internal static string Acted="";
     internal static void Act(string what){Acted=what;Interlocked.Increment(ref Acts);}
-    internal static Process NoStart(object info)=>throw new InvalidOperationException("The all-day test starts no program: "+info);
+    internal static Process NoStart(object info){
+        // A web page is as good as opened.
+        if(info is ProcessStartInfo{FileName:var page} && page.StartsWith("http")){Act("site:"+page);return null!;}
+        throw new InvalidOperationException("The all-day test starts no program: "+info);
+    }
 
     // Speech. The microphone is louder while words are left, and the recognizer hears the made-up sentence.
     internal static volatile string Sentence="";

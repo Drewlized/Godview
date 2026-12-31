@@ -163,7 +163,7 @@ public static partial class Desktop
             Read(bar,[]);
         }else{
             // A program that doesn't answer must not hold this up.
-            var look=Task.Run(()=>{
+            bool Names(out List<string[]> names)=>InTime.Ask(h,2000,()=>{
                 // VLC says of every entry of a closed menu that it is out of sight, so only "turned off" counts here.
                 var found=new List<string[]>();
                 if(OlderRoot(h,0xFFFFFFFC,typeof(Accessibility.IAccessible).GUID,out var root)!=0 || root==null || OlderBar(new(root,0),Late) is not {} top)return found;
@@ -179,8 +179,12 @@ public static partial class Desktop
                 }
                 Read(Inside(top),[]);
                 return found;
-            });
-            try{if(look.Wait(2000,ct))all=look.Result;else slowMenus[pid]=Environment.TickCount64;}catch(AggregateException){}
+            },out names,ct);
+            try{if(Names(out var names))all=names;else{
+                // A number of a program that ended is given to another one later.
+                foreach(var old in slowMenus)if(Environment.TickCount64-old.Value>=60000)slowMenus.TryRemove(old);
+                slowMenus[pid]=Environment.TickCount64;
+            }}catch(AggregateException){}
         }
         ct.ThrowIfCancellationRequested();
         // Half a menu would make the nearest of what is left look right.

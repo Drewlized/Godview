@@ -164,6 +164,8 @@ internal sealed class ExplorerShell:IExplorer
             // The same window, or a new one when Windows prefers that. Results have no ordinary folder.
             var shown=Tabs().FirstOrDefault(t=>Real(t.Folder)=="" && TitleOf(t.Title,words) && (t.Window==view.Window || !before.Contains(t.Window)));
             if(shown.Window==0)continue;
+            // Windows gives the number of a closed window to another one later.
+            foreach(var old in searches.Keys.Where(w=>!Desktop.StillOpen(w)).ToArray())searches.Remove(old);
             searches[shown.Window]=(view.Folder,new FoundFile(shown.Title,default,default).Name);
             if(shown.Window!=view.Window && !Desktop.WatchShow(shown.Window))return ("The results are open, behind your other windows.",false);
             // Results come in one after another. Without one in this time, the person hears it, and the search goes on.

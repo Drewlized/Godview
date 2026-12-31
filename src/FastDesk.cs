@@ -222,13 +222,13 @@ public static partial class Desktop{
         }
         // A small window that holds an explanation, and nothing that can be pressed.
         internal static bool TipOnly(nint h){
-            var work=Task.Run(()=>{
+            bool Look(out bool only)=>InTime.Ask(h,500,()=>{
                 var tip=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ToolTip);
                 var inside=AutomationElement.FromHandle(h);
                 return inside.FindFirst(TreeScope.Subtree,tip)!=null && inside.FindFirst(TreeScope.Descendants,new OrCondition(
                     new[]{ControlType.Button,ControlType.MenuItem,ControlType.Edit,ControlType.ListItem,ControlType.CheckBox,ControlType.Hyperlink}.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()))==null;
-            });
-            try{return work.Wait(500) && work.Result;}catch(AggregateException){return false;}
+            },out only);
+            try{return Look(out bool only) && only;}catch(AggregateException){return false;}
         }
         // The menus and small panels of this window that are open now, without explanations.
         Rectangle[] OpenOver(){

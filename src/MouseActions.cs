@@ -85,7 +85,9 @@ public static partial class Desktop
     {
         static readonly object gate=new();
         static System.Diagnostics.Process? helper;static Task? starting;static long used;
-        static readonly Timer rest=new(_=>{lock(gate)if(helper!=null && Environment.TickCount64-used>=20_000)End();},null,5000,5000);
+        // A slow drag can take longer than this. Its helper stays, because its end means "let go".
+        static bool held;
+        static readonly Timer rest=new(_=>{lock(gate)if(helper!=null && !held && Environment.TickCount64-used>=20_000)End();},null,5000,5000);
         internal static void Ready(){
             // Only GODVIEW itself can be the helper. In a test another program would be started.
             if(Environment.ProcessPath is not {} own || !Path.GetFileNameWithoutExtension(own).Equals(typeof(Desktop).Assembly.GetName().Name,StringComparison.OrdinalIgnoreCase))return;
@@ -104,7 +106,7 @@ public static partial class Desktop
         internal static void Tell(MouseGuard.Hold? hold){
             try{
                 if(hold!=null)starting?.Wait(400);
-                System.Diagnostics.Process? to;lock(gate){to=helper;used=Environment.TickCount64;}
+                System.Diagnostics.Process? to;lock(gate){to=helper;used=Environment.TickCount64;held=hold!=null;}
                 if(to==null)return;
                 // A helper that hangs must never hold up the mouse.
                 if(!Task.Run(()=>{to.StandardInput.WriteLine(MouseGuard.Say(hold));to.StandardInput.Flush();}).Wait(200))Drop(to);
@@ -127,7 +129,7 @@ public static partial class Desktop
     {
         internal readonly MouseTally Tally;
         readonly Thread thread;readonly ManualResetEventSlim ready=new();
-        uint id;volatile bool heard;
+        uint id;volatile bool heard,gone;
         static readonly object one=new();static MouseEar? newest;
         MouseEar(Point at){
             Tally=new(at);
@@ -140,7 +142,7 @@ public static partial class Desktop
             ear.Dispose();return null;
         }
         void Run(){
-            id=GetCurrentThreadId();
+            id=GetCurrentThreadId();Interlocked.MemoryBarrier();
             var window=new Window(this);
             try{
                 window.CreateHandle(new(){Caption="Godview mouse takeover",Parent=-3}); // Never on the screen.
@@ -149,7 +151,7 @@ public static partial class Desktop
                     if(heard)newest=this;
                 }
                 ready.Set();
-                while(heard && GetMessage(out var m,0,0,0)>0)DispatchMessage(ref m);
+                while(heard && !gone && GetMessage(out var m,0,0,0)>0)DispatchMessage(ref m);
             }
             // Without this, a fault here would end all of GODVIEW. The position is still checked at every step.
             catch(Exception e){System.Diagnostics.Debug.WriteLine(e);heard=false;}
@@ -171,6 +173,8 @@ public static partial class Desktop
             if(dx!=0 || dy!=0 || device && buttons!=0)Tally.Theirs(dx,dy,device && buttons!=0,((buttons&3)!=0?1:0)|((buttons&12)!=0?2:0));
         }
         public void Dispose(){
+            // On a busy PC the thread may not have begun yet. It would listen for good then, because nobody ends it a second time.
+            gone=true;Interlocked.MemoryBarrier();
             if(id!=0)PostThreadMessage(id,0x12,0,0);
             thread.Join(300);
         }

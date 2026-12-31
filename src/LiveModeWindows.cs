@@ -115,7 +115,7 @@ public static partial class Desktop
         public bool Reaches(Point at)=>TopAt(at)==window;
         public IReadOnlyList<LiveControl>? Under(Point at){
             // A window that hangs may never answer. The question then ends on its own.
-            var ask=Task.Run<IReadOnlyList<LiveControl>?>(()=>{
+            bool Look(out IReadOnlyList<LiveControl>? there)=>InTime.Ask(window,400,()=>{
                 try{
                     var list=new List<LiveControl>();
                     var e=AutomationElement.FromPoint(new(at.X,at.Y));
@@ -129,8 +129,8 @@ public static partial class Desktop
                     }
                     return list;
                 }catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or TimeoutException){return null;}
-            });
-            try{return ask.Wait(400)?ask.Result:null;}catch(AggregateException){return null;}
+            },out there);
+            try{return Look(out var there)?there:null;}catch(AggregateException){return null;}
         }
         // Browsers and many apps draw without a surface of Windows' own. That alone lets nothing through. Transparency and holes do.
         static bool SeeThrough(nint h)=>WindowShape(h,out _)==3 || (NativeStyle(h,-20)&0x80000)!=0 &&

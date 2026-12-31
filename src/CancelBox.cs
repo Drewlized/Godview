@@ -14,15 +14,13 @@ public static partial class Desktop
     {
         var owner=GetWindow(h,4);
         if(owner==IntPtr.Zero || IsWindowEnabled(owner) || !IsWindowVisible(h))return false;
-        var look=Task.Run(()=>{
+        return InTime.Ask(h,500,()=>{
             try{
                 var parts=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.ProgressBar);
                 return (FileBox(h) || !parts.Any(p=>p.Current.ControlType==ControlType.ProgressBar && !p.Current.IsOffscreen)) &&
                     parts.Count(CancelButton)==1;
             }catch(Exception e)when(TextGone(e)){return false;}
-        });
-        // A program that doesn't answer must not hold up "cancel".
-        return look.Wait(500) && look.Result;
+        },out bool waits) && waits; // A program that doesn't answer must not hold up "cancel".
     }
     /// <summary>Windows' own window for opening or saving a file. Its bar only says that a folder is being read, and the files it lists say nothing about it.</summary>
     static bool FileBox(IntPtr h)=>FindWindowEx(h,IntPtr.Zero,"DUIViewWndClassName",null)!=IntPtr.Zero;
@@ -51,7 +49,7 @@ public static partial class Desktop
         if(a.TryGetCurrentPattern(ValuePattern.Pattern,out var value) && ((ValuePattern)value).Current.Value is {Length:>0} text)return text;
         return a.TryGetCurrentPattern(TextPattern.Pattern,out var words)?((TextPattern)words).DocumentRange.GetText(CancelRule.MuchText+50):"";
     }
-    internal static bool CancelIsHarmless(IntPtr h){var look=Task.Run(()=>HarmlessCancel(h)!=null);return look.Wait(1500) && look.Result;}
+    internal static bool CancelIsHarmless(IntPtr h)=>InTime.Ask(h,1500,()=>HarmlessCancel(h)!=null,out bool harmless) && harmless;
     internal static string PressCancel(IntPtr h,Action ready,System.Threading.CancellationToken token)
     {
         Check(h);string title=Name(h);

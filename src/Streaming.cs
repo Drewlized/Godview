@@ -368,7 +368,7 @@ internal sealed class Streaming : IDisposable
             var order=new PacketOrder(mic.NumberOfBuffers);
             var clean=new MicrophoneFilter(voice.OutputReference);
             var loudness=engine?.Level is {} known && known.Device==deviceName?known:AutoLevel.For(deviceName);
-            loudness.SetLow=SetLow();long nextLevel=Environment.TickCount64+5000;
+            loudness.SetLow=SetLow();long nextLevel=Environment.TickCount64+5000;Task level=Task.CompletedTask;
             // Everything this PC plays is known here, so it can be taken out of the microphone.
             bool removes=voice.RemovePcSound;
             var room=removes?new RoomSound():null;using var speakers=room==null?null:new Loudspeakers(room);
@@ -491,7 +491,8 @@ internal sealed class Streaming : IDisposable
                     if(!behind && waiting>3000){behind=true;reader.Lag?.Invoke(waiting,0);}
                     else if(behind && waiting<1000){behind=false;reader.Lag?.Invoke(waiting,0);}
                     if(now>=nextCheck){CheckDevice();nextCheck=now+250;}
-                    if(now>=nextLevel){nextLevel=now+5000;_=Task.Run(()=>loudness.SetLow=SetLow());}
+                    // One at a time: Windows' sound service can hang.
+                    if(now>=nextLevel && level.IsCompleted){nextLevel=now+5000;level=Task.Run(()=>loudness.SetLow=SetLow());}
                     // Before anything looks at the loudness. Without it, the filter removes echo by itself.
                     bool removed=echo?.Process(pcm,new(at,queue.Time))==true;
                     loudness.Apply(pcm,at!=0 || echo?.Playing==true);

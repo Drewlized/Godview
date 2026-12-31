@@ -161,14 +161,13 @@ public static partial class Desktop
     /// <summary>The tick of an entry as Windows' older reader tells it. Null when it doesn't answer for this very entry.</summary>
     static bool? OlderTick(Point at,string name)
     {
-        var look=Task.Run<bool?>(()=>{
+        return InTime.Ask<bool?>(WindowFromPoint(at),500,()=>{
             try{
                 if(OlderAt(at,out var on,out object self)!=0 || on==null)return null;
                 var part=new OlderPart(on,self);
                 return MenuRequest.Label(part.Name)==MenuRequest.Label(name) && part.Role is 12 or 44 or 45?(part.State&0x10)!=0:null;
             }catch(Exception e)when(e is COMException or InvalidCastException or ArgumentException){return null;}
-        });
-        return look.Wait(500)?look.Result:null;
+        },out var tick)?tick:null;
     }
 
     // The menu of an ordinary Windows program can be read and used without opening it.

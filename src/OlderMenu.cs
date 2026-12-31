@@ -40,8 +40,7 @@ public static partial class Desktop
         if(ask.On!=null || ask.Tab || ask.Steps[0].StartsWith('@'))return null;
         // A program that doesn't answer must not hold this up.
         T? Soon<T>(Func<Func<bool>,T> work,int most=1100){
-            var look=Task.Run(()=>{var clock=Stopwatch.StartNew();return work(()=>clock.ElapsedMilliseconds>most);});
-            try{return look.Wait(most+400,ct)?look.Result:default;}catch(AggregateException){return default;}
+            try{return InTime.Ask(h,most+400,()=>{var clock=Stopwatch.StartNew();return work(()=>clock.ElapsedMilliseconds>most);},out var found,ct)?found:default;}catch(AggregateException){return default;}
         }
         OlderPart? Root()=>OlderRoot(h,0xFFFFFFFC,typeof(IAccessible).GUID,out var root)==0 && root!=null?new(root,0):null;
         var (part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default,

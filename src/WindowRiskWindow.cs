@@ -23,11 +23,11 @@ public static partial class Desktop
             if(!stake){
                 // A page can have tens of thousands of parts, and "stop" can't end this read. So only what is on screen, and not for long.
                 bool web=view.Page!=null;var window=view.Window;
-                var look=Task.Run(()=>{
+                bool read=InTime.Ask(window,400,()=>{
                     try{return OnScreen(window,web);}catch(Exception e)when(TextGone(e)){return null;}
-                });
+                },out var onScreen);
                 // Not read in time, or not at all: one question.
-                stake=!look.Wait(400) || look.Result is not {} more || WindowRisk.Matters(act,WindowRisk.Shows(names.Concat(more),view.Title,program,page));
+                stake=!read || onScreen is not {} more || WindowRisk.Matters(act,WindowRisk.Shows(names.Concat(more),view.Title,program,page));
             }
             stakeSeen=(view.Window,view.Title,page,act,stake,Environment.TickCount64);
             return stake;
