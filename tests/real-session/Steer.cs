@@ -1,0 +1,74 @@
+using System.Collections.Concurrent;
+using System.Drawing;
+using System.IO;
+using System.Windows.Automation;
+
+// Typing to GODVIEW while it works, with real keys: add something, correct it, pause it and stop it.
+static partial class Program{
+    static bool InBox(){try{return Part("Input") is {} b && b.Current.HasKeyboardFocus;}catch(ElementNotAvailableException){return false;}}
+    static void Keys(string words){foreach(char c in words){Press(c==' '?(ushort)0x20:(ushort)char.ToUpperInvariant(c));Thread.Sleep(35);}}
+    static void SteerByTyping(){
+        WithMind();
+        const string job="Get the garden list ready: use the list view and after that choose the map view";
+        int pause=3500;var given=new ConcurrentQueue<string>();
+        reply=(rules,words)=>{
+            if(rules.Contains("task completion") || rules.Contains("every part"))return "{\"complete\":true,\"evidence\":\"Both views were pressed.\",\"missing\":\"\"}";
+            if(!rules.Contains("You select ONE next step"))return "I can't.";
+            given.Enqueue(words);
+            string Press(string name)=>"{\"action\":\"click\",\"value\":\""+Number(words,name)+"\",\"x\":0,\"y\":0}";
+            if(!garden.Heard.Contains("List view"))return Press("List view");
+            Thread.Sleep(pause);
+            return garden.Heard.Contains("Map view")?"{\"action\":\"done\",\"value\":\"Both views are ready.\",\"x\":0,\"y\":0}":Press("Map view");
+        };
+        // The first step is done and GODVIEW thinks about the second one.
+        bool Working(string what){
+            Thread.Sleep(2500);garden.Heard="";while(given.TryDequeue(out _)){}
+            Ask(job);
+            if(Until(()=>garden.Heard=="List view;" && given.Count>=2,15000)){Thread.Sleep(300);return true;}
+            Check(false,what+": the job did not get to its second step: "+garden.Heard);Photo("steer-start");Log("no second step");return false;
+        }
+        bool Box(string what){
+            Press(0x11,0x12,0x49);bool ok=Until(InBox,6000);
+            Check(ok,what+": Ctrl + Alt + I opens the box while it works");if(!ok){Photo("steer-box");Log("no box");}
+            return ok;
+        }
+        void Ends(string what,string want,int ms=20000){
+            bool ok=Until(()=>garden.Heard==want,ms);Thread.Sleep(4500);ok&=garden.Heard==want;
+            Check(ok,$"{what}: pressed “{garden.Heard}”, wanted “{want}”. It says “{Words("Answer")}”");if(!ok){Photo("steer-end");Log("not as wanted");}
+        }
+
+        if(Working("adding") && Box("adding")){
+            Thread.Sleep(5000);Check(garden.Heard=="List view;","while the box is open nothing is pressed: "+garden.Heard);Photo("steer-open");
+            Keys("click the list view button");Press(0x0D);
+            Check(Until(()=>GetForegroundWindow()==garden.Window,4000),"after Enter the program is in front again");
+            Ends("the job goes on, and what was typed comes after it","List view;Map view;List view;");
+        }
+        if(Working("nothing typed") && Box("nothing typed")){Press(0x0D);Ends("Enter in the empty box lets it go on","List view;Map view;");}
+        if(Working("the shortcut again") && Box("the shortcut again")){Press(0x11,0x12,0x49);Ends("the shortcut again lets it go on","List view;Map view;");}
+        if(Working("correcting") && Box("correcting")){Keys("actually click the list view button");Press(0x0D);Ends("a correction takes the place of the job","List view;List view;");}
+        if(Working("pausing") && Box("pausing")){
+            Keys("pause");Press(0x0D);Thread.Sleep(7000);Check(garden.Heard=="List view;","“pause” holds it: "+garden.Heard);
+            if(Box("resuming")){Keys("resume");Press(0x0D);Ends("“resume” lets it go on","List view;Map view;");}
+        }
+        if(Working("stopping") && Box("stopping")){Keys("stop");Press(0x0D);Ends("“stop” ends it","List view;",1000);}
+        if(Working("Esc") && Box("Esc")){Press(0x1B);Ends("Esc in the box ends it","List view;",1000);}
+        if(Working("clicking elsewhere") && Box("clicking elsewhere")){
+            var at=new Point();garden.Invoke(()=>at=garden.PointToScreen(new(garden.ClientSize.Width/3,garden.ClientSize.Height/2)));
+            Click(at);Ends("a click in the program ends it, also with the box open","List view;",1000);
+        }
+        // Without the box, a key for the program is still a takeover.
+        if(Working("a key for the program")){Press(0x87);Ends("a key for the program ends it","List view;",1000);}
+        // The shortcut at any moment of a job may hold it or stop it, but never press something twice or lose the box.
+        int held=0,stopped=0,twice=0;pause=0;
+        for(int i=0;i<12;i++){
+            Thread.Sleep(2200);garden.Heard="";Ask(job);Thread.Sleep(150+i*140);
+            Press(0x11,0x12,0x49);bool box=Until(InBox,4000);string at=garden.Heard;Thread.Sleep(900);
+            if(garden.Heard!=at)twice++; // It went on under the open box.
+            if(garden.Heard.Split(';').Count(x=>x=="List view")>1 || garden.Heard.Split(';').Count(x=>x=="Map view")>1)twice++;
+            if(box)held++;else stopped++;
+            Say($"  shortcut after {150+i*140} ms: {(box?"box":"no box")}, pressed “{garden.Heard}”, “{Words("Answer")}”");
+            Tell("--stop");
+        }
+        Check(twice==0 && held==12,$"the shortcut at 12 moments: {held} times the box, {stopped} times none, {twice} times something was pressed that should not be");
+    }
+}
