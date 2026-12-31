@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field Notes | Offline video gallery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10161b;color:#f1f5f4;font:16px/1.45 system-ui}
+header,main{max-width:1080px;margin:auto;padding:20px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+strong{letter-spacing:3px;color:#85e8c9;margin-right:auto}
+select,button{font:inherit;background:#223239;color:inherit;border:1px solid #537277;border-radius:8px;padding:6px 10px;cursor:pointer}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:30px 20px;padding-bottom:120px}
+article{min-width:0;scroll-margin-bottom:110px}a{color:inherit;text-decoration:none;font-weight:650}a:hover{text-decoration:underline}
+.thumb{display:grid;place-items:center;background:radial-gradient(circle at 66% 35%,#ffe2ab 0 9%,transparent 9.5%),linear-gradient(155deg,transparent 55%,#1a3848 56%),linear-gradient(15deg,#356266 45%,transparent 46%),linear-gradient(#496382,#f6b781);aspect-ratio:16/9;border-radius:12px}
+.thumb span{align-self:end;justify-self:end;margin:10px;background:#10161b;padding:2px 6px;border-radius:5px}
+.info{padding-top:10px}article button{float:right;margin-left:6px}small{display:block;color:#b5c9cc;margin-top:4px}
+.list{display:block}.list article{display:grid;grid-template-columns:38% 1fr;gap:14px;margin-bottom:24px}
+[role=menu]{margin-top:6px;color:#85e8c9}footer{pointer-events:none;position:fixed;bottom:0;width:100%;padding:12px;background:#1a3036;border-top:1px solid #537277;text-align:center}
+:focus-visible{outline:3px solid #ffdc86;outline-offset:3px}
+</style>
+<header><strong>FIELD NOTES</strong>
+<label>Layout <select id="layout"><option>Grid</option><option>List</option></select></label>
+<label>Case <select id="scenario"><option>Duplicates</option><option>Missing</option><option>Below fold</option><option>Hidden channel</option><option>Sponsored first</option><option>Single match</option></select></label>
+<button id="reset">Reset trial</button></header>
+<main></main><footer><output aria-live="polite"></output></footer>
+<script>
+const gallery=document.querySelector('main'), output=document.querySelector('output');
+const layout=document.querySelector('#layout'), scenario=document.querySelector('#scenario');
+const cards=[
+ ['ridge','Blue Hour','Ridge Films','12K','2 weeks','8:21'],
+ ['reef','Blue Hour','Reef Studio','120K','2 days','9:13'],
+ ['late','Blue Hour Extended','Reef Studio','120K','2 months','18:23'],
+ ['dawn','First Light','Ridge Films','3K','3 days','6:32'],
+ ['bay','Low Tide','Coast Journal','850','4 days','4:18'],
+ ['north','Northern Sky','Polar Club','72K','5 weeks','12:04']];
+function catalog(index){
+ let rows=cards.filter(c=>c[0]!=='reef');
+ if(index===0) rows=cards;
+ if(index===2) rows=[...rows,...Array.from({length:24},(_,i)=>
+ ['trip'+i,'Field Trip '+(i+1),'Coast Journal','4K','3 weeks','5:02']),cards[1]];
+ if(index===3) rows=cards.map(row=>row[0]==='reef'?[row[0],row[1],'',...row.slice(3)]:row);
+ if(index===4) rows=[['ad','Blue Hour','Sponsored · Reef Studio','120K','2 days','9:13'],...cards];
+ if(index===5) rows=cards.filter(row=>row[0]!=="late");
+ return rows;
+}
+function record(previous,kind,result){
+ const first=previous==='No action recorded'?'First '+kind+' '+result:previous.split(' | ')[0];
+ return first+' | Latest '+kind+' '+result;
+}
+function remember(kind,result){
+ const line=record(output.textContent,kind,result);
+ output.textContent=line;
+ sessionStorage.setItem('field-notes',line);
+}
+function render(){
+ sessionStorage.removeItem('field-notes');
+ output.textContent='No action recorded';
+ gallery.textContent="";
+ gallery.className=layout.value.toLowerCase();
+ for(const [id,title,channel,views,age,duration] of catalog(scenario.selectedIndex)){
+  const card=document.createElement('article');
+  card.innerHTML=`<a class="thumb" aria-label="Play ${title}" href="/watch/${id}"><span>${duration}</span></a>
+   <div class="info">
+    <button aria-label="More actions" aria-haspopup="menu" aria-expanded="false">⋮</button>
+    <a class="title" href="/watch/${id}">${title}</a>
+    <small>${channel}</small><small>${views} views · ${age} ago</small>
+    <div role="menu" hidden><span role="menuitem">Options for ${channel} · ${title}</span></div>
+   </div>`;
+  gallery.append(card);
+ }
+ window.scrollTo(0,0);
+}
+function closeMenus(){
+ for(const menu of gallery.querySelectorAll('[role=menu]:not([hidden])')){
+  menu.hidden=true;
+  menu.parentElement.querySelector('button').setAttribute('aria-expanded','false');
+ }
+}
+gallery.onclick=e=>{
+ const action=e.target.closest('button,a');
+ if(!action)return;
+ const card=action.closest('article');
+ const menu=card.querySelector('[role=menu]');
+ const opening=menu.hidden;
+ closeMenus();
+ if(action.matches('a')){
+  remember(action.className,action.pathname);
+  return; // Let the browser load the actual destination.
+ }
+ if(opening){
+  menu.hidden=false;
+  action.setAttribute('aria-expanded','true');
+ }
+ const id=card.querySelector('a').pathname.split('/').pop();
+ remember('menu', (opening?'/menu/':'/closed/')+id);
+};
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape')closeMenus();
+});
+function destination(id){
+ const row=catalog(4).concat(catalog(2)).find(item=>item[0]===id);
+ document.querySelector('header').hidden=true;
+ document.querySelector('header').style.display='none';
+ const heading=document.createElement('h1');
+ heading.textContent=row ? row[1]+' · '+row[2]+' ('+id+')' : 'Unknown video';
+ document.title=heading.textContent;
+ gallery.textContent="";gallery.append(heading);
+}
+window.addEventListener('pageshow',()=>{
+ output.textContent=sessionStorage.getItem('field-notes') || 'No action recorded';
+});
+if(location.pathname==='/'){
+ layout.onchange=scenario.onchange=document.querySelector('#reset').onclick=render;
+ render();
+}else if(location.protocol==='file:'){
+ output.textContent='Run python serve.py and open the printed address.';
+}else{
+ destination(location.pathname.split('/').pop());
+}
+</script></html>
