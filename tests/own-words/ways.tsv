@@ -1,0 +1,605 @@
+# Setting and result, then the ways to say it, one on each line. A result can name two readers that both do it, with "|".
+= Read replies aloud on
+turn on read replies aloud
+read your answers out loud
+talk when you answer
+talk back to me
+I want spoken answers
+answer me with your voice
+turn spoken replies on
+= Read replies aloud off
+stop talking to me
+no more spoken replies
+stop reading your answers out loud
+answer silently
+don't read your answers out loud
+I don't want to hear your voice
+turn off read replies aloud
+= Voice next
+use another voice
+change your voice
+try a different voice
+give me a new voice
+switch to the next voice
+= Talking volume up
+talk louder
+speak up
+your voice is too quiet
+I can't hear your voice
+turn your voice up
+raise the talking volume
+= Talking volume down
+talk quieter
+your voice is too loud
+turn your voice down
+not so loud
+speak more softly
+= Talking volume =50
+set your voice to 50 percent
+talking volume 50
+put your voice volume at fifty percent
+set your voice to half
+change your talking volume to 50
+= Talking speed up
+talk faster
+speed up your voice
+you talk too slowly
+increase the talking speed
+I want you to talk faster
+= Talking speed down
+talk slower
+slow down your voice
+you talk too fast
+don't talk so fast
+decrease the talking speed
+= Talking speed =1
+talk at normal speed
+set the talking speed to normal
+normal talking speed|talking speed normal
+make the talking speed normal
+put the talking speed back to normal
+= Hear this voice
+let me hear your voice
+play your voice sample
+what do you sound like
+test your voice
+hear this voice
+= Microphone next
+use the other microphone
+switch microphones
+change my microphone
+use a different mic
+try the next microphone
+= Microphone level down
+my microphone is too loud
+turn my mic down
+lower the microphone level
+make my microphone quieter
+reduce the mic volume
+= Microphone level up
+my microphone is too quiet
+turn up the microphone
+raise the mic level
+make my microphone louder
+boost my mic
+= Test how well it hears you
+test how well it hears you
+start the microphone test
+test my microphone
+check if you can hear me
+run a hearing test
+= Keep listening on
+always listen
+keep listening all the time
+turn on keep listening
+don't stop listening
+leave the microphone on
+= Keep listening off
+only listen when I press the button
+stop listening all the time
+don't always listen
+just listen once
+turn off keep listening
+= Sound when it listens on
+turn on the beep
+beep when you listen
+play a sound when you start listening
+I want the listening sound
+turn the chime on
+= Sound when it listens off
+stop beeping
+no more beeps
+don't beep
+turn off the listening sound
+get rid of the beep
+= Opening and window sounds off
+stop playing sounds
+don't play sounds
+turn off your sounds
+no more opening sounds
+turn off the opening sound
+turn off your sound effects
+= Opening and window sounds on
+turn on your sounds
+play your sounds again
+turn on the opening sound
+I want your sound effects
+turn on opening and window sounds
+= Speakers and calibration
+open speakers and calibration
+calibrate my microphone
+choose your speakers
+change the language you hear
+learn my voice
+= Speech models
+open speech models
+show me the speech models
+download the speech files
+choose the speech model
+get your speech models
+= Pointer speed down
+move the mouse slower
+slow down your pointer
+your mouse is too fast
+decrease the pointer speed
+make the cursor slower
+= Pointer speed up
+move the mouse faster
+speed up your pointer
+your mouse is too slow
+increase the mouse speed
+make your cursor faster
+= Pointer speed =Instant
+make the mouse instant
+set the pointer speed to instant
+instant pointer speed
+use the instant mouse speed
+change the cursor speed to instant
+= Answer style =Ink
+use the ink style
+switch to ink style
+change the answer style to ink
+set your answer style to ink
+use ink as the answer style
+= Answer size up
+make your answers bigger
+I can't read your answers
+show the answers in bigger letters
+increase the answer size
+bigger answers please
+= Answer size down
+make your answers smaller
+smaller answers
+your answers are too big
+decrease the answer size
+show your answers smaller
+= Answer size =1
+set the answer size to normal
+normal answer size
+answer size normal
+make your answers normal size
+put the answer size back to normal
+= Writing speed up
+write faster
+write the answers faster
+increase the writing speed
+show the answers faster
+make your writing faster
+= Writing speed down
+write slower
+write your answers more slowly
+decrease the writing speed
+you write too fast
+make your writing slower
+= Answer color =Red
+make your answers red
+change the answer color to red
+set the color of your answers to red
+use red answer text
+answer color red
+= How to answer =short
+give me shorter answers
+your answers are too long
+keep your answers short
+answer more briefly
+make your answers shorter
+= How to answer =long
+give me longer answers
+answer in more detail
+your answers are too short
+make your answers longer
+use detailed answers
+= Orb =Jellyfish
+use the jellyfish
+use the jellyfish orb
+change the orb to jellyfish
+I want the jellyfish
+set your orb to the jellyfish
+give me the jellyfish orb
+= Orb =The eye
+use the eye
+use the eye orb
+change your orb to the eye
+switch to the eye orb
+go back to the eye
+= Orb next
+next orb
+show me another orb
+change your orb
+use a different orb
+try another orb
+= Opening next
+next opening
+use another opening
+show me another opening
+play the next opening
+switch to the next opening
+= Opening =rings
+use the rings opening
+change the opening to the rings
+set your opening to the rings
+switch to the rings opening
+use the rings as the opening
+= Opening =None
+turn off the opening
+no opening
+start without an opening
+opening off
+set the opening to none
+= Menu style next
+next menu style
+use another menu style
+go to the next menu style
+change the menu style to the next one
+show me another menu style
+= Menu style =None
+set the menu style to none
+turn off the menu animation
+change the menu style to none
+no menu animation
+menu style off
+= Glow while listening on
+turn on the glow
+I want the glow
+glow when you listen
+light up my screen when you listen
+show the listening glow
+= Glow while listening off
+turn off the glow
+stop glowing
+no glow please
+remove the glow
+I don't want the glow
+hide the screen glow
+= Moving glow on
+turn on the moving glow
+make the glow move
+animate the glow
+I want a moving glow
+let the edges move
+= Moving glow off
+turn off the moving glow
+stop the glow from moving
+keep the glow still
+freeze the glow
+make the glow steady
+= Less motion on
+less motion
+fewer animations
+turn on reduced motion
+calm down your animations
+turn off your animations
+= Less motion off
+more motion
+turn off less motion
+turn your animations back on
+I want all your animations
+bring back your animations
+= Follow the Windows animation setting on
+follow the windows animation setting
+use the windows animation setting
+match the windows animations
+turn on follow the windows animation setting
+copy windows animation settings
+= Follow the Windows animation setting off
+ignore the windows animation setting
+don't follow windows animations
+stop following the windows animation setting
+turn off follow the windows animation setting
+use your own animations
+= Colors and bar shape
+open colors and bar shape
+show me the colors
+open the color settings
+change your colors
+open bar shapes
+= Colors =Rose
+set the color palette to rose
+use the rose palette
+change your colors to rose
+switch the palette to rose
+choose rose as the color palette
+= Window theme =Copper
+use the copper theme
+change the window theme to copper
+set your theme to copper
+switch the theme to copper
+use copper as the window theme|theme copper
+= Bar shape =Dock
+use the dock bar shape
+change the bar shape to dock
+set the bar shape to dock
+bar shape dock
+switch your bar style to dock
+= Bar size down
+make the bar smaller
+make your bar a bit smaller
+the bar is too big
+shrink the bar
+I want a smaller bar
+= Bar size up
+make the bar bigger
+make the bar a little larger
+the bar is too small
+enlarge the bar
+increase the bar size
+= Bar size =1
+set the bar size to normal
+make the bar normal size
+normal bar size
+put the bar size back to normal
+make the bar the normal size
+= Particles off
+turn off the particles
+no particles
+remove the sparkles
+stop the particles
+hide the particles
+= Particles on
+turn on the particles
+show the particles
+I want particles
+bring back the sparkles
+add particles to the orb
+= Orb glow off
+turn off the orb glow
+make the orb stop glowing
+no orb glow
+remove the glow around the orb
+hide the orb glow
+= Orb glow on
+turn on the orb glow
+make the orb glow
+I want the orb glow
+show the glow around the orb
+bring back the orb glow
+= Round corners up
+make your corners rounder
+rounder window corners
+round your corners more
+make the window corners rounder
+make the menu corners more round
+= Round corners down
+make your corners sharper
+sharper window corners
+make the menu corners more square
+make the window corners less round
+make your corners less round
+= Watch for something on
+turn on watch for something
+enable watching for things
+allow watching for something
+turn on watching for things
+let me ask you to watch for things
+= Watch for something off
+turn off watch for something
+disable watching for things
+don't watch for things anymore
+switch watching for something off
+never watch for anything
+= Edit text by talking on
+turn on edit text by talking
+turn on text editing
+let me edit text with my voice
+enable voice editing
+I want to edit text by talking
+= Edit text by talking off
+turn off edit text by talking
+turn off text editing
+don't edit text by voice
+disable voice editing
+stop editing text by voice
+= Show before and after on
+turn on before and after
+show before and after when you change text
+enable the before and after view
+show me the old and new text
+switch before and after on
+= Show before and after off
+turn off before and after
+don't show before and after
+no before and after
+stop showing before and after
+hide the before and after view
+= Drag, draw and longer jobs on
+turn on dragging and drawing
+enable longer jobs
+you may drag and draw
+allow longer jobs
+turn on drawing
+= Drag, draw and longer jobs off
+turn off dragging and drawing
+disable longer jobs
+don't drag or draw anymore
+only do short jobs
+turn off drawing
+= Keep the bar on top on
+keep the bar on top
+always keep the bar on top
+turn on bar on top
+show the bar above everything
+don't let windows cover the bar
+= Keep the bar on top off
+don't keep the bar on top
+stop staying on top
+let windows cover the bar
+turn off bar on top
+put the bar behind my windows
+= Shortcut to talk
+change the shortcut
+change your hotkey
+set the shortcut to talk
+choose the shortcut
+change the keyboard shortcut to talk
+= Act without asking each time off
+ask me before you do anything
+always ask me first
+check with me first
+turn off acting without asking
+wait for my okay before you act
+= Act without asking each time on
+stop asking me every time
+act without asking
+you don't have to ask me every time
+turn on acting without asking
+don't ask me every time
+= Keep timers after a restart on
+keep my timers after a restart
+remember my timers after a restart
+don't lose my timers when I restart
+turn on keep timers after a restart
+save my reminders after a restart
+= Keep timers after a restart off
+don't keep my timers after a restart
+turn off keep timers after a restart
+stop saving timers after a restart
+forget my timers when I restart
+turn off keeping timers
+= Memory
+open the memory window
+open your memory
+show me your memory
+show me what you remember
+what do you remember about me
+= Hand tracking
+turn on hand tracking
+open hand tracking
+start hand gestures
+let me use my hands
+use hand control
+= Very large AI for hard questions on
+use the very large AI
+use your biggest brain
+turn on the large model
+use the biggest AI for hard questions
+allow the very large model
+= Very large AI for hard questions off
+stop using the large model
+don't use the very large AI
+turn off the big model
+only use the everyday AI
+never use the biggest AI
+= AI model Gaming
+use the small AI
+switch to the light AI
+use your gaming profile
+use a smaller model
+use the small brain
+= AI model Balanced
+use the everyday AI
+switch to the normal AI
+go back to the usual AI
+use the regular model
+use your everyday profile
+= AI model
+open the AI model page
+show me your AI models
+open AI settings
+change the AI model
+choose your model
+= Godview updates
+check for Godview updates
+check for a new version of Godview
+update yourself
+is there a new version of you
+check if there is an update for you
+= Recent activity
+show recent activity
+show me what you did
+open your history
+open the activity
+show me your recent actions
+= Full menu
+open the full menu
+open the big window
+open your menu
+show me the full menu
+bring up the big menu
+= Hide Godview
+hide Godview
+hide yourself
+minimize yourself
+go to the tray
+hide from my screen
+= Quit Godview
+quit Godview
+close Godview
+exit Godview
+shut down Godview
+close yourself
+= Stay quiet during calls on
+turn on stay quiet during calls
+turn on quiet during calls
+answer in text when I'm on a call
+turn quiet in calls on
+I want quiet during calls
+stay quiet during calls
+= Stay quiet during calls off
+turn off stay quiet during calls
+turn off quiet during calls
+talk when I'm on a call
+turn quiet in calls off
+I don't want quiet during calls
+= Do less on battery on
+do less on battery
+turn on do less on battery
+go easy on my battery
+use less battery
+slow down when I'm on battery
+save my battery yourself
+= Do less on battery off
+turn off do less on battery
+don't slow down on battery
+run at full speed on battery
+full speed on battery
+stay fast on battery
+= Learn jobs you show once on
+turn on learn jobs you show once
+let me teach you jobs
+let me show you jobs
+let yourself learn from me
+you may learn jobs from me
+= Learn jobs you show once off
+turn off learn jobs you show once
+turn off teaching jobs
+don't learn from me
+stop learning from me
+don't learn any jobs
+= Routines with a name on
+turn on routines with a name
+turn on routines
+let me make routines
+let me use routines
+allow yourself to run my routines
+= Routines with a name off
+turn off routines with a name
+turn off my routines
+don't use my routines
+don't keep any routines
+stop using routines
+= Taught jobs
+open taught jobs
+open the taught jobs list
+what jobs did I teach you
+show me the jobs I taught you
+which jobs have you learned

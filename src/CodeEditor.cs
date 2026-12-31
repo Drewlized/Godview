@@ -26,7 +26,8 @@ internal sealed record CodeEditor(CodeAct Act,string Name="")
         if(menu.Success)return new(CodeAct.Menu,char.ToUpperInvariant(menu.Groups["m"].Value[0])+menu.Groups["m"].Value[1..]);
         if(Regex.IsMatch(w,@"\bzoom\b") && Desktop.ZoomGoal(q) is {} zoom)return new(CodeAct.Zoom,zoom);
         var file=Regex.Match(cmd,@"^(?:open|show(?: me)?|go to|click(?: on)?) (?:the )?(?:file )?(?<f>[^\\/:*?""<>|]{1,80}\.[A-Za-z0-9]{1,10})$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
-        return file.Success && !Regex.IsMatch(file.Groups["f"].Value,@"(?i)\b(?:and|then)\b|\.(?:com|org|net|io|dev)$")?new(CodeAct.File,file.Groups["f"].Value.Trim()):null;
+        // A site or a version number isn't a file. Endings that code files have too, such as .py, .rs, .md and .sh, stay files.
+        return file.Success && !Regex.IsMatch(file.Groups["f"].Value,@"(?i)\b(?:and|then)\b|\.(?:com|org|net|io|dev|co|uk|edu|gov|ai|app|tv|info|me|eu|de|fr|es|it|nl|us|ca|mx|br|au|jp|in)$|\.\d+$")?new(CodeAct.File,file.Groups["f"].Value.Trim()):null;
     }
     /// <summary>"Search (Ctrl+Shift+F)" and "Explorer (Ctrl+Shift+E) - 1 unsaved file" are the panels Search and Explorer.</summary>
     internal static bool PanelNamed(string shown,string wanted)=>Regex.IsMatch(shown,"^"+Regex.Escape(wanted)+@"(?: \([^)]*\))?(?: - .*)?$",RegexOptions.CultureInvariant);

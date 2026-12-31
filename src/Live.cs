@@ -51,6 +51,12 @@ public partial class Popup
     }
     readonly SemaphoreSlim streamLock=new(1);
     long captureAttempt;
+    // A reconnect reuses the same microphone session. Check its attempt at delivery,
+    // before a late ready or gap report can overwrite the replacement's speech.
+    Task PostCaptureUpdate(long attemptId,CancellationTokenSource mic,Action update)=>
+        Dispatcher.InvokeAsync(()=>{
+            if(live==mic && !mic.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId)update();
+        }).Task;
     readonly SemaphoreSlim decodeLock=new(1);
     CancellationTokenSource? live;
     bool Live=>live!=null;
@@ -368,17 +374,19 @@ public partial class Popup
             RefreshPill();CheckNumbers();
             _=Task.Run(voice.LoadCommandModel);
             if(check)CaptureLive();
-            void Ready(){
+            void Ready(long attemptId){
                 if(engineLoad.IsCompletedSuccessfully){
                     engineLoad.Result.Hushed=Hushed;
                     // These run on the reading thread.
-                    engineLoad.Result.TooLoud=()=>_=Dispatcher.InvokeAsync(()=>{if(live==mic){Flow(phrase,"microphone too loud");MicrophoneTooLoud();}});
-                    engineLoad.Result.Lag=(waiting,gone)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)Lagging(waiting,gone);});
-                    ExactWords.Wanted=()=>ExactOn && session==null && !standby;
-                    engineLoad.Result.Exact.Shown=words=>_=Dispatcher.InvokeAsync(()=>{if(live==mic)ShowExact(words);});
-                    engineLoad.Result.Lost=(why,words)=>_=Dispatcher.InvokeAsync(()=>{if(live==mic && !standby && session==null && heard=="" && !OtherSound.Within(3000))NotHeard(why,words);});
+                    engineLoad.Result.TooLoud=()=>_=PostCaptureUpdate(attemptId,mic,()=>{Flow(phrase,"microphone too loud");MicrophoneTooLoud();});
+                    engineLoad.Result.Lag=(waiting,gone)=>_=PostCaptureUpdate(attemptId,mic,()=>Lagging(waiting,gone));
+                    ExactWords.Wanted=()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId &&
+                        ExactOn && session==null && !standby;
+                    engineLoad.Result.Exact.Shown=words=>_=PostCaptureUpdate(attemptId,mic,()=>ShowExact(words));
+                    engineLoad.Result.Lost=(why,words)=>_=PostCaptureUpdate(attemptId,mic,()=>{
+                        if(!standby && session==null && heard=="" && !OtherSound.Within(3000))NotHeard(why,words);
+                    });
                 }
-                if(token.IsCancellationRequested || live!=mic)return;
                 Flow(phrase,$"can hear after {Now-pressed}ms");
                 RefreshPill();
                 if(heard=="" && session==null && mode==1){
@@ -408,7 +416,7 @@ public partial class Popup
                         },token,samples=>{
                             var stamp=StampDelivery();
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt() && AcceptDelivery(stamp,token))EarlyDecode(samples,token);});
-                        },()=>Dispatcher.InvokeAsync(Ready)).ConfigureAwait(false);
+                        },()=>_=PostCaptureUpdate(attemptId,mic,()=>Ready(attemptId))).ConfigureAwait(false);
                     }finally{Interlocked.CompareExchange(ref captureAttempt,attemptId+1,attemptId);}
                 },token);
                 break;
@@ -431,10 +439,10 @@ public partial class Popup
         {
             if(live!=mic)return;
             Flow(phrase,"live voice failed "+ex.GetType().Name);
-            if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+ex.Message);return;}
+            if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+MicrophoneWords(ex));return;}
             StopSession();
-            Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");
-            Notice("Voice unavailable",ex.Message,"Audio settings",()=>ShowAudio(false));
+            Thread("Voice unavailable",MicrophoneWords(ex)+" Check the microphone in Settings → Audio devices.");
+            Notice("Voice unavailable",MicrophoneWords(ex),"Audio settings",()=>ShowAudio(false));
             MicrophoneTrouble(ex);
         }
         finally{if(live==mic)StopSession();}
@@ -448,25 +456,32 @@ public partial class Popup
         }}catch(OperationCanceledException)when(token.IsCancellationRequested){}
     }
     nint sawFront; // For "it": which window is in front, told on once for each change.
+    IntPtr ObserveCaptureTarget(){
+        var target=Desktop.Target(previous);
+        if(liveCapture.ObserveTarget(target)){
+            moments.Clear();liveControls=null;frameTarget=0;
+            CaptureLabel.Text=target==0?"No window":"Refreshing view";
+        }
+        return target;
+    }
     async void CaptureLive()
     {
         if(live==null || mode==4 || standby || numberBoard!=null){windowStats.Reset();return;}
         bool occupied=liveCapture.Busy;
         if(windowStats.Tick(Now,occupied) is {} report)Flow(phrase,report);
+        var h=ObserveCaptureTarget();
         if(occupied){if(liveCapture.Restart(Now)){Flow(phrase,"screen pictures restarted");Caption(ScreenLine);}return;}
         var source=live;
 
         moments.Prune(Now);
         if(liveControls!=null && Now-liveControls.At>4000)liveControls=null;
-        var h=Desktop.Target(previous);
-        if(h!=frameTarget)moments.Clear();
         if(h==0){frameTarget=0;CaptureLabel.Text="No window";return;}
         if(h!=sawFront){sawFront=h;_=Task.Run(()=>conversation.Saw(h,Desktop.ReadWindow));}
         previous=h;
         if(!LivePictures.Due(NeedsFirstPicture(h),heard.Length>0 && Now-seenAt<4000,Now,Interlocked.Read(ref soundAt))){windowStats.Reset();return;}
         long generation=liveCapture.Generation;
         bool CurrentCapture()=>live==source && generation==liveCapture.Generation && !standby &&
-            mode!=4 && numberBoard==null && Desktop.Target(previous)==h;
+            mode!=4 && numberBoard==null && ObserveCaptureTarget()==h;
         try
         {
             var frame=await liveCapture.Read(()=>Desktop.CaptureMoment(h),TimeSpan.FromSeconds(3),source.Token);
@@ -789,9 +804,9 @@ public partial class Popup
         var questionAtArrival=heardOpen;
         try{
             await prior; // A canceled follower must not report the queue drained ahead of its predecessor.
-            if(!StillOwned(owner,epoch,token))return;
+            if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,words,ticket))return;
             bool ok=!verifySpeaker || await Task.Run(()=>SpeakerFilter.Allow(samples),token);
-            if(!StillOwned(owner,epoch,token))return;
+            if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,words,ticket))return;
             Flow(ticket,ok?"speaker accepted":"speaker rejected");
             if(!ok){if(!standby && session==null && ticket==matching && heard.Length==0)Caption(SpeakerFilter.Waiting);return;}
             if(held!=null){
@@ -1105,7 +1120,7 @@ public partial class Popup
         var scroll=Desktop.ScrollRequest(current);
         return scroll==null || Desktop.ScrollRequest(streaming)!=scroll || Desktop.ScrollRequest(decoded)!=scroll;
     }
-    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null)
+    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null,Func<Task<string>>? readFull=null)
     {
         try
         {
@@ -1117,14 +1132,17 @@ public partial class Popup
                 if(NeedsCompleteSpeech(streaming))DropDraft();
                 var precomputed=SpeechDraft.Take(ref draft);
                 string refined;
-                try{refined=await ConfirmTranscript(precomputed?.Text,()=>Refine(samples,token),token);}
+                try{refined=await ConfirmTranscript(precomputed?.Text,readFull??(()=>Refine(samples,token)),token);}
                 finally{precomputed?.Release();}
-                if(!StillOwned(owner,epoch,token))return;
+                if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,refined,id))return;
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.
                 var names=Apps.SpokenNames();
                 string named=CloseName.Fix(streaming,names);
                 refined=CloseName.Broken(refined,streaming,named,names)?named:CloseName.Command(CloseName.Fix(refined,names),streaming);streaming=words=named;
-                decoded=refined;
+                refined=HeardRequest.WithLostNo(streaming,refined);decoded=refined;
+                if(!AnswerExpected && !StopWords(streaming) && HeardRequest.OnlyAPart(streaming,refined)){
+                    predictions.Reset();Flow(id,"part of a sentence held");NotHeard(HearReason.ReadingsDiffer,refined);return;
+                }
                 if(string.IsNullOrWhiteSpace(refined) && (owner==null || !EndsWork(streaming) && !NeedsCompleteSpeech(streaming))){
                     if(LostNo(streaming,"yes",id))return; // Only a no in the live reading.
                     if(owner!=null && SpokenRepair.Interrupts(streaming)){

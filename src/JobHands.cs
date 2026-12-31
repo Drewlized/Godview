@@ -65,7 +65,7 @@ public static partial class Desktop{
                 int rows=0;
                 foreach(var i in t.View.Items){
                     if(i.Kind is "Edit" or "Document")here.Add(Named(i));
-                    else if(i.Kind is "ListItem" or "DataItem" or "TreeItem" or "TabItem" && rows++<60 && i.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) && ((SelectionItemPattern)s).Current.IsSelected)here.Add(Named(i));
+                    else if(i.Kind is "ListItem" or "DataItem" or "TreeItem" or "TabItem" && rows++<60 && i.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) && ((SelectionItemPattern)s).Current.IsSelected)here.Add(i.Kind=="TabItem"?TabName(Named(i)):Named(i)); // Chrome adds "Memory usage" to a tab's name.
                 }
             }
         }catch(Exception e) when(JobGone(e)){here.Add(Guid.NewGuid().ToString());} // Can't be told, so it is asked again.
@@ -253,7 +253,9 @@ internal sealed class JobHands:IJobWorld{
     }
     public async Task<JobWindow> Bring(JobStep step,CancellationToken token){
         // The window in front counts first: it is what the person looks at, or a dialog of the step before.
-        if(!await Off(()=>Front(step.App),token)){
+        // A box that an own press opens takes the front a moment later. Until then the window behind it is switched off already.
+        bool Usable()=>Front(step.App) && Desktop.JobAllowed(window);
+        if(!await Off(()=>Front(step.App),token) && !(Environment.TickCount64-pressed<30000 && await Off(()=>Desktop.JobWindows(step.App) is {Count:1} only && !Desktop.JobAllowed(only[0]),token) && await Until(Usable,ShownRun.BoxMs,token))){
             var open=await Off(()=>Desktop.JobWindows(step.App),token);
             if(open.Count>1 && open.Contains(window))open=[window];
             if(open.Count>1)return JobWindow.Several;
@@ -269,7 +271,7 @@ internal sealed class JobHands:IJobWorld{
             if(!await Until(()=>Front(step.App),12000,token))return JobWindow.NotOpen;
         }
         // While a box opens after an own press, the window behind it is already switched off.
-        if(Environment.TickCount64-pressed<30000 && !await Until(()=>Front(step.App) && Desktop.JobAllowed(window),ShownRun.BoxMs,token))return JobWindow.Refused;
+        if(Environment.TickCount64-pressed<30000 && !await Until(Usable,ShownRun.BoxMs,token))return JobWindow.Refused;
         // A small window that lets the one behind it be used, such as Find, only has to make room, or come forward again.
         if((InWay(step) || NoBox(step)) && await Off(()=>Desktop.JobOther(window,step),token) is var other && other!=0){
             await Hold(token);ready();

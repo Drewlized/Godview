@@ -120,8 +120,11 @@ public partial class Popup{
                 Check(ok,"it asks what it should",ok?"":reply+" instead of "+asks);
                 if(!ok)break;
                 if(answer=="")return reply;
+                object? was=Shown();
                 reply=await Say(answer);
+                if(reply.Contains("something changed"))Log("  it was "+was+"  and is now "+Shown()); // Only made-up pages.
             }
+            object? Shown()=>windowsOpen.Job?.Run is {} run?typeof(ShownRun).GetField("asked",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(run)?.ToString()?.Replace("\n"," / "):null;
             return reply;
         }
         void Finished(string reply)=>Check(reply.StartsWith("I did ") || reply.StartsWith("That was "),"it finishes",reply);
@@ -585,7 +588,7 @@ public partial class Popup{
             });
             await Part("32 An action that waited, after an earlier request",async()=>{
                 await Person("close","Settings");
-                foreach(var (words,right) in new[]{("in one minute set the volume to 30","volume is 30|0x80070490"),("in one minute open Bluetooth settings","Bluetooth")}){
+                foreach(var (words,right) in new[]{("in one minute set the volume to 30","volume is 30|0x80070490|no speaker or headphones"),("in one minute open Bluetooth settings","Bluetooth")}){
                     await Say("open File Explorer");
                     string reply=await Say(words);
                     var item=waiting.Items.FirstOrDefault();
