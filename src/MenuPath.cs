@@ -12,7 +12,7 @@ using System.Windows.Automation;
 namespace DrewOrbit;
 
 /// <summary>What came of a walk through menus. Ask holds the entry that needs a yes first; nothing was chosen then.</summary>
-internal sealed record MenuAnswer(string Text,string Ask="");
+internal sealed record MenuAnswer(string Text,string Ask="",MenuThing? Thing=null);
 
 /// <summary>
 /// Goes from menu to menu and chooses one entry, in one go, so a menu that closes when the focus moves has no time to close.
@@ -24,16 +24,16 @@ public static partial class Desktop
     [StructLayout(LayoutKind.Sequential)] struct MenuData{public int Size,Mask,Style,Height;public nint Back;public int Help;public nint Extra;}
 
     /// <summary>Null when this window shows no such menu, so another route can try. Nothing was pressed then.</summary>
-    internal static MenuAnswer? ChooseFromMenu(nint h,MenuRequest ask,string agreed,CancellationToken ct,Action guard)
+    internal static MenuAnswer? ChooseFromMenu(nint h,MenuRequest ask,string agreed,CancellationToken ct,Action guard,MenuThing? was=null)
     {
         uint pid=Check(h);
         if(IsIconic(h))return null;
-        if(ask.Point==null && ask.Near=="" && ClosedMenu(h,pid,ask,agreed,ct,guard) is {} quick)return quick;
-        if(ask.Point==null && ask.Near=="" && !Browser(h) && !PageApp(h) && OlderMenu(h,pid,ask,agreed,ct,guard) is {} older)return older;
-        using var walk=new MenuTrip(h,pid,ask,agreed,ct,guard);
+        if(ask.Point==null && ask.Near=="" && ClosedMenu(h,pid,ask,agreed,ct,guard,was) is {} quick)return quick;
+        if(ask.Point==null && ask.Near=="" && !Browser(h) && !PageApp(h) && OlderMenu(h,pid,ask,agreed,ct,guard,was) is {} older)return older;
+        using var walk=new MenuTrip(h,pid,ask,agreed,ct,guard,was);
         var answer=walk.Run();
         // LibreOffice keeps back some entries, such as the ones with a dot, but tells them to the older reader once the menu was open.
-        if(walk.Missed && ask.Point==null && !walk.OnPage && OlderMenu(h,pid,ask,agreed,ct,guard) is {} late)return late;
+        if(walk.Missed && ask.Point==null && !walk.OnPage && OlderMenu(h,pid,ask,agreed,ct,guard,was) is {} late)return late;
         return answer;
     }
     /// <summary>Whether this window shows the first menu of the request. A quick look for a sentence that could also be two requests.</summary>
@@ -41,22 +41,85 @@ public static partial class Desktop
     {
         try{
             uint pid=Check(h);
-            if(ask.Sure && !ask.Tab)return true;
+            if(ask.Point!=null || ask.Anywhere)return true;
             using var walk=new MenuTrip(h,pid,ask,"",ct,()=>{});
-            return walk.HasRoot();
+            // "Find a pizza from the lunch menu" speaks of a menu too. Without one here, the other ways have their turn.
+            return walk.HasRoot(ask.Sure && !ask.Tab);
         }catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or ArgumentException or COMException && e is not InputTakeoverException){return false;}
     }
     /// <summary>Null when the entry can be chosen at once, because the person named it whole and it can be taken back or only opens something.</summary>
     static bool MenuNeedsYes(string label,string agreed)
     {
         if(agreed==label)return false;
-        string name=MenuRequest.Label(label);
-        // An erased disk and a drawn-up document both say "Format".
-        return LastingEffect(name) || LastingEffect(label) || UnclearCommand("MenuItem",label) || Regex.IsMatch(name,@"^(?:re)?format$") && Regex.IsMatch(label,@"(?:\u2026|\.{2,})\s*$");
+        return LastingEffect(MenuRequest.Label(label)) || LastingEffect(label) || UnclearCommand("MenuItem",label) || MenuCheck.Lasting(label);
+    }
+    /// <summary>The question before an entry that lasts, or the reason why its yes no longer counts. Null when it can be chosen.</summary>
+    static MenuAnswer? MenuHold(string entry,string shown,string agreed,MenuThing thing,MenuThing? was,string where="")
+    {
+        if(MenuNeedsYes(entry,agreed))return new(MenuCheck.Question(shown,thing,where),entry,thing);
+        return MenuNeedsYes(entry,"") && !MenuCheck.Same(was,thing)?new("That isn’t the same item as when I asked, so I chose nothing."):null;
+    }
+    static string MenuMark(AutomationElement a)
+    {
+        try{
+            var c=a.Current;
+            return (a.GetRuntimeId() is {Length:>0} id?string.Join(".",id):$"{c.ControlType.Id} {c.BoundingRectangle}")+" "+c.Name;
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return Guid.NewGuid().ToString();} // Never the same as anything.
+    }
+    /// <summary>The item itself, and when it is one of several selected ones, all of them.</summary>
+    static MenuThing MenuSelected(AutomationElement item,Point? at=null)
+    {
+        string name="";
+        try{
+            name=Clean(item.Current.Name??"",60);
+            AutomationElement[]? all=null;
+            if(item.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var one)){
+                if(((SelectionItemPattern)one).Current.IsSelected && ((SelectionItemPattern)one).Current.SelectionContainer is {} box && box.TryGetCurrentPattern(SelectionPattern.Pattern,out var held))all=((SelectionPattern)held).Current.GetSelection();
+            }
+            else if(item.TryGetCurrentPattern(SelectionPattern.Pattern,out var list))all=((SelectionPattern)list).Current.GetSelection();
+            if(all is {Length:>0})return new(name=all.Length==1?Clean(all[0].Current.Name??"",60):name!="" && all.Any(a=>Automation.Compare(a,item))?name:Clean(all[0].Current.Name??"",60),
+                string.Join("|",all.Take(300).Select(MenuMark).Order(StringComparer.Ordinal)),at,all.Length);
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
+        return new(name,MenuMark(item),at);
+    }
+    /// <summary>What a command such as Edit, Delete works on: the selected items or words, or else what has the cursor.</summary>
+    static MenuThing MenuLook(nint h,CancellationToken ct)
+    {
+        AutomationElement? at=null;
+        for(int i=0;i<10;i++){
+            try{if(AutomationElement.FocusedElement is {} f && InWindow(h,f)){at=f;break;}}catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
+            if(ct.WaitHandle.WaitOne(50))ct.ThrowIfCancellationRequested();
+        }
+        if(at==null)return new("","nothing");
+        try{
+            if(at.Current.IsPassword)return new("","password");
+            // The cursor is in a list, or in a part of one of its rows.
+            var up=at;
+            for(int i=0;i<4 && up!=null && InWindow(h,up);i++,up=TreeWalker.ControlViewWalker.GetParent(up))
+                if(up.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _) || up.TryGetCurrentPattern(SelectionPattern.Pattern,out _))return MenuSelected(up);
+            if(at.TryGetCurrentPattern(TextPattern.Pattern,out var text)){
+                string words=string.Join(" ",((TextPattern)text).GetSelection().Select(r=>r.GetText(2000)));
+                return new(words.Trim()==""?"":Clean(words,40),MenuMark(at).Split(' ')[0]+" "+words);
+            }
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){}
+        return new("",MenuMark(at));
+    }
+    [DllImport("oleacc.dll",EntryPoint="AccessibleObjectFromPoint")] static extern int OlderAt(Point at,[MarshalAs(UnmanagedType.Interface)] out Accessibility.IAccessible? found,[MarshalAs(UnmanagedType.Struct)] out object self);
+    /// <summary>The tick of an entry as Windows' older reader tells it. Null when it doesn't answer for this very entry.</summary>
+    static bool? OlderTick(Point at,string name)
+    {
+        var look=Task.Run<bool?>(()=>{
+            try{
+                if(OlderAt(at,out var on,out object self)!=0 || on==null)return null;
+                var part=new OlderPart(on,self);
+                return MenuRequest.Label(part.Name)==MenuRequest.Label(name) && part.Role is 12 or 44 or 45?(part.State&0x10)!=0:null;
+            }catch(Exception e)when(e is COMException or InvalidCastException or ArgumentException){return null;}
+        });
+        return look.Wait(500)?look.Result:null;
     }
 
     // The menu of an ordinary Windows program can be read and used without opening it.
-    static MenuAnswer? ClosedMenu(nint h,uint pid,MenuRequest ask,string agreed,CancellationToken ct,Action guard)
+    static MenuAnswer? ClosedMenu(nint h,uint pid,MenuRequest ask,string agreed,CancellationToken ct,Action guard,MenuThing? was)
     {
         nint bar=MenuOf(h);
         if(bar==0 || ask.Steps[0].StartsWith('@'))return null;
@@ -103,8 +166,8 @@ public static partial class Desktop
         if((state&3)!=0)return new($"{shown} is turned off in {app} right now.");
         if(ask.On is bool on && (state&8)!=0==on)return new($"{shown} is already {(on?"on":"off")}.");
         string plain=label.Split('\t')[0];
-        if(MenuNeedsYes(plain,agreed))return new($"Choose {shown} in {app}?",plain);
         Focus(h);guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
+        if(MenuNeedsYes(plain,"") && MenuHold(plain,shown.Trim('“','”'),agreed,MenuLook(h,ct),was,$" in {app}") is {} held)return held;
         if(Check(h)!=pid || MenuId(menu,at2)!=id || Text(menu,at2)!=label)throw Error("That menu changed. I chose nothing.");
         if(!PostCommand(h,0x111,(nint)id,0))throw Error("Windows blocked that menu entry.");
         return new(ask.On is bool now?$"{shown} is {(now?"on":"off")} now.":$"Chose {shown}{(root2==""?"":$" in the {MenuTitle(root2)} menu")}."+MenuTrip.After(h,pid,ct,Regex.IsMatch(plain,@"(?:\u2026|\.{2,})\s*$")));
@@ -115,7 +178,8 @@ public static partial class Desktop
     sealed partial class MenuTrip:IDisposable
     {
         sealed record Part(AutomationElement Element,string Kind,string Name,System.Windows.Rect Rect,bool Enabled,string Id,nint Window);
-        readonly nint h;readonly uint pid;readonly MenuRequest ask;readonly string agreed;readonly CancellationToken ct;readonly Action guard;
+        readonly nint h;readonly uint pid;readonly MenuRequest ask;readonly string agreed;readonly CancellationToken ct;readonly Action guard;readonly MenuThing? was;
+        MenuThing thing=new("","nothing"); // What the entry would act on.
         readonly HashSet<nint> before;readonly bool page;
         readonly WindowsMouse wire;readonly IDisposable turn;IDisposable? ear;
         Point home;Point? hand;
@@ -127,9 +191,9 @@ public static partial class Desktop
         internal bool OnPage=>page;
         readonly HashSet<string> tried=new();
 
-        internal MenuTrip(nint h,uint pid,MenuRequest ask,string agreed,CancellationToken ct,Action guard)
+        internal MenuTrip(nint h,uint pid,MenuRequest ask,string agreed,CancellationToken ct,Action guard,MenuThing? was=null)
         {
-            this.h=h;this.pid=pid;this.ask=ask;this.agreed=agreed;this.ct=ct;this.guard=guard;
+            this.was=was;this.h=h;this.pid=pid;this.ask=ask;this.agreed=agreed;this.ct=ct;this.guard=guard;
             page=Browser(h) || PageApp(h);
             before=WindowsOfProcess(pid).ToHashSet();
             wire=new(null);turn=OneMouse.Take();
@@ -184,7 +248,17 @@ public static partial class Desktop
         }
         IEnumerable<ControlType> Kinds=>page?pressable.Concat(words):pressable;
 
-        internal bool HasRoot(){first=Read(h,Kinds);return Root(out _)!=null || DrawnBar()!=null;}
+        internal bool HasRoot(bool patient=false){
+            for(int i=0;;i++){
+                first=Read(h,Kinds);
+                // Two of them are a reason to ask, and that is this way's answer.
+                if(Root(out string problem)!=null || problem!="" && patient)return true;
+                // A page builds its names a moment after the first look.
+                if(!patient || !page || i==5)break;
+                if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
+            }
+            return DrawnBar()!=null || patient && !page && (Desktop.MenuOf(h)!=0 || first.Any(p=>p.Kind=="TabItem") && Ribbon(first.Where(p=>p.Kind=="TabItem")));
+        }
 
         // The button or name that opens the first menu.
         Part? Root(out string problem)
@@ -200,23 +274,43 @@ public static partial class Desktop
                     @"(?i)^(?:[⋮⋯…]|\.{3}|more|(?:show |see |open )?more(?: options| actions| items)?|(?:open |show )?(?:options|actions|action menu|menu)|overflow(?: menu)?|kebab(?: menu)?|settings and more|(?:more|open|show)? ?(?:options|actions|menu) (?:for|of) .+|.+ (?:options|actions|menu))$")).ToArray();
                 if(ask.Near!=""){
                     // Its own name says it, or it stands in the row of that name.
-                    var named=dots.Where(p=>MenuRequest.Label(p.Name).Contains(MenuRequest.Label(ask.Near),StringComparison.Ordinal)).ToArray();
-                    if(named.Length==1)return named[0];
-                    dots=dots.Where(p=>!Regex.IsMatch(p.Name,@"(?i) (?:for|of) ")).ToArray();
-                    var spots=Read(h,pressable.Concat(words).Concat(things)).Where(p=>p.Name!="" && MenuRequest.Label(p.Name) is var n && (n==MenuRequest.Label(ask.Near) || n.StartsWith(MenuRequest.Label(ask.Near)+" ",StringComparison.Ordinal)))
-                        .OrderBy(p=>p.Rect.Width*p.Rect.Height).ToArray();
+                    var owned=dots.Where(p=>MenuCheck.Owner(p.Name)!="").ToArray();
+                    var named=MenuCheck.Named(ask.Near,owned.Select(p=>MenuCheck.Owner(p.Name)).ToArray(),out bool longer).Select(i=>owned[i]).ToArray();
+                    Part Of(Part button,string name){thing=new(Clean(name,60),button.Id+" "+name);return button;}
+                    string several=$"I see more than one “{ask.Near}” here. Say its whole name.";
+                    // The same button can be told twice, one part inside the other.
+                    if(!longer && named.Length>0){
+                        var one=named.OrderBy(p=>p.Rect.Width*p.Rect.Height).First();
+                        if(named.All(p=>p.Rect.Contains(one.Rect)))return Of(one,MenuCheck.Owner(one.Name));
+                        problem=several;return null;
+                    }
+                    var seen=Read(h,pressable.Concat(words).Concat(things)).Where(p=>p.Name!="" && !dots.Contains(p)).ToArray();
+                    var spots=MenuCheck.Named(ask.Near,seen.Select(p=>p.Name).ToArray(),out bool begins).Select(i=>seen[i]).OrderBy(p=>p.Rect.Width*p.Rect.Height).ToArray();
+                    if(begins && named.Length>0){
+                        if(named.Length>1){problem=several;return null;}
+                        return Of(named[0],MenuCheck.Owner(named[0].Name));
+                    }
+                    dots=dots.Except(owned).ToArray();
                     if(spots.Length==0){problem=$"I can’t see “{ask.Near}” here.";return null;}
-                    var spot=spots[0].Rect;
+                    if(begins && spots.Select(p=>MenuRequest.Label(p.Name)).Distinct().Count()>1){problem=several;return null;}
+                    // A picture and a title of the same name lead to the same button. Two rows of that name don't.
+                    var buttons=spots.Select(s=>Closest(s.Rect,out string no) is {} b?(Button:b,No:""):(Button:(Part?)null,No:no)).ToArray();
+                    if(buttons.Any(b=>b.Button==null)){problem=buttons.First(b=>b.Button==null).No;return null;}
+                    if(buttons.Select(b=>b.Button!.Id).Distinct().Count()>1){problem=several;return null;}
+                    return Of(buttons[0].Button!,spots[0].Name);
+                    Part? Closest(System.Windows.Rect spot,out string no){
+                    no="";
                     double Away(Part p){
                         double y=p.Rect.Top+p.Rect.Height/2,x=p.Rect.Left+p.Rect.Width/2;
                         double dy=y<spot.Top?spot.Top-y:y>spot.Bottom?y-spot.Bottom:0,dx=x<spot.Left?spot.Left-x:x>spot.Right?x-spot.Right:0;
                         return dy*6+dx;
                     }
                     var near=dots.OrderBy(Away).ToArray();
-                    if(near.Length==0){problem=$"I can’t see a menu button for “{ask.Near}”.";return null;}
+                    if(near.Length==0){no=$"I can’t see a menu button for “{ask.Near}”.";return null;}
                     // Two that are about as close can't be told apart.
-                    if(near.Length>1 && Away(near[1])<Away(near[0])*1.3+4){problem=$"I can’t tell which menu button belongs to “{ask.Near}”.";return null;}
+                    if(near.Length>1 && Away(near[1])<Away(near[0])*1.3+4){no=$"I can’t tell which menu button belongs to “{ask.Near}”.";return null;}
                     return near[0];
+                    }
                 }
                 if(dots.Length>1){
                     var plain=dots.Where(p=>Regex.IsMatch(p.Name,@"(?i)^(?:[⋮⋯…]|\.{3}|(?:show |see )?more(?: options)?|menu|settings and more)$")).ToArray();
@@ -229,7 +323,7 @@ public static partial class Desktop
             for(int need=3;need>=2;need--){
                 var hits=first.Where(p=>!tried.Contains(p.Id) && Math.Max(MenuRequest.Fits(said,p.Name),MenuRequest.Fits(said,Regex.Replace(p.Name,@"(?i) (?:tab|menu|options|button)$","")))>=need).ToArray();
                 // Without the word menu it has to be something that opens one.
-                if(!ask.Sure)hits=hits.Where(p=>p.Kind=="MenuItem" || p.Kind is "Button" or "SplitButton" or "ComboBox" && Opens(p)!=null).ToArray();
+                if(!ask.Sure)hits=hits.Where(p=>p.Kind is "MenuItem" or "Button" or "SplitButton" or "ComboBox" && Opens(p)!=null || p.Kind=="MenuItem" && Parent(p.Element)=="MenuBar").ToArray();
                 if(hits.Length==0)continue;
                 var best=hits.GroupBy(Rank).OrderBy(g=>g.Key).First().ToArray();
                 if(best.Length>1){
@@ -262,7 +356,10 @@ public static partial class Desktop
             Focus(h);Listen();
             // A menu that is still open would hide the button of this one.
             for(int i=0;i<4 && WindowsOfProcess(pid).Any(w=>MenuOf(h,w));i++)Escape();
+            // Before a menu takes the focus away from it.
+            if(ask.Point==null)thing=page?new("",MenuLook(h,ct).Mark):MenuLook(h,ct);
             try{return Go();}
+            catch(Exception e)when(e is OperationCanceledException){CloseQuietly();throw;}
             catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException && e is not InputTakeoverException){Trace?.Invoke("menu error "+e.Message);Close();throw;}
         }
         MenuAnswer? Go()
@@ -286,7 +383,7 @@ public static partial class Desktop
                 MenuAnswer? answer=null;
                 for(int i=0;root!=null && i<3;i++){
                     if(!root.Enabled)return answer??new($"“{Shown(root)}” is turned off right now.");
-                    if(LastingEffect(root.Name) && !Regex.IsMatch(root.Name,@"(?i)^(?:my )?(?:account|profile|user|settings|security|privacy|billing|payments?|orders?|share)$") && root.Kind is not ("MenuItem" or "TabItem" or "ComboBox") && Opens(root)==null)return answer;
+                    if(LastingEffect(root.Name) && !Regex.IsMatch(root.Name,@"(?i)^(?:my )?(?:account|profile|user|settings|security|privacy|billing|payments?|orders?|share)$") && root.Kind is not ("TabItem" or "ComboBox") && Opens(root)==null)return answer;
                     missing=false;
                     Open(root,ask.Steps[1]);
                     var now=Follow(1);
@@ -308,11 +405,7 @@ public static partial class Desktop
         {
             var tabs=first.Where(p=>p.Kind=="TabItem").ToArray();
             if(tabs.Length<2)return null;
-            // Tabs that hold documents stay as they are. Paint and Office call the part with the buttons "Ribbon".
-            if(!tabs.Any(p=>Regex.IsMatch(ParentName(p.Element),"(?i)ribbon"))){
-                try{if(AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Ribbon"))==null)return null;}
-                catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
-            }
+            if(!Ribbon(tabs))return null;
             var was=tabs.FirstOrDefault(p=>IsOn(p.Element,"RadioButton")==true || IsOn(p.Element,"TabItem")==true);
             Trace?.Invoke($"menu tabs {tabs.Length} · open: {was?.Name}");
             if(was==null)return null;
@@ -325,6 +418,12 @@ public static partial class Desktop
                 if(tab!=was && Root(out _) is {} found)return found;
             }
             return null;
+        }
+        // Tabs that hold documents stay as they are. Paint and Office call the part with the buttons "Ribbon".
+        bool Ribbon(IEnumerable<Part> tabs){
+            if(tabs.Any(p=>Regex.IsMatch(ParentName(p.Element),"(?i)ribbon")))return true;
+            try{return AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Ribbon"))!=null;}
+            catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return false;}
         }
         static string ParentName(AutomationElement a){try{return TreeWalker.ControlViewWalker.GetParent(a)?.Current.Name??"";}catch(Exception e)when(e is ElementNotAvailableException or COMException){return "";}}
         MenuAnswer Follow(int step)
@@ -348,20 +447,29 @@ public static partial class Desktop
                         $"There’s no “{said}” in the {inside}. It has {has}{(seen.Length>6?" and more":"")}.");
                 }
                 if(!part.Enabled){Close();return new($"“{Shown(part)}” is turned off right now.");}
-                if(!last){Open(part,ask.Steps[step+1]);continue;}
+                // "Delete, then yes": what lasts and opens no further menu is the end of the way, and is asked about.
+                bool cut=!last && MenuNeedsYes(part.Name,"") && Opens(part)==null;
+                if(!last && !cut){Open(part,ask.Steps[step+1]);continue;}
                 // "Find" can be inside "Find and edit".
-                if(MenuRequest.Fits(said,part.Name)<2 && Opens(part)!=null){
+                if(!cut && MenuRequest.Fits(said,part.Name)<2 && Opens(part)!=null){
                     Open(part,said);
                     if(Find(said,true,out _,out _) is {Enabled:true} inner)part=inner;
                 }
-                if(ask.On is bool on){
-                    bool? now=IsOn(part.Element,part.Kind);
-                    if(now==on){Close();return new($"“{Shown(part)}” is already {(on?"on":"off")}.");}
-                    if(now==null && page){Close();return new($"I see “{Shown(part)}”, but it doesn’t say whether it’s on, so I left it alone.");}
-                }
-                if(MenuNeedsYes(part.Name,agreed)){Close();return new($"Choose “{Shown(part)}”?",part.Name);}
-                return Choose(part,inside);
+                if(!cut && Switched(part) is {} left)return left;
+                if(MenuHold(part.Name,Shown(part),agreed,thing,was) is {} held){Close();return held;}
+                return cut?Choose(part,inside) with {Text=$"Chose “{Shown(part)}” and stopped there. The rest is yours."}:Choose(part,inside);
             }
+        }
+        bool guessed; // It showed no tick, and that is all that is known.
+        // "Turn on" must never turn off. Null when the entry can be chosen.
+        MenuAnswer? Switched(Part p)
+        {
+            if(ask.On is not bool on)return null;
+            bool? now=IsOn(p.Element,p.Kind);
+            if(now==null && !page){now=OlderTick(Middle(p),p.Name.Split('\t')[0]);guessed=now==false;}
+            if(now==on || guessed && !on){Close();return new(guessed?$"“{Shown(p)}” shows no tick, so I left it alone.":$"“{Shown(p)}” is already {(on?"on":"off")}.");}
+            if(now==null){Close();return new($"I see “{Shown(p)}”, but it doesn’t say whether it’s on, so I left it alone.");}
+            return null;
         }
         string Title()=>root==null?"":ask.Steps[0]==MenuRequest.More?"options":ask.Steps[0]==MenuRequest.Main?"main":MenuTitle(MenuRequest.Label(root.Name));
         static string Shown(Part p)=>Regex.Replace(Clean(p.Name.Split('\t')[0],60),@"(?:\s+(?:(?:Ctrl|Alt|Shift)\s*\+\s*\S.*|F\d{1,2}))$|(?:…|\.{3})$","").Trim();
@@ -476,11 +584,15 @@ public static partial class Desktop
         }
         static bool Unfolded(Part p){try{return Opens(p) is {} x && x.Current.ExpandCollapseState==ExpandCollapseState.Expanded;}catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){return false;}}
         /// <summary>Some programs only answer once the window that this opened is closed again. The menu goes on meanwhile.</summary>
-        static bool Calm(Action act)
+        static bool Calm(Action act)=>Tried(act)==Did.Well;
+        enum Did{Well,Off,Missing,Failed}
+        static Did Tried(Action act)
         {
             var work=Task.Run(act);
-            try{work.Wait(1500);return true;}
-            catch(AggregateException e)when(e.InnerException is InvalidOperationException or ElementNotAvailableException or ElementNotEnabledException or COMException or NotSupportedException or System.ComponentModel.Win32Exception){return false;}
+            try{work.Wait(1500);return Did.Well;}
+            catch(AggregateException e)when(e.InnerException is InvalidOperationException or ElementNotAvailableException or ElementNotEnabledException or COMException or NotSupportedException or System.ComponentModel.Win32Exception){
+                return e.InnerException is ElementNotEnabledException?Did.Off:e.InnerException is NotSupportedException?Did.Missing:Did.Failed;
+            }
         }
         Point Middle(Part p)
         {
@@ -509,19 +621,22 @@ public static partial class Desktop
         MenuAnswer Choose(Part p,string inside)
         {
             Ready();
-            string name=Shown(p);bool done=false;
+            string name=Shown(p);var done=Did.Missing;
             var a=p.Element;
             // A Qt program would not answer anybody until the window that this opens is closed again. A click has no such wait.
-            if(AutomationClass(h).Contains("QWindow",StringComparison.Ordinal)){Press(p,false);done=true;}
-            else if(p.Kind is "TabItem" or "ListItem" or "RadioButton" && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s))done=Calm(((SelectionItemPattern)s).Select);
+            if(AutomationClass(h).Contains("QWindow",StringComparison.Ordinal)){Press(p,false);done=Did.Well;}
+            else if(p.Kind is "TabItem" or "ListItem" or "RadioButton" && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s))done=Tried(((SelectionItemPattern)s).Select);
             else if(Opens(p)!=null && !a.TryGetCurrentPattern(InvokePattern.Pattern,out _)){Open(p,"");return Told($"Opened “{name}”.");}
-            else if(a.TryGetCurrentPattern(InvokePattern.Pattern,out var i))done=Calm(((InvokePattern)i).Invoke);
-            else if(a.TryGetCurrentPattern(TogglePattern.Pattern,out var t))done=Calm(((TogglePattern)t).Toggle);
-            if(!done)Press(p,false);
+            else if(a.TryGetCurrentPattern(InvokePattern.Pattern,out var i))done=Tried(((InvokePattern)i).Invoke);
+            else if(a.TryGetCurrentPattern(TogglePattern.Pattern,out var t))done=Tried(((TogglePattern)t).Toggle);
+            if(done==Did.Off){Close();return new($"“{name}” is turned off right now.");}
+            // After an error it may have been carried out all the same, so it isn't chosen a second time.
+            if(done==Did.Failed)return Told($"I chose “{name}”, but the program gave an error. Please check it.");
+            if(done==Did.Missing)Press(p,false);
             // A list that opened for its choices stays open in some programs.
             if(root?.Kind=="ComboBox")try{Opens(root)?.Collapse();}catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){}
             string where=ask.Point==null?$" in the {inside}":"";
-            return Told(ask.On is bool on?$"Turned “{name}” {(on?"on":"off")}.":$"Chose “{name}”{where}.",Regex.IsMatch(p.Name,@"(?:\u2026|\.{2,})(?:\s|$)"));
+            return Told(ask.On is bool on?guessed?$"Chose “{name}”{where}. It showed no tick before, so it should be on now.":$"Turned “{name}” {(on?"on":"off")}.":$"Chose “{name}”{where}.",Regex.IsMatch(p.Name,@"(?:\u2026|\.{2,})(?:\s|$)"));
         }
         MenuAnswer Told(string text,bool dialog=false)=>new(text+After(h,pid,ct,dialog));
         /// <summary>The name of a window that the entry opened.</summary>
@@ -538,7 +653,15 @@ public static partial class Desktop
             return "";
         }
         // Escape only while a menu of this program is really open. Without one it means something else.
-        void Escape(){Ready();Send(Key(27),Key(27,2));if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();}
+        void Escape(){Ready();SendEscape(ct);if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();}
+        // After "stop": once, without looking at the stop, and only while this program is in front and the person's hand is still.
+        void CloseQuietly()
+        {
+            if(!opened)return;
+            try{
+                for(int i=0;i<5 && Popups().Length>0 && Ours(GetForegroundWindow()) && wire.Taken()==null && !wire.Others(null) && (hand is not {} at || MouseGesture.Near(wire.Where(),at));i++){SendEscape(CancellationToken.None);Thread.Sleep(80);}
+            }catch(Exception e)when(e is InvalidOperationException or OperationCanceledException or ElementNotAvailableException or COMException or InputTakeoverException){}
+        }
         void Close()
         {
             if(!opened)return;
@@ -569,8 +692,8 @@ public static partial class Desktop
                 Trace?.Invoke($"menu search {menu.Name}: {seen.Length} · {(hit==null?"-":hit.Name)}");
                 if(hit==null){Close();continue;}
                 if(!hit.Enabled){Close();return new($"“{Shown(hit)}” is turned off right now.");}
-                if(ask.On is bool on && IsOn(hit.Element,hit.Kind)==on){Close();return new($"“{Shown(hit)}” is already {(on?"on":"off")}.");}
-                if(MenuNeedsYes(hit.Name,agreed)){Close();return new($"Choose “{Shown(hit)}” in the {Title()} menu?",hit.Name);}
+                if(Switched(hit) is {} left)return left;
+                if(MenuHold(hit.Name,Shown(hit),agreed,thing,was,$" in the {Title()} menu") is {} held){Close();return held;}
                 return Choose(hit,Title()+" menu");
             }
             return new($"I looked in all the menus, but there’s no “{ask.Steps[0]}”.");
@@ -581,14 +704,19 @@ public static partial class Desktop
             why="";Listen();opened=true;
             if(ask.Point=="" || ask.Whole){
                 if(ask.Point==""){
-                    var here=wire.Where()??home;
+                    // After a yes it is still the item of the question, wherever the mouse is by now.
+                    var here=was?.At ?? wire.Where()??home;
                     if(TopAt(here)!=h){why="Point at the item in the window in front, or say its name.";return false;}
-                    Press(null!,true,here);return true;
+                    var item=ItemAt(here);
+                    Press(null!,true,here);
+                    thing=item==null?new("","place "+here,here):Chosen(item,here);
+                    return true;
                 }
                 var focus=AutomationElement.FocusedElement;
                 if(focus!=null && InWindow(h,focus) && focus.Current.IsPassword){why="That’s a password box. I leave those to you.";return false;}
                 if(focus!=null && InWindow(h,focus) && focus.Current.ControlType is var type && (type==ControlType.Edit || type==ControlType.Document || type==ControlType.Custom || type==ControlType.Pane || type==ControlType.Text || type==ControlType.Window)){
                     // The menu key opens the menu where the cursor is and keeps the marked words.
+                    thing=MenuLook(h,ct);
                     Ready();RequireFocus(h);Send(Key(0x5D,1),Key(0x5D,3));
                     return true;
                 }
@@ -601,6 +729,7 @@ public static partial class Desktop
                 for(int row=1;row<12;row++)foreach(double x in new[]{0.5,0.8,0.25}){
                     var at=new System.Windows.Point(place.Rect.Left+place.Rect.Width*x,place.Rect.Bottom-row*Math.Max(24,place.Rect.Height/13));
                     if(items.Any(r=>r.Contains(at)) || TopAt(new((int)at.X,(int)at.Y))!=h)continue;
+                    thing=new("",place.Id+" "+Name(h));
                     Press(place,true,new((int)at.X,(int)at.Y));return true;
                 }
                 why="I couldn’t find an empty spot here.";return false;
@@ -621,14 +750,34 @@ public static partial class Desktop
                 if(hits[0].Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var chosen) && hits[0].Kind is "ListItem" or "DataItem" or "TreeItem" && !Settled(()=>((SelectionItemPattern)chosen).Current.IsSelected,ct)){
                     Close();why=$"I couldn’t get the menu of “{Clean(hits[0].Name,60)}”, so I chose nothing.";return false;
                 }
+                thing=Chosen(hits[0].Element,null);
                 return true;
             }
             if(Regex.IsMatch(ask.Point!,@"(?i)^(?:drawing|canvas|picture|image|photo|video|slide|sheet|map|window|page|document)$")){
                 var big=all.Where(p=>page && ask.Whole?p.Kind=="Document":p.Kind is "Image" or "Document" or "Custom" or "Pane").OrderByDescending(p=>p.Rect.Width*p.Rect.Height).FirstOrDefault();
-                if(big!=null){Press(big,true,Middle(big));return true;}
-                if(all.Length<14 && Area(h) is var whole && whole.Width>300){Press(null!,true,new(whole.Left+whole.Width/2,whole.Top+whole.Height/2));return true;}
+                if(big!=null){thing=new(Clean(ask.Point!,40),big.Id);Press(big,true,Middle(big));return true;}
+                if(all.Length<14 && Area(h) is var whole && whole.Width>300){thing=new(Clean(ask.Point!,40),Name(h));Press(null!,true,new(whole.Left+whole.Width/2,whole.Top+whole.Height/2));return true;}
             }
             opened=false;why=$"I can’t see “{ask.Point}” here.";return false;
+        }
+        // The row, tab or picture at that place. A word inside a row isn't what the menu is for.
+        AutomationElement? ItemAt(Point at)
+        {
+            try{
+                var first=AutomationElement.FromPoint(new(at.X,at.Y));
+                var up=first;
+                for(int i=0;i<6 && up!=null && InWindow(h,up);i++,up=TreeWalker.ControlViewWalker.GetParent(up)){
+                    var kind=up.Current.ControlType;
+                    if(kind==ControlType.ListItem || kind==ControlType.TreeItem || kind==ControlType.DataItem || kind==ControlType.TabItem || kind==ControlType.Hyperlink || kind==ControlType.Button)return up;
+                }
+                return first;
+            }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException){return null;}
+        }
+        // A right-click on one of several selected items keeps them all, and then the entry works on all of them.
+        MenuThing Chosen(AutomationElement item,Point? at)
+        {
+            if(item.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var one))Settled(()=>((SelectionItemPattern)one).Current.IsSelected,ct);
+            return MenuSelected(item,at);
         }
         // A row is often much wider than its name, so aim at the first picture or word in it.
         static Point Grab(Part p)
@@ -661,17 +810,17 @@ public partial class Popup
     async Task<string?> MenuTurn(string q,MenuRequest ask,nint target,CancellationToken token)
     {
         if(target==0)return null;
-        async Task<string?> Go(string agreed,CancellationToken ct){
+        async Task<string?> Go(string agreed,MenuThing? thing,CancellationToken ct){
             await TaskCheckpoint(ct);RequireReadyToDispatch();State(2,"Acting");
-            var answer=await Task.Run(()=>Desktop.ChooseFromMenu(target,ask,agreed,ct,RequireReadyToDispatch),ct);
+            var answer=await Task.Run(()=>Desktop.ChooseFromMenu(target,ask,agreed,ct,RequireReadyToDispatch,thing),ct);
             if(answer==null)return null;
             if(answer.Ask=="" || agreed!="")return answer.Text;
             // The entry deletes, sends or changes something for good. The menu is closed again until there is a yes.
-            if(Navigate.IsChecked!=true){await Review(q,answer.Text,"Choose",ct);return await Go(answer.Ask,ct);}
-            Ask(new(null,0,null,false,Each:new(answer.Text,async yes=>await Go(answer.Ask,yes)??"That menu is gone, so I chose nothing.")),45);
+            if(Navigate.IsChecked!=true){await Review(q,answer.Text,"Choose",ct);return await Go(answer.Ask,answer.Thing,ct);}
+            Ask(new(null,0,null,false,Each:new(answer.Text,async yes=>await Go(answer.Ask,answer.Thing,yes)??"That menu is gone, so I chose nothing.")),45);
             return answer.Text;
         }
         if(Navigate.IsChecked!=true)await Review(q,"Open a menu here and choose “"+ask.Steps[^1]+"”?","Choose",token);
-        return await Go("",token);
+        return await Go("",null,token);
     }
 }

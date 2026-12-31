@@ -1,0 +1,21 @@
+name: menu-safety
+on:
+  push:
+    branches: ['windows-tests/menu-safety*']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  safety:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/menu-safety/MenuSafety.ps1 -DisposableSession
