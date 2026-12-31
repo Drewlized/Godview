@@ -2,7 +2,7 @@
 // browser reports to Windows' accessibility, and the words that a text reader finds in the picture.
 //   node draw.cjs <folder> [id...]      needs Chrome or Edge and tesseract (a stand-in for Windows' own text reader)
 const fs=require('fs'),path=require('path'),{execFileSync}=require('child_process');
-const {html}=require('./screens.cjs'),{cases}=require(process.env.SCREENS==='fresh'?'./fresh.cjs':'./screens.cjs'),chrome=require('./chrome.cjs');
+const {html}=require('./screens.cjs'),{cases}=require({final:process.env.ITEMS,fresh:'./fresh.cjs',asked:'./asked.cjs'}[process.env.SCREENS]||'./screens.cjs'),chrome=require('./chrome.cjs');
 const W=1280,H=800,out=path.resolve(process.argv[2]||'drawn'),only=process.argv.slice(3);
 // Role names as Windows UI Automation gives them for the same elements.
 const roles={button:'Button',link:'Hyperlink',checkbox:'CheckBox',switch:'Button',tab:'TabItem',textbox:'Edit',image:'Image',img:'Image',heading:'Text',StaticText:'Text',progressbar:'ProgressBar',
@@ -37,7 +37,15 @@ function words(file){
     await page.size(W,H,1);
     for(const [n,c] of cases.entries()){
       if(only.length&&!only.includes(c.id))continue;
-      await page.html(html(c));
+      // A whole page of its own brings its own look.
+      const whole=x=>/<html|<!doctype/i.test(x.html)?x.html:html(x);
+      let before;
+      if(c.earlier){
+        await page.html(whole({...c,html:c.earlier}));
+        const file=path.join(out,c.id+'-before.png');fs.writeFileSync(file,Buffer.from(await page.png(),'base64'));
+        before={controls:await controls(page),words:words(file)};
+      }
+      await page.html(whole(c));
       const place=async at=>page.run(`(()=>{const at=${JSON.stringify(at)};const e=at[0]==='#'?document.querySelector(at):[...document.querySelectorAll('body *')].filter(x=>x.textContent.trim()===at).pop();const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)})()`);
       const spot=c.pointer?await place(c.pointer):null;
       // Without something to point at, the mouse rests wherever it was last.
@@ -49,8 +57,8 @@ function words(file){
       await page.run(`document.body.insertAdjacentHTML('beforeend','<svg style="position:absolute;inset:0;pointer-events:none" width="${W}" height="${H}"><g fill="none"><g stroke="rgb(8,10,18)" stroke-width="5"><circle cx="${mouse[0]}" cy="${mouse[1]}" r="17"/><path d="M${mouse[0]+12} ${mouse[1]-12}l22-22"/></g><g stroke="rgb(255,24,131)" stroke-width="3"><circle cx="${mouse[0]}" cy="${mouse[1]}" r="17"/><path d="M${mouse[0]+12} ${mouse[1]-12}l22-22"/></g></g></svg>')`);
       await shot(c.id+'-marked.jpg');
       const save=v=>v instanceof RegExp?{re:v.source,flags:v.flags}:v;
-      rows.push({id:c.id,kind:c.kind,set:c.set,ask:c.ask,width:W,height:H,mouse,pointed:!!spot,about:c.at?await place(c.at):spot,title:cases[n].html.match(/<div class="title"><b>([^<]*)/)?.[1]||'',
-        yes:c.yes?.map(save),no:c.no?.map(save),first:c.first,alt:c.alt&&save(c.alt),read:c.read,unseen:c.unseen,look:c.look,controls:tree,words:seen});
+      rows.push({id:c.id,kind:c.kind,set:c.set,ask:c.ask,width:W,height:H,mouse,pointed:!!spot,about:c.at?await place(c.at):spot,before,title:c.title||cases[n].html.match(/<div class="title"><b>([^<]*)/)?.[1]||'',
+        yes:c.yes?.map(save),no:c.no?.map(save),first:c.first,alt:c.alt&&save(c.alt),read:c.read,unseen:c.unseen,look:c.look,now:c.now,controls:tree,words:seen});
       process.stdout.write('.');
     }
   }finally{await close();}

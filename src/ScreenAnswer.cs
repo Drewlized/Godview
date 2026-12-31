@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ScreenResult=DrewOrbit.WindowAnswer.Result;
@@ -53,7 +55,29 @@ public partial class Popup
         if(screenReading is {} seen && Now-seen.View.At<ReadingLife && seen.Shows(window))return seen;
         return await StartReading(window,token).WaitAsync(token);
     }
-    void ForgetScreen(){DropEarlyAnswer();screenReading=null;screenTopic=null;readingScreen=null;readingWindow=0;}
+    void ForgetScreen(){DropEarlyAnswer();screenReading=null;screenTopic=null;readingScreen=null;readingWindow=0;looks.Clear();}
+
+    // How a window looked when a question about it was answered, for "what changed?". In memory only, for ten minutes,
+    // a few windows at most, and never because of anything but a question.
+    readonly List<(IntPtr Window,ScreenNotes Notes,long At)> looks=[];
+    const int LookLife=600000,MostLooks=8;
+    bool lockWatched;
+    void RememberLook(ScreenReading seen){
+        looks.RemoveAll(l=>Now-l.At>LookLife || !Desktop.Viewable(l.Window));
+        // The same question again, with a few more words, is still the same look.
+        if(looks.Any(l=>l.Window==seen.View.Window && seen.View.At-l.At<5000))return;
+        looks.Add((seen.View.Window,seen.Notes,seen.View.At));
+        // Whoever comes back to a locked PC may be somebody else.
+        if(!lockWatched){
+            lockWatched=true;
+            Microsoft.Win32.SessionSwitchEventHandler locked=(_,e)=>{if(e.Reason is Microsoft.Win32.SessionSwitchReason.SessionLock or Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect or Microsoft.Win32.SessionSwitchReason.RemoteDisconnect)Dispatcher.BeginInvoke(ForgetScreen);};
+            Microsoft.Win32.SystemEvents.SessionSwitch+=locked;Closed+=(_,_)=>Microsoft.Win32.SystemEvents.SessionSwitch-=locked;
+        }
+        while(looks.Count>MostLooks)looks.RemoveAt(0);
+        if(looks.Count==1)_=Fade();
+        async Task Fade(){while(looks.Count>0){await Task.Delay(60000);looks.RemoveAll(l=>Now-l.At>LookLife);}}
+    }
+    ScreenDirect.Seen? EarlierLook(IntPtr window,string q)=>ScreenDirect.Before(looks.Where(l=>l.Window==window && Now-l.At is >5000 and <LookLife).Select(l=>new ScreenDirect.Seen(l.Notes,TimeSpan.FromMilliseconds(Now-l.At))),q);
 
     // An answer that has begun before the question is final. Nothing of it is shown until the final words match.
     sealed class EarlyAnswer(string key,IntPtr window,CancellationTokenSource cancel){
@@ -140,7 +164,8 @@ public partial class Popup
         if(reading==null)return new("",default,"",false,true,window);
         var notes=reading.Notes;
         var mouse=point is {} p && p.Window==window?p.Cursor:Desktop.PointNow() is {} now && now.Window==window?now.Cursor:(Point?)null;
-        return await WindowAnswer.From(brain,q,notes,reading.Picture,window,mouse,before,show,token);
+        var earlier=EarlierLook(window,q);RememberLook(reading);
+        return await WindowAnswer.From(brain,q,notes,reading.Picture,window,mouse,before,show,token,earlier);
     }
     // Shows what the answer is about. Empty when it is about nothing in particular or can't be seen.
     void PointAnswer(Rectangle area,IntPtr window,string label){

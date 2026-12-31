@@ -16,8 +16,8 @@ module.exports=async(c,{ask,picture})=>{
   while(step.do==='ask'){
     const crop=step.crop;used=crop?(used==='text'?'text, then picture':'picture'):'text';
     const content=crop?[{type:'image_url',image_url:{url:cut(picture(false),crop)}},{type:'text',text:step.prompt}]:step.prompt;
-    const r=await ask({id_slot:3,temperature:0,max_tokens:160,...(step.grammar?{grammar:step.grammar}:{}),messages:[{role:'system',content:step.system},{role:'user',content}],
-      firstWord:step.grammar?t=>/\|\s*\S+\s/.test(t)||/^(look|other|none)\|/.test(t):t=>/\S+\s/.test(t)});
+    const r=await ask({id_slot:3,temperature:0,max_tokens:300,...(step.grammar?{grammar:step.grammar}:{}),messages:[{role:'system',content:step.system},{role:'user',content}],
+      firstWord:step.grammar?t=>/(?:^|\n)(?:answer|none)\|\s*\S+\s/.test(t)||/(?:^|\n)(look|other|none)\|/.test(t):t=>/\S+\s/.test(t)});
     steps.push({step:crop?'picture':'text',...r.timing});
     step=await tell({text:r.text,picture:!!crop});
   }

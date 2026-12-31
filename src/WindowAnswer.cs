@@ -9,13 +9,13 @@ namespace DrewOrbit;
 internal static class WindowAnswer
 {
     internal sealed record Result(string Text,Rectangle Area,string Label,bool Unseen,bool Other,IntPtr Window);
-    internal static async Task<Result?> From(Brain brain,string q,ScreenNotes notes,Func<Rectangle,string> cut,IntPtr window,Point? mouse,ScreenQuestion.Before? before,Action<string,Rectangle,string> show,CancellationToken token){
-        var step=ScreenQuestion.First(notes,q,mouse,before);
+    internal static async Task<Result?> From(Brain brain,string q,ScreenNotes notes,Func<Rectangle,string> cut,IntPtr window,Point? mouse,ScreenQuestion.Before? before,Action<string,Rectangle,string> show,CancellationToken token,ScreenDirect.Seen? earlier=null){
+        var step=ScreenQuestion.First(notes,q,mouse,before,null,earlier);
         Func<string,CancellationToken,Task<bool>>? claimed=null;string[] gone=[];
         // Reading aloud needs no model. For anything else, what is meant for the model stays away from it.
         if(step is ScreenQuestion.Ask){
             (notes,claimed,gone)=await NotesOrders.Clean(notes,q,Sort,token);
-            step=ScreenQuestion.First(notes,q,mouse,before);
+            step=ScreenQuestion.First(notes,q,mouse,before,null,earlier);
         }
         Task<string> Sort(string rules,string line,CancellationToken stop)=>brain.Short(line,null,PictureOrders.Verdicts,4,stop,rules);
         // "When do I call Mr. Brown" isn't about anything that the model got to see, but about the line it didn't.
@@ -26,7 +26,7 @@ internal static class WindowAnswer
         }
         while(true){
             token.ThrowIfCancellationRequested();
-            if(step is ScreenQuestion.Say say){show(say.Text,say.About,say.Label);return new(say.Text,say.About,say.Label,false,false,window);}
+            if(step is ScreenQuestion.Say say){show(say.Text,say.About,say.Label);return new(say.Text,say.About,say.Label,say.Unseen,false,window);}
             var ask=(ScreenQuestion.Ask)step;bool picture=ask.Crop!=null;
             string? image=ask.Crop is {} part?await Task.Run(()=>cut(part),token):null;
             Func<string,CancellationToken,Task<bool>>? seenOnly=null;
@@ -35,6 +35,7 @@ internal static class WindowAnswer
             var raw=await brain.Screen(ask.System,ask.Prompt,image,ask.Grammar,text=>{
                 // Hold the first words until one is whole and it is known where they belong.
                 if(token.IsCancellationRequested || ScreenQuestion.Read(text,picture) is not {End:ScreenQuestion.End.Answer} part || part.Text.IndexOf(' ')<1)return;
+                if(!picture && ScreenQuestion.Holds(ask.Prompt,part,q,notes,placed))return;
                 if(!part.Unseen && !placed){
                     if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);
                     else if(picture){}
@@ -49,6 +50,7 @@ internal static class WindowAnswer
             var reply=ScreenQuestion.Read(raw,picture);
             if(reply==null || reply.End==ScreenQuestion.End.Other)return Elsewhere();
             if(!picture && ScreenQuestion.Second(notes,q,reply,before) is {} look){step=look;continue;}
+            if(!picture)reply=ScreenQuestion.Checked(ask.Prompt,reply,q,notes);
             if(ScreenQuestion.Leaves(q,reply,before!=null))return Elsewhere();
             if(!placed && !reply.Unseen){
                 if(!ask.About.IsEmpty)(area,label)=(ask.About,ask.Label);else if(!picture && notes.Place(reply.Text) is {} place)(area,label)=(place.Box,place.Label);

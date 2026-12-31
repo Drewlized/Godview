@@ -722,7 +722,7 @@ internal sealed class Brain : IDisposable
 
     // A question about the window. The rules come first and stay the same, so the engine keeps them.
     internal Task<string> Screen(string rules,string prompt,string? picture,string grammar,Action<string> stream,CancellationToken token)
-        => Generate(prompt,picture,stream,token,rules,offlineOnly:true,shape:new(220,grammar));
+        => Generate(prompt,picture,stream,token,rules,offlineOnly:true,shape:new(300,grammar));
     // One short question on its own, with or without a picture. Only the local model gets it.
     internal Task<string> Short(string question,string? picture,string grammar,int tokens,CancellationToken token,string rules="")
         => Generate(question,picture,_=>{},token,rules,offlineOnly:true,shape:new(tokens,grammar));

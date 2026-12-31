@@ -14,7 +14,7 @@ internal sealed class ScreenNotes
 {
     internal sealed record Control(string Kind,string Name,string Value,string Help,bool Secret,bool? On,bool Selected,Rectangle Box,bool Dialog=false);
     internal sealed record Word(string Text,Rectangle Box);
-    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false,bool Read=false){ // Read: a line from the text reader, not a control.
+    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false,int Pane=0,bool Read=false,bool Cell=false){
         internal bool Named=>Text.Length>0 || Value.Length>0;
         internal string Line(){
             var line=new StringBuilder();
@@ -33,6 +33,8 @@ internal sealed class ScreenNotes
     internal required string Title {get;init;}
     internal required Rectangle Area {get;init;}
     internal required Piece[][] Rows {get;init;}
+    // The same pieces as they stand beside each other, before cards are told apart. Comparing needs these.
+    internal required Piece[][] Grid {get;init;}
     internal Rectangle? Dialog {get;private init;}
     internal bool Hidden {get;private init;}         // A password or a protected area was left out.
     internal bool Empty=>Rows.Length==0;
@@ -61,7 +63,8 @@ internal sealed class ScreenNotes
             if(c.Kind is "Group" or "Pane" or "DataItem" or "Window" or "Document" or "ToolBar" or "TitleBar" or "Separator" && name.Length==0)continue;
             if(c.Box.Bottom<area.Top+48 && name==Plain(title))continue;
             // A table row repeats the words of its cells.
-            if(c.Kind=="DataItem" && all.Any(t=>t.Kind=="Text" && Within(t.Box,c.Box)>.8))continue;
+            // A cell of a table with a button or a box in it is that button.
+            if(c.Kind=="DataItem" && all.Any(t=>(t.Kind=="Text" || Holders.Contains(t.Kind) && Plain(t.Name)==name) && Within(t.Box,c.Box)>.8))continue;
             if(c.Kind=="Text"){
                 if(name.Length==0 || name.Length<3 && !name.Any(char.IsLetterOrDigit))continue;
                 // The words on a button are the button.
@@ -72,7 +75,8 @@ internal sealed class ScreenNotes
             if(c.Selected && name.Length>0 || c.Kind=="Text" && chosen.Any(r=>Within(c.Box,r)>.8))state=state.Length>0?state+", selected":"selected";
             // A name repeated as its own value or hint says it once.
             string help=Plain(c.Help);if(help.Equals(name,StringComparison.OrdinalIgnoreCase))help="";
-            pieces.Add(new(c.Kind,name,value==name?"":value,state,help,c.Box,dialog is {} d && Within(c.Box,d)>.8));
+            // A browser tells a plain cell as one piece, without the text in it.
+            pieces.Add(new(c.Kind=="DataItem" && value.Length==0?"Text":c.Kind,name,value==name?"":value,state,help,c.Box,dialog is {} d && Within(c.Box,d)>.8,Cell:c.Kind=="DataItem"));
         }
         // Words already known, and the marks inside small buttons that a text reader takes for letters.
         var written=pieces.Where(p=>p.Named && p.Kind!="Image" || p.Kind=="Button" && p.Box.Height<70).Select(p=>Rectangle.Inflate(p.Box,3,3)).ToArray();
@@ -85,11 +89,17 @@ internal sealed class ScreenNotes
             // Marks that a text reader makes out of icons are not words.
             if((line.Text.Count(char.IsLetterOrDigit)>=3 || line.Text.Any(char.IsDigit) || line.Text.Length==2 && line.Text.All(char.IsUpper)) && line.Text.Count(char.IsLetterOrDigit)*2>line.Text.Count(c=>!char.IsWhiteSpace(c)) && !(line.Box.Bottom<area.Top+48 && Plain(title).Contains(line.Text)))
                 pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8,Read:true));
-        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Rows=Arrange(Aside(pieces,area))};
+        var grid=Named(Arrange(Columns(Aside(pieces,area),area)));
+        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Grid=grid,Rows=Cards(grid)};
     }
     /// <summary>The same window without some words. Every other piece keeps its place.</summary>
-    internal ScreenNotes With(string title,Func<int,int,Piece?> piece)=>new(){Title=title,Area=Area,Dialog=Dialog,Hidden=Hidden,
-        Rows=Rows.Select((row,r)=>row.Select((_,c)=>piece(r,c)).OfType<Piece>().ToArray()).Where(row=>row.Length>0).ToArray()};
+    internal ScreenNotes With(string title,Func<int,int,Piece?> piece){
+        // The rows before cards were made hold the same pieces, so they lose the same words.
+        var now=new Dictionary<Piece,Piece?>(ReferenceEqualityComparer.Instance);
+        for(int r=0;r<Rows.Length;r++)for(int c=0;c<Rows[r].Length;c++)now[Rows[r][c]]=piece(r,c);
+        Piece[][] Left(Piece[][] rows)=>rows.Select(row=>row.Select(p=>now.TryGetValue(p,out var left)?left:p).OfType<Piece>().ToArray()).Where(row=>row.Length>0).ToArray();
+        return new(){Title=title,Area=Area,Dialog=Dialog,Hidden=Hidden,Grid=Left(Grid),Rows=Left(Rows)};
+    }
     static double Middle(Rectangle r)=>r.Top+r.Height/2d;
     // Words into lines, cut where a gap is too wide for a space.
     static IEnumerable<(string Text,Rectangle Box)> Lines(IEnumerable<Word> words){
@@ -114,37 +124,153 @@ internal sealed class ScreenNotes
             list.Count(p=>beside.Any(q=>q.Box.Left>=edge && Math.Abs(Middle(p.Box)-Middle(q.Box))<=2))>list.Length*.6)return pieces;
         return pieces.Select(p=>!p.Front && p.Box.Right<=edge && p.Box.Bottom>top && p.Box.Top<bottom?p with{Side=true}:p).ToList();
     }
+    // Every column gets its own rows. A message box in front is taken apart on its own.
+    static List<Piece> Columns(List<Piece> pieces,Rectangle area){
+        var result=new List<Piece>();int pane=0;
+        foreach(var group in pieces.GroupBy(p=>(p.Front,p.Side)).OrderBy(g=>g.Key.Front?0:1).ThenBy(g=>g.Key.Side?1:0))
+            foreach(var (part,side) in ScreenPanes.Cut(group.ToList(),group.Key.Front?group.Select(p=>p.Box).Aggregate(Rectangle.Union):area)){
+                result.AddRange(part.Select(p=>p with{Pane=pane,Side=p.Side || side}));pane++;
+            }
+        return result;
+    }
     static Piece[][] Arrange(List<Piece> pieces){
         var rows=new List<List<Piece>>();
-        foreach(var p in pieces.OrderBy(p=>p.Front?0:1).ThenBy(p=>p.Side?0:1).ThenBy(p=>Middle(p.Box)).ThenBy(p=>p.Box.Left)){
+        foreach(var p in pieces.OrderBy(p=>p.Pane).ThenBy(p=>Middle(p.Box)).ThenBy(p=>p.Box.Left)){
             var row=rows.Count==0?null:rows[^1];
-            if(row!=null && row[0].Front==p.Front && row[0].Side==p.Side && Math.Abs(Middle(row[0].Box)-Middle(p.Box))<=Math.Max(5,Math.Min(row[0].Box.Height,p.Box.Height)*.4))row.Add(p);
+            if(row!=null && row[0].Pane==p.Pane && Math.Abs(Middle(row[0].Box)-Middle(p.Box))<=Math.Max(5,Math.Min(row[0].Box.Height,p.Box.Height)*.4))row.Add(p);
             else rows.Add([p]);
         }
         return rows.Select(r=>r.OrderBy(p=>p.Box.Left).ToArray()).ToArray();
     }
+    // A name on two lines in the first column stands above and below the middle of its row. Both lines belong to that row.
+    static Piece[][] Named(Piece[][] rows){
+        var tables=rows.GroupBy(r=>r[0].Pane).SelectMany(g=>ScreenPanes.Tables(g.SelectMany(r=>r).ToList()).Select(t=>(Pane:g.Key,t.From,t.To,t.Top,t.Bottom))).ToArray();
+        if(tables.Length==0)return rows;
+        var result=rows.Select(r=>r.ToList()).ToList();
+        foreach(var t in tables){
+            bool Inside(List<Piece> r)=>r[0].Pane==t.Pane && Middle(r[0].Box)>t.Top+2 && Middle(r[0].Box)<=t.Bottom+30;
+            var cells=result.Where(r=>Inside(r) && r.Count(p=>p.Box.Left>=t.To-14)>=2 && Middle(r[0].Box)<=t.Bottom).ToArray();
+            foreach(var name in result.Where(r=>Inside(r) && !cells.Contains(r) && r.All(p=>p.Kind is "Text" or "Hyperlink" && Math.Abs(p.Box.Left-t.From)<=14)).ToArray()){
+                var row=cells.MinBy(r=>Math.Abs(Middle(r[^1].Box)-Middle(name[0].Box)));
+                if(row==null || Math.Abs(Middle(row[^1].Box)-Middle(name[0].Box))>26)continue;
+                // In reading order: the upper line of the name, the lower one, then the cells.
+                int at=row.FindIndex(p=>p.Box.Left>=t.To-14 || Middle(p.Box)>Middle(name[0].Box));
+                row.InsertRange(at<0?row.Count:at,name);result.Remove(name);
+            }
+        }
+        return result.Select(r=>r.ToArray()).ToArray();
+    }
+    // Small cards side by side: a name, and below it what belongs to it. Read across, a line that one card lacks
+    // would move to its neighbor. Lines this close together are cards. A table gives its rows more room.
+    static Piece[][] Cards(Piece[][] rows){
+        var result=new List<Piece[]>();
+        for(int i=0;i<rows.Length;){
+            if(Tiles(rows,i,out int below) is {} tiles){result.AddRange(tiles);i=below;continue;}
+            var top=rows[i];int end=i+1;
+            bool Fits(Piece[] row,Piece[] above)=>row[0].Pane==top[0].Pane && row[0].Front==top[0].Front && row.All(p=>p.Kind=="Text" && !p.Cell) &&
+                row.Min(p=>p.Box.Top)-above.Max(p=>p.Box.Bottom)<=Math.Min(9,row.Min(p=>p.Box.Height)*.55) && row.Select(Column).ToArray() is var at && at.All(n=>n>=0) && at.Distinct().Count()==at.Length;
+            int Column(Piece p)=>Array.FindIndex(top,t=>Math.Abs(t.Box.Left-p.Box.Left)<=5 || Math.Abs(t.Box.Left+t.Box.Right-p.Box.Left-p.Box.Right)<=8);
+            if(top.Length is >1 and <9 && top.All(p=>p.Kind=="Text" && !p.Cell && p.Text.Any(char.IsLetter)))while(end<rows.Length && end-i<5 && Fits(rows[end],rows[end-1]))end++;
+            // Whole lines on both sides read well as they are.
+            bool cards=end-i>1 && rows.Skip(i+1).Take(end-i-1).Any(r=>r.Length<top.Length) && !(end<rows.Length && end-i==5 && Fits(rows[end],rows[end-1]));
+            if(!cards){result.Add(top);i++;continue;}
+            for(int c=0;c<top.Length;c++)result.Add(rows.Skip(i).Take(end-i).SelectMany(r=>r.Where(p=>Column(p)==c)).ToArray());
+            i=end;
+        }
+        return result.ToArray();
+    }
+    static bool Mark(Piece p)=>p.Kind=="Image" && !p.Named;
+    // Number tiles side by side, as on a dashboard: a name, its number right below or above, perhaps a remark. Read across,
+    // the model has to count to know which number belongs to which name.
+    static Piece[][]? Tiles(Piece[][] rows,int i,out int end){
+        end=i+1;
+        Piece[] Texts(Piece[] r)=>r.Where(p=>p.Kind=="Text").OrderBy(p=>p.Box.Left).ToArray();
+        bool Line(Piece[] r)=>r[0].Pane==rows[i][0].Pane && r[0].Front==rows[i][0].Front && Texts(r).Length is >1 and <9 && r.All(p=>p.Kind=="ProgressBar" || p.Kind=="Text" && !p.Cell && p.Text.Length<=40);
+        bool Number(Piece p)=>p.Text.Length<=16 && p.Text.Any(char.IsDigit) && p.Text.Count(char.IsLetter)<=3;
+        // One price of several can be a word: "Custom", "Free".
+        bool Numbers(Piece[] r)=>Texts(r) is var t && t.All(p=>Number(p) || p.Text.Length<=12 && !p.Text.Contains(' ')) && t.Count(Number)*2>t.Length;
+        bool Same(Piece a,Piece b)=>Math.Abs(a.Box.Left-b.Box.Left)<=5 || Math.Abs(a.Box.Left+a.Box.Right-b.Box.Left-b.Box.Right)<=8;
+        int Gap(Piece[] above,Piece[] below)=>below.Min(p=>p.Box.Top)-above.Max(p=>p.Box.Bottom);
+        bool Near(Piece[] above,Piece[] below)=>below[0].Pane==above[0].Pane && Gap(above,below)<=Math.Min(22,Math.Max(above.Max(p=>p.Box.Height),below.Max(p=>p.Box.Height))*.6);
+        if(!Line(rows[i]))return null;
+        var top=Texts(rows[i]);
+        while(end<rows.Length && end-i<6 && Near(rows[end-1],rows[end]) && Line(rows[end]) && Texts(rows[end]) is var t && t.Length==top.Length && t.Zip(top).All(x=>Same(x.First,x.Second)))end++;
+        // One line of numbers, and nothing right below that belongs to it. Two such lines are a table.
+        var lines=rows[i..end];
+        if(lines.Length is <2 or >5 || lines.Count(Numbers)!=1 || end<rows.Length && Near(rows[end-1],rows[end]) || i>0 && Near(rows[i-1],rows[i]) && rows[i-1].Length>1)return null;
+        if(Numbers(lines[0]))(lines[0],lines[1])=(lines[1],lines[0]);
+        // What stands beside a number, as its bar, belongs to the tile it is in.
+        return top.Select((n,k)=>lines.SelectMany(r=>r.Where(p=>p.Kind=="Text"?Texts(r)[k]==p:p.Box.Left>=n.Box.Left && (k+1==top.Length || p.Box.Left<top[k+1].Box.Left))).ToArray()).ToArray();
+    }
+    // The bar belongs to the answer's own form, so a page can't write a finished answer.
+    static string Unbarred(string text)=>text.Replace('|','/');
     // The numbered rows for the model. A long window keeps the rows that share words with
     // the question and their neighbors, everything in an open dialog, then fills from the top.
     internal const int MostLetters=6500;
     static readonly HashSet<string> Common=["the","and","for","this","that","these","those","what","which","who","how","does","say","about","with","from","can","you","tell","read","mean","means","where","when","there","here","are","was"];
     internal string Text(string question=""){
+        // Long entries beside each other, as in a calendar, stand on their own.
         var asked=Regex.Matches(question.ToLowerInvariant(),@"[\p{L}\p{N}]{3,}").Select(m=>m.Value).Where(w=>!Common.Contains(w)).ToHashSet();
-        var lines=Rows.Select(r=>string.Join(" | ",r.Select(p=>Short(p.Line())))).ToArray();
+        var lines=Rows.Select(r=>string.Join(r.Count(p=>p.Kind is "Button" or "ListItem" && p.Text.Length>24)>1?"\n":" | ",Told(r).Select(p=>Short(Unbarred(p.Line()))))).ToArray();
         var keep=new SortedSet<int>();int letters=0;
         void Keep(int i){if(i>=0 && i<lines.Length && letters+lines[i].Length<=MostLetters && keep.Add(i))letters+=lines[i].Length+5;}
         for(int i=0;i<lines.Length;i++)if(Rows[i][0].Front)Keep(i);
         if(lines.Sum(l=>l.Length+5)>MostLetters)
             foreach(int i in Enumerable.Range(0,lines.Length).Where(i=>asked.Any(w=>lines[i].Contains(w,StringComparison.OrdinalIgnoreCase))))for(int k=i-2;k<=i+2;k++)Keep(k);
         for(int i=0;i<lines.Length;i++)Keep(i);
-        var text=new StringBuilder("Window: "+Short(Title)+"\n");
-        bool? front=null;
+        for(int i=0;i<lines.Length;i++)if(Lacking(i) is {Length:>0} lacks)lines[i]+=" | "+lacks;
+        // One such row is a sum or a remark. Two or more are a timetable.
+        var headed=Enumerable.Range(0,lines.Length).Select(i=>(i,said:Headed(i))).Where(x=>x.said!=null).ToArray();
+        if(headed.Length>1)foreach(var (i,said) in headed)lines[i]=Short(said!);
+        var text=new StringBuilder("Window: "+Short(Unbarred(Title))+"\n");
+        bool? front=null;int pane=-1;bool side=false;
         foreach(int i in keep){
             if(Dialog!=null && front!=Rows[i][0].Front){front=Rows[i][0].Front;text.Append(front==true?"In front, a message box:\n":"Behind it:\n");}
+            // A column at the side says so. Its words belong together and not to the rows beside it.
+            if(Rows[i][0].Pane!=pane){if(pane>=0 && Rows[i][0].Side)text.Append("In a column beside it:\n");else if(side)text.Append("Below that:\n");pane=Rows[i][0].Pane;side=Rows[i][0].Side;}
             text.Append(lines[i]).Append('\n');
         }
         if(keep.Count<lines.Length)text.Append($"({lines.Length-keep.Count} more rows are not listed.)\n");
         if(Hidden)text.Append("(A hidden password or a protected part was left out on purpose.)\n");
         return text.ToString();
+    }
+    // A small picture without a name says nothing, and a page has dozens of them.
+    static IEnumerable<Piece> Told(Piece[] row)=>row.Any(p=>!Mark(p))?row.Where(p=>!Mark(p) || p.Box.Height>=90):row;
+    // An empty cell says so. Otherwise the value of the row above seems to fill it.
+    string Lacking(int row){
+        var cells=Rows[row];
+        if(cells.Length<2 || cells.Any(p=>p.Kind is not ("Text" or "Button")) || cells.Count(p=>p.Kind=="Text")<2)return "";
+        for(int h=row-1;h>=0 && h>=row-40 && Rows[h][0].Pane==cells[0].Pane;h--){
+            // A wide gap ends the table.
+            if(Rows[h+1].Min(p=>p.Box.Top)-Rows[h].Max(p=>p.Box.Bottom)>Rows[h+1].Max(p=>p.Box.Height)*2)return "";
+            var heads=Rows[h];
+            if(heads.Length<4 || heads.Length<=cells.Length || heads.Any(p=>p.Kind!="Text" || p.Text.Length>24 || p.Text.Any(char.IsDigit)))continue;
+            // Only below headings that the other rows fill, and only one or two empty ones.
+            bool Filled(Piece head,Piece[] r)=>r.Any(p=>p.Box.Left<NextLeft(head) && p.Box.Right>head.Box.Left+(p.Cell?8:-6)); // Whole cells touch each other.
+            int NextLeft(Piece head)=>heads.Where(o=>o.Box.Left>head.Box.Left).Select(o=>o.Box.Left).DefaultIfEmpty(int.MaxValue).Min()-4;
+            var body=Rows.Skip(h+1).TakeWhile(r=>r[0].Pane==cells[0].Pane).ToArray();
+            var none=heads.Where(o=>!Filled(o,cells)).ToArray();
+            if(none.Length==0 || none.Length>(heads.Length>5?2:1) || Math.Abs(cells[0].Box.Left-heads[0].Box.Left)>14)return "";
+            none=none.Where(o=>body.Count(r=>r.Length>=heads.Length-2 && Filled(o,r))*2>body.Count(r=>r.Length>=heads.Length-2)).ToArray();
+            return none.Length==0?"":"("+string.Join(", ",none.Select(o=>"no "+o.Text))+")";
+        }
+        return "";
+    }
+    // In a timetable many cells are empty. What is there says which heading it stands under, or it seems to belong to the wrong day.
+    string? Headed(int row){
+        var cells=Rows[row];
+        if(cells.Length<2 || cells.Any(p=>p.Kind!="Text"))return null;
+        for(int h=row-1;h>=0 && h>=row-40 && Rows[h][0].Pane==cells[0].Pane;h--){
+            if(Rows[h+1].Min(p=>p.Box.Top)-Rows[h].Max(p=>p.Box.Bottom)>Rows[h+1].Max(p=>p.Box.Height)*2)return null;
+            var heads=Rows[h];
+            if(heads.Length<4 || heads.Any(p=>p.Kind!="Text" || p.Text.Length is <2 or >24 || p.Text.Any(char.IsDigit)))continue;
+            int Under(Piece p)=>Array.FindIndex(heads,o=>Math.Abs(o.Box.Left-p.Box.Left)<=6 || Math.Abs(o.Box.Left+o.Box.Right-p.Box.Left-p.Box.Right)<=12);
+            // The first cell names the row. It may stand below no heading at all.
+            var at=cells.Select(Under).ToArray();
+            if(at.Skip(1).Any(k=>k<0) || at.Skip(1).Distinct().Count()!=at.Length-1 || heads.Length-at.Count(k=>k>=0)<2 || at[0]>0)return null;
+            return string.Join(" | ",cells.Select((p,k)=>k==0?Unbarred(p.Line()):Unbarred(heads[at[k]].Text+": "+p.Line())));
+        }
+        return null;
     }
     static string Short(string s)=>s.Length>600?s[..600]+"…":s;
     internal Piece? At(Point p)=>Pieces.Where(x=>x.Box.Contains(p)).OrderBy(x=>Size(x.Box)).FirstOrDefault()
