@@ -12,9 +12,10 @@ namespace DrewOrbit;
 internal static class WindowRisk
 {
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-    internal const string Money="money",Account="an account",People="other people";
+    internal const string Money="money",Account="an account",People="other people",Unread="more than could be read";
+    internal const int Most=4000;
 
-    /// <summary>What the window shows: "money", "an account", "other people", or "" for none of them.</summary>
+    /// <summary>What the window shows: "money", "an account", "other people", "" for none of them, or that it is more than could be read.</summary>
     /// <param name="controls">All of it: buttons, links, fields and plain texts, each with its kind and its name.</param>
     internal static string Shows(IEnumerable<(string Kind,string Name)> controls,string title,string program,string address="")
     {
@@ -25,29 +26,31 @@ internal static class WindowRisk
         if(MoneyTitle.IsMatch(title) || MoneyPage.IsMatch(page))return Money;
         if(AccountTitle.IsMatch(title) || AccountPage.IsMatch(page))return Account;
         if(PeopleTitle.IsMatch(title) || PeoplePage.IsMatch(page))return People;
-        bool account=false,people=false;int names=0;
+        bool account=false,people=false,all=true;int names=0;
         foreach(var (kind,name) in controls){
-            if(name.Length==0 || ++names>4000)continue;
+            if(name.Length==0)continue;
+            if(++names>Most){all=false;break;} // An amount further down would be missed, so it isn't called harmless.
             string text=name.Length>300?name[..300]:name;
             if(Amount.IsMatch(text) || MoneyWords.IsMatch(text))return Money;
             // One word such as "Sign in" or "Share" stands on nearly every page and says nothing about this one.
             account|=AccountWords.IsMatch(text);
-            people|=PeopleWords.IsMatch(text) || kind is "Edit" or "Document" or "ComboBox" && Writing.IsMatch(text);
+            people|=PeopleWords.IsMatch(text) || kind is "Edit" or "ComboBox" && Writing.IsMatch(text);
         }
-        return account?Account:people?People:"";
+        return account?Account:people?People:all?"":Unread;
     }
 
     static readonly Regex Amount=new(@"(?:\p{Sc}|\b(?:usd|eur|gbp|chf|btc|eth|usdt)) ?\d|\d ?(?:\p{Sc}|(?:usd|eur|gbp|chf|btc|eth|usdt|kr|zł|kč|euros?|dollars?)\b)",Options);
     static readonly Regex MoneyWords=new(@"^(?:.{0,24}\b)?(?:sub ?total|balance|amount due|checkout|(?:shopping )?(?:cart|basket)|payment methods?|buying power|order (?:summary|total)|portfolio|billing|invoices?|payouts?|price)\b.{0,12}$",Options);
     static readonly Regex AccountWords=new(@"^(?:(?:my |your |the )?(?:account|subscription|membership|workspace|organi[sz]ation|team) (?:settings|details|overview|members|status|id)|(?:current|your) plan|members|users(?: and (?:roles|groups))?|user management|roles|api keys?|access tokens?|secrets|(?:virtual )?(?:instances|machines|clusters|deployments|nodes|pods|servers|containers|databases|environments|pipelines|workflows|repositories|domains)|danger zone|two[- ]factor authentication|active sessions)(?: \(?\d+\)?)?$",Options);
     static readonly Regex PeopleWords=new(@"^(?:followers|following|friends|participants|attendees|guests|group members|direct messages|new message|chats|channels|inbox|message requests|friend requests|comments|\d[\d.,]*[km]? (?:followers|members|likes|comments|participants|online|replies|subscribers|views))(?: \(?\d+\)?)?$|\b(?:is typing|last seen|online now)\b",Options);
-    static readonly Regex Writing=new(@"\b(?:message|reply|comment|what's (?:happening|on your mind)|what is happening|write (?:a|to)|say something|recipients?|to|cc)\b",Options);
+    // "To" is a field of a mail only when that is its whole name. "Go to file" and "Zoom to" are none.
+    static readonly Regex Writing=new(@"\b(?:message|reply|comment|what's (?:happening|on your mind)|what is happening|write (?:a|to)|say something|recipients?)\b|^(?:to|cc|bcc)\W*$",Options);
 
-    static readonly Regex MoneyTitle=new(@"\b(?:bank|banking|checkout|cart|basket|payments?|wallet|billing|invoices?|trading|broker(?:age)?|crypto|auctions?|orders?|pricing|donat\w+|casino|betting|paypal|stripe|revolut|coinbase|binance|robinhood|ebay|etsy|amazon)\b",Options);
-    static readonly Regex MoneyPage=new(@"\b(?:bank|banking|checkout|cart|basket|payments?|wallet|billing|invoices?|trade|trading|exchange|orders?|pricing|donate|shop|store|paypal|stripe|revolut|coinbase|binance|robinhood|ebay|etsy|amazon)\b",Options);
+    static readonly Regex MoneyTitle=new(@"\b(?:bank|banking|checkout|cart|basket|payments?|wallet|billing|invoices?|trading|broker(?:age)?|crypto|auctions?|(?:your|my) orders?|order (?:#|no\b|number\b|summary|total)|pricing|donat\w+|casino|betting|paypal|stripe|revolut|coinbase|binance|robinhood|ebay|etsy|amazon)\b",Options);
+    static readonly Regex MoneyPage=new(@"\b(?:bank|banking|checkout|cart|basket|payments?|wallet|billing|invoices?|trade|trading|exchange|orders|pricing|donate|shop|store|paypal|stripe|revolut|coinbase|binance|robinhood|ebay|etsy|amazon)\b",Options);
     static readonly Regex AccountTitle=new(@"\b(?:admin(?:istration)?|console|account|dashboard|control panel|subscriptions?|members|kubernetes|cloud)\b",Options);
     static readonly Regex AccountPage=new(@"\b(?:admin|console|accounts?|dashboard|subscriptions?|members|billing|cloud|devops|vercel|netlify|heroku|digitalocean|azure|aws)\b",Options);
-    static readonly Regex PeopleTitle=new(@"\b(?:inbox|messages|messenger|chat|meeting|facebook|instagram|linkedin|reddit|mastodon|bluesky|tiktok|whatsapp|telegram|discord|slack|teams|gmail|outlook|zoom)\b",Options);
+    static readonly Regex PeopleTitle=new(@"\b(?:inbox|messages|messenger|meeting|facebook|instagram|linkedin|reddit|mastodon|bluesky|tiktok|whatsapp|telegram|discord|slack|teams|gmail|outlook|zoom)\b",Options);
     static readonly Regex PeoplePage=new(@"\b(?:inbox|messages|messenger|chat|meet|facebook|instagram|linkedin|reddit|mastodon|bsky|tiktok|whatsapp|telegram|discord|slack|teams|mail|twitter|x com)\b",Options);
     static readonly Regex PeopleApp=new(@"^(?:ms-?teams|teams|slack|discord|whatsapp\w*|telegram|signal|viber|skype|lync|zoom|webex\w*|outlook|olk|thunderbird|messenger|element|mattermost)$",Options);
     static readonly Regex AccountApp=new(@"^(?:docker desktop|lens|rancher|1password|bitwarden|keepass\w*|mmc)$",Options);
@@ -64,7 +67,12 @@ internal static class WindowRisk
     // Everyday words. They commit something only where there is money: "Convert", "Increase", "Use credits".
     static readonly Regex Small=new(@"^(?:convert|increase|reduce|use|duplicate|end|enter|match|hold|hand|unpin|distribute|rotate|make|generate|log|return|merge|split|email|message|attach|import|archive|trigger|request|start|resume|pause|clear|list|load|record|play|pin|reopen|retry|flag|finish|swap|reorder|sync|update|switch|copy|mirror|raise|lower)\b",Options);
     /// <summary>Does an act of this name ask in a window that shows this? A small one only beside money.</summary>
-    internal static bool Matters(string name,string shows)=>shows==Money || shows.Length>0 && (!Small.IsMatch(name) || Weighty.IsMatch(name));
+    internal static bool Matters(string name,string shows)=>Passing.IsMatch(name)?shows is People or Unread:shows is Money or Unread || shows.Length>0 && (!Small.IsMatch(name) || Weighty.IsMatch(name));
+    // They only move on or make a picture, except where a mail or a message can be sent on.
+    static readonly Regex Passing=new(@"^(?:forward|(?:take|make) (?:a )?screenshots?|reopen closed (?:tab|window))$",Options);
+    /// <summary>The quick press reads no window. It leaves an act alone, unless it is a small one and neither the title, the program nor the address says that something is at stake.</summary>
+    internal static bool Quick(string name,string title,string program,string address)=>
+        !Acts(name) || (Passing.IsMatch(name) || Small.IsMatch(name) && !Weighty.IsMatch(name)) && Shows([],title,program,address)=="";
     static readonly Regex Weighty=new(@"\b(?:keys?|tokens?|secrets?|passwords?|public(?:ly)?|visible|everyone|everybody|credits?|calls?|meeting|broadcast|members?|users?|accounts?)\b",Options);
     // The verb names a thing here: "Order history", "Report details", "Record type", "Claims".
     static readonly Regex Thing=new(@"^\w+ (?:histor(?:y|ies)|details?|settings?|options?|preferences|guides?|help|info(?:rmation)?|polic(?:y|ies)|status|types?|dates?|times?|lists?|logs?|views?|overview|summary|reasons?|notes?|numbers?|names?|ids?|rates?|limits?|statistics|stats|charts?|reports?|centers?|centres?|pages?|results?|templates?|categories|shortcuts?|modes?|size|area|menu|bar|tab|panel|window|button)$",Options);
