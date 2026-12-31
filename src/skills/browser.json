@@ -39,7 +39,9 @@
         "(i|oops i) [accidentally] closed (a|the|my) tab",
         "bring it back [i closed it|i closed a tab]",
         "i closed (a|the|my) tab [by accident|by mistake|accidentally] (bring it back|get it back|open it again|reopen it|undo that)",
-        "[oops|whoops] i (didn't mean|did not mean) to close (that|this|the|my) tab"
+        "[oops|whoops] i (didn't mean|did not mean) to close (that|this|the|my) tab",
+        "(i|i just|i already) closed (a|the|my|that|the wrong|the last) tab [by accident|by mistake|accidentally] [bring it back|get it back|open it again|can you bring it back|undo that]",
+        "(get|bring|open|give me) [me] [back] (the|that|my) (tab|page) [back] [i just closed|i closed|i just lost|i lost] [back|again]"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Shift+T", "then": {"unsure": true}}
@@ -270,7 +272,9 @@
       "say": [
         "(bookmark|favorite|favourite|star) (this|the|this web) [page|site|tab|website]",
         "(save|add) (this|the|this web) [page|site|tab|website] (to|as|in) [my|a] (bookmarks|bookmark|favorites|favorite)",
-        "(add|make|create) [a|this] (bookmark|favorite) [for this|here]"
+        "(add|make|create) [a|this] (bookmark|favorite) [for this|here]",
+        "(remember|mark) this (page|web page|site|website) [for later|for me|for next time|so i can find it again]",
+        "(remember|keep|save) this for later"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+D", "then": {"see": ["Bookmark added", "Edit bookmark", "Edit favorite", "Favorite added"]}}
@@ -330,7 +334,11 @@
       "say": [
         "(open|show|see|view|check|go to|pull up|bring up) [me] [the|my] (history|browsing history|browser history|web history|search history)",
         "(what|which) (sites|pages|websites) was i on [today|yesterday|before|earlier]",
-        "(what|which) (sites|pages|websites) did i visit [today|yesterday|before|recently]"
+        "(what|which) (sites|pages|websites) did i visit [today|yesterday|before|recently]",
+        "(what|which) (sites|pages|websites|website|page|site) (did i|have i|was i) (visit|visited|look at|looked at|open|opened|on|go to|been on|see|seen) [yesterday|today|last week|before|earlier|this morning|last night]",
+        "(where|what) was (i|the site i was) [on] (yesterday|before|earlier|last night)",
+        "(what|which) was (that|the) (website|site|page) (i was on|i visited|i saw|i looked at|i had open) [yesterday|before|earlier|last week|last night]",
+        "(find|where is) (that|the) (website|site|page) (i was on|i visited|i saw|i looked at) (yesterday|before|earlier|last week|last night)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+H", "then": {"unsure": true}}
@@ -346,7 +354,9 @@
       "say": [
         "(open|show|see|view|check|go to|pull up|bring up) [me] [the|my] (downloads|downloads page|download list|download history|downloaded files|recent downloads)",
         "where (is|did) my download [go]",
-        "what did i [just] download [today|yesterday|recently]"
+        "what did i [just] download [today|yesterday|recently]",
+        "(where) (did|does|do|is|are) (my|the|that) (file|files|download|downloads|document|picture) [go|end up|i downloaded|i just downloaded|that i downloaded|that i just downloaded] [that|i|go] [i just downloaded|just downloaded|i downloaded]",
+        "(where|what) (is|are|did) [the|that] (thing|file|stuff|files) i [just] (downloaded|download|saved)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
@@ -361,7 +371,8 @@
       "do": "Find a word on this page",
       "say": [
         "+open((find bar|find on page|page search))",
-        "(search|find) [something|a word|text] (on|in) this page"
+        "(search|find) [something|a word|text] (on|in) this page",
+        "(look for|find|search for|search) (a word|a certain word|some text|something|words|a phrase) (on|in) (this|the) (page|site|website|web page)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+F", "then": {"see": ["Find", "Find on page"]}}
@@ -423,7 +434,11 @@
         "zoom in [on|here] [a bit|a little|more|on this page|on the page]",
         "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] (bigger|larger)",
         "[the] (letters|words|text|writing|font) (on|in) this (page|site|website) (is|are) [too|so|way too] (tiny|small|little)",
-        "i can't read this tiny text"
+        "i can't read this tiny text",
+        "(the|this|all the) (text|page|writing|website|site) [on this page|here|on this site] is [way|much|far] too (small|tiny) [to read]",
+        "(the|these) (letters|words) [on this page|here] are [way|much|far] too (small|tiny)",
+        "(this|the) (text|writing|page|print) is [so|really|very] (tiny|small|hard to read)",
+        "(i can't|i cannot|i can barely|i can hardly) read (this|the) (page|site|website|text)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
@@ -440,7 +455,8 @@
       "say": [
         "zoom out [on|here] [a bit|a little|more|on this page|on the page]",
         "make (this|the|everything|everything on this|text on this|text on the) [page|site|website|text] [a bit|a little|look] smaller",
-        "[the] (letters|words|text|writing|font) (on|in) this (page|site|website) (is|are) (too|so|way too) (big|large|huge)"
+        "[the] (letters|words|text|writing|font) (on|in) this (page|site|website) (is|are) (too|so|way too) (big|large|huge)",
+        "(the|this|all the) (text|page|writing|website|site) [on this page|here|on this site] is [way|much|far] too (big|large|huge)"
       ],
       "steps": [
         {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
@@ -487,7 +503,9 @@
       "do": "Load this page again",
       "say": [
         "(reload|refresh) [this|the|my|current] (page|tab|site|website)",
-        "(reload|refresh) (this|it)"
+        "(reload|refresh) (this|it)",
+        "load (this|the|it) [page|site|website] again",
+        "(this|the) (page|site|website) (is|got|is not|isn't|won't|doesn't) (stuck|frozen|broken|loading|load|working|work) [load it again|refresh it|reload it|try again]"
       ],
       "steps": [
         {"do": "key", "key": "F5", "then": {"unsure": true}}

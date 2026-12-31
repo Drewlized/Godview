@@ -31,7 +31,7 @@ if($Plan -eq 'audacity'){
     # The skills know version 3.7. Version 4 has other menus, another folder and another name.
     winget install --id Audacity.Audacity --exact --version 3.7.7 --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
     $null=New-Item -ItemType Directory -Force "$env:APPDATA/audacity"
-    Set-Content "$env:APPDATA/audacity/audacity.cfg" "[GUI]`nShowSplashScreen=0`n[Update]`nUpdateNoticeShown=1`nDefaultUpdatesChecking=0"
+    Set-Content "$env:APPDATA/audacity/audacity.cfg" "[Version]`nMajor=3`nMinor=7`nMicro=7`n[GUI]`nShowSplashScreen=0`n[Update]`nUpdateNoticeShown=1`nDefaultUpdatesChecking=0"
 }
 if($Plan -eq 'handbrake'){
     winget install --id HandBrake.HandBrake --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3

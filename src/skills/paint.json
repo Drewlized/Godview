@@ -17,7 +17,10 @@
       "do": "Start a new picture",
       "say": [
         "(start|make|create|open) [me] (a|another) (new|blank|empty) (picture|image|drawing|photo|canvas)",
-        "new (picture|image|drawing|canvas)"
+        "new (picture|image|drawing|canvas)",
+        "(start|begin|give me) [again] [with|on] [a|an|another] (new|blank|empty|clean|fresh|white) (picture|image|drawing|canvas|page|sheet)",
+        "(use|have|get|give me|start with|start on|open) (a|an) (blank|empty|clean|white|fresh|new) (page|canvas|picture|sheet|drawing)",
+        "(a|an) (blank|empty|clean|white|fresh) (page|canvas|sheet) [please]"
       ],
       "steps": [
         {"do": "press", "name": ["File"], "role": "MenuItem"},
@@ -32,7 +35,8 @@
       "id": "paint.open",
       "do": "Open a picture",
       "say": [
-        "(open|load) (a|another|my) (picture|image|drawing|photo|canvas) [from] [my|the] [computer|pc]"
+        "(open|load) (a|another|my) (picture|image|drawing|photo|canvas) [from] [my|the] [computer|pc]",
+        "(open|load|get|bring in) (a|another|one of my|my) (picture|photo|image|drawing) [from my computer|from my pc|from my files|to edit|to draw on]"
       ],
       "steps": [
         {"do": "press", "name": ["File"], "role": "MenuItem"},
@@ -63,7 +67,9 @@
       "do": "Change the size in the settings of the picture",
       "say": [
         "+open((image properties|picture properties|canvas properties|canvas size))",
-        "+change((canvas size|size of the canvas))"
+        "+change((canvas size|size of the canvas))",
+        "(change|set|make) [the|this|my] (canvas|drawing area|picture area|white area|page) [size|to be] (bigger|smaller|larger|a certain size)",
+        "(change|set) how (big|wide|large) the (canvas|page|drawing area|picture) is"
       ],
       "steps": [
         {"do": "press", "name": ["File"], "role": "MenuItem"},
@@ -80,7 +86,10 @@
       "say": [
         "(resize|scale|shrink|enlarge) (the|this|my) (picture|image|drawing|photo|canvas)",
         "(change|set) the size of (the|this|my) (picture|image|drawing|photo)",
-        "make (the|this|my) (picture|image|drawing|photo) (bigger|smaller|larger)"
+        "make (the|this|my) (picture|image|drawing|photo) (bigger|smaller|larger)",
+        "make (this|the|my|that) (picture|image|photo|drawing|pic) [a bit|a little|much|a lot|half] (bigger|smaller|larger|as big|twice as big)",
+        "(shrink|enlarge|scale down|scale up|blow up) (this|the|my|that|it) [picture|image|photo|drawing]",
+        "(this|the|my) (picture|image|photo|drawing) is too (big|small|large)"
       ],
       "steps": [
         {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
@@ -113,7 +122,9 @@
       "id": "paint.background",
       "do": "Take the background away",
       "say": [
-        "(remove|erase|take away|get rid of|cut out) [the] background [of|from] [this|the|my] [picture|image|photo]"
+        "(remove|erase|take away|get rid of|cut out) [the] background [of|from] [this|the|my] [picture|image|photo]",
+        "(take|cut|get|remove|erase|delete|get rid of) [out|away|rid of] [the|this] (background|stuff behind it|what is behind it|part behind it) [out|away|off] [from|of|in] [this|the|my] [picture|photo|image]",
+        "make the background (see through|transparent|go away|disappear)"
       ],
       "steps": [
         {"do": "press", "name": ["Image"], "role": "Button", "maybe": true, "then": {"see": ["Remove background"]}},
@@ -129,7 +140,9 @@
       "id": "paint.rotate",
       "do": "Turn the picture",
       "say": [
-        "(rotate|turn) (the|this|my) (picture|image|drawing|photo|canvas) [to the right|right|clockwise]"
+        "(rotate|turn) (the|this|my) (picture|image|drawing|photo|canvas) [to the right|right|clockwise]",
+        "(turn|rotate|put|tip) (this|the|my|that|it) [picture|image|photo|drawing] [on|to] (its side|the side|the right|right|around|90 degrees|a quarter turn)",
+        "(turn|rotate) (it|this|this picture|the picture) [around] (to the right|sideways|a quarter|clockwise)"
       ],
       "steps": [
         {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
@@ -146,7 +159,8 @@
       "id": "paint.rotate-left",
       "do": "Turn the picture to the left",
       "say": [
-        "(rotate|turn) (the|this|my) (picture|image|drawing|photo|canvas) (to the left|left|counterclockwise|anticlockwise)"
+        "(rotate|turn) (the|this|my) (picture|image|drawing|photo|canvas) (to the left|left|counterclockwise|anticlockwise)",
+        "(turn|rotate) (this|the|my|that|it) [picture|image|photo|drawing] [to|90 degrees] [to] [the] left"
       ],
       "steps": [
         {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
@@ -163,7 +177,10 @@
       "id": "paint.flip",
       "do": "Mirror the picture",
       "say": [
-        "(flip|mirror) (the|this|my) (picture|image|drawing|photo|canvas) [horizontally|sideways|left to right]"
+        "(flip|mirror) (the|this|my) (picture|image|drawing|photo|canvas) [horizontally|sideways|left to right]",
+        "(flip|mirror) (this|the|my|that|it) [picture|image|photo|drawing] [over|around|the other way|left to right]",
+        "make a mirror image [of this|of it|of the picture]",
+        "(flip|mirror|turn) (it|this|this picture|the picture) (like a mirror|like in a mirror|so left is right|left to right)"
       ],
       "steps": [
         {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
@@ -180,7 +197,8 @@
       "id": "paint.flip-down",
       "do": "Turn the picture upside down",
       "say": [
-        "(flip|mirror) (the|this|my) (picture|image|drawing|photo|canvas) (vertically|upside down|top to bottom)"
+        "(flip|mirror) (the|this|my) (picture|image|drawing|photo|canvas) (vertically|upside down|top to bottom)",
+        "(turn|flip|put) (this|the|my|that|it) [picture|image|photo|drawing] (upside down|on its head)"
       ],
       "steps": [
         {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
@@ -197,7 +215,9 @@
       "id": "paint.tool-pencil",
       "do": "Draw with the pencil",
       "say": [
-        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (pencil)"
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (pencil)",
+        "(draw|let me draw|scribble|sketch) (with|using) [the|a] (pencil|pen)",
+        "(give|hand) me [the|a] pencil"
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
@@ -212,7 +232,9 @@
       "id": "paint.tool-fill",
       "do": "Fill with a color",
       "say": [
-        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (fill tool|paint bucket|bucket|fill|fill bucket)"
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (fill tool|paint bucket|bucket|fill|fill bucket)",
+        "(fill|color|colour|paint) [in] (this|the|that|a) (shape|area|part|circle|square|box|space|background) [in] [with|in] [a|one|some] [color|colour|paint]",
+        "(pour|dump) [the|some] (paint|color|colour) (in|into|on) (this|the|it) [shape|area]"
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
@@ -228,7 +250,8 @@
       "do": "Write on the picture",
       "say": [
         "(use|pick|take|choose|select|switch to|give me|get) [the|a] (text tool|text|text box)",
-        "(write|type|add|put) [some] (text|words) on (the|this|my) (picture|image|drawing|photo)"
+        "(write|type|add|put) [some] (text|words) on (the|this|my) (picture|image|drawing|photo)",
+        "(write|type|add|put) [some|a few|something|a] [text|words|word|title|caption] (on|onto|in|to|over) (this|the|my|that|it) (picture|image|photo|drawing|pic)"
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
@@ -243,7 +266,9 @@
       "id": "paint.tool-eraser",
       "do": "Use the eraser",
       "say": [
-        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (eraser|rubber)"
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (eraser|rubber)",
+        "(rub out|erase|wipe out|wipe away|rub away) (something|a part|a bit|part of it|part of this|a mistake|some of it|this|it|parts of the picture|a piece)",
+        "(give|hand) me [the|an] eraser"
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
@@ -258,7 +283,10 @@
       "id": "paint.tool-picker",
       "do": "Take a color from the picture",
       "say": [
-        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (color picker|colour picker|eyedropper|pipette)"
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (color picker|colour picker|eyedropper|pipette)",
+        "(take|grab|get|pick|copy|use|match|steal) [a|the|this|that|some] (color|colour) (from|out of|in|off) (this|the|my|that) (picture|image|photo|drawing|pic)",
+        "(what|which) color is (this|that|this pixel|this part)",
+        "(use|get|take|pick) (the|that) [same|exact] (color|colour) (as in|as|from|in|of) (the|this) (picture|image|photo|drawing)"
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
@@ -273,7 +301,9 @@
       "id": "paint.tool-magnifier",
       "do": "Use the magnifier",
       "say": [
-        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (magnifier|magnifying glass|zoom tool)"
+        "(use|pick|take|choose|select|switch to|give me|get) [the|a] (magnifier|magnifying glass|zoom tool)",
+        "(give|hand) me [the|a] magnifying glass",
+        "(look closer|look at it closer|see it up close)"
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
@@ -333,7 +363,8 @@
       "id": "paint.fullscreen",
       "do": "Show the picture full screen",
       "say": [
-        "(show|view|put|see) (the|this|my) (picture|image|drawing|photo|canvas) [in|on|to] [the] (full screen|fullscreen|whole screen)"
+        "(show|view|put|see) (the|this|my) (picture|image|drawing|photo|canvas) [in|on|to] [the] (full screen|fullscreen|whole screen)",
+        "(fill|use|take up) the (whole|entire|full) screen [with|for] [this|the|my] [picture|image|drawing]"
       ],
       "steps": [
         {"do": "press", "name": ["View"], "role": "MenuItem"},

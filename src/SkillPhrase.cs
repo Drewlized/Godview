@@ -225,7 +225,7 @@ internal sealed class SkillPhrase
 internal sealed record SkillWords(string Original,string Plain)
 {
     static readonly Regex Before=new(@"^ *(?:hey|hi|hello|ok|okay|alright|so|well|um+|uh+|oh|now|then|and|also|please|just|actually|orbit|god ?view|(?:can|could|would|will) (?:you|we)|(?:do|would) you mind|mind|make sure(?: that)?(?: it| to| you)?|i think you should|i'd rather|are you able to|i(?:'d| would) like (?:you )?to|i(?:'d| would) love to|i (?:want|need|wanna|have)(?: you)?(?: to)?|i'm trying to|i am trying to|help me(?: to)?|let me|let's|lets|go ahead and|try to|quickly|kindly|for me) +",RegexOptions.CultureInvariant);
-    static readonly Regex After=new(@" +(?:please|now|right now|for me|thanks|thank you|real quick|quickly|if you can|if possible|if you don't mind|then|though|too|as well|god ?view|orbit|will you|would you|can you) *$",RegexOptions.CultureInvariant);
+    static readonly Regex After=new(@" +(?:please|now|right now|for me|thanks|thank you|real quick|(?<!\b(?:too|so|very|really|more) )quickly|if you can|if possible|if you don't mind|then|though|too|as well|god ?view|orbit|will you|would you|can you) *$",RegexOptions.CultureInvariant);
     static readonly Regex Ing=new(@"^( *)([a-z]{2,}?)ing(?= )",RegexOptions.CultureInvariant);
 
     internal static SkillWords Read(string text)

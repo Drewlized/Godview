@@ -267,7 +267,7 @@ word	show hidden files in File Explorer	explorer.hidden-on
 word	search youtube for cats	none
 excel	In Word, turn on track changes	word.track-on
 chrome	how do I turn on dark mode in Outlook	outlook.dark
-notepad	make the text bigger	none
+notepad	make the text bigger	notepad.zoom-in
 notepad	freeze the top row	none
 notepad	the word count is wrong	none
 notepad	open settings	none

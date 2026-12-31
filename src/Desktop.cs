@@ -824,12 +824,19 @@ public static partial class Desktop
         return first!=null && (ToolbarOfExplorer(node,first,p) || InTitleRow(node,first,p) || MenuOfFirefox(node,first,p));
     }
     // Firefox's menus are small windows of their own. Asked what is at a point in one, Windows names only the whole menu.
-    // A page can't make such a window, so what it draws never counts.
+    // A page can't make such a window, and what a page draws never counts, also not the page of an extension.
     static bool MenuOfFirefox(AutomationElement node,AutomationElement menu,Point p){
         var c=menu.Current;
         if(c.ControlType!=ControlType.Group || c.ClassName is not {} kind || !kind.Split(' ').Contains("cui-widget-panel") || ProcessName((uint)c.ProcessId)!="firefox" || node.Current.ControlType!=ControlType.Button)return false;
         var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
-        return name.ToString()=="MozillaDropShadowWindowClass" && Inside(node,menu,24);
+        if(name.ToString()!="MozillaDropShadowWindowClass")return false;
+        // An extension's own small window is one of these too, and what stands in it is a page.
+        var up=TreeWalker.RawViewWalker.GetParent(node);
+        for(int i=0;up!=null && i<24;i++,up=TreeWalker.RawViewWalker.GetParent(up)){
+            if(up.Current.ControlType==ControlType.Document)return false;
+            if(Automation.Compare(up,menu))return true;
+        }
+        return false;
     }
     // Newer Windows programs put buttons where the title bar is. Asked what is at a point there, Windows names only the
     // window itself, never the button. Anything in front of the button would be named instead. The press goes to the button by name.
@@ -838,12 +845,14 @@ public static partial class Desktop
         if(window.ControlType!=ControlType.Window || window.ClassName is not ("XamlWindow" or "WinUIDesktopWin32WindowClass"))return false;
         if(!node.Current.IsEnabled || node.Current.ControlType!=ControlType.Button && node.Current.ControlType!=ControlType.ComboBox && node.Current.ControlType!=ControlType.SplitButton)return false;
         nint top=GetAncestor(WindowFromPoint(p),2);
-        return top!=0 && window.NativeWindowHandle==(int)top && p.Y-window.BoundingRectangle.Top<96*Math.Max(1,GetDpiForWindow(top)/96.0) && Inside(node,hit);
+        return top!=0 && window.NativeWindowHandle==(int)top && p.Y-window.BoundingRectangle.Top<96*Math.Max(1,GetDpiForWindow(top)/96.0) && Inside(node,hit) &&
+            // A question that is open inside the window lies over this row too, and Windows still names only the window.
+            !UnderBox(node,hit);
     }
     // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
     // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
     // In Paint, Photos and Notepad that area is the whole window, so a box with a question can lie over the button in it.
-    static bool UnderBox(AutomationElement node,AutomationElement area,Point p)=>
+    static bool UnderBox(AutomationElement node,AutomationElement area)=>
         area.FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Window),new PropertyCondition(AutomationElement.IsOffscreenProperty,false)))
             .Cast<AutomationElement>().Any(box=>!Inside(node,box));
     // The toolbar itself, and the menus that it opens.
@@ -854,10 +863,10 @@ public static partial class Desktop
         var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
         if(!ExplorerArea(name.ToString()))return false;
         // The explanation of a button is a window that can reach over the button itself. Nothing in it can be pressed.
-        if(Inside(node,area))return program=="explorer" || area.Current.ClassName=="Microsoft.UI.Content.PopupWindowSiteBridge" || !UnderBox(node,area,p);
+        if(Inside(node,area))return program=="explorer" || area.Current.ClassName=="Microsoft.UI.Content.PopupWindowSiteBridge" || !UnderBox(node,area);
         nint top=GetAncestor(WindowFromPoint(p),2);
         if(!PopupOf(GetAncestor(top,3),top))return false;
-        if(FastDesk.TipOnly(top))return true;
+        if(FastDesk.TipOnly(top))return program=="explorer" || !UnderBox(node,AutomationElement.FromHandle(GetAncestor(top,3)));
         // The buttons of the small panel at the end of the toolbar say that they belong to the toolbar. The panel holds them all the same.
         var c=node.Current;
         return AutomationElement.FromHandle(top).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,c.Name),new PropertyCondition(AutomationElement.ControlTypeProperty,c.ControlType)))

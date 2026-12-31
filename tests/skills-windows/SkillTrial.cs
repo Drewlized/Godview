@@ -315,8 +315,14 @@ internal static class SkillTrial{
         }else if(row.App=="audacity"){
             CloseAll(name);
             string file=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Audacity\audacity.exe");
+            // It was stopped, so it would ask about the project from before. Its questions at the start hold everything else back.
+            try{Directory.Delete(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Audacity\SessionData"),true);}catch(IOException){}
             using(Process.Start(new ProcessStartInfo(file,first=="-"?"":"\""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
-            h=Wait(name,first=="-"?"^Audacity":"^tone",[],60000);Thread.Sleep(first=="-"?2500:4000);
+            for(int i=0;i<40 && !Windows(name).Any(w=>Regex.IsMatch(Desktop.Name(w),first=="-"?"^Audacity$":"^tone"));i++){
+                foreach(nint w in Windows(name).Where(w=>Regex.IsMatch(Desktop.Name(w),"^App updates|Crash Recovery|^Welcome")))PostMessage(w,0x10,0,0);
+                Thread.Sleep(700);
+            }
+            h=Wait(name,first=="-"?"^Audacity":"^tone",[],20000);Thread.Sleep(first=="-"?2500:4000);
             // Its greeting and its question about updates are windows of their own.
             foreach(nint w in Windows(name).Where(w=>w!=h)){Log("  closed first: "+Desktop.Name(w));PostMessage(w,0x10,0,0);}
             Thread.Sleep(500);
@@ -466,6 +472,8 @@ internal static class SkillTrial{
     static async Task<string> One(Row row){
         Log($"--- {row.App} {row.Id}: “{row.Words}” at {clock.Elapsed:mm\\:ss}");
         nint h=Open(row);
+        // "refuse:" in front of a skill: something lies over its control, so it has to stop, and the expectations say what is still there.
+        bool refuse=row.Id.StartsWith("refuse:");if(refuse)row=row with{Id=row.Id[7..]};
         string app=SkillBook.All.Single(s=>s.Id==row.Id).Apps.Contains(row.App)?row.App:row.Id.Split('.')[0];
         var front=Desktop.SkillPlace(h);
         if(SkillFinder.Find(row.Words,front) is not {} found){Log("  no skill found, in front: "+string.Join(",",front));return "WRONG";}
@@ -516,6 +524,7 @@ internal static class SkillTrial{
         }
         // Leaves menus and dialogs, whatever happened.
         for(int i=0;i<2;i++)Press("Esc");
+        if(refuse)return good && !ran.StartsWith("finished")?"PROVEN":"WRONG";
         // A last step that is the person's own ends there, and that is right.
         bool carried=found.Skill.Steps.Length==0 || ran.StartsWith("finished") || ran.StartsWith("Person") && found.Skill.Steps[^1].Do==KnownDo.Yours;
         return good?(carried?"PROVEN":"WRONG"):row.Expect.Length==0?(carried?"OPEN":"WRONG"):"WRONG";
