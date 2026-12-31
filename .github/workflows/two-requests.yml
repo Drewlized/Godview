@@ -47,7 +47,7 @@ jobs:
           # The app's own checks, going on after each red line.
           $f = 'src/Verify.cs'; $s = [IO.File]::ReadAllText("$PWD/$f"); $old = 'if(!valid)throw new Exception(name);'
           if (!$s.Contains($old)) { throw 'The check has another form' }
-          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, ''))
+          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, 'if(!valid){Log("FAIL   "+name);return;}'))
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/app
           if ($LASTEXITCODE) { throw 'Build failed' }
           New-Item -ItemType Directory -Force out | Out-Null
