@@ -63,9 +63,11 @@ if($LASTEXITCODE){throw 'Build failed'}
 $oobe='HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE';$null=New-Item -Force $oobe;Set-ItemProperty $oobe DisablePrivacyExperience 1 -Type DWord
 Get-Process WWAHost -ErrorAction SilentlyContinue|Stop-Process -Force
 $page=Start-Process pwsh -ArgumentList '-NoProfile','-File',"$PSScriptRoot/page.ps1" -PassThru -WindowStyle Hidden
+# Some hosted computers open a terminal for Linux again and again, in front of the program that is tested.
+$tidy=Start-Process pwsh -ArgumentList '-NoProfile','-Command','while($true){Get-CimInstance Win32_Process -Filter "Name=''wsl.exe''"|ForEach-Object{Add-Content "$env:RUNNER_TEMP/wsl.txt" "$($_.CommandLine) from $((Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue).Name)";Stop-Process -Id $_.ProcessId -Force};Start-Sleep -Milliseconds 300}' -PassThru -WindowStyle Hidden
 try{
   $run=Start-Process "$work/app/Godview.exe" -WorkingDirectory $out -PassThru
   if(!$run.WaitForExit([int]($env:REAL_MINUTES ?? 110)*60000)){$run.Kill($true);Add-Content "$out/verification.txt" 'FAIL the test took too long'}
-}finally{Stop-Process $page -ErrorAction SilentlyContinue}
+}finally{Stop-Process $page,$tidy -ErrorAction SilentlyContinue;Get-Content "$env:RUNNER_TEMP/wsl.txt" -ErrorAction SilentlyContinue|Select-Object -First 3}
 Get-Content "$out/verification.txt" -Encoding utf8
 if((Get-Content "$out/verification.txt")[-1] -notlike 'END*'){throw 'The test did not finish'}

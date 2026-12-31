@@ -56,7 +56,7 @@ internal static class MenuSafety{
                     var a=line.Split('|');
                     switch(a[0]){
                         case "files":list.Items.Clear();foreach(string n in a[1..])list.Items.Add(n);did="";list.Focus();break;
-                        case "select":list.SelectedItems.Clear();foreach(string n in a[1..])foreach(F.ListViewItem i in list.Items)if(i.Text==n){i.Selected=true;i.Focused=true;}list.Focus();break;
+                        case "select":list.SelectedItems.Clear();foreach(string n in a[1..])foreach(F.ListViewItem i in list.Items)if(i.Text==n){i.Selected=true;i.Focused=true;}break;
                         case "did":answer="."+did;did="";break;
                         case "open":answer=open.ToString();break;
                         case "ticks":answer=$"{wrap.Checked} {grid.Checked}";break;
@@ -106,7 +106,7 @@ internal static class MenuSafety{
             Check(a?.Text.Contains("2 selected")==true && Did()=="","two selected files are both in the question",a?.Text??"");
             Files();Ask("select|notes.txt");a=Say("open the edit menu, choose delete, then choose yes");
             {string did=Did();Check(did=="" && a?.Ask=="Delete","a lasting entry in the middle of the way asks first",did+" "+a?.Text);}
-            Files();a=Say("open the delete all menu and choose everything");{string did=Did();Check(did=="","a first step that opens nothing is not pressed when it lasts",did+" "+a?.Text);}
+            Files();a=Say("open the delete all menu and choose copy");{string did=Did();Check(did=="","a first step that opens nothing is not pressed when it lasts",did+" "+a?.Text);}
 
             a=Say("click the three dots next to city walk and choose rename");{string did=Did();Check(did=="Rename City walk;","City walk, not City walk 2",did+" "+a?.Text);}
             a=Say("click the three dots next to beach and choose rename");{string did=Did();Check(did is "" or "Rename Beach trip;","a part of a name takes the only one that fits",did+" "+a?.Text);}

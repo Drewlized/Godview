@@ -356,6 +356,7 @@ public static partial class Desktop
             Focus(h);Listen();
             // A menu that is still open would hide the button of this one.
             for(int i=0;i<4 && WindowsOfProcess(pid).Any(w=>MenuOf(h,w));i++)Escape();
+            LeaveBar();
             // Before a menu takes the focus away from it.
             if(ask.Point==null)thing=page?new("",MenuLook(h,ct).Mark):MenuLook(h,ct);
             try{return Go();}
@@ -504,15 +505,19 @@ public static partial class Desktop
         /// <summary>The program that was said, for this once. Which program always opens such files stays the person's choice.</summary>
         MenuAnswer PickApp(nint window,string said)
         {
+            GetWindowThreadProcessId(window,out uint who);
+            // The list and its frame can be two windows.
+            Part[] Choices(nint main)=>WindowsOfProcess(who).Prepend(main).Distinct().SelectMany(w=>Read(w,[ControlType.ListItem,ControlType.RadioButton,ControlType.Button])).DistinctBy(p=>p.Id).ToArray();
             void Still(){ct.ThrowIfCancellationRequested();guard();if(GetForegroundWindow()!=window || wire.Others(null))throw new InputTakeoverException(OtherWindow,StopReason.NotInFront);}
             Part[] all=[],hits=[];
             for(int i=0;i<25;i++){
                 Still();
-                all=Read(window,[ControlType.ListItem,ControlType.RadioButton,ControlType.Button]);
+                all=Choices(window);
                 hits=all.Where(p=>MenuRequest.Fits(said,p.Name)==3).ToArray();
                 if(hits.Length>0)break;
                 if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();
             }
+            if(all.Length==0 && Trace!=null)foreach(var w in WindowsOfProcess(who))Trace($"menu programs {AutomationClass(w)} {Area(w)}: "+string.Join(", ",Read(w,[ControlType.ListItem,ControlType.Button,ControlType.Text,ControlType.Group,ControlType.Pane,ControlType.List,ControlType.Custom,ControlType.Window]).Take(40).Select(p=>p.Kind+" "+p.Name)));
             Trace?.Invoke("menu programs: "+string.Join(", ",all.Take(40).Select(p=>p.Kind+" "+p.Name)));
             var app=hits.OrderBy(p=>p.Rect.Width*p.Rect.Height).FirstOrDefault();
             if(app==null || hits.Any(p=>!p.Rect.Contains(app.Rect)))return new($"Windows shows its list of programs, but I can’t find “{said}” in it. The list is still open.");
@@ -524,7 +529,7 @@ public static partial class Desktop
                 if(ct.WaitHandle.WaitOne(100))ct.ThrowIfCancellationRequested();
                 if(!IsWindowVisible(window))break;
                 Still();
-                if(Read(window,[ControlType.Button]).Where(p=>p.Enabled && MenuRequest.Label(p.Name)=="just once").ToArray() is not [{} once] || !once.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go))continue;
+                if(Choices(window).Where(p=>p.Kind=="Button" && p.Enabled && MenuRequest.Label(p.Name)=="just once").ToArray() is not [{} once] || !once.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go))continue;
                 Calm(((InvokePattern)go).Invoke);
                 return new($"Opened it with {app.Name}, just this once.");
             }
@@ -545,10 +550,12 @@ public static partial class Desktop
         static string Shown(Part p)=>Regex.Replace(Clean(p.Name.Split('\t')[0],60),@"(?:\s+(?:(?:Ctrl|Alt|Shift)\s*\+\s*\S.*|F\d{1,2}))$|(?:…|\.{3})$","").Trim();
 
         // What came up since the menu was opened. Windows of their own first, then new parts of the program's window.
+        // The words that come up beside a resting mouse are not a menu.
+        static bool Tip(Part[] all)=>all.Length is 1 or 2 && all.All(p=>p.Kind=="Text");
         Part[] Fresh(){
             // A menu inside a menu has a window of its own, and only that one counts.
             var windows=Popups();var newest=windows.Where(w=>!older.Contains(w)).ToArray();
-            var own=(newest.Length>0?newest:windows).SelectMany(w=>Read(w,pressable.Concat(words))).Where(p=>!known.Contains(p.Id)).ToArray();
+            var own=(newest.Length>0?newest:windows).Select(w=>Read(w,pressable.Concat(words))).Where(all=>!Tip(all)).SelectMany(all=>all).Where(p=>!known.Contains(p.Id)).ToArray();
             if(own.Any(p=>p.Name!=""))return own;
             var all=Read(h,Kinds);
             return all.Where(p=>!known.Contains(p.Id)).ToArray();
@@ -732,11 +739,21 @@ public static partial class Desktop
                 for(int i=0;i<5 && Popups().Length>0 && Ours(GetForegroundWindow()) && wire.Taken()==null && !wire.Others(null) && (hand is not {} at || MouseGesture.Near(wire.Where(),at));i++){SendEscape(CancellationToken.None);Thread.Sleep(80);}
             }catch(Exception e)when(e is InvalidOperationException or OperationCanceledException or ElementNotAvailableException or COMException or InputTakeoverException){}
         }
+        // After its list is closed, a menu bar keeps the focus until one more Esc. The file or word that was chosen is only seen again after that.
+        void LeaveBar()
+        {
+            for(int i=0;i<2 && !page;i++){
+                try{if(AutomationElement.FocusedElement is not {} f || f.Current.ProcessId!=pid || f.Current.ControlType!=ControlType.MenuItem && f.Current.ControlType!=ControlType.MenuBar && f.Current.ControlType!=ControlType.Menu)return;}
+                catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return;}
+                Escape();
+            }
+        }
         void Close()
         {
             if(!opened)return;
             try{
                 for(int i=0;i<5 && Popups().Length>0;i++)Escape();
+                LeaveBar();
                 if(root!=null && Opens(root) is {} fold && fold.Current.ExpandCollapseState==ExpandCollapseState.Expanded)Calm(fold.Collapse);
                 else if(page && Fresh().Length>0)Escape();
             }catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException && e is not InputTakeoverException){}
