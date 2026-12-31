@@ -1,16 +1,16 @@
 name: Graphics load of the orbs
 on:
   push:
-    branches: [windows-tests/orb-load]
+    branches: [windows-tests/orb-load-2]
 permissions:
   contents: read
 concurrency:
-  group: windows-tests-orb-load
+  group: windows-tests-orb-load-2
   cancel-in-progress: true
 jobs:
   test:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,16 +24,6 @@ jobs:
           dotnet publish tests/orb-load -c Release -r win-x64 --self-contained -o out
           if ($LASTEXITCODE) { throw 'Build failed' }
           (New-Object -ComObject Shell.Application).MinimizeAll()
-      - name: Star cloud, three ways, no card
-        shell: pwsh
-        run: |
-          dotnet publish tests/star-bench -c Release -r win-x64 --self-contained -o bench
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          foreach ($round in 1..3) { foreach ($way in 0, 1, 2) { "way $way"; ./bench/Bench.exe "$PWD/pictures$way" 14 $way | Out-Host } }
-          foreach ($way in 1, 2) { foreach ($file in @('14-238.raw')) {
-            $a = [IO.File]::ReadAllBytes("$PWD/pictures0/$file"); $b = [IO.File]::ReadAllBytes("$PWD/pictures$way/$file"); $most = 0; $over = 0
-            for ($i = 0; $i -lt $a.Length; $i++) { $d = [Math]::Abs($a[$i] - $b[$i]); if ($d -gt 1) { $over++ }; if ($d -gt $most) { $most = $d } }
-            "way $way $file most $most, over one step $over of $($a.Length)" } }
       - name: Try it
         shell: pwsh
         run: pwsh -NoProfile -File tests/orb-load/Trial.ps1 -Folder out

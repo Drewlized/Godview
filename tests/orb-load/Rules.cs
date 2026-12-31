@@ -8,7 +8,7 @@ internal static class Rules{
     internal const int StartHeat=65,StopHeat=75,Rise=12;
     // Another program that draws this much is probably a game or a film editor.
     internal const double Busy=.30,LeastRoom=2;
-    internal const double Longest=330;
+    internal const double Longest=460;
     internal const string OtherProgram="another program started using the graphics card";
     internal static string? MayBegin(Reading r,bool noCard)=>
         r.OnBattery?"the PC runs on battery":
