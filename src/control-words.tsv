@@ -1,0 +1,209 @@
+# What people call a button: its drawing or what it does. Names on the control, then the words, then whether it always asks.
+# Collected by ChatGPT Astra, read and shortened for GODVIEW. Nothing here gives permission: the rules for risky names decide.
+More options|More tools|More	the three dots|ellipsis|more actions|other options
+Menu|Application menu|Navigation	the hamburger|three lines|show menu|open navigation|hamburger
+Settings|Preferences|Player settings|Video settings	gear|gear wheel|cog|cog wheel|show settings|open preferences
+Search|Find|Search document|Find in page	the magnifying glass|search glass|find in document|find on page|look in this page|magnifier|run the search
+Notifications|Alerts|Notification settings	little bell|bell|alerts settings
+Back|Go back	go back a page|go back|previous page
+Reload|Refresh	reload this page|refresh page
+Stop loading|Stop navigation	stop the page
+Home|Home page|Homepage	little house|open home|home page|house
+New tab|Open tab|Add tab	another tab|new tab|open another tab|plus
+Reopen closed tab|Restore tab	bring that tab back|undo close
+New window|Open new window	another window|new browser window
+Pin tab	stick this tab|pushpin
+Unpin tab	unstick this tab
+Mute tab|Mute site	quiet this tab|speaker with a slash
+Tab overview|Search tabs|All tabs|Tab search	show open tabs|tab list|show tabs|list my tabs|stacked squares|find a tab|search tabs|tab magnifier
+New tab group|Group tabs	bundle tabs|put tabs together
+Bookmark this tab|Add favorite|Star|Add star	star
+Bookmarks|Favorites	saved sites|star list|show favorites|my bookmarks|star
+History|Browsing history	past pages|history please|show visited pages
+Downloads|Download manager|Show all downloads	download list|show downloads|downloads list|down arrow over tray
+Print|Print page|Print document|Print preview	printer|paper copy|print this out	ask
+Extensions|Add-ons	puzzle piece|plugins
+Site information|Page info|View site information	the padlock|site controls|page info|site details|sliders
+Reader mode|Reading view|Immersive Reader	open book|simpler reading|reader view|read without clutter
+Zoom in|Increase zoom	plus lens|make bigger|zoom in|make it bigger|magnifier plus
+Zoom out|Decrease zoom	minus lens|make smaller|zoom out|make it smaller|magnifier minus
+Actual size	normal size|back to one hundred percent
+Copy link|Copy URL	chain link|copy the address
+Play|Start playback|Play track|Resume	triangle|start the video|play the song|start playback|play this
+Pause|Pause playback|Pause track	two bars|hold the video|pause the music|pause it
+Stop|Stop playback|Stop music	stop the video|stop playing
+Next video|Skip forward	next clip|right triangle with a bar
+Previous video|Skip backward	last clip|left triangle with a bar
+Fast forward|Seek forward	double right arrows|jump ahead|seek forward|fast forward|double triangle right
+Rewind|Seek backward	double left arrows|go back a bit|rewind|double triangle left
+Replay|Play again	start it over|watch again|play again|replay this
+Mute audio	speaker with a slash|sound off|mute sound|crossed speaker
+Mute	speaker with a slash|sound off|mute sound|crossed speaker	ask
+Volume|Player volume	little speaker|sound slider
+Captions|Subtitles|Closed captions|Turn on captions|Show captions	cc|words at the bottom|show captions|turn subtitles on|turn captions on
+Audio track|Audio language	dub language|change voices|audio options|choose audio track|music note
+Playback speed|Speed	speedometer|speed menu|playback rate
+Quality|Video resolution|Video quality|Player settings|Video settings	picture quality|hd|change quality|resolution options|player cog|gear
+Full screen|Enter fullscreen	four corners|fill the screen|go full screen|fill my screen
+Exit full screen|Exit fullscreen	inward corners|normal screen|exit full screen
+Picture in picture|Miniplayer	floating video|little screen
+Theater mode|Cinema mode	wide screen|big rectangle|widescreen view|theater mode|wide rectangle
+Autoplay|Auto play next	play the next one automatically|autoplay switch
+Loop|Repeat video	keep it playing
+Chapters|Chapter list	video sections|jump to a chapter|show chapters|chapter list|segmented timeline
+Transcript|Show transcript	written version|transcript please|show transcript|lined page
+Watch later|Save for later	save to watch
+Dislike|Thumbs down|Not for me	thumb pointing down|give it a dislike|thumbs down|dislike this|thumb down	ask
+Skip ad|Skip ads	skip commercial|dismiss the ad|skip ad|skip the commercial|triangle bar right
+New chat|Start conversation	pencil in a box|new conversation
+Contacts|People|Participants	address book|people list|show participants
+Reply|Reply to message|Reply to sender|Respond	curved arrow|answer this|write back|reply to this|write a reply|bent left arrow	ask
+Forward|Forward message|Forward email	pass it along|pass on this email|forward this email|bent right arrow	ask
+Copy message|Copy text	two sheets|copy that message
+Emoji|Emoji picker	smiley face|little smile
+Stickers|Sticker picker	peeled corner|sticker drawer	ask
+GIFs|GIF picker	moving pictures|gif button	ask
+Attach file|Attach|Attach files|Attachments	paperclip|add a file|attach file|include an attachment|add an attachment
+Stop sharing|Stop presenting|Stop screen sharing	stop sharing my screen|hide my screen|finish presenting|stop presenting	ask
+Mute microphone|Mute myself|Mute	crossed out mic|crossed microphone|mute me|turn off mic|turn my mic off	ask
+Unmute microphone|Unmute myself|Unmute	turn my mic on|let them hear me|turn on mic|unmute me	ask
+Turn camera on|Start video|Turn on camera	show my face|camera on|show my video	ask
+Turn camera off|Stop video|Turn off camera	crossed out camera|hide my video|camera off|crossed camera
+Raise hand|Raise my hand	little hand|put my hand up|raise hand	ask
+Participants|Members	people list
+Mute conversation|Mute notifications	crossed out bell|quiet this chat	ask
+Inbox|Incoming mail|Go to inbox	mail tray|my inbox|show inbox|open inbox|in tray
+Compose|New email|New mail	pencil in a box|write an email|new email|compose a message
+Reply all|Reply to all|Respond to all	double curved arrows|answer everyone|reply to everyone|draft a reply to all|double bent left arrow	ask
+Save draft|Save as draft	keep the draft
+Drafts|Draft folder|Draft messages	unfinished emails|draft folder|find drafts|show unsent mail|page pencil
+Sent items|Sent mail|Sent	sent folder|emails i sent|sent mail|sent messages|sent emails|paper plane
+Outbox|Outgoing mail	outgoing folder
+Deleted items	bin folder|deleted mail
+Recover deleted items	bring it back|undelete
+Archive|Archive email|Archive message	box with down arrow|file it away|archive email|file this away|box down
+Move to|Move message|Move	folder with arrow|move this email|move file|move this item|folder arrow
+Flag|Follow up	little flag|mark for later|flag email|mark for follow up|flag
+Star|Add star	star|favorite this email
+Mark as read|Mark read	open envelope|mark it read|mark as read|mark this read
+Mark as unread|Mark unread	closed envelope|unread again|mark unread|mark this unread
+Snooze|Remind me later	little clock|remind me later
+Filter|Filter mail|Filter data|Filters	funnel|narrow down mail|filter these rows|filter results|show filters
+Sort|Sort by	up and down arrows|sort results|up down arrows
+Download all|Save all attachments	save every attachment|download them all
+Cc|Carbon copy	copy someone in|add a cc
+Bcc|Blind carbon copy	hidden copy|blind copy
+Next track|Skip song|Next	next song|skip this one|next track|skip ahead a track|triangle bar right
+Previous track|Previous song|Previous	back a song|previous track|bar triangle left
+Shuffle|Random play	crossing arrows|mix it up
+Repeat all|Repeat playlist	loop everything
+Repeat one|Repeat track	arrows with a one|loop this song
+Queue|Play queue|Up next	up next|song list|open queue|lines triangle
+Add to queue|Enqueue	add to the line|play after these
+Play next|Queue next	put it next|next in line
+Lyrics|Show lyrics	song words|sing along|view lyrics|show song words|microphone
+Equalizer|Audio effects	sliders|adjust the bass
+Now playing|Current track	current song
+Library|My music	books on a shelf|my collection
+Create playlist|New playlist	list with a plus|make a song list
+Make private|Hide playlist	hide my playlist|unpublish playlist	ask
+Favorite|Love track|Like	heart|like this song	ask
+Start radio|Song radio	radio tower|play similar songs
+Devices|Connect to a device	little speaker and screen|choose a speaker	ask
+Offline mode|Play offline	disconnected cloud|listen offline
+Download album|Save offline|Download	keep this album offline|download video|save offline
+New document|New file	blank page|fresh document
+Open file	open a document
+Save as|Save a copy	disk with pencil|save under another name
+Print preview|Preview print	paper with magnifier|see before printing
+Bold|Bold text	thick b|make it bold
+Italic|Italics	slanted i|slant the text
+Underline|Underline text	underlined u|line underneath
+Strikethrough|Strikeout	crossed out letters|cross this out
+Font color|Text color	colored a|change text color
+Highlight|Text highlight color	marker pen|highlight the words
+Increase font size|Grow font	big a|bigger letters
+Decrease font size|Shrink font	small a|smaller letters
+Align left|Left align	lines on the left|line up left
+Center|Center align	centered lines|center the text
+Align right|Right align	lines on the right|line up right
+Justify|Justified alignment	even lines|align both edges
+Bullets|Bulleted list	list with dots|bullet points
+Numbering|Numbered list	list with numbers|number these
+Increase indent|Indent more	lines with right arrow|indent this
+Decrease indent|Outdent	lines with left arrow|indent less
+Line spacing|Paragraph spacing	lines with vertical arrows|space between lines
+Insert link|Hyperlink	chain link|add a link
+Insert picture|Insert image	little mountains|add a photo
+Insert table|Table	little grid|add a table
+Insert chart|Chart	bar graph|add a graph
+AutoSum	sigma|add these numbers
+New slide|Insert slide	slide with plus|add a slide
+Quick settings|Control center	quick toggles
+Wi-Fi|Wireless network	wifi fan|wireless internet
+Bluetooth|Bluetooth devices	bluetooth symbol|wireless devices
+Airplane mode|Flight mode	little airplane|plane mode
+Network settings|Network and internet	globe|internet settings
+Display|Display settings	monitor|screen settings
+Brightness|Screen brightness	sun|brightness slider
+Night light|Blue light filter	moon|warm colors
+Sound|Sound settings	audio settings
+Microphone|Microphone settings	little microphone|mic settings
+Camera|Camera settings	webcam settings
+Do not disturb|Focus assist	bell with a line|quiet mode
+Battery|Battery status	battery symbol|power left
+Battery saver|Energy saver	leaf|save power
+Accessibility|Ease of access	person in a circle|access options
+Magnifier|Screen magnifier	the magnifying glass|screen zoom
+Narrator|Screen reader	read my screen|screen voice
+Keyboard|Keyboard settings	little keyboard|typing settings
+Mouse|Mouse settings	mouse pointer|pointer settings
+Privacy|Privacy settings	padlock|privacy options
+Sidebar|Side panel	show sidebar|open the side panel|split rectangle
+Hide sidebar|Close sidebar	hide sidebar|close the side panel|collapse panel
+Next|Next page	more results
+Previous|Previous page	previous results|left chevron
+Last|Last page	last page|bar right
+First|First page	first page|back to the start|bar left
+Load more|Show more	see more|load more results
+Images|Photos	show images|picture results|landscape
+Videos|Video	video results|show videos|play rectangle
+Maps|Map view	map results|see the map|map pin
+All|All results	all results|grid
+Grid|Tiles	grid view|show tiles|four squares
+List|List view	list view|show as a list|three lines
+Unmute|Unmute audio|Enable audio	unmute sound|bring audio back|speaker waves|sound on
+Volume up|Increase volume	louder|turn it up|speaker plus
+Volume down|Decrease volume	quieter|turn it down|speaker minus
+Picture-in-picture|Pop out	pop video out|picture in picture|inset rectangle
+Hide subtitles|Turn off captions	hide captions|turn subtitles off|crossed CC
+Comments|View comments	show comments|open discussion
+Replies|View replies	show replies|expand this thread|stacked bubbles
+Reactions|See reactions	show reactions|smiley
+Profile|View profile|Account|My account	view profile|show their page|head|face|person
+Like	thumb|thumb up|thumbs up|thumb pointing up|give it a like	ask
+Upload|Choose file	upload file|choose file to upload|up arrow over tray
+Cart|Basket	view cart|show basket|shopping cart
+Wishlist	view wishlist|saved products|heart
+Specifications	product details|show specifications|info
+Reviews|Ratings	show ratings|customer reviews|star
+Compare|Compare items	compare products|show comparison|scales
+Add to cart|Add to bag|Add to basket	add to basket|put in cart|put it in the cart|cart plus
+Up|Go up	up one folder|parent directory
+Preview|Quick look	show preview|preview file|eye
+Navigation pane	show folder tree|navigation pane|tree
+Expand|Show children	expand folder|show subfolders
+Collapse|Hide children	collapse folder|hide subfolders
+New folder|Create folder	new folder|make a directory|folder plus
+Rename|Edit name	rename file|change file name	ask
+Compress|Create archive	compress files|zip these|zip folder
+Extract|Extract all	extract files|unzip this|folder out
+Sync|Sync now	sync files|sync now
+Chat|Meeting chat	open chat|show meeting chat
+Layout	change layout|show layout choices|grid
+Start recording	start recording|red circle	ask
+Minimize|Minimise	minimize window|hide this window
+Maximize|Maximise	maximize window|make window larger
+Restore down	restore window|unmaximize|overlapping squares
+Help	show help|help menu|question mark
+Trending|Explore	flame|compass

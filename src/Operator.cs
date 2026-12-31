@@ -480,7 +480,9 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         // No control has that name. Then its meaning counts, before anything is read from the picture.
         if(!several && !sequence && !pointer && mouse==null && evidence==null && intendedByWords(steps,job) && (observed.direct==null || observed.direct.Action=="stop" && Desktop.OnlyUnnamed(observed.direct.Value)) && !Desktop.AnsweredFor(h,goal) && PickControl.Possible(goal)){
             var things=await Task.Run(()=>Desktop.Pressable(h),token);
-            var looking=PickControl.Pick(goal,Desktop.Name(h),job?.Opened??"",things,(rules,question,grammar,tokens,stop)=>brain.Short(question,null,grammar,tokens,stop,rules),token);
+            // "The gear", "turn subtitles on": what people call a common button is known without the model.
+            bool plain=false;var called=(job?.Opened??"")==""?SaidControl.Find(goal,things,out plain):null;
+            var looking=called!=null?Task.FromResult<PickControl.Found?>(new(called,false,plain)):PickControl.Pick(goal,Desktop.Name(h),job?.Opened??"",things,(rules,question,grammar,tokens,stop)=>brain.Short(question,null,grammar,tokens,stop,rules),token);
             if(slow!=null && await Task.WhenAny(looking,Task.Delay(PickControl.TellMs,token))!=looking && !token.IsCancellationRequested)slow();
             var found=await looking;
             token.ThrowIfCancellationRequested();

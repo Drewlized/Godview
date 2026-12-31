@@ -155,8 +155,10 @@ public static partial class Desktop
             // The one rule for "is anything at stake": a harmful name, or an act beside money, an account or other people.
             if(WindowRisk.Harmful(item.Kind,name) || AtStake(view,item) || Opposite(goal,name))return false;
             bool toggles=item.Kind is "CheckBox" or "RadioButton" || item.Element.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern,out _);
+            bool says=SaidControl.Says(goal,name); // The words mean this very control, and a press can be put back.
+            if(toggles && says && Toggled(item)?.On is false)return true;
             if(toggles)return Regex.IsMatch(goal,@"(?i)\b(?:tick|untick|check|uncheck|turn|switch|enable|disable|select|choose|pick|show|hide)\b") && PickControl.SaysChange(goal,name);
-            return item.Kind is "Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox" or "Edit" && PickControl.SaysChange(goal,name);
+            return item.Kind is "Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox" or "Edit" && (says || PickControl.SaysChange(goal,name));
         }catch(Exception e)when(e is System.Windows.Automation.ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return false;}
     }
     /// <summary>"Turn on captions" when they are on: a press would do the opposite. Empty when a press is right.</summary>
