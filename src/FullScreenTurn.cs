@@ -90,7 +90,7 @@ public partial class Popup{
             }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){Trace.WriteLine("Full-screen check: "+e.GetType().Name);}
             await Lights;
             frontChanged=new(TaskCreationOptions.RunContinuationsAsynchronously);
-            await Task.WhenAny(frontChanged.Task,Task.Delay(films.Now.Length>0 || quietDisplays.Length>0 || putAway.Count>0?400:1000));
+            await Task.WhenAny(frontChanged.Task,Task.Delay(films.Ending?120:films.Now.Length>0 || quietDisplays.Length>0 || putAway.Count>0?400:1000));
         }
     }
     // What was already there when the game or film began goes for good. It belonged to an earlier moment.
