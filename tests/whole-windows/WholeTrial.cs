@@ -277,7 +277,7 @@ public partial class Popup
                 // The small bar keeps typed words to itself, so the menu is opened first, as a person would.
                 void Say(string words){SetMini(false);Input.Text=words;TalkClick(Talk,new());}
                 Say(job.Words);for(int wait=0;wait<40 && session==null;wait++)await Task.Delay(50);
-                while(time.Elapsed<TimeSpan.FromMinutes(14)){
+                while(time.Elapsed<TimeSpan.FromMinutes(7)){
                     await Task.Delay(60);
                     string now=Answer.Text.Replace("\n"," / ");
                     if(now!=shown){shown=now;TrialLog($"   {time.ElapsedMilliseconds/1000,4} s · {now}");}
