@@ -538,7 +538,7 @@ public static partial class Desktop
             return "";
         }
         // Escape only while a menu of this program is really open. Without one it means something else.
-        void Escape(){Ready();Send(Key(27),Key(27,2));if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();}
+        void Escape(){Ready();SendEscape(ct);if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();}
         void Close()
         {
             if(!opened)return;
