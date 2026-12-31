@@ -15,7 +15,7 @@ public partial class Popup
     {
         using var log=new StreamWriter("verification.txt"){AutoFlush=true};
         int failed=0;
-        void Is(bool ok,string name){log.WriteLine((ok?"PASS ":"FAIL ")+name+(ok?"":$" · effects «{Effects}» answer «{Answer.Text}» caption «{PillText.Text}»"));if(!ok)failed++;}
+        void Is(bool ok,string name){log.WriteLine((ok?"PASS ":"FAIL ")+name+(ok?"":$" · effects «{Effects}» answer «{Answer.Text}» caption «{PillText.Text}»"));if(!ok){failed++;lock(turnLog)foreach(var line in turnLog.TakeLast(24))log.WriteLine("STEP "+line);}}
         CancellationTokenSource mic=new();
         void Fresh(bool automatic=true){
             StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();

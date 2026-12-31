@@ -79,13 +79,14 @@ internal static class ScreenText
         var root=AutomationElement.FromHandle(h);
         var field=AutomationElement.FocusedElement;
         if(field==null || field.Current.IsPassword || !Desktop.InWindow(h,field) ||
-            !field.TryGetCurrentPattern(TextPattern.Pattern,out var p))return "";
+            !field.TryGetCurrentPattern(TextPattern.Pattern,out var p) && Desktop.ClassicSelection(field) is not {Length:>0})return "";
         var ancestor=field;
         for(int depth=0;ancestor!=null && depth<80 && !ancestor.Equals(root);depth++){
             token.ThrowIfCancellationRequested();
             ancestor=TreeWalker.RawViewWalker.GetParent(ancestor);
         }
         if(ancestor==null || !ancestor.Equals(root))return "";
+        if(p==null)return Desktop.ClassicSelection(field) is {} marked?marked[..Math.Min(marked.Length,6000)].Trim():"";
         return string.Join(" ",((TextPattern)p).GetSelection().Select(s=>{
             token.ThrowIfCancellationRequested();
             return s.GetText(6000);

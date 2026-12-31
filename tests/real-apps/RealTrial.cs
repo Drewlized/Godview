@@ -152,7 +152,7 @@ internal static class RealTrial
     }
     internal static void Describe(string who){
         nint front=GetForegroundWindow();var all=Items(front);
-        Log("  names in front ("+all.Length+" parts): "+Cut(string.Join(", ",all.Where(i=>!i.Off && i.Name!="").Select(i=>i.Kind+" "+Cut(i.Name,28)+(i.Value==""?"":"="+Cut(i.Value,20))).Distinct()),500));
+        Log("  names in front ("+all.Length+" parts): "+Cut(string.Join(", ",all.Where(i=>!i.Off && i.Name!="").Select(i=>i.Kind+" "+Cut(i.Name,28)+(i.Value==""?"":"="+Cut(i.Value,20))).Distinct()),2500));
     }
 }
 public static partial class Desktop{internal static void FrontForTrial(IntPtr h)=>Focus(h);}
@@ -207,6 +207,8 @@ public partial class Popup
                             case "none":break;
                             case "run":RealTrial.Start(step[4..]);System.Threading.Thread.Sleep(5000);break;
                             case "keys":RealTrial.Front(who);RealTrial.Keys(step[5..].Split(' ').Select(byte.Parse).ToArray());break;
+                            // A program that starts slowly: up to 25 more seconds for a window with that title.
+                            case "until":for(int i=0;i<100 && !RealTrial.WindowsOf(who).Any(h=>Regex.IsMatch(RealTrial.Title(h),step[6..]));i++)System.Threading.Thread.Sleep(250);break;
                             case "wait":System.Threading.Thread.Sleep(3000);break;
                             case "shut":foreach(var h in RealTrial.WindowsOf(step[5..]))RealTrial.Ask2Close(h);System.Threading.Thread.Sleep(1200);break;
                         }
@@ -235,7 +237,7 @@ public partial class Popup
                     }
                     await Give(ask.Words);
                     string first=Said();
-                    if(first.Contains('?') && WindowsQuestionOpen && questions.Count==0){questions.Add("spoken: "+RealTrial.Cut(first,160));await Give("yes");}
+                    if(first.Contains('?') && (WindowsQuestionOpen || Regex.IsMatch(first,"^“[^”]+”\\?$")) && questions.Count==0){questions.Add("spoken: "+RealTrial.Cut(first,160));await Give("yes");}
                     long took=clock.ElapsedMilliseconds;string answer=Said();
                     string clip="";
                     if(ask.Expect.Contains("clip:"))try{clip=Clipboard.GetText();}catch(Exception){}
