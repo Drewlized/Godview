@@ -34,15 +34,17 @@ public partial class Popup
             Speak.IsChecked = false;
             Follow.IsChecked = false;
             OnlineReference.IsChecked = false;
-            var hwnd = GetForegroundWindow();
-            if (!loaded || !Desktop.Browser(hwnd) || !Desktop.Name(hwnd).Contains(Environment.GetEnvironmentVariable("PAGE_TITLE")!))
-                throw new InvalidOperationException("Fixture is not the foreground browser");
+            using var browser = System.Diagnostics.Process.GetProcessById(int.Parse(Environment.GetEnvironmentVariable("BROWSER_PID")!));
+            var hwnd = browser.MainWindowHandle;
+            if (hwnd != 0 && GetForegroundWindow() != hwnd) Desktop.Focus(hwnd);
+            if (!loaded || GetForegroundWindow() != hwnd || !Desktop.Browser(hwnd) || !Desktop.Name(hwnd).Contains(Environment.GetEnvironmentVariable("PAGE_TITLE")!))
+                throw new InvalidOperationException($"Fixture guard: loaded {loaded}, foreground {GetForegroundWindow()==hwnd}, browser {Desktop.Browser(hwnd)}, title {Desktop.Name(hwnd)}");
             Run(Environment.GetEnvironmentVariable("UTTERANCE")!);
             var timer = System.Diagnostics.Stopwatch.StartNew();
-            while (session != null && mode != 4 && timer.ElapsedMilliseconds < 15000)
+            while (session != null && consent == null && mode != 4 && timer.ElapsedMilliseconds < 15000)
                 await Task.Delay(40);
             File.WriteAllText("turn.json", JsonSerializer.Serialize(new {
-                answer = Answer.Text, mode, pending = session != null, question = Question.Text
+                answer = Answer.Text, mode, confirmation = consent != null, pending = session != null, question = Question.Text
             }));
             Environment.Exit(0);
         }

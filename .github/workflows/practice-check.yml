@@ -35,13 +35,15 @@ jobs:
           dotnet build candidate/src --no-restore -p:StartupObject=DrewOrbit.PracticeProbe -o out
       - name: Run in foreground Chrome
         env:
-          LIMIT: '6'
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          EXTRA: ${{ matrix.id == 'pr34' && 'yes' || 'no' }}
+          LIMIT: ${{ matrix.id == 'pr34' && '240' || '200' }}
         run: |
           $env:CHROME = (Get-Command chrome.exe -ErrorAction SilentlyContinue).Source
           if (!$env:CHROME) { $env:CHROME = "C:\Program Files\Google\Chrome\Application\chrome.exe" }
           if (!(Test-Path $env:CHROME)) { throw "Missing Chrome" }
           New-NetFirewallRule -DisplayName BlockGodviewOutbound -Direction Outbound -Action Block -Program (Resolve-Path out/Godview.exe).Path
-          node tests/practice/windows/run.mjs
+          ./tests/practice/windows/run.ps1
       - if: always()
         uses: actions/upload-artifact@v4
         with:
