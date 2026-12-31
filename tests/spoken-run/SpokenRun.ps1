@@ -132,7 +132,7 @@ try{
         $list=@(Get-Content "$PSScriptRoot/$Set.txt" -Encoding utf8 | Where-Object {$_ -and $_[0] -ne '#'})
         Copy-Item "$PSScriptRoot/$Set.txt" lines.txt
         Set-Content settings.txt "$Gain $Noise $Behind $([int]$Learn.IsPresent) $([int]$WordsOnly.IsPresent)" -NoNewline
-        $step=$(if($Behind){10}else{14});$parts=for($i=0;$i -lt $list.Count;$i+=$step){"$i"}
+        $step=$(if($Behind){8}else{14});$parts=for($i=0;$i -lt $list.Count;$i+=$step){"$i"}
         foreach($group in $parts){
             Set-Content only.txt 'spoken' -NoNewline;Set-Content from.txt $group -NoNewline
             $before=@(Get-ChildItem -Directory run-*).FullName

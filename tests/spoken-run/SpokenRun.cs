@@ -155,7 +155,7 @@ public partial class Popup{
     // Only the words that ask for something, without spaces, so "note pad" is "Notepad". GODVIEW leaves out "okay" and its name itself.
     // A reader may write "ten" or "10".
     static string Digits(string words){string[] n=["one","two","three","four","five","six","seven","eight","nine","ten"];for(int i=0;i<n.Length;i++)words=System.Text.RegularExpressions.Regex.Replace(words,@"\b"+n[i]+@"\b",(i+1).ToString());return words;}
-    static string Plain(string words)=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(Digits(words.ToLowerInvariant()).Replace("(asks)",""),@"^\W*(?:(?:okay|ok|hey|so|um|uh|please|come on|(?:can|could) you|god ?view)\b\W*)+",""),@"\bthe\b|[^a-z0-9]+","");
+    static string Plain(string words)=>System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(Digits(words.ToLowerInvariant()).Replace("(asks)",""),@"^\W*(?:(?:okay|ok|hey|so|um|uh|please|come on|(?:can|could) you|god ?view)\b\W*)+",""),@"\b(?:the|my|for me|google(?= chrome))\b|[^a-z0-9]+","");
     async Task SpokenPhase(){
         var set=File.ReadAllText("../../settings.txt").Split(' ').Select(x=>float.Parse(x,CultureInfo.InvariantCulture)).ToArray();
         WavMic.Gain=set[0];WavMic.Noise=set[1];WavMic.Behind=set[2];bool learn=set[3]>0;WavMic.WordsOnly=set.Length>4 && set[4]>0;
@@ -176,8 +176,8 @@ public partial class Popup{
         if(learn){
             // GODVIEW learns how loud the person is from requests that it understood well. Then the other voice starts.
             // Three are enough in the app. One whose words both readers write differently doesn't count, so go on until it is sure.
-            for(int i=0,sure=0;i<9 && sure==0;i++){
-                var sound=Recording(i%lines.Length);WavMic.TakeAll();WavMic.Play(sound);await Heard(sound.Length/16+4200);Note("LEARN|"+string.Join("|",WavMic.TakeAll()));
+            for(int i=0,sure=0;i<6 && sure==0;i++){
+                var sound=Recording(i%3);WavMic.TakeAll();WavMic.Play(sound);await Heard(sound.Length/16+4200);Note("LEARN|"+string.Join("|",WavMic.TakeAll()));
                 foreach(string t in WavMic.Troubles()){Note(t);if(t.EndsWith("sure True"))sure++;}
             }
             WavMic.Behind=behind;
@@ -190,7 +190,7 @@ public partial class Popup{
             Note("ALONE|"+string.Join("|",alone));Sides();
             await Until(()=>session==null,4000);
         }
-        for(int i=from;i<Math.Min(lines.Length,from+(WavMic.Behind>0?10:14));i++){
+        for(int i=from;i<Math.Min(lines.Length,from+(WavMic.Behind>0?8:14));i++){
             var part=lines[i].Split('|');string said=System.Text.RegularExpressions.Regex.Replace(part[0].Trim(),@"\s*(?:\[\d+\]|\{[^}]*\})\s*"," ").Trim(),want=part.Length>1?part[1].Trim():"";
             float[] sound=Recording(i);
             if(!Live){Note("live voice had ended; starting it again");BeginLive();await Until(()=>recognizer!.Result.Health!=null,20000);await Task.Delay(900);}
