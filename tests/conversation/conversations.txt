@@ -437,3 +437,11 @@ open Word > app:Word | open Notepad > app:Notepad | close the last window > clos
 open Word > app:Word | open Notepad > app:Notepad | close the first window > ?Word
 open Word > app:Word | open Notepad > app:Notepad | flip back over to the first app > show:Word
 open Spotify > app:Spotify | open Word > app:Word | get me back to Spotify > show:Spotify
+
+# A window that was moved or could not be found: "it" is never another one afterwards.
+[miss]
+open Notepad > app:Notepad | move Paint to the second monitor > - | close it > -
+open Notepad > app:Notepad | minimize Paint > - | undo that > -
+open Notepad > app:Notepad | move Word to the second monitor > move:Word:2 | close it > close:Word
+open Notepad > app:Notepad | move Word to the second monitor > move:Word:2 | undo that > move:Word:1
+open Notepad > app:Notepad | move Paint to the second monitor > - | open Word > app:Word | minimize it > minimize:Word
