@@ -82,7 +82,7 @@ partial class Popup{
     }
     static WindowsOpen undoQuestion=>nothingOpen with{Window=-1};
     // The question before a file is attached. The real one is in AttachTurn.cs.
-    sealed record ShotAsk(string Question);Task<string?> ShotTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
+    Task<string?> PaperTurn(string q,string cmd,bool click,CancellationToken token)=>Task.FromResult<string?>(null);sealed record ShotAsk(string Question);Task<string?> ShotTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
     sealed record AttachAsk(string Question);Task<string?> AttachTurn(string q,string cmd,nint target,WindowsOpen open,CancellationToken token)=>Task.FromResult<string?>(null);
     object? interruptedTask;
     // A question about files or cells. The real ones are tried in tests/direct-apps.
