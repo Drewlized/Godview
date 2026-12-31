@@ -1,0 +1,45 @@
+#Requires -Version 7
+# Runs app skills in the real programs. ONLY for a disposable GitHub computer: it uses the visible desktop, the
+# keyboard and the mouse position, closes File Explorer, Settings, Chrome, Edge and OBS, and changes their settings.
+param([switch]$DisposableSession,[Parameter(Mandatory)][string]$Plan,[switch]$Show)
+$ErrorActionPreference='Stop'
+if(!$DisposableSession -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or ![Environment]::UserInteractive){throw 'Only for a disposable GitHub computer'}
+$root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$out=(New-Item -ItemType Directory -Force "$root/artifacts/skills-$Plan").FullName
+$work=(New-Item -ItemType Directory "$root/artifacts/skills-build-$([guid]::NewGuid().ToString('N').Substring(0,10))").FullName
+Copy-Item "$root/src/*" $work -Recurse
+Copy-Item "$PSScriptRoot/SkillTrial.cs" $work
+# Everything on GitHub's computers runs as administrator, and GODVIEW rightly refuses that.
+# Only this throwaway copy leaves the check out.
+& "$root/tests/LeaveOutAdminCheck.ps1" $work
+dotnet publish "$work/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.SkillTrial -p:OutputType=Exe -o "$work/app" | Select-String 'error|warning|DrewOrbit ->'
+if($LASTEXITCODE){throw 'Build failed'}
+if($Plan -like 'obs*'){
+    winget install --id OBSProject.OBSStudio --exact --source winget --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Select-Object -Last 3
+    $null=New-Item -ItemType Directory -Force "$env:APPDATA/obs-studio"
+    foreach($f in 'global.ini','user.ini'){Set-Content "$env:APPDATA/obs-studio/$f" "[General]`nFirstRun=true`nEnableAutoUpdates=false"}
+}
+# A larger display, so that no window reaches below its edge.
+try{Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop}catch{"The display stays as it is: $_"}
+Add-Type -AssemblyName System.Windows.Forms;"Display $([Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+# First-start pages are answered already, as on a computer in daily use.
+$edge='HKLM:\SOFTWARE\Policies\Microsoft\Edge';$null=New-Item -Force $edge;Set-ItemProperty $edge HideFirstRunExperience 1 -Type DWord
+$files=(New-Item -ItemType Directory -Force "$env:PUBLIC/Skill trial").FullName
+$inner=(New-Item -ItemType Directory -Force "$files/Made-up folder/Inner").FullName
+$null=New-Item -ItemType Directory -Force "$inner/Recipes"
+Set-Content "$inner/notes.txt" 'Buy milk';Set-Content "$inner/budget.csv" 'month,food';Set-Content "$inner/secret.txt" 'Made up'
+(Get-Item "$inner/secret.txt").Attributes='Hidden'
+$names='one','two','three','four','five','six','seven','eight','nine'
+for($i=1;$i -le 9;$i++){Set-Content -Encoding utf8 "$files/page$i.html" @"
+<!doctype html><html lang=en><meta charset=utf-8><title>Page $($names[$i-1])</title><style>body{font:18px sans-serif;height:4000px}#bar{position:fixed;top:0;background:#fff}h1{margin-top:60px}</style>
+<div id=bar><p id=z></p><p id=l></p><p id=s>at the top</p></div><h1>Page $($names[$i-1])</h1><p>Pancakes with milk. Pancakes with syrup. Pancakes again.</p><p><a id=a href="page$(($i % 9)+1).html">Onward</a></p>
+<script>const n=(+sessionStorage.n||0)+1;sessionStorage.n=n;l.textContent='loaded '+n;const f=()=>z.textContent='zoom '+Math.round(devicePixelRatio*100);f();onresize=f;onscroll=()=>s.textContent=scrollY<5?'at the top':scrollY+innerHeight>document.documentElement.scrollHeight-5?'at the bottom':'between';a.focus()</script></html>
+"@}
+$env:SKILL_PLAN="$PSScriptRoot/$Plan.tsv";$env:SKILL_FILES=$files;$env:ORBIT_SKILLS='1';$env:SKILL_SHOW=if($Show){'1'}else{'0'}
+Push-Location $out
+try{
+    $p=Start-Process "$work/app/DrewOrbit.exe" -PassThru -WindowStyle Hidden
+    if(!$p.WaitForExit(2100000)){$p.Kill();'The trial took more than 35 minutes'}
+    Get-Content -Encoding utf8 verification.txt
+    if((Get-Content verification.txt)[-1] -ne 'END skills'){throw 'The trial did not finish'}
+}finally{Pop-Location}

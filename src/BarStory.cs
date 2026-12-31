@@ -22,6 +22,9 @@ internal sealed class BarStory
     internal const int ReasonMs=6000,WordsMs=4000,DoneMs=1600,SaidMs=2500,AmbientMs=2500,AmbientEveryMs=15000,LoudEveryMs=300_000;
     string words="",doing="",outcome="",reason="",heard="";
     BarKind outcomeKind,reasonKind;
+    // A headset that removes noise is silent between sentences. That is no problem while it was understood a moment ago.
+    const int ProvenMs=300_000;
+    long spokeAt=-ProvenMs;
     long wordsAt=-WordsMs,outcomeUntil,reasonUntil,ambientAt=-AmbientEveryMs,loudAt=-LoudEveryMs,loudUntil;
     bool loudWaits;
     internal bool Working=>doing!="";
@@ -87,12 +90,14 @@ internal sealed class BarStory
             }
             if(!grows)Edits++;
         }
-        words=text;wordsAt=now;candidate="";ended=whole;
+        words=text;wordsAt=spokeAt=now;candidate="";ended=whole;
         // New words are the news. An old reason must not cover them.
         reasonUntil=0;outcomeUntil=0;
     }
     static string[] Bare(string text)=>Regex.Replace(text.ToLowerInvariant().Replace('’','\''),@"[^\p{L}\p{N}' ]+"," ").Split(' ',StringSplitOptions.RemoveEmptyEntries);
     /// <summary>Private words never show. The level still moves, so it is clear that it listens.</summary>
+    /// <summary>Something was understood, also when the words don't show.</summary>
+    internal void Understood(long now)=>spokeAt=now;
     internal void HearPrivate(){words=heard=candidate="";reasonUntil=outcomeUntil=0;}
     internal void Begin(string request,bool hidden){
         doing=hidden?"Doing it":"Doing it: "+Lower(request.Trim().TrimEnd('.','!'));
@@ -187,7 +192,7 @@ internal sealed class BarStory
         if(open){
             // Words said now wait for the speech model, so this is no problem.
             if(starting)return new(BarKind.Setup,"Getting ready",false);
-            string? trouble=now.Live?now.Health switch{"Mic stalled"=>"The microphone stopped","Low input"=>"No sound from the microphone",_=>null}:null;
+            string? trouble=now.Live?now.Health switch{"Mic stalled"=>"The microphone stopped","Low input" when now.Time-spokeAt>=ProvenMs=>"No sound from the microphone",_=>null}:null;
             if(trouble!=null)return new(BarKind.Problem,trouble,false);
             return setup==null?new(BarKind.Listening,"Listening",true):new(BarKind.Setup,setup,true);
         }

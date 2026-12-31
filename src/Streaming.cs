@@ -12,6 +12,7 @@ namespace DrewOrbit;
 internal sealed class Streaming : IDisposable
 {
     internal Action<float[]>? Observe;
+    internal Action? Hushed;    // "Shhh" was heard while GODVIEW talked.
     internal int Dropped;
     internal volatile MicHealth? Health;
     /// <summary>The microphone is set so high that the tops of the sound are cut off. At most once in ten minutes.</summary>
@@ -41,6 +42,7 @@ internal sealed class Streaming : IDisposable
         foreach(string path in new[]{cfg.ModelConfig.Transducer.Encoder,cfg.ModelConfig.Transducer.Decoder,
             cfg.ModelConfig.Transducer.Joiner,cfg.ModelConfig.Tokens})
             if(!File.Exists(path))throw new FileNotFoundException("Live speech models are not installed. Open Audio settings and install speech models.",path);
+        cfg.ModelConfig.ModelType=ReaderKind.Of(cfg.ModelConfig.Transducer.Encoder);
         cfg.ModelConfig.NumThreads=3;
         cfg.EnableEndpoint=1;
         cfg.Rule1MinTrailingSilence=2.2f;
@@ -278,6 +280,7 @@ internal sealed class Streaming : IDisposable
             var order=new PacketOrder(mic.NumberOfBuffers);
             var clean=new MicrophoneFilter(voice.OutputReference);
             var loudness=engine?.Level is {} known && known.Device==deviceName?known:AutoLevel.For(deviceName);
+            var ear=new HushEar();
             var stopped=new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var callbacks=new object();
             bool retired=false,started=false;
@@ -318,6 +321,7 @@ internal sealed class Streaming : IDisposable
             {
                 if(health.TooLoud(bytes.AsSpan(0,count),Environment.TickCount64))Volatile.Read(ref engine)?.TooLoud?.Invoke();
                 float gain=Math.Clamp(voice.Gain,.25f,4f);
+                MicLevel.Mine.Offer(bytes,count,gain);
                 float[] block=converter?.Convert(bytes.AsSpan(0,count),gain)??new float[count/2];
                 if(converter==null)
                 {
@@ -385,6 +389,7 @@ internal sealed class Streaming : IDisposable
                     RequireCurrent();
                     Late=queue.Waiting*SpeechBacklog.PacketMs;
                     Interlocked.Exchange(ref soundEnd,queue.Came);
+                    if(ear.Push(pcm,at!=0))reader.Hushed?.Invoke();
                     feed.Behind=queue.Behind;
                     feed.Push(pcm);
                 },ct).ConfigureAwait(false);

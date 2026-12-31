@@ -195,6 +195,8 @@
       <CheckBox x:Name="Pin" Content="Keep Godview on top"/>
       <CheckBox x:Name="Navigate" Content="Automatic desktop navigation" ToolTip="Execute verified actions without prompts. Stop if the target is uncertain or the action is sensitive."/>
       <CheckBox x:Name="KeepWaiting" Content="Keep timers and reminders after a restart" ToolTip="Off: they end when Godview closes. On: they are saved encrypted on this PC."/>
+      <CheckBox x:Name="QuietCalls" Content="Stay quiet during calls" ToolTip="In a call Godview answers in text and plays no sounds. You can still talk to it."/>
+      <CheckBox x:Name="SaveBattery" Content="Do less on battery" ToolTip="Slower orb, still edge lights and fewer pictures on battery. With battery saver or a low charge, Godview also stops preparing answers early."/>
       <CheckBox x:Name="WatchForSwitch" Content="Watch for something: “tell me when the download is done”" ToolTip="Off: nothing is watched. On: only what you name, with a sign, for an hour at most unless you say longer. Nothing it sees is kept."/>
       <CheckBox x:Name="EditTextSwitch" Content="Edit text by talking: “make the last sentence bold”" ToolTip="Off: Godview types and presses keys as before. On: it selects, replaces, moves and formats the words you name. “Undo that” takes it back."/>
       <CheckBox x:Name="BeforeAfterSwitch" Content="Show before and after when much text changes" ToolTip="Works with “Edit text by talking”. Off: only a short answer. On: a short look at the old and the new text, and an answer to “what changed?”"/>

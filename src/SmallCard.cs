@@ -23,7 +23,8 @@ public partial class Popup
         if(HeardWaits && mode!=4)return;
         heardOpen=null;cardAction=null;
         cardReview=mode==4;
-        bool spoken=Speak.IsChecked==true;
+        bool spoken=Speak.IsChecked==true && !Quiet;
+        shown=(question,answer,spoken);
         cardNote=!cardReview && SmallBar.NeedsCard(answer,spoken);
         // The answer floats. A question keeps its card, so that it can be read in peace.
         if(cardNote && !SmallBar.Asks(answer) && FloatReply(answer))cardNote=false;
@@ -34,6 +35,7 @@ public partial class Popup
     void FillCard(string title,string text,int lifetime){
         heardOpen=null;cardAction=null; // Another card ends the question.
         CloseNews();
+        startCard=null;
         CardTitle.Text=title;CardTitle.ToolTip=title;
         CardText.Text=text.Trim();CardScroll.ScrollToTop();
         CardAction.Visibility=Visibility.Collapsed;
@@ -49,15 +51,15 @@ public partial class Popup
     // One message with one button, for a problem that needs a settings page.
     void Notice(string title,string text,string button,Action action){
         if(mode==4){Caption("Answer the question first.");return;} // Never replace the words beside an Approve button.
-        cardReview=false;cardNote=true;
+        cardReview=false;cardNote=true;ownShown=false;
         FillCard(title,text,45000);
         cardAction=action;CardAction.Content=button;CardAction.Visibility=Visibility.Visible;
         Caption(text);SyncCard();
     }
-    void ClearCard(bool invoking=false){if(!invoking)heardOpen=null;cardTimer.Stop();cardNote=false;cardAction=null;SyncCard();}
+    void ClearCard(bool invoking=false){if(!invoking)heardOpen=null;cardTimer.Stop();cardNote=ownShown=false;cardAction=null;startCard=null;SyncCard();}
     void CloseCard(object s,RoutedEventArgs e){
         if(newsOpen){CloseNews();return;}
-        if(cardNote || !boxOpen){DropWindowsQuestion();ClearCard();return;} // Closing the card is a no.
+        if(cardNote || !boxOpen){DropWindowsQuestion();StartDeclined();ClearCard();return;} // Closing the card is a no.
         Input.Clear();
         if(Desktop.Typing.Open)_=FinishTyping();else ShowBox(false);
     }
@@ -123,7 +125,8 @@ public partial class Popup
         if(mode==4){Caption("Answer the question first.");return;}
         if(!mini && IsVisible){ShowAudio(true);return;} // Pressed inside the open menu.
         ShowBar();
-        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>ShowAudio(true));
+        if(startFilesOn){setupHidden=false;NoteCard("My speech files are still coming. You can type to me now.");return;}
+        Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>GetFiles(false,false));
     }
     // Going back to another app folds the menu away. Unsent text and open
     // settings stay where they are.

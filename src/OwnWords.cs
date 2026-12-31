@@ -14,7 +14,7 @@ internal sealed record OwnAsk(SettingRow Row,bool? On=null,string? Value=null,do
 internal static class OwnWords
 {
     const string The="(?:(?:the|your|my|godviews?|a|an) )*";
-    static string Plain(string text)=>Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace("’","").Replace("'","").Replace("×","").Replace("ö","o"),@"[^\p{L}\p{N}. ]+"," "),@"\s+"," ").Trim(' ','.');
+    internal static string Plain(string text)=>Regex.Replace(Regex.Replace(text.ToLowerInvariant().Replace("’","").Replace("'","").Replace("×","").Replace("ö","o"),@"[^\p{L}\p{N}. ]+"," "),@"\s+"," ").Trim(' ','.');
     internal static string Names(string name,string words)=>"(?:"+(words==""?"":words+"|")+Regex.Escape(Plain(name)).Replace(@"\ "," ")+")";
     static bool Is(string q,string form,out Match m){m=Regex.Match(q,"^(?:"+form+")$",RegexOptions.CultureInvariant);return m.Success;}
 
@@ -28,8 +28,9 @@ internal static class OwnWords
             if(Regex.Match(text.Trim(),$@"^(?:please )?(?:set|change) {The}{field} to:? (?<v>.+)$",RegexOptions.IgnoreCase) is {Success:true} said && said.Groups["v"].Value.Trim() is {Length:>2} v && v.Length<=words.Longest)return new(words,Value:v);
             if(Is(q,$"(?:clear|empty|reset) {The}{field}",out _))return new(words,Value:"");
         }
-        var found=rows.Select(r=>One(q,r)).OfType<OwnAsk>().ToArray();
-        return found.Length==1?found[0]:null; // Two settings that fit are not guessed at.
+        if(SettingWays.Elsewhere(q))return null;
+        var found=SettingWays.About(q)?[]:rows.Select(r=>One(q,r)).OfType<OwnAsk>().ToArray();
+        return found.Length==1?found[0]:found.Length==0?SettingWays.Read(q,rows as IReadOnlyList<SettingRow>??rows.ToArray()):null; // Two settings that fit are not guessed at.
     }
     static OwnAsk? One(string q,SettingRow row){
         if(row is PicksRow p)return p.Picks.OwnVoice?null:Pick(q,p);
