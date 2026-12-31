@@ -37,7 +37,7 @@ public static partial class Desktop
     {
         try{
             uint pid=Check(h);
-            if(ask.Sure)return true;
+            if(ask.Sure && !ask.Tab)return true;
             using var walk=new MenuTrip(h,pid,ask,"",ct,()=>{});
             return walk.HasRoot();
         }catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or ArgumentException or COMException && e is not InputTakeoverException){return false;}
@@ -285,6 +285,8 @@ public static partial class Desktop
                     Open(root,ask.Steps[1]);
                     var now=Follow(1);
                     if(!missing)return now;
+                    // These words can also be two requests, so another way may try.
+                    if(!ask.Sure)return null;
                     answer??=now;
                     // The browser and the page can both have a button with that name.
                     if(!page)return answer;
