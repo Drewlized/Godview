@@ -1,0 +1,60 @@
+name: Focused interruption replay
+on:
+  push:
+    branches: [main]
+    paths: ['tests/stop-replay/source.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  paired:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - id: source
+        shell: pwsh
+        run: |
+          $id = (Get-Content tests/stop-replay/source.json -Raw | ConvertFrom-Json).run
+          if ("$id" -notmatch '^[0-9]+$') { throw 'Invalid source' }
+          "id=$id" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@v4
+        with:
+          name: stream-inputs
+          path: inputs
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.id }}
+      - name: Generate separate Windows speech controls
+        shell: powershell
+        run: ./tests/stop-replay/Controls.ps1
+      - name: Verify models
+        shell: pwsh
+        run: |
+          $row = (Get-Content src/speech-models.txt | Where-Object { ($_ -split ' ')[2] -eq 'zipformer-en' }) -split ' '
+          curl.exe -fsSL --retry 3 $row[4] -o current.tar.bz2
+          if ($LASTEXITCODE -or (Get-FileHash current.tar.bz2).Hash -ne $row[0]) { throw 'current model' }
+          mkdir models/all, models/current | Out-Null
+          tar.exe -xjf current.tar.bz2 -C models/all --strip-components 1
+          foreach ($name in 'encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx','decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx','joiner-epoch-99-avg-1-chunk-16-left-128.onnx','tokens.txt') {
+            Move-Item "models/all/$name" models/current
+          }
+          $final = (Get-Content src/speech-models.txt | Where-Object { ($_ -split ' ')[2] -eq 'parakeet' }) -split ' '
+          curl.exe -fsSL --retry 3 $final[4] -o final.tar.bz2
+          if ($LASTEXITCODE -or (Get-FileHash final.tar.bz2).Hash -ne $final[0]) { throw 'final model' }
+          New-Item -ItemType Directory models/final | Out-Null
+          tar.exe -xjf final.tar.bz2 -C models/final --strip-components 1
+          if ($LASTEXITCODE) { throw 'final model extraction' }
+      - name: Compare the same audio without dispatch
+        shell: pwsh
+        run: dotnet run --project tests/stop-replay -c Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stop-replay
+          path: stop-replay.json
+          if-no-files-found: error
+          retention-days: 30
