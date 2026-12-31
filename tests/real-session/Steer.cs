@@ -43,6 +43,12 @@ static partial class Program{
             Press(0x11,0x12,0x49);if(Until(InBox,6000)){Keys("click the list view button");Press(0x0D);Ends("typing still works then","List view;Map view;List view;");}else Check(false,"the box did not open after muting");
         }
         if(Working("muted, then stopped") && Listening() && Mute("muted, then stopped")){Press(0x1B);Ends("Esc still stops it then","List view;",1000);}
+        // A key for the program while Ctrl is still down from the shortcut. The job must see that as the person's own hand.
+        if(Working("muted, then Ctrl + S") && Listening()){
+            Hold(0x11,true);Hold(0x12,true);Hold(0x4D,true);Thread.Sleep(60);Hold(0x4D,false);Hold(0x12,false);Thread.Sleep(150);
+            Hold(0x53,true);Thread.Sleep(40);Hold(0x53,false);Thread.Sleep(120);Hold(0x11,false);
+            Ends("a key pressed for the program while Ctrl is still down ends it","List view;",1000);
+        }
         // Switching it on again fails here, because there is no microphone. The job must not care.
         if(Working("on again") && Listening() && Mute("on again")){Press(0x11,0x12,0x4D);Ends("a microphone that can't be switched on doesn't end the job","List view;Map view;");}
     }

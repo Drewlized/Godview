@@ -84,11 +84,19 @@ public static partial class Desktop
         return new(Even(seen.Width),Even(seen.Height));
     }
     /// <summary>Films a part of one window. Nothing of another window can get into it: such a moment shows the frame before.</summary>
-    internal static async Task<ShotMedia> TakeClip(IntPtr h,string part,Point? mouse,int seconds,CancellationToken token)
+    /// <param name="changed">Asked all the time while it records. A reason ends the clip, and nothing of it is kept.</param>
+    internal static async Task<ShotMedia> TakeClip(IntPtr h,string part,Point? mouse,int seconds,Func<CancellationToken,Task<string?>> changed,CancellationToken token)
     {
         var found=PartOf(h,part,mouse,token);
         var area=found??DrawnArea(h);var window=Bounds(h);var size=ClipSize(area.Size);
         Bitmap? first=null;byte[]? last=null;Exception? broken=null;
+        int stills=Math.Clamp(seconds,3,6);var shown=new byte[stills][];
+        using var over=CancellationTokenSource.CreateLinkedTokenSource(token);
+        async Task Watch(){
+            try{while(broken==null){if(await changed(over.Token) is {} why){broken=Error(why);return;}await Task.Delay(100,over.Token);}}
+            catch(OperationCanceledException){}
+            catch(Exception e){broken=e is InvalidOperationException?e:Error("I couldn’t see that window any more, so I kept nothing.");}
+        }
         try{
             first=ShotOf(h,area);last=Upright(first,size);
             var descriptor=new VideoStreamDescriptor(VideoEncodingProperties.CreateUncompressed(MediaEncodingSubtypes.Bgra8,(uint)size.Width,(uint)size.Height));
@@ -109,7 +117,9 @@ public static partial class Desktop
                         }
                         var sample=MediaStreamSample.CreateFromBuffer(last!.AsBuffer(),at);
                         sample.Duration=TimeSpan.FromSeconds(1d/ClipRate);sample.KeyFrame=true;
-                        asked.Request.Sample=sample;frame++;
+                        asked.Request.Sample=sample;
+                        for(int i=0;i<stills;i++)if(frame==i*(total-1)/(stills-1))shown[i]=last!;
+                        frame++;
                     }catch(OperationCanceledException){}
                     catch(Exception e){broken=e;}
                     finally{later.Complete();}
@@ -122,18 +132,36 @@ public static partial class Desktop
             profile.Video.PixelAspectRatio.Numerator=1;profile.Video.PixelAspectRatio.Denominator=1;
             profile.Video.Bitrate=(uint)Math.Clamp(size.Width*size.Height*4,400000,4000000);
             using var made=new InMemoryRandomAccessStream();
+            var watch=Task.Run(Watch);
             var work=await new MediaTranscoder{AlwaysReencode=true}.PrepareMediaStreamSourceTranscodeAsync(source,made,profile);
             if(!work.CanTranscode)throw Error("This Windows can’t make a video. I can attach a picture instead.");
             await work.TranscodeAsync().AsTask(token);
+            over.Cancel();await watch;
             token.ThrowIfCancellationRequested();
             if(broken!=null)throw broken is InvalidOperationException?broken:Error("I couldn’t record that. I can attach a picture instead.");
             var data=new byte[made.Size];
             if(data.Length<200)throw Error("I couldn’t record that. I can attach a picture instead.");
             await made.GetInputStreamAt(0).ReadAsync(data.AsBuffer(),(uint)data.Length,InputStreamOptions.None);
-            var look=first;first=null;
-            return new(data,".mp4",look,found==null);
+            return new(data,".mp4",Stills(shown,size),found==null);
         }catch(COMException) when(!token.IsCancellationRequested){throw Error("This Windows can’t make a video. I can attach a picture instead.");}
-        finally{first?.Dispose();}
+        finally{over.Cancel();first?.Dispose();}
+    }
+    /// <summary>Moments from the beginning to the end of a clip, so that the person sees what is in all of it.</summary>
+    internal static Bitmap Stills(byte[]?[] frames,Size size)
+    {
+        int columns=frames.Length==4?2:3,rows=(frames.Length+columns-1)/columns,gap=8;
+        double by=Math.Min(1,480d/size.Width);int w=Math.Max(1,(int)(size.Width*by)),h=Math.Max(1,(int)(size.Height*by));
+        var sheet=new Bitmap(columns*w+(columns-1)*gap,rows*h+(rows-1)*gap,PixelFormat.Format24bppRgb);
+        using var g=Graphics.FromImage(sheet);g.InterpolationMode=InterpolationMode.HighQualityBilinear;g.PixelOffsetMode=PixelOffsetMode.Half;
+        for(int i=0;i<frames.Length;i++){
+            if(frames[i] is not {} data)continue;
+            using var one=new Bitmap(size.Width,size.Height,PixelFormat.Format32bppRgb);
+            var lines=one.LockBits(new(Point.Empty,size),ImageLockMode.WriteOnly,PixelFormat.Format32bppRgb);
+            try{for(int y=0;y<size.Height;y++)Marshal.Copy(data,(size.Height-1-y)*size.Width*4,lines.Scan0+y*lines.Stride,size.Width*4);}
+            finally{one.UnlockBits(lines);}
+            g.DrawImage(one,new Rectangle(i%columns*(w+gap),i/columns*(h+gap),w,h));
+        }
+        return sheet;
     }
     // The quick way while nothing covers it, and the window's own picture otherwise. Null keeps the last frame.
     static byte[]? Frame(IntPtr h,Rectangle area,Size size)
@@ -182,11 +210,11 @@ public static partial class Desktop
 internal sealed class ShotPreview:LabelSurface
 {
     readonly Bitmap card;
-    internal ShotPreview(Bitmap shot,string words,double scale){card=Card(shot,words,scale);}
-    internal static Bitmap Card(Bitmap shot,string words,double scale)
+    internal ShotPreview(Bitmap shot,string words,double scale,bool clip){card=Card(shot,words,scale,clip);}
+    internal static Bitmap Card(Bitmap shot,string words,double scale,bool clip=false)
     {
         int S(double n)=>(int)Math.Round(n*scale);
-        double by=Math.Min(1,Math.Min(S(360)/(double)shot.Width,S(230)/(double)shot.Height));
+        double by=Math.Min(1,Math.Min(S(clip?660:360)/(double)shot.Width,S(clip?420:230)/(double)shot.Height));
         int w=Math.Max(1,(int)(shot.Width*by)),h=Math.Max(1,(int)(shot.Height*by)),pad=S(12),wide=Math.Max(w,S(200))+2*pad,line=S(30);
         var image=new Bitmap(wide,h+2*pad+line,PixelFormat.Format32bppPArgb);
         using var g=Graphics.FromImage(image);

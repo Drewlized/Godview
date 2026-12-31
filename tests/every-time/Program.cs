@@ -78,6 +78,7 @@ foreach(string q in new[]{"stop","stop the timer","delete the file","what do you
 }
 { // what it can't notice
     var p=Popup.Fresh();Has(await p.Every("every time I get an email, open Discord"),"I can’t notice that","an email");Has(await p.Every("every time I open Blender, mute"),"I don’t know an app called “Blender”","an app that isn’t there");Check(p.Rules.Length==0,"nothing kept");
+    Has(await p.Every("every time I open Spotify, open Blender"),"I don’t know what “Blender” is","an app to open that isn’t there");
     Check(await p.Every("every time I open Spotify, dance around")==null && await p.Every("don't open Discord every time I open Spotify")==null,"other sentences go on");
     Popup.There.Add("Blender");Has(await p.Every("every time I open Blender, mute"),"From now on","an app that isn’t in the list but is open");
 }

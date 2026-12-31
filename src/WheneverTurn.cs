@@ -65,6 +65,8 @@ public partial class Popup{
             if(!await Known(act)){
                 // Not an order that anyone would give, such as "every time I open it, play around with it". The usual way answers.
                 if(!Regex.IsMatch(act,@"(?i)^"+GuardedAction+@"\b"))return null;
+                if(Regex.Match(act,@"(?i)^(?:open(?: up)?|launch|start) (?:the |my )?(?<name>[^,]{2,60})$") is {Success:true} m)
+                    return $"I don’t know what “{m.Groups["name"].Value}” is on this PC, so I set nothing up. I can open an app, a site, a folder or a Settings page.";
                 return $"I can’t “{act}” by myself every time, so I set nothing up. I can change the sound, the brightness, the music or the desktop, and open an app, a site, a folder or a Settings page. Anything that sends, deletes or buys always needs you.";
             }
             acts.Add(act);

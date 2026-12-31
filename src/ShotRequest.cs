@@ -10,8 +10,9 @@ namespace DrewOrbit;
 /// "Put a picture of this chart in my reply" and "record this for three seconds and attach it to the email". The words only.
 /// Source: the window or thing meant, "" when none is named. Part: chart, table and the like, "" for the whole window.
 /// Into: where it goes, "" when only "attach it" was said. Seconds: 0 for a still picture.
+/// Screen: the words say that it is on the screen, such as "screenshot", "window" or "this".
 /// </summary>
-internal sealed record ShotRequest(string Source,string Part,string Into,int Seconds,bool Send)
+internal sealed record ShotRequest(string Source,string Part,string Into,int Seconds,bool Send,bool Screen=true)
 {
     internal const int Longest=15,Usual=5;
     const RegexOptions Plain=RegexOptions.CultureInvariant;
@@ -48,6 +49,8 @@ internal sealed record ShotRequest(string Source,string Part,string Into,int Sec
         if(text.Length>240 || Regex.IsMatch(text,"^\\s*[\"“]"))return null;
         string q=WindowsSettings.Words(text);
         for(string was="";was!=q;){was=q;q=tail.Replace(q,"");}
+        q=Regex.Replace(q,@"\bhalf a minute\b","30 seconds",Plain);
+        q=Regex.Replace(q,@"\b(?<n>an?|one|two|three|four|five|ten|\d{1,2})(?: full| whole)? minutes?\b",m=>(Count(m.Groups["n"].Value)??1)*60+" seconds",Plain);
         bool send=sends.IsMatch(q);
         if(send)q=sends.Replace(q,"");
         if(not.IsMatch(q))return null;
@@ -57,6 +60,9 @@ internal sealed record ShotRequest(string Source,string Part,string Into,int Sec
             string what=(m.Groups["what"].Success?m.Groups["what"].Value:m.Groups["of"].Value).Trim(),into=m.Groups["into"].Value;
             // One sentence, one job. "The chart and the table" are two pictures.
             if(Regex.IsMatch(what,@"\b(?:and|or|then|them|me|myself|you|people|voice|audio|sound|music|song|call|meeting)\b"))return null;
+            bool screen=Regex.IsMatch(m.Value,@"\b(?:screen|screen ?(?:shot|grab|capture)|snapshot|window|tab|web ?page|website)\b",Plain) || Regex.IsMatch(what,@"^$|\b(?:this|that|it|here|see|looking at)\b",Plain);
+            // "A picture of a cat", "a photo of my dog". Those are wanted from somewhere else.
+            if(!screen && Regex.IsMatch(what,"^(?:an?|some|my|our|his|her|their|your|me) ",Plain))return null;
             int seconds=0;
             if(clip){
                 string n=m.Groups["n"].Value;
@@ -66,7 +72,7 @@ internal sealed record ShotRequest(string Source,string Part,string Into,int Sec
             }
             // "Attach the picture of the dog" may be a file. Only "a picture of" something on the screen comes here, and "the screen" has no other name.
             var (source,part)=Thing(what);
-            return new(source,part,into is "there" or "it"?"here":into,seconds,send);
+            return new(source,part,into is "there" or "it"?"here":into,seconds,send,screen);
         }
         return null;
     }

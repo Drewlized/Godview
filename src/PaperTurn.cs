@@ -33,8 +33,7 @@ public partial class Popup
         await TaskCheckpoint(token);
         State(2,"Camera on. Hold it still");
         string[] lines;
-        try{lines=await Task.Run(()=>PaperLook.Read(PaperLook.Words,token),token).WaitAsync(TimeSpan.FromSeconds(25),token);}
-        catch(TimeoutException){return "The camera took too long, so I turned it off. Try again.";}
+        try{lines=await Task.Run(()=>PaperLook.Read(TimeSpan.FromSeconds(25),token),token);}
         catch(InvalidOperationException e){return e.Message;}
         if(lines.Sum(l=>l.Count(char.IsLetterOrDigit))<3)return "I couldn’t read anything on it. Hold it closer, flat and in good light, then ask again.";
         if(request.List is not {} name)return "It says:\n"+PaperText.Say(lines);

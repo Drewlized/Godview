@@ -36,7 +36,7 @@ static partial class Program{
         string Got()=>string.Join("; ",news.ToArray());
         string sent="";void Keep(){string s=News();if(s.Contains("SENT"))sent+=s;}
         string[] Try(nint front,string words,string what,string answer="yes"){
-            Keep();var before=Kept();Ask(front,words);string asked=Said("Should I attach",20000);Thread.Sleep(700);
+            Keep();var before=Kept();Ask(front,words);string asked=Said("Should I attach",20000);Thread.Sleep(700);if(what=="a clip")Photo("clip-shown");
             bool good=asked.Contains("Should I attach") && asked.Contains("Quarterly results") && asked.Contains("Re: Garden");
             Check(good && Got()=="" && Kept().Length==before.Length,$"{what}: “{words}” shows it, asks first and keeps nothing yet: “{asked}”");Photo("asked");
             if(!good){Say("  "+Reason());return [];}
@@ -75,6 +75,14 @@ static partial class Program{
             Check(places.Distinct().Count()>=4,"the square moves in it: "+string.Join(", ",places));
         }else Check(false,"a clip: one video is kept");
         Ask(results,"record this for forty seconds and attach it to my reply");Check(Said("up to",6000).Contains("15 seconds"),"a clip that is too long is refused: “"+Words("Answer")+"”");
+        // Another page that comes and goes while it records. Nothing of that clip may be kept or shown.
+        File.WriteAllText(Path.Combine(Path.GetTempPath(),"clock.html"),"<!doctype html><meta charset=utf-8><title>Garden clock</title><body style='background:#00ff00'><script>setInterval(()=>{document.title='Flower bank';document.body.style.background='#ff00ff';setTimeout(()=>{document.title='Garden clock';document.body.style.background='#00ff00'},900)},5000)</script>");
+        nint moving=Open(new Uri(Path.Combine(Path.GetTempPath(),"clock.html")).AbsoluteUri,"Garden clock","60,80");var had=Kept();
+        Ask(moving,"record this for eight seconds and attach it to my reply");string changed=Said("changed while I recorded",20000);
+        Check(changed.Contains("kept nothing") && Kept().Length==had.Length,"a page that changes ends the clip: “"+changed+"”");PostMessage(moving,0x0010,0,0);
+        // Not something on the screen, so it isn't looked for among the windows.
+        Ask(reply,"put a picture of the Eiffel tower in this email");Thread.Sleep(6000);
+        Check(!Words("Answer").Contains("open windows") && Kept().Length==had.Length,"a picture of something else goes on to the others: “"+Words("Answer")+"”");
         Keep();Check(sent=="","Send was never pressed "+sent);
         foreach(nint h in new[]{results,reply})PostMessage(h,0x0010,0,0);Thread.Sleep(1000);
     }

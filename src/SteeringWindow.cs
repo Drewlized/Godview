@@ -52,7 +52,7 @@ public partial class Popup{
     string stage="",typeCombo="",micCombo="",workingText="";
     bool thinking,returning,reachedBox,wasMini;
     long typeAsked;
-    int typeKey;
+    int typeKey,micKey;
     bool boxOpen;
     CancellationTokenSource? typingFor;
 
@@ -60,7 +60,7 @@ public partial class Popup{
         if(check || fieldMode)return;
         string Claim(int id,params char[] keys){
             foreach(char key in Steering.FreeKeys(keys,Desktop.WritesWithAltGr))
-                if(RegisterHotKey(handle,id,0x4003,key)){if(id==TypeKeyId)typeKey=key;return "Ctrl + Alt + "+key;}
+                if(RegisterHotKey(handle,id,0x4003,key)){if(id==TypeKeyId)typeKey=key;else micKey=key;return "Ctrl + Alt + "+key;}
             return "";
         }
         typeCombo=Claim(TypeKeyId,'I','N','K','B');
@@ -114,8 +114,13 @@ public partial class Popup{
         var hold=Desktop.Typing;var owner=session;
         bool Mine()=>owner!=null && owner==session && hold.Requested && typingFor==null;
         try{
-            for(long limit=Now+2000;Mine() && Desktop.InputHeld() && Now<limit;await Task.Delay(20))
+            var release=new ShortcutRelease(micKey);
+            for(long limit=Now+2000;Mine() && Desktop.InputHeld() && Now<limit;await Task.Delay(20)){
                 if(Desktop.KeyDown(1,2,4,5,6)){Caption(hold.Stop("You used the mouse. I stopped."));return;}
+                // The keys before the time, so that a key that comes up in between is explained by the next look.
+                var held=Desktop.HeldKeys();var spot=System.Windows.Forms.Cursor.Position;
+                if(release.Foreign(held,Desktop.LastInputAt(),spot.X,spot.Y)){Caption(hold.Stop("You pressed something else. I stopped."));return;}
+            }
             // The shortcut for typing may follow while Ctrl and Alt are still down. It takes over then.
             if(!Mine())return;
             if(Desktop.InputHeld()){Caption(hold.Stop("A key stayed down, so I stopped."));return;}

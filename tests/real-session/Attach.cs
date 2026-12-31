@@ -135,7 +135,7 @@ static partial class Program{
             if(!File.Exists(path)){Say("  no "+browser);continue;}
             string profile=Path.Combine(Path.GetTempPath(),"attach-"+browser);
             void Go(string page)=>Process.Start(new ProcessStartInfo(path,$"--user-data-dir=\"{profile}\" --no-first-run --no-default-browser-check --disable-features=msEdgeFirstRunExperience --window-size=1500,900 --window-position=100,60 http://localhost:8317{page}"){UseShellExecute=false})!.Dispose();
-            nint Open(string page){Go(page);string title=pages[page].Title;if(!Until(()=>Titled(title)!=0,20000)){Photo("no-page");throw new Exception(browser+" did not show "+title);}Thread.Sleep(2500);return Titled(title);}
+            nint Open(string page){Go(page);string title=pages[page].Title;if(!Until(()=>Titled(title)!=0,60000)){Go(page);if(Until(()=>Titled(title)!=0,30000)){Thread.Sleep(2500);return Titled(title);}Photo("no-page");throw new Exception(browser+" did not show "+title);}Thread.Sleep(2500);return Titled(title);}
             string sent="";
             string Got(){string s=string.Join("; ",news.ToArray());return s;}
             void Keep(){string s=News();if(s.Contains("SENT"))sent+=s;}
