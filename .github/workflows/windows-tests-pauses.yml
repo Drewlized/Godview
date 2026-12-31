@@ -1,0 +1,59 @@
+name: Requests with pauses
+on:
+  push:
+    branches: ["windows-tests/pauses"]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-pauses
+  cancel-in-progress: true
+jobs:
+  pauses:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        place: [quiet, video]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - id: models
+        uses: actions/cache@v4
+        with:
+          path: ~/voice-models
+          key: voice-models-${{ hashFiles('src/speech-models.txt') }}
+      - name: Fetch the voice models from their public pages, with their checksums
+        if: steps.models.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'; $to="$HOME/voice-models"; New-Item -ItemType Directory -Force $to,"$to/stream" | Out-Null
+          foreach ($line in Get-Content src/speech-models.txt) {
+            if ($line[0] -eq '#') { continue }
+            $sum,$size,$id,$file,$url = $line -split ' '
+            if ($id -notin 'vad','tiny.en','parakeet','zipformer-en') { continue }
+            curl.exe -sSL --fail --retry 3 -o $file $url; if ($LASTEXITCODE) { throw "No $id" }
+            if ((Get-FileHash $file).Hash -ne $sum) { throw "Wrong checksum: $id" }
+            if ($file -like '*.bin') { Move-Item $file $to; continue }
+            tar -xf $file; if ($LASTEXITCODE) { throw "Not unpacked: $id" }
+            $folder = $file -replace '\.tar\.bz2$'
+            if ($id -eq 'parakeet') { Move-Item $folder "$to/parakeet" }
+            else {
+              $mid='epoch-99-avg-1-chunk-16-left-128'
+              Move-Item "$folder/encoder-$mid.int8.onnx" "$to/stream/encoder.int8.onnx"; Move-Item "$folder/decoder-$mid.int8.onnx" "$to/stream/decoder.int8.onnx"
+              Move-Item "$folder/joiner-$mid.onnx" "$to/stream/joiner.onnx"; Move-Item "$folder/tokens.txt" "$to/stream/tokens.txt"
+            }
+          }
+          Get-ChildItem $to -Recurse -File | Select-Object Length, Name | Format-Table
+      - name: Say the requests
+        shell: pwsh
+        run: |
+          git worktree add --detach ../before 79af3c38326f8b1891ac7e5f8ea58d9c4d9a0b3e; if ($LASTEXITCODE) { throw 'No earlier version' }
+          ./tests/spoken-run/Pauses.ps1 -Models "$HOME/voice-models" -Before (Resolve-Path ../before/src).Path -Places ${{ matrix.place }} -Out out
+          Get-ChildItem out/*.txt | ForEach-Object { "=== $($_.Name)"; Get-Content $_ | Select-String 'SAID\||TIME\||ALONE|FAIL |STOPPED|LEARN|listening after|rror' | Select-Object -First 160 | ForEach-Object { $_.Line } }
