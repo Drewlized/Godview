@@ -109,6 +109,7 @@ public static partial class Desktop
     // A program updates ticks and grey entries when a menu is about to open, so tell it that first.
     static void RefreshMenu(nint h,nint bar,nint menu)
     {
+        ButtonMessage(h,0x116,bar,0,2,400,out _); // Notepad ticks its entries here.
         for(int i=0;i<MenuCount(bar);i++)
             if(SubMenu(bar,i)==menu)ButtonMessage(h,0x117,menu,i,2,400,out _);
     }
