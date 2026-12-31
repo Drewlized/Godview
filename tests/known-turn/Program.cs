@@ -110,7 +110,19 @@ namespace DrewOrbit{
             Check(await p.KnownPresses(ask,7,default) && Did(),"a list of presses is known before a model is asked, and looking presses nothing");
             var a=await Go(p,ask);
             Check(a.Answer=="Clicked “Library”, “Photos” and “Recent”." && Did("Library","Photos","Recent"),"three presses, once each: "+a.Answer);
+            Check(Desktop.Screens==1,"one reading of the window from the words to the plan: "+Desktop.Screens);
             Check(steps.Count==3 && job.Count==3 && pressed.Count==3 && p.history.Count==3 && p.complete==1 && a.Idle.At==4,"every press is counted for the whole job, in the history, and measured");
+            // The same words again, later: the window is read again.
+            Desktop.Did.Clear();Desktop.Shown.Clear();Desktop.Shown.Add("Library");Desktop.Screens=0;a=await Go(p,ask);
+            Check(Desktop.Screens==1 && Did("Library","Photos","Recent"),"a second time it reads the window anew");
+            // What was on the screen is not kept.
+            bool Kept()=>typeof(Popup).GetField("glimpse",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(p)!=null;
+            Check(!Kept(),"nothing read from the window is kept after the list");
+            Desktop.Shown.Clear();Desktop.Shown.Add("Something else");
+            Check(!await p.KnownPresses(ask,7,default) && !Kept(),"nor when it is no list for this window");
+            Desktop.Shown.Clear();Desktop.Shown.Add("Library");
+            bool list=await p.KnownPresses(ask,7,default),had=Kept();await Task.Delay(2300);
+            Check(list && had && !Kept(),"nor when the list is not carried out");
 
             p=Fresh("Library");Desktop.FastDesk.PressesOn=false;Opens("Library","Photos");Opens("Photos","Recent");
             Check(!await p.KnownPresses(ask,7,default) && (await Go(p,ask)).Answer==null && Did() && Desktop.Screens==0,"switched off: nothing is read or pressed");

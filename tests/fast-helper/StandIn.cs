@@ -45,6 +45,10 @@ sealed class Desk:IFastWorld{
             return new FastSeen(f.Match,f.Box,f.Match==SceneMatch.Unique?controls.FirstOrDefault(c=>c.Box==f.Box).Name??"":"");
         })));
     }
+    // Off: this window can't tell from an earlier look. Then it goes as before.
+    internal bool Tells=true;
+    public bool Web{get;set;}
+    public FastSeen Also(FastTarget t){if(!Tells)return new(SceneMatch.Stale);Looks--;return Find(t,default).Result;}
     public string Title{get;set;}="";
     internal readonly Dictionary<Point,string> In=[];
     internal Func<KnownStep,FastMay>? Rule;
@@ -54,7 +58,13 @@ sealed class Desk:IFastWorld{
     internal bool Says=true,Deaf;
     internal int Personal;
     public FastMay Expected(KnownStep step)=>Rule?.Invoke(step)??FastMay.Go;
-    public Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token)=>Task.FromResult(Rule?.Invoke(step)??(Allowed switch{true=>FastMay.Go,false=>FastMay.Ask,_=>FastMay.Lost}));
+    public async Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token){
+        Judged++;
+        // The app reads the window itself. It loses a control that moves meanwhile.
+        if(MayMs>0){await Task.Delay(TimeSpan.FromMilliseconds(MayMs),Clock,token);if((await Find(new(step.Name!,step.Role),token)).Box!=at.Box)return FastMay.Lost;}
+        return Rule?.Invoke(step)??(Allowed switch{true=>FastMay.Go,false=>FastMay.Ask,_=>FastMay.Lost});
+    }
+    internal int MayMs,Judged;
     public Task<(bool? On,string? Text)> State(KnownStep step,FastSeen at,CancellationToken token)=>
         Task.FromResult<(bool?,string?)>((States.TryGetValue(at.Label,out bool on)?on:null,Texts.GetValueOrDefault(at.Label)));
     public async Task Consent(string question,string button,CancellationToken token){

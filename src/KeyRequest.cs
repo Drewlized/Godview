@@ -109,15 +109,15 @@ public static partial class Desktop
             if(type==ControlType.Button || type==ControlType.SplitButton || type==ControlType.CheckBox || type==ControlType.RadioButton || type==ControlType.Hyperlink || type==ControlType.MenuItem || type==ControlType.ListItem)
                 button=Clean(a.Current.Name??"",60) is {Length:>0} label?label:"this control";
         }
-        return new(h,pid,process=="explorer"?"File Explorer":AppLabel(process,Name(h)),id,field,secret,selection,process=="explorer",button);
+        return new(h,pid,process=="explorer"?"File Explorer":AppLabel(process,Name(h),pid),id,field,secret,selection,process=="explorer",button);
     }
     // "Letter - Word" is Word. The page or document name itself stays out of the question.
-    internal static string AppLabel(string process,string title)=>
+    internal static string AppLabel(string process,string title,uint pid=0)=>
         process switch{"chrome"=>"Chrome","msedge"=>"Edge","firefox"=>"Firefox","brave"=>"Brave","winword"=>"Word","excel"=>"Excel","powerpnt"=>"PowerPoint","notepad"=>"Notepad","mspaint"=>"Paint","calculatorapp" or "calculator" or "win32calc"=>"Calculator",
             "wordpad"=>"WordPad","olk"=>"Outlook","microsoft.photos"=>"Photos","acrord32" or "acrobat"=>"Acrobat",
             // Store apps share one host program. Their own name ends the title.
             "applicationframehost"=>Regex.Split(title,@"\s[-–—]\s")[^1] is {Length:>0} name?Clean(name,40):"this app",
-            _=>Apps.CanonicalName(process) ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(process.Replace('-',' ').Replace('_',' '))};
+            _=>Apps.CanonicalName(process) ?? ProgramLabel(pid) ?? System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(process.Replace('-',' ').Replace('_',' '))};
     /// <summary>Presses exactly the named key. The window, and after a question the focused control, must still be the same.</summary>
     internal static string PressKey(KeyRequest key,KeyTarget seen,bool asked,CancellationToken ct,Action guard,Action<Action>? escape=null)
     {

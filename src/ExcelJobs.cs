@@ -518,7 +518,7 @@ internal sealed class ExcelJobs(ISheets excel,nint front)
     internal static string? PutBack(ISheets excel,JobChange change)
     {
         if(change.Kind is not ("cells" or "clear" or "sort") || change.Before is not {} before)return "I kept no copy of the old cells";
-        if(change.After is not {} after)return "Excel was busy right after that change, so I can’t tell my change from a later one. Use Undo in Excel";
+        if(change.After is not {} after)return "Excel was busy right after that change, so I can’t tell my change from a later one";
         int at=change.To.LastIndexOf('!');
         if(at<1 || Area.Parse(change.To[(at+1)..]) is not {} area)return "I don’t know which cells they were";
         if(excel.Missing() is {} missing)return missing.TrimEnd('.');

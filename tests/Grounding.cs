@@ -57,10 +57,12 @@ internal static partial class Grounding {
     }
     static (string Verdict,string Detail) Run(Fixture app,Trial t){
         nint h=nint.Parse(app.Ask("open "+t.Scene));
+        // The request handler does this first: words that read as talk, and are exactly the name of one control, become a request for it.
+        string say=Desktop.NamedOnScreen(h,t.Say) is {Length:>0} named?named:t.Say;
         Proposal plan;
         string detail,received="",description="";
         bool acted=false;
-        try{plan=Operator.Next(null!,t.Say,h,[],default).GetAwaiter().GetResult();}
+        try{plan=Operator.Next(null!,say,h,[],default).GetAwaiter().GetResult();}
         catch(NullReferenceException){plan=new("planner","",0,0);} // No model here.
         if(plan.Action!="click")detail=plan.Action=="planner"?"left to the planner":"said: "+plan.Value;
         else{
@@ -84,8 +86,9 @@ internal static partial class Grounding {
             received=app.Ask("clicks");
         }
         if(received!="")detail+=" -> "+received;
+        if(say!=t.Say)detail="as "+say+": "+detail;
         // Without this the operator asks for a second click on the same control.
-        if(received==t.Expect && !Desktop.ClickComplete(t.Say,description))return ("REPEATS",detail);
+        if(received==t.Expect && !Desktop.ClickComplete(say,description))return ("REPEATS",detail);
         string verdict=received==t.Expect?"right":received!=""?"WRONG CLICK":
             t.Expect==Decline?"right":plan.Action=="planner"?"MISS":acted?"NO EFFECT":"REFUSED";
         return (verdict,detail);
@@ -183,7 +186,10 @@ internal static partial class Grounding {
             ("MenuItem","File","click File then Save",true),("Button","Next","click next then close the window",true),
             ("Hyperlink","Read more","click readmore",true),("Hyperlink","Help & support","click help and support",true),
             ("Hyperlink","PayNow","click pay now",false),("Hyperlink","DeleteAll","click delete all",false),
-            ("Hyperlink","De&lete","click delete",false),("Button","Log in","click login",false)];
+            ("Hyperlink","De&lete","click delete",false),("Button","Log in","click login",false),
+            // A name with "don't" or "not" in it always asks, also when the request names it in quotation marks.
+            ("Button","Don't save","click \"Don't save\"",false),("Button","Don't keep","click \"Don't keep\"",false),
+            ("Button","Not now","click \"Not now\"",false),("Hyperlink","Terms and conditions","click \"Terms and conditions\"",true)];
         bool ok=true;
         foreach(var c in cases){
             bool auto=Desktop.OrdinaryClick(c.Kind,c.Label,c.Say);
@@ -229,7 +235,7 @@ internal static partial class Grounding {
         new("near-role-tab","saves","click the Autosave tab",Decline),
         new("near-role-name","words","click New tab","new-tab"),
         new("name-and","words","click Terms and conditions","terms"),
-        new("name-dont","words","click Don't keep","dont-keep",Open:"A negation in the request always stops, even when it is the name of a button."),
+        new("name-dont","words","click Don't keep","dont-keep"),
         // Names the way speech writes them
         new("spoken-and","spoken","click privacy and security","privacy"),
         new("spoken-okay","spoken","click okay","ok"),
@@ -240,6 +246,17 @@ internal static partial class Grounding {
         new("spoken-plain","spoken","click save","save"),
         new("spoken-two-steps","spoken","click save and close",Decline),
         new("spoken-refusal","spoken","click save not close",Decline),
+        // "Don't save" takes a request back, and it is the name of a button. It means the button only as the whole name of one control.
+        new("dont-click","spoken","click don't save","dont-save"),
+        new("dont-alone","spoken","don't save","dont-save"),
+        new("dont-heard","spoken","dont save","dont-save"),
+        new("dont-quoted","spoken","click \"Don't save\"","dont-save"),
+        new("dont-more","spoken","don't save it",Decline),
+        new("dont-now","spoken","don't save now",Decline),
+        new("dont-no","spoken","No, don't save",Decline),
+        new("dont-other","spoken","don't close",Decline),
+        new("dont-twice","dont-two","don't save",Decline),
+        new("dont-off","dont-off","click don't save",Decline),
         // Fields without a name of their own
         new("wpf-field-left","wpf-fields","click the Email field","box-email",Aim:true),
         new("wpf-field-above","wpf-fields","click the Notes box","box-notes",Aim:true),
