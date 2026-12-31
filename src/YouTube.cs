@@ -109,6 +109,10 @@ public static partial class Desktop
         try{return h!=0 && Name(h).Contains("YouTube",StringComparison.OrdinalIgnoreCase) && ProcessName(Check(h)) is "chrome" or "msedge" or "brave" or "firefox" or "vivaldi" or "opera";}
         catch{return false;}
     }
+    /// <summary>A window that plays films, videos or music. "Back to the start" is about what plays there.</summary>
+    internal static bool PlayerWindow(IntPtr h)=>VideoWindow(h) || h!=0 && (ProcessOf(h).ToLowerInvariant() is "spotify" or "vlc" or "mpv" or "mpc-hc64" or "mpc-hc" or "potplayermini64" or "itunes" or "applemusic" or "microsoft.media.player" or "video.ui" or "foobar2000" or "musicbee" or "tidal" or "deezer" or "plex" or "netflix" ||
+        Browser(h) && Regex.IsMatch(SafeName(h),@"\b(?:Netflix|Twitch|Prime Video|Disney\+|Hulu|HBO Max|Vimeo|Crunchyroll|Paramount\+|Peacock|Apple TV|Dailymotion|SoundCloud|Spotify|YouTube Music|Deezer|TIDAL)(?!\w)",RegexOptions.IgnoreCase));
+    static string SafeName(IntPtr h){try{return Name(h);}catch(Exception){return "";}}
     internal static IntPtr FindVideoWindow()=>Windows().FirstOrDefault(VideoWindow);
     internal static bool VideoUri(string value,out Uri address){
         return Uri.TryCreate(value,UriKind.Absolute,out address!) && address.Scheme=="https" &&

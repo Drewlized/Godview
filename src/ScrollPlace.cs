@@ -45,6 +45,10 @@ internal sealed record PlaceWish(string To,string Name="",int Way=0,string Part=
         string q=PlaceText.Plain(text);
         q=Tail.Replace(Lead.Replace(q,""),"");
         if(q.Length<3 || Talk.IsMatch(q) || More.IsMatch(q))return null;
+        // "Move the window to the top" is about that thing. With "move", only the page itself scrolls.
+        if(Regex.IsMatch(q,@"^move (?:it|this|that|these|those|them|my|the (?!page\b|(?:next|previous|following|prior)\b))\b"))return null;
+        // "And like it" is a second step too, "until I say stop" an end that no page has.
+        if(Regex.IsMatch(q,@"\b(?:and|then) (?:then )?\w+ (?:it|this|that|them|me|us)\b|\b(?:until|till) (?:i|we|you) (?:say|tell|stop|give|want|ask|am|m|get (?:bored|tired))\b"))return null;
         string part="";
         if(PartWords.Match(q) is {Success:true} p && Regex.IsMatch(q,@"^(?:scroll|go|jump|move|take me|bring me)\b")){
             part=p.Groups["here"].Success?"here":p.Groups["side"].Value is var side && side is "left" or "right"?side:"side";
@@ -64,7 +68,9 @@ internal sealed record PlaceWish(string To,string Name="",int Way=0,string Part=
         }
         m=Step.Match(q);
         if(m.Success){
-            bool back=m.Groups["step"].Value is "previous" or "last" or "prior" || m.Groups["dir"].Value is "up" or "back";
+            // "The last paragraph" is the final one or the one before. Neither is a guess to make.
+            if(m.Groups["step"].Value=="last")return null;
+            bool back=m.Groups["step"].Value is "previous" or "prior" || m.Groups["dir"].Value is "up" or "back";
             return new(back?"previous":"next",Part:part);
         }
         m=Named.Match(q);bool shown=false;

@@ -11,7 +11,7 @@ public partial class Popup
     async Task<string?> ScrollPlaceTurn(string q,IntPtr target,CancellationToken token)
     {
         if(PlaceWish.Read(q) is not {} wish || Navigate.IsChecked!=true || target==0 || Intent.IsDiscussion(q))return null;
-        var (own,video,web,writing)=await Task.Run(()=>(Desktop.OwnPlacesIn(target),Desktop.VideoWindow(target),Desktop.Browser(target) || Desktop.PageApp(target),Desktop.WritingIn(target)),token);
+        var (own,video,web,writing)=await Task.Run(()=>(Desktop.OwnPlacesIn(target),Desktop.PlayerWindow(target),Desktop.Browser(target) || Desktop.PageApp(target),Desktop.WritingIn(target)),token);
         // "Skip to the end" is about the video, "go to the end" about the text that is being written.
         if(own || !wish.Sure && video || wish.To is "top" or "bottom" && writing)return null;
         State(2,"Scrolling");

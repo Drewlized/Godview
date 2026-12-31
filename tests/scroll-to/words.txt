@@ -54,3 +54,15 @@ head to the kitchen	-
 turn the volume all the way down	-
 type scroll to the top	-
 put page numbers at the bottom	-
+move the window to the top	-
+move the file to the end	-
+move the text to the center	-
+move it all the way down	-
+move that to the middle	-
+move the page to the top	top
+move to the top	top
+go to the last paragraph	-
+scroll to the top and like it	-
+scroll to the comments and answer them	-
+keep scrolling until I say stop	-
+keep scrolling until you see the comments	named:comments
