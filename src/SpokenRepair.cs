@@ -35,7 +35,7 @@ internal static partial class SpokenRepair{
     const string Gap=@"(?:[,.;:!?\u2026\u2014\u2013]+(?=\s|$)\s*|\s+[\u2014\u2013-]+(?:\s+|$)|\s+)";
     static readonly Regex Leading=new(@"^(?<edit>(?:"+EditWord+Gap+@")*(?:"+EditWord+@"|instead))(?=[\s,.;:!?\u2026\u2014\u2013]|$)",Opt);
     static readonly Regex Explicit=new(@"^(?:actually|no[, ]+i meant|correction|scratch that|instead)\b",Opt);
-    static readonly Regex Inner=new(@"(?<gap>\s*[,.;:!?\u2026\u2014\u2013]+\s*|\s+-+\s+|\s+)(?<edit>(?:"+EditWord+Gap+@")*"+EditWord+@")(?=[\s,.;:!?\u2026\u2014\u2013]|$)",Opt|RegexOptions.RightToLeft);
+    static readonly Regex Inner=new(@"(?<gap>\s*[,.;:!?\u2026\u2014\u2013]+\s*|\s+-+\s+|\s+)(?<edit>(?:(?:or|but) )?(?:"+EditWord+Gap+@")*"+EditWord+@")(?=[\s,.;:!?\u2026\u2014\u2013]|$)",Opt|RegexOptions.RightToLeft);
     static readonly Regex Strong=new(@"\b(?:no+,? (?:wait|sorry|actually|i mean)|(?:wait|hold on|actually|sorry),? no|i mean|i meant|or rather|scratch that|strike that)\b",Opt);
     static readonly Regex TakesBack=new(@"^(?:please )?(?:(?:don'?t|do not|never)(?: (?:do|bother|"+Verb+@")(?: (?:it|that|this|anything|any of (?:it|that)))?(?: at all)?)?|never ?mind(?: (?:that|it))?|forget (?:about )?(?:it|that)|cancel(?: (?:that|it))?|stop(?: (?:it|that))?|leave it(?: alone)?|nothing|not (?:that|this|now)(?: one)?|no+)(?: please| now)?$",Opt);
     static readonly Regex Chatter=new(@"^(?:thanks|thank you|problem|worries|way|idea|kidding|good|great|fine|ok|okay|yes|yeah|yep|right|really|cool|nice|perfect|wow|what|huh|please|it|that|this|\w+ly)\b[\w ']{0,12}$|\b(?:i|you|we|they|he|she|it|that|this|there)(?:'(?:s|m|re|ve|d|ll)| (?:is|was|are|were|am|did|do|does|has|have|had|think|know|guess|can|could|should|would|will|looks?|sounds?|seems?))\b",Opt);
@@ -128,7 +128,7 @@ internal static partial class SpokenRepair{
             rest=Swap(rest,@"^(?:[.!?;\u2026\u2014\u2013]+\s+)+","");
             // "No problem" is not a correction, and "no refresh" means do not refresh.
             if(!stated && Is(edit,@"^no+$") && !Is(text,@"^no+\s*[,.;:!?\u2026\u2014\u2013]|^no+ (?:the|not|don't|do not)\b"))return same;
-            if(TakesBack.IsMatch(Trim(rest)))return TakeBack(rest);
+            if(TakesBack.IsMatch(Trim(rest)) || StopRequest.Enough(rest))return TakeBack(rest);
             if(Remark.IsMatch(rest))return same;
             if(Pause(edit,rest,prior))return active?new(Kind.Withdrawn,""):same;
             if(Is(rest,@"^(?:also|and)\b"))return Done(Kind.Rewritten,Swap(rest,@"^(?:also|and(?: also)?)[, ]+",""));
@@ -146,7 +146,7 @@ internal static partial class SpokenRepair{
             return stated || Negative(body) && Is(body,@"\b"+Verb+@"\b")?Done(Kind.Replace,body):same;
         }
 
-        if(active && TakesBack.IsMatch(Trim(text)))return TakeBack(text);
+        if(active && (TakesBack.IsMatch(Trim(text)) || StopRequest.Enough(text)))return TakeBack(text);
         var resolved=Within(text);
         if(resolved.Kind is Kind.Withdrawn or Kind.Unclear)return resolved;
         string request=resolved.Kind==Kind.Rewritten?resolved.Text:text;
@@ -180,7 +180,7 @@ internal static partial class SpokenRepair{
     // "Don't" and "don't open" may still be followed by the rest. Pass them on so that is held too.
     static Turn TakeBack(string text)=>Is(Trim(text),@"^(?:please )?(?:don'?t|do not|never(?! ?mind))(?! (?:do|bother)\b)\b")?new(Kind.Replace,Trim(text)):new(Kind.Withdrawn,"");
     // Speech that begins like a correction. Pending input waits until the rest is understood.
-    internal static bool Interrupts(string words)=>Leading.Match(words.TrimStart()) is {Success:true} m && Is(m.Groups["edit"].Value,@"\b"+Correcting+@"\b");
+    internal static bool Interrupts(string words)=>StopRequest.Enough(words) || Leading.Match(words.TrimStart()) is {Success:true} m && Is(m.Groups["edit"].Value,@"\b"+Correcting+@"\b");
 
     static bool Negative(string text)=>Is(text,@"^(?:please |just )*(?:don'?t|do not|never|not)\b");
 
@@ -249,6 +249,14 @@ internal static partial class SpokenRepair{
            Is(ending.Groups["back"].Value,@"^(?:please )?(?:never ?mind|forget (?:it|that)|(?:cancel|stop)(?: (?:it|that))?|don'?t(?: do (?:it|that))?)$"))return new(Kind.Withdrawn,"");
         // "Open Notepad, not now" puts it off. Without a pause those words may end a title.
         if(Command(clean) && !lookup && Is(clean,"(?:[,.;!?]"+(Is(clean,"^"+Polite+Media+@"\b")?"":"|\\w")+@")\s+(?:but )?not "+Timing+"[.!?]*$"))return new(Kind.Withdrawn,"");
+        // "The sixth tab, not the sixth, the fifth" takes back what was just said and names its replacement.
+        var retold=Regex.Match(clean,@"^(?<head>[^,]+), (?:no,? )?not (?<drop>[^,]{1,60}), (?:but |just |make (?:it|that) )?(?<keep>[^,]+)$",Opt);
+        if(retold.Success && Command(clean) && !lookup){
+            string head=retold.Groups["head"].Value,drop=Swap(Fragment(retold.Groups["drop"].Value),@"^(?:the|my) | ones?$",""),keep=Trim(retold.Groups["keep"].Value);
+            // Only what the request really contained can be exchanged. Otherwise both halves disagree.
+            if(!Is(Last(head).Clause,@"(?<![\w-])"+Regex.Escape(drop)+@"(?![\w-])"))return new(Kind.Unclear,"");
+            return Merge(head,keep,true);
+        }
         // "The third, not the second" and "not the second, the third" name what is rejected.
         var contrast=Regex.Match(clean,@"^(?<keep>[^,]+), (?:and )?not (?<drop>[^,]{1,60})$",Opt);
         if(contrast.Success && Command(clean) && !lookup && !contrast.Groups["keep"].Value.EndsWith(" "+contrast.Groups["drop"].Value,StringComparison.OrdinalIgnoreCase))return new(Kind.Rewritten,contrast.Groups["keep"].Value);

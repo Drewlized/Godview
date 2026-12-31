@@ -36,23 +36,54 @@ internal static class TaskHistoryRules{
     // Writing requests carry the person's own words. Keep only what comes before them.
     static readonly Regex Writing=new(@"\b(?:type|dictate|insert|paste|write|reply|rename|draft|compose|saying|says|called|named|titled)\b"+
         @"|(?:^|\b(?:and|then|to|please|you)\s+|[,;:]\s*)(?:enter|send|post|submit|comment|say|message|email|text|tell|copy|fill|put|add|note|share)\b",Options);
+    // A search can say more about someone than anything else they ask for. Keep
+    // where they searched, never what for. Cutting too much only means the
+    // request can't start again by itself.
+    const string Place=@"(?: (?:on |in |the |my |this |our )*(?:web|internet|online|google|bing|youtube|you tube|amazon|reddit|wikipedia|maps|page|site|tab|files|folder|computer|pc))?";
+    static readonly Regex Looking=new(@"\bsearch(?:es|ing)?\b(?! (?:box|bar|field|button|icon|results?|tab|settings)\b)"+Place+@"(?: (?:for|about)\b)?"+
+        @"|(?<!\b(?:open|launch|start|close|go to|on|in|the) )\bgoogl(?:e|ing)\b(?! (?:search|chrome|maps|drive|docs|sheets|slides|photos|calendar|earth|play)\b)(?: for\b)?|\bgoogle for\b"+
+        @"|\blook(?:ing)?\b(?: (?:up|for|into)\b)?|\b(?:find|show) me\b|\b(?:find|browse|research|play|watch|listen to|shop for|buy|order|book)\b"+
+        @"|\b(?:pictures?|images?|photos?|videos?|songs?|articles?|pages?|websites?|sites?|info|information|news|results|directions|reviews?) (?:of|for|about|on|to|by)\b|\babout\b",Options);
     internal static (string Text,bool Whole) Keep(string request){
         string text=Regex.Replace(request,"[\"“”][^\"“”]*(?:[\"“”]|$)","“…”");
-        var m=Writing.Match(text);
-        if(m.Success && m.Index+m.Length<text.Length)text=text[..(m.Index+m.Length)]+" …";
+        // Whichever comes first, so nothing after it is kept.
+        int cut=new[]{Writing.Match(text),Looking.Match(text)}.Where(m=>m.Success && m.Index+m.Length<text.Length)
+            .Select(m=>m.Index+m.Length).DefaultIfEmpty(-1).Min();
+        if(cut>=0)text=text[..cut]+" …";
         if(text.Length>300)text=text[..300]+"…";
         return (text,text==request);
     }
+
+    // A label can hold a name or a message, such as a notification. Only these
+    // ordinary ones are ever saved, in this spelling.
+    static readonly Dictionary<string,string> Labels=new[]{
+        "OK","Cancel","Yes","No","Save","Save as","Open","Close","New","New tab","Next","Back","Previous","Forward","Continue","Done","Finish","Apply",
+        "Play","Pause","Stop","Mute","Unmute","Search","Send","Submit","Reply","Delete","Remove","Copy","Paste","Cut","Undo","Redo","Select all","Print",
+        "Refresh","Reload","Settings","Menu","More","More options","Home","File","Edit","View","Help","Minimize","Maximize","Restore","Download","Upload",
+        "Share","Sign in","Sign out","Accept","Decline","Allow","Skip","Retry","Zoom in","Zoom out","Full screen","Sort","Filter","Expand","Collapse",
+        "Show more","Show less"}.ToDictionary(x=>x,StringComparer.OrdinalIgnoreCase);
+    static string? Known(string label)=>Labels.GetValueOrDefault(Regex.Replace(label.Trim(),@"\s*(?:\((?:Ctrl|Alt|Shift|F\d)[^)]*\)|…|\.\.\.)$",""));
+
+    // Entries saved by an earlier version get today's rules too.
+    internal static PastTask Tidy(PastTask t){
+        var (text,whole)=Keep(t.Request);
+        var steps=t.Steps.Select(s=>Regex.Match(s,@"^Clicked (?<kind>\w+) “(?<label>.*)”$",RegexOptions.Singleline) is {Success:true} m?
+            Clicked(m.Groups["kind"].Value,m.Groups["label"].Value):s).ToList();
+        return whole && steps.SequenceEqual(t.Steps)?t:t with{Request=text,Whole=t.Whole && whole,Steps=steps};
+    }
+    static string Clicked(string kind,string label)=>
+        kind is "Button" or "MenuItem" or "CheckBox" or "RadioButton" && Known(label) is {} name?$"Clicked {kind} “{name}”":$"Clicked a {kind}";
 
     // Keep what kind of step ran, never typed text, page titles or window names.
     internal static PastStep Step(string description,Func<string,bool> sensitive){
         var click=Regex.Match(description,@"^Click (?<kind>\w+) “(?<label>.*?)” in ",RegexOptions.Singleline);
         if(click.Success){
             string kind=click.Groups["kind"].Value,label=click.Groups["label"].Value;
-            bool guarded=sensitive(label);
-            bool named=!guarded && label.Length is >0 and <=40 && (kind is "Button" or "MenuItem" or "CheckBox" or "RadioButton");
-            return new(named?$"Clicked {kind} “{label}”":$"Clicked a {kind}",!guarded && kind=="TabItem");
+            return new(Clicked(kind,label),kind=="TabItem" && !sensitive(label));
         }
+        // Opening or dropping something twice is never safe to repeat.
+        if(Regex.Match(description,@"^(?<what>Double-click|Right-click|Drag|Draw)\b") is {Success:true} mouse)
+            return new(mouse.Groups["what"].Value switch{"Drag"=>"Dragged an item","Draw"=>"Drew in Paint",var click2=>click2+"ed an item"},false);
         if(description.StartsWith("Click ",StringComparison.Ordinal))return new("Clicked a point",false);
         if(description.StartsWith("Type ",StringComparison.Ordinal))return new("Typed text",false);
         if(description.StartsWith("Open ",StringComparison.Ordinal))
@@ -78,7 +109,7 @@ internal static class TaskHistoryRules{
         if(now-task.Updated>TimeSpan.FromHours(12))return (null,$"The last unfinished task is from {task.Updated.LocalDateTime:g}: “{task.Request}” Ask for it again if you still want it.");
         if(!task.Traced)return (null,$"“{task.Request}” stopped early and I didn’t record its steps. Check the result, then ask again if you still want it.");
         if(task.Changed)return (null,$"“{task.Request}” stopped after steps I shouldn’t repeat:\n{string.Join("\n",task.Steps.TakeLast(6))}\nCheck the result, then tell me what is left.");
-        if(!task.Whole)return (null,$"“{task.Request}” stopped early. I don’t save the words you ask me to write, so please ask for it again.");
+        if(!task.Whole)return (null,$"“{task.Request}” stopped early. I don’t save the words you search for or ask me to write, so please ask for it again.");
         return (task.Request,"");
     }
 
@@ -111,7 +142,9 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         foreach(string copy in Directory.GetFiles(Path.GetDirectoryName(path)!,Path.GetFileName(path)+".*.tmp"))File.Delete(copy);
     }
 
-    List<PastTask> Load(){
+    List<PastTask> Load()=>Load(out _);
+    // Stale means the file still holds something that should no longer be kept.
+    List<PastTask> Load(out bool stale){
         byte[] data;
         using(var stream=File.OpenRead(path)){
             if(stream.Length>MaxBytes)throw new InvalidDataException("Task history is too large.");
@@ -122,7 +155,9 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         if(file?.Version!=1 || file.Items==null || file.Items.Any(t=>t==null || t.Id==Guid.Empty || string.IsNullOrWhiteSpace(t.Request) || t.Steps==null))
             throw new InvalidDataException("Task history is not readable.");
         var oldest=Time-Retention;
-        return file.Items.Where(t=>t.Updated>=oldest).ToList();
+        var kept=file.Items.Where(t=>t.Updated>=oldest).Select(TaskHistoryRules.Tidy).ToList();
+        stale=!kept.SequenceEqual(file.Items);
+        return kept;
     }
 
     void Save(List<PastTask> items){
@@ -150,7 +185,19 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
     }
     internal IReadOnlyList<PastTask> List(){
         using var lease=Lease();
-        return File.Exists(path)?Load():[];
+        if(!File.Exists(path))return [];
+        var items=Load(out bool stale);
+        if(stale)Save(items);
+        return items;
+    }
+    // Run at startup, so entries also leave the disk when history is never opened.
+    // A file that can't be read is left alone.
+    internal void Prune(){
+        if(!File.Exists(path))return;
+        using var lease=Lease();
+        if(!File.Exists(path))return;
+        var items=Load(out bool stale);
+        if(stale)Save(items);else DropCopies();
     }
 
     internal Guid? Begin(string request){

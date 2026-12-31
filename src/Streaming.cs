@@ -17,6 +17,8 @@ internal sealed class Streaming : IDisposable
     internal volatile MicHealth? Health;
     internal int CaptureRate {get;private set;}
     internal static Func<bool>? PartialVoice;
+    /// <summary>While this says yes, a short order is read the moment the voice falls quiet, and goes to QuickSaid.</summary>
+    internal Func<bool>? QuickOn;internal Action<string>? QuickSaid;
     readonly OnlineRecognizer decoder;
     internal Func<float[],Task<float>>? Completion;
     public Streaming()
@@ -43,6 +45,7 @@ internal sealed class Streaming : IDisposable
     public sealed class Feed : IDisposable
     {
         readonly OnlineRecognizer decoder;
+        readonly Streaming owner;QuickWord? quick;
         readonly OnlineStream stream;
         readonly Action<string,bool,float[]> update;
         readonly System.Collections.Generic.List<float> recorded=new();
@@ -84,7 +87,7 @@ internal sealed class Streaming : IDisposable
         }
         public Feed(Streaming engine,Action<string,bool,float[]> callback, Action<float[]?>? pause=null)
         {
-            completion=engine.Completion;this.pause=pause;
+            owner=engine;completion=engine.Completion;this.pause=pause;
             decoder=engine.decoder;stream=decoder.CreateStream();update=callback;
         }
                 readonly Voice.Endpoint gate=new();
@@ -100,6 +103,8 @@ internal sealed class Streaming : IDisposable
         public void Push(float[] buffer)
         {
             recorded.AddRange(buffer);
+            if(owner.QuickOn?.Invoke()!=true)quick=null;
+            else foreach(string said in (quick??=new(decoder)).Push(buffer))owner.QuickSaid?.Invoke(said);
             WatchPause(buffer);
             if(recorded.Count>16000*28)recorded.RemoveRange(0,16000);
             stream.AcceptWaveform(16000,buffer);

@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Automation;
+
+namespace DrewOrbit;
+
+// Double-click, right-click and drag. Only on controls that were read from the window, never on bare coordinates.
+public static partial class Desktop
+{
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+
+    // Every step asks what is in front. The same moment is used to see whether the person may have said stop.
+    sealed class WindowsMouse(Action? ready):IMouseWire
+    {
+        // Windows reports and takes the physical buttons, so a left-handed mouse needs the other one.
+        readonly bool swapped=GetSystemMetrics(23)!=0;
+        bool Physical(bool right)=>right!=swapped;
+        int Code(bool right)=>Physical(right)?2:1;
+        public Point? Where()=>GetCursorPos(out var p)?p:null;
+        public bool Down(bool right)=>GetAsyncKeyState(Code(right))<0;
+        public bool Others(bool? holding){
+            int own=holding is bool right?Code(right):0;
+            for(int key=1;key<=254;key++)
+                if(key!=own && GetAsyncKeyState(key)<0)return true;
+            return false;
+        }
+        public nint Front(){ready?.Invoke();return GetForegroundWindow();}
+        public bool Send(Point? to,bool? press,bool right){
+            var inputs=new List<Input>(2);
+            if(to is {} p){
+                var (x,y)=MouseGesture.Absolute(p,new(GetSystemMetrics(76),GetSystemMetrics(77),GetSystemMetrics(78),GetSystemMetrics(79)));
+                // Move, absolute, over all displays, and every point on its own.
+                inputs.Add(new Input{MouseX=x,MouseY=y,MouseFlags=0x1|0x8000|0x4000|0x2000});
+            }
+            if(press is bool down)inputs.Add(Mouse(Physical(right)?(down?0x8:0x10):(down?0x2:0x4)));
+            return inputs.Count==0 || SendInput((uint)inputs.Count,inputs.ToArray(),40)==inputs.Count;
+        }
+        public void Wait(int ms)=>Thread.Sleep(ms);
+        public long Now=>Environment.TickCount64;
+    }
+
+    static bool MouseKind(string act,Item item)=>act switch{
+        // A second click on a button would press it twice.
+        "double"=>item.Kind is "ListItem" or "DataItem" or "TreeItem" or "Edit" or "Document" or "Image" or "Custom" || item.Cell,
+        "right"=>item.Kind is not ("MenuItem" or "ScrollBar" or "Thumb" or "Menu"),
+        _=>item.Kind is "ListItem" or "DataItem" or "TreeItem" or "TabItem" or "Image" or "Custom" or "Button" or "Hyperlink" || item.Cell
+    };
+    static bool DropKind(Item item)=>item.Kind is "ListItem" or "DataItem" or "TreeItem" or "TabItem" or "Custom" or "List" or "Tree" or "DataGrid" or "Table" or "Image" or "Edit" or "Document" or "Button" or "Hyperlink" || item.Cell;
+    // Full match first. A file name may be said without its ending.
+    static Item[] Called(View view,string name,Func<Item,bool> fits){
+        foreach(string spelling in MouseWords.Spellings(name)){
+            string wanted=Words(spelling);
+            if(wanted.Length==0)continue;
+            bool Whole(Item i)=>Words(Named(i))==wanted;
+            bool Stem(Item i)=>MouseWords.Extension(Named(i)) is {Length:>0} ext && Words(Named(i)[..^(ext.Length+1)])==wanted;
+            foreach(var same in new Func<Item,bool>[]{Whole,Stem}){
+                var found=view.Items.Where(i=>fits(i) && same(i)).ToArray();
+                if(found.Length>0)return Single(found);
+            }
+        }
+        return [];
+    }
+    // A row and the picture or cell inside it are one thing. Keep the outer one.
+    static Item[] Single(Item[] found)=>found.Length<2?found:
+        found.Where(i=>!found.Any(o=>!ReferenceEquals(o,i) && o.Rect.Contains(i.Rect) && (o.Rect!=i.Rect || Array.IndexOf(found,o)<Array.IndexOf(found,i)))).ToArray();
+
+    /// <summary>The first step of "double-click X" and the like, straight from the person's words. Null leaves it to the planner.</summary>
+    internal static Proposal? DirectMouse(IntPtr h,MouseWords words){
+        var view=RequireView(h);
+        string Id(Item i)=>(view.Items.IndexOf(i)+1).ToString();
+        Proposal Ask(string why)=>new("stop",why,0,0);
+        string Many(string name)=>$"I see more than one “{Clean(name,60)}” here. Which one do you mean?";
+        if(words.Pointed && words.Act!="drag"){
+            string id=PointedTarget(h).Value;
+            return id==""?Ask("I can’t tell which item is under your mouse. Point at it, or say its name."):new(words.Act,id,0,0);
+        }
+        if(words.Act!="drag"){
+            var found=Called(view,words.Name,i=>MouseKind(words.Act,i));
+            return found.Length switch{0=>null,1=>new(words.Act,Id(found[0]),0,0),_=>Ask(Many(words.Name))};
+        }
+        (string From,string To,Item[] Source,Item[] Target)? best=null;
+        foreach(var (from,to) in words.Drops){
+            if(to=="")return Ask("Which place should I drop it on? Say its name.");
+            var source=from==""?PointedTarget(h).Value is {Length:>0} under && int.TryParse(under,out int n)?[view.Items[n-1]]:[]:Called(view,from,i=>MouseKind("drag",i));
+            var target=Called(view,to,DropKind).Where(t=>!source.Any(s=>ReferenceEquals(s,t))).ToArray();
+            if(source.Length==0 || target.Length==0)continue;
+            if(best!=null)return Ask("I can read that in two ways. Which item should I drag, and onto what?");
+            best=(from,to,source,target);
+        }
+        if(best is not {} b)return null;
+        if(b.Source.Length>1)return Ask(Many(b.From));
+        if(b.Target.Length>1)return Ask(Many(b.To));
+        return new("drag",Id(b.Source[0]),0,0){To=Id(b.Target[0])};
+    }
+
+    static string Without(string label)=>MouseWords.Extension(label) is {Length:>0} ext?label[..^(ext.Length+1)]:label;
+    static bool SaidName(string goal,Item item)=>Mentions(goal,Named(item)) || Mentions(goal,Without(Named(item)));
+    /// <summary>
+    /// What a mouse step needs before it may run. Auto: the person named exactly this, and it is easily reversed.
+    /// Ask: a card with a click. Refuse: it isn't done at all.
+    /// </summary>
+    internal sealed record MouseVerdict(bool Auto,string? Ask=null,string? Refuse=null,string Place="");
+    internal static MouseVerdict JudgeMouse(IntPtr h,string act,string value,string to,string goal,MouseWords? words){
+        var view=RequireView(h);
+        MouseVerdict No(string why)=>new(false,Refuse:why);
+        if(ResolveItem(h,value,0,0) is not {} item)return No("I need a control that I can read for that. I left your mouse alone.");
+        if(!MouseKind(act,item))return No(act=="double"?"I only double-click files, items and text, not buttons.":"I can’t "+(act=="drag"?"drag":"right-click")+" that kind of control.");
+        bool explorer=ProcessName(view.Pid)=="explorer";
+        bool pointed=words is {Pointed:true} && act==words.Act && PointedTarget(h).Value==value;
+        bool named=pointed || SaidName(goal,item) || words!=null && words.Act==act && act!="drag" && Called(view,words.Name,i=>MouseKind(act,i)) is [var only] && ReferenceEquals(only,item);
+        string label=Clean(Shown(item),60);
+        if(act=="right")return named?new(true):new(false,Ask:$"Right-click “{label}”? You didn’t name it.");
+        if(act=="double"){
+            if(item.Kind is "Edit" or "Document")return named?new(true):new(false,Ask:$"Double-click in “{label}”?");
+            bool? shows=MouseWords.OnlyShows(Named(item));
+            if(explorer && shows==null && (item.Kind=="TreeItem" || IsFolder(item)))shows=true;
+            if(shows==false || shows==null && explorer)
+                return new(false,Ask:$"Open “{label}”? "+(shows==false?"It could start a program.":"I can’t tell whether it is a folder, a file or a program."));
+            if(LastingEffect(Shown(item)))return new(false,Ask:$"Double-click “{label}”? That could have a lasting effect.");
+            return named?new(true):new(false,Ask:$"Open “{label}”? You didn’t name it.");
+        }
+        if(!int.TryParse(to,out _) || ResolveItem(h,to,0,0) is not {} target || ReferenceEquals(target,item))return No("Which place should I drop it on? Say its name.");
+        if(!DropKind(target))return No("I can’t drop anything there.");
+        string place=Clean(Shown(target),60),spot=target.Kind+" "+place;
+        // Only the person decides where something is dropped, never the planner.
+        var spoken=words is {Act:"drag"}?words.Drops.Select(d=>d.To).Where(t=>t!="").ToArray():[];
+        bool there=spoken.Length>0?spoken.Any(t=>Called(view,t,DropKind).Any(i=>ReferenceEquals(i,target))):
+            MouseWords.NamesPlace(Words(goal),Words(Named(target)));
+        if(!there || Words(Named(target)).Length==0)return No($"You didn’t name “{place}” as the place, so I didn’t drop anything. Where should it go?");
+        if(view.Items.Count(i=>DropKind(i) && Words(Named(i))==Words(Named(target)))>1)
+            return new(false,Ask:$"Drag “{label}” onto “{place}”? I see more than one “{place}” and chose the {target.Kind} one.",Place:spot);
+        string warn=LastingEffect(Named(target)) || Regex.IsMatch(Words(Named(target)),@"\b(?:bin|trash|junk|spam|archive|outbox|sent|shared|public|upload|uploads)\b")?" That could have a lasting effect.":"";
+        if(target.Kind is "Edit" or "Document" or "Button" or "Hyperlink" && warn=="")warn=" It may do something with it right away.";
+        if(warn!="" || !named)return new(false,Ask:$"Drag “{label}” onto “{place}”?{warn}{(named?"":" You didn’t name that item.")}",Place:warn==""?spot:"");
+        return new(true,Place:spot);
+    }
+    // Explorer hides file endings by default, so the name alone can't tell a folder from a program.
+    static bool IsFolder(Item item){
+        try{
+            var type=item.Element.FindFirst(TreeScope.Children,new PropertyCondition(AutomationElement.AutomationIdProperty,"System.ItemTypeText"));
+            return type!=null && Val(type).Equals("File folder",StringComparison.OrdinalIgnoreCase);
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return false;}
+    }
+
+    internal static string DescribeMouse(IntPtr h,string act,string value,string to){
+        var item=ResolveItem(h,value,0,0)??throw Error("I need a control that I can read for that.");
+        string where=Name(h)+(Monitors().Length>1?" · "+DisplayLabel(h):"");
+        if(act!="drag")return $"{(act=="double"?"Double-click":"Right-click")} {item.Kind} “{Shown(item)}” in {where}";
+        var target=int.TryParse(to,out _)?ResolveItem(h,to,0,0):null;
+        return target==null?throw Error("Which place should I drop it on? Say its name."):$"Drag {item.Kind} “{Shown(item)}” onto {target.Kind} “{Shown(target)}” in {where}";
+    }
+
+    // The empty part of a wide row belongs to the list, not to the item. Aim at its picture or name.
+    static Point GrabPoint(View view,Item item){
+        var r=item.Element.Current.BoundingRectangle;
+        if((item.Kind is "ListItem" or "DataItem" or "TreeItem") && r.Width>r.Height*3)
+            try{
+                var part=TreeWalker.ControlViewWalker.GetFirstChild(item.Element);
+                for(int i=0;i<8 && part!=null;i++,part=TreeWalker.ControlViewWalker.GetNextSibling(part)){
+                    var c=part.Current;var b=c.BoundingRectangle;
+                    if(c.ControlType!=ControlType.Text && c.ControlType!=ControlType.Edit && c.ControlType!=ControlType.Image || c.IsOffscreen || b.IsEmpty || b.Width<4 || b.Height<4 || !r.Contains(b))continue;
+                    return new((int)(b.Left+Math.Min(b.Width/2,16*Math.Max(96,view.Dpi)/96d)),(int)(b.Top+b.Height/2));
+                }
+            }catch(ElementNotAvailableException){}
+        return ActionPoint(item.Element);
+    }
+
+    /// <summary>Does one mouse step. Everything is checked again with the mouse in place, and for a drag again before letting go.</summary>
+    internal static void MouseAct(IntPtr h,string act,string value,string to,CancellationToken token,Action<bool>? checkInput,object? expectedView,Action? ready=null){
+        token.ThrowIfCancellationRequested();
+        var view=RequireView(h);
+        InspectionGuard.RequireSame(expectedView,view);
+        var item=ResolveItem(h,value,0,0,view)??throw Error("I need a control that I can read for that.");
+        var target=act=="drag"?ResolveItem(h,to,0,0,view)??throw Error("Which place should I drop it on? Say its name."):null;
+        checkInput?.Invoke(false);
+        Focus(h);
+        bool Still(Item i,Point p)=>ReferenceEquals(view,RequireView(h)) && Unchanged(i) && TopAt(p)==h && Receives(i.Element,p);
+        void Require(Item i,Point p){
+            if(!Settled(()=>Still(i,p),token))throw Error(Unchanged(i)?Covering(h,p):"That item moved or changed, so I stopped.");
+        }
+        var from=GrabPoint(view,item);
+        var end=target==null?from:GrabPoint(view,target);
+        Require(item,from);
+        if(target!=null)Require(target,end);
+        AnnounceIndependent(from,token);
+        RequireFocus(h);
+        var wire=new WindowsMouse(ready);
+        void Check(){RequireFocus(h);Require(item,from);if(target!=null)Require(target,end);}
+        if(target==null)MouseGesture.Click(wire,from,act=="double"?2:1,act=="right",Check,token);
+        else MouseGesture.Drag(wire,from,end,Check,()=>Task.Run(()=>{
+            // The picture that travels with the mouse lets hits through. The place itself must be the one that was named.
+            try{return GetForegroundWindow()==h && Still(target,end);}
+            catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){return false;}
+        }),token);
+    }
+
+    // The menu after a right-click is a small window of its own. Not every app lists it under the window it belongs to.
+    static IntPtr[] OpenMenus(IntPtr h){
+        var found=new List<IntPtr>();
+        EnumWindows((w,_)=>{
+            if(MenuOf(h,w))found.Add(w);
+            return found.Count<4;
+        },IntPtr.Zero);
+        return found.ToArray();
+    }
+    static bool MenuOf(IntPtr h,IntPtr w){
+        if(!PopupOf(h,w))return false;
+        var name=new StringBuilder(120);GetClassName(w,name,name.Capacity);
+        return Regex.IsMatch(name.ToString(),@"^#32768$|PopupWindowSiteBridge|Xaml_WindowedPopup|DropDown|Menu",RegexOptions.IgnoreCase);
+    }
+    /// <summary>The menu that a right-click opened is in front. Bringing the window itself forward would close it.</summary>
+    internal static bool FrontIsMenuOf(IntPtr h)=>MenuOf(h,GetForegroundWindow());
+}
