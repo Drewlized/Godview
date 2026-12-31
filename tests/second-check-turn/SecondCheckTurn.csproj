@@ -14,6 +14,7 @@
     <Compile Include="$(Src)/SecondCheck.cs"/>
     <Compile Include="$(Src)/MoveWords.cs"/>
     <Compile Include="$(Src)/SecondCheckTurn.cs"/>
+    <Compile Include="$(Src)/LongTask.cs" Condition="Exists('$(Src)/LongTask.cs')"/>
     <Compile Include="$(Src)/LastExchange.cs"/>
     <Compile Include="$(Src)/WindowsControls.cs"/>
     <Compile Include="$(Src)/PlainSpeech.cs" /><Compile Include="$(Src)/SpokenRepair.cs"/>
@@ -43,7 +44,7 @@
       Before(live,"await SecondLook(q,intent,token,traceId) is {} objection)return objection;","return await Playback(");
       Before(live,"await SecondLook(q,intent,token,traceId) is {} objection)return objection;","intent.Launch(q)");
       Before(live,"if(final && AnswersSecondLook(words,samples,token))return;","if(ReviewWords(words,final))return;");
-      Before(popup,"await SecondLook(goal,h,act,value,pressed,token,traceId);","Desktop.Execute(h,act,value");
+      Before(popup,"await SecondLook(goal,h,act,value,pressed,token,traceId,whole?job:null);","Desktop.Execute(h,act,value");
       Before(popup,"Desktop.TextSelected(target)","local.Confirm();");
       int hint=popup.IndexOf("const string ClickHint",StringComparison.Ordinal);
       File.WriteAllText(Target,"using System.Text.RegularExpressions;\nnamespace DrewOrbit;\npublic partial class Popup{\n"+(popup.Contains("bool clickOnly;")?"bool clickOnly;\n":"")+

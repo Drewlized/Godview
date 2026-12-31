@@ -23,11 +23,12 @@ internal sealed record FileSet(string Which)
     internal long? Under{get;init;}
     internal string Order{get;init;}="";     // newest, oldest, largest, smallest, first, last
     internal int Take{get;init;}
+    internal int Exactly{get;init;}          // "the three PDFs": another number needs a question
     internal bool One{get;init;}             // "the PDF": more than one match needs a question
     internal FileSet? Except{get;init;}
     internal string Place{get;init;}="";     // "" is the folder in front
 }
-internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Search,Properties}
+internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Name,Zip,Open,Search,Properties}
 internal sealed record FileJob(FileVerb Verb)
 {
     internal FileSet? Items{get;init;}
@@ -61,7 +62,7 @@ internal static class ExplorerRequest
         if(q.Length is 0 or >240 || q.IndexOfAny(['\n','\r'])>=0)return null;
         bool explorer=M(q,@"\b(?:in|from) (?:the |my )?(?:windows |file )?explorer(?: window)?\b").Success;
         q=Regex.Replace(q,@" (?:in|from) (?:the |my )?(?:windows |file )?explorer(?: window)?$","",Options);
-        var job=Create(q,now)??Rename(q,now)??Recycle(q,now)??Carry(q,now)??Sort(q)??View(q)??Select(q,now)??Count(q,now)??Search(q,now)??Properties(q,now);
+        var job=Create(q,now)??Names(q)??Rename(q,now)??Recycle(q,now)??Zip(q,now)??Carry(q,now)??Sort(q)??View(q)??Select(q,now)??Count(q,now)??Search(q,now)??Properties(q,now);
         if(job==null)return null;
         // A condition or a later time belongs to other routes. A name may have any words in it.
         string outside=q;
@@ -108,6 +109,20 @@ internal static class ExplorerRequest
         if(!m.Success || M(m.Groups["name"].Value,@"\b(?:in|on|for|to|called|named|shared|zip|copy|playlist|list|email|bookmarks?)\b").Success)return null;
         var (left,at)=TakePlace(m.Groups["rest"].Value.Trim());
         return left==""?new(FileVerb.Create){Names=[Clean(m.Groups["name"].Value)],Place=at,Sure=at!=""}:null;
+    }
+    // "Name them Invoice 1, Invoice 2 and Invoice 3": one name for each, in the order of the folder.
+    static FileJob? Names(string q)
+    {
+        var m=M(q,@"^(?:name|call|rename) (?:them(?: all)?|these(?: files)?|those(?: files)?|the files)(?: to| as)? (?<names>.+)$");
+        return m.Success && List(m.Groups["names"].Value) is {Length:>1} names?new(FileVerb.Name){Items=new("selected"),Names=names}:null;
+    }
+    static FileJob? Zip(string q,DateTime now)
+    {
+        const string zip=@"(?:zip(?: file| folder| archive)?|compressed (?:file|folder))",name=@"(?:(?:,? (?:and |then )*(?:call|name) (?:it|the zip(?: file)?)| called| named| as) (?<name>.+))?$";
+        var m=M(q,@"^(?:put|pack|place|add|turn|make) (?<what>.+?) (?:in|into) (?:a|an|one) (?:new |single )?"+zip+name);
+        if(!m.Success)m=M(q,@"^(?:zip|compress)(?: up)? (?<what>.+?)(?: (?:in|into|to) (?:a|one) (?:new |single )?"+zip+")?"+name);
+        if(!m.Success || Set(Regex.Replace(m.Groups["what"].Value,"^(?:this|that) folder$","the selected folder",Options),now) is not {} set || M(m.Groups["name"].Value,@"(?:,| and| then) (?:then )?(?:move|copy|put|open|delete|send|email|share|upload)\b").Success)return null;
+        return new(FileVerb.Zip){Items=set with{One=false},Names=m.Groups["name"].Success?[Regex.Replace(Clean(m.Groups["name"].Value),@"\.zip$","",Options)]:[]};
     }
     static FileJob? Rename(string q,DateTime now)
     {
@@ -158,7 +173,7 @@ internal static class ExplorerRequest
         bool sure=m.Success;
         var (plain,at)=TakePlace(sure?m.Groups["name"].Value+m.Groups["tail"].Value:Regex.Replace(s,"^(?:the|my) ","",Options));
         plain=Clean(plain);
-        if(plain.Length is 0 or >80 || M(plain,@"\b(?:called|named)\b| (?:and|then) (?:then )?(?:move|copy|put|open|delete|sort|select|rename|close)\b|^(?:a|an) ").Success || Condition.IsMatch(plain) && !sure)return null;
+        if(plain.Length is 0 or >80 || M(plain,@"\b(?:called|named)\b| (?:and|then) (?:then )?(?:move|copy|put|open|delete|sort|select|rename|close)\b| and (?:the|all|my) .+ (?:in|into|to) |^(?:a|an) ").Success || Condition.IsMatch(plain) && !sure)return null;
         return (plain,sure,at);
     }
 
@@ -300,6 +315,8 @@ internal static class ExplorerRequest
             string n=x.Groups["a"].Success?x.Groups["a"].Value:x.Groups["b"].Value;
             take=n==""?0:Number(n);
             return "";});
+        int exactly=0;
+        if(order=="")r=Regex.Replace(r,@"^ (?:(?:all|the|my|all the|all my) )?(?<n>[2-9]|\d{2,3}|two|three|four|five|six|seven|eight|nine|ten) (?=[^ ].*s )",x=>{exactly=Number(x.Groups["n"].Value);return " ";});
         if(from==null && to==null){
             // Without a verb such as "changed", dates mean the last change.
             r=Regex.Replace(r,@" (?:(?:that|which) )?(?:(?:i|were|was|are|is|have been|got) )*(?:changed|modified|edited|saved|downloaded|created|made|added|updated|dated)(?= )","");
@@ -319,11 +336,13 @@ internal static class ExplorerRequest
         if(!known)return null;
         r=Regex.Replace(r," (?:everything|anything|stuff|items?|things?|files?)(?= )","");
         terms.AddRange(r.Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(w=>!Regex.IsMatch(w,"^(?:the|a|an|my|all|every|each|both|any|of|and|that|which|are|is|was|were|from|in|on|here|there|this|these|those|i|for|about|with|one|ones|have|has|just|other|named|called|only)$")));
+        // "The photos and the PDFs to Papers and the rest": a second kind or a second place, not a part of a name.
+        if(terms.Any(t=>t is "to" or "into" or "rest" || FileRequest.Kinds.Any(k=>k.Kind!="file" && Regex.IsMatch(t,"^(?:"+k.Words+")$") && t.EndsWith('s'))))return null;
         if(terms.Count>4 || Regex.IsMatch(s,@"\b(?:called|named)\b") && terms.Count==0)return null;
         if(take==0 && order!="")take=plural && order is not ("first" or "last")?0:1;
         // "The newest files" has no number, so it can't be carried out as said.
         if(order!="" && take==0)return null;
-        return new("all"){Kind=kind,Terms=terms.Distinct().ToArray(),Prefix=prefix,From=from,To=to,Over=over,Under=under,Order=order,Take=take,One=!plural && !all && take==0,Except=except,Place=where};
+        return new("all"){Kind=kind,Terms=terms.Distinct().ToArray(),Prefix=prefix,From=from,To=to,Over=over,Under=under,Order=order,Take=take,Exactly=exactly,One=!plural && !all && take==0,Except=except,Place=where};
     }
 
     /// <summary>Why a name can't be used, or null. A name comes from speech, so it is checked like any other input.</summary>
