@@ -200,6 +200,8 @@ internal sealed class Streaming : IDisposable
             // The careful reader has often read this pause by now. The live reader mishears short beginnings, above all over a video.
             string known=pending && asked!=null && Careful is {} read && ReferenceEquals(read.Sound,asked)?read.Text:last;
             gap=Math.Max(gap,StillOpen.Wait(known));
+            // Over another voice the live words can be the better ones, when they got as far as the careful reader.
+            if(near.Behind && HeardRequest.SameEnd(known,last))gap=Math.Max(gap,StillOpen.Wait(last));
             if(probability is {IsCompletedSuccessfully:true} && probability.Result<.5f &&
                last.Split(' ').Length>1 && !Regex.IsMatch(last,@"(?i)^(stop|cancel|quiet|wait|hold on)\b"))
                 gap=Math.Max(gap,probability.Result<.25f ? 19200 : 14560);

@@ -28,6 +28,34 @@ internal static class HeardRequest
         return string.Concat(words.Select((w,i)=>i>0 && char.IsDigit(w[0]) && char.IsDigit(words[i-1][^1])?"/"+w:w));
     }
     internal static bool Same(string first,string final)=>Key(first) is {Length:>0} key && key==Key(final);
+    static string[] EachWord(string text)=>Regex.Replace(text.ToLowerInvariant().Replace("'","").Replace("\u2019",""),@"[^\p{L}\p{N}]+"," ").Split(' ',StringSplitOptions.RemoveEmptyEntries);
+    /// <summary>One to three words more in front, and otherwise the same. A no or a correction there counts.</summary>
+    internal static bool OnlyInFront(string all,string own){
+        string[] a=EachWord(all),o=EachWord(own);int more=a.Length-o.Length;
+        return o.Length>1 && more is >0 and <=3 && a.AsSpan(more).SequenceEqual(o) &&
+            !a.Take(more).Any(w=>w is "godview" or "orbit");
+    }
+    /// <summary>One to three words more behind it: "scroll down. Yes."</summary>
+    internal static bool OnlyBehind(string all,string own){
+        string[] a=EachWord(all),o=EachWord(own);
+        return o.Length>1 && a.Length-o.Length is >0 and <=3 && a.AsSpan(0,o.Length).SequenceEqual(o);
+    }
+    internal static bool SameEnd(string sure,string live)=>EachWord(sure) is {Length:>0} a && EachWord(live) is {Length:>0} b && a[^1]==b[^1];
+    /// <summary>"Turn the volume on" is nearly always a misheard "up". It stays when the live reader heard "on" too.</summary>
+    internal static string VolumeUp(string careful,string live)=>
+        Regex.IsMatch(live,@"\bon\b",RegexOptions.IgnoreCase)?careful:Regex.Replace(careful,@"(?<=\bturn (?:the |my )?volume )on(?=\W*$)","up",RegexOptions.IgnoreCase);
+    /// <summary>A no, a stop or a correction in the first reading that the second one lost. It always counts.</summary>
+    internal static bool LosesNo(string first,string again){
+        static int Count(string text)=>EachWord(text).Count(w=>w is "no" or "nah" or "nope" or "not" or "dont" or "don" or "never" or "nevermind" or "wait" or "stop" or "stopped" or "stob" or "cancel" or "halt" or "hang" or "hold" or
+            "quit" or "abort" or "undo" or "oops" or "whoops" or "wrong" or "leave" or "enough" or "quiet" or "hush" or "without" or "actually" or "sorry" or "instead" or "rather" or "meant" or "mean");
+        return Count(first)>Count(again);
+    }
+    /// <summary>The live words from where the request begins in them, or all of them.</summary>
+    internal static string WithoutFront(string live,string own){
+        var words=live.Split(' ',StringSplitOptions.RemoveEmptyEntries);string first=EachWord(own).FirstOrDefault()??"";
+        int at=Array.FindIndex(words,w=>w.Equals(first,StringComparison.OrdinalIgnoreCase));
+        return at is >0 and <=3?string.Join(' ',words[at..]):live;
+    }
     // The live reader writes "um" as a word: "close this arm window". Everything else has to be the same.
     static readonly HashSet<string> hesitation=[.."um uh erm hum arm am on an em er ah".Split(' ')];
     internal static bool SameButHesitation(string live,string final){

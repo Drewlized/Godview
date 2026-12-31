@@ -16,7 +16,7 @@ partial class Popup{
     Desktop.Pointing? spokenPoint;SpeechDraft? draft;CancellationTokenSource? pauseRead;Task? checkingEndpoint;Task speakerTail=Task.CompletedTask;
     readonly IntPtr previous=0;object? numberBoard;
     readonly dynamic ThreadPane=null!,Question=null!,Answer=null!;
-    bool Live=>live!=null;
+    bool Live=>live!=null;object? interruptedTask;void BarReady(int sentence){}
     void HearCalm(bool final,float[] samples){} void BindCalm(float[] samples){} void NotePhrase(int id,float[] samples){}
     static void WordDuringOpening(string words){} void KeepEarlyAnswer(string words){} void ObserveScreen(string words){} static bool ScreenHides(string words)=>false;
     bool ExactOn=>true;static string Tidy(string words)=>words;void BarHears(string words,bool careful=false,bool whole=false){}
@@ -56,11 +56,6 @@ partial class Popup{
     static void ConsiderEarly(string words,CancellationToken token){}
     static Task CheckWake(Task<string> decode,int id,CancellationToken t)=>decode;
     static Task CheckReview(string w,Task<string> decode,int id,CancellationToken t)=>decode;
-    // What the newer versions do beside listening: the calm "don't save", reading ahead, the opening, the reader's rest.
-    void HearCalm(bool final,float[] samples){} void BindCalm(float[] samples){}
-    void KeepEarlyAnswer(string words){} void ObserveScreen(string words){} static void WordDuringOpening(string words){}
-    static bool ExactOn=>true;static string Tidy(string words)=>words;static bool ScreenHides(string words)=>false;static void NotePhrase(int id,float[] samples){}
-    static string Soon(TimeSpan wait)=>"soon";sealed class Rest{internal bool Resting=>false;internal DateTimeOffset Until=>default;} static readonly Rest readerPart=new();
     static void TryStart(){}
     static Task PreviewTranscript(SpeechDraft d,int id,CancellationToken t)=>Task.CompletedTask;
 

@@ -146,6 +146,20 @@ internal sealed class NearVoice
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<float[],object> cut=new();
     /// <summary>This sound stood out clearly from another voice behind it.</summary>
     internal static bool StoodOut(float[] sound)=>cut.TryGetValue(sound,out _);
+    /// <summary>
+    /// The same sentence from its first clear word to its last, with silence around it. The bits of a video that stay in front
+    /// of the first word are far too soft to be words, but the careful reader makes some of them: "you can open Chrome".
+    /// </summary>
+    internal static float[]? Closer(float[] sound){
+        int n=sound.Length/Block;if(n<8)return null;
+        var level=new double[n];
+        for(int i=0;i<n;i++){double s=0;for(int j=i*Block;j<(i+1)*Block;j++)s+=sound[j]*sound[j];level[i]=Math.Sqrt(s/Block);}
+        double least=level.OrderDescending().ElementAt(2)*.2;
+        int first=Array.FindIndex(level,l=>l>=least),last=Array.FindLastIndex(level,l=>l>=least);
+        int from=Math.Max(0,first-1)*Block,to=Math.Min(n,last+3)*Block;
+        var closer=new float[4800+to-from+8000];Array.Copy(sound,from,closer,4800,to-from);
+        return closer;
+    }
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<float[],object> freed=new();
     /// <summary>What this PC played was taken out of this sentence, all the way through.</summary>
     internal static bool Freed(float[] sound)=>freed.TryGetValue(sound,out _);
