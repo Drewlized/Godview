@@ -28,6 +28,40 @@ internal static class DictationEdit
         if(large.IsMatch(q)){int at=text.LastIndexOfAny([' ','\n'])+1;while(at<text.Length && !char.IsLetter(text[at]))at++;return at<text.Length?text[..at]+DictationText.Upper(text[at..])+end:text+end;}
         return (split.IsMatch(q)?Split(text):join.IsMatch(q)?Join(text):text)+end;
     }
+    // "Change Monday to Tuesday", "not Paul, Peter", "it's spelled S H A U N". Both need a word that was just dictated.
+    const string Lead=@"^(?:(?:no|okay|ok|please|and|now|wait|sorry|actually|oh|can you|could you) )*";
+    static readonly Regex[] exchange=[
+        new(Lead+@"(?:change|replace|swap) (?<old>.+?) (?:to|with|for|by|into) (?<new>.+?)(?: please)?$",Any),
+        new(Lead+@"not (?<old>\S+(?: \S+)?) (?:but )?(?<new>\S+)$",Any),
+        new(@"^(?:(?:no|wait|sorry|oh) )*(?<new>\S+) not (?<old>\S+)$",Any),
+        new(Lead+@"(?:i mean|make (?:that|it)) (?<one>\S+(?: \S+)?)$",Any)];
+    static readonly Regex spelled=new(Lead+@"(?:(?:(?:that|it)(?:['’]s| is)|(?:the|his|her|their|my) (?:last )?name is|(?<old>\S+) is) )?(?:spelled|spelt|spell (?:that|it|(?<old>\S+))|written)(?: as| like this| with)? (?<new>\p{L}(?:[ -]+\p{L})+)$",Any);
+    internal static bool MayExchange(string said)=>spelled.IsMatch(said) || exchange.Any(x=>x.IsMatch(said));
+    /// <summary>The text with one word exchanged. Null when that word was not dictated just before, so the sentence is text.</summary>
+    internal static string? Exchange(string text,string said){
+        string body=text.TrimEnd(' ');if(body.Length==0)return null;
+        int from=Last(body);if(from>0)from=Last(body[..from].TrimEnd()); // The last two sentences.
+        if(spelled.Match(said) is {Success:true} s){
+            string letters=string.Concat(s.Groups["new"].Value.Where(char.IsLetter)).ToLowerInvariant();
+            var words=Regex.Matches(body[from..],@"[\p{L}'’]+").Where(x=>!s.Groups["old"].Success || x.Value.Equals(s.Groups["old"].Value,StringComparison.OrdinalIgnoreCase)).ToArray();
+            var best=words.Select((x,i)=>(Word:x,Near:CloseName.Near(x.Value.ToLowerInvariant(),letters)+(char.IsUpper(x.Value[0]) && x.Index>0?.15:0)+i*.001)).OrderByDescending(x=>x.Near).FirstOrDefault();
+            if(best.Word==null || best.Near<.45)return null;
+            string now=char.IsUpper(best.Word.Value[0])?DictationText.Upper(letters):letters;int at=from+best.Word.Index;
+            return text[..at]+now+text[(at+best.Word.Length)..];
+        }
+        foreach(var form in exchange){
+            if(form.Match(said) is not {Success:true} m)continue;
+            if(m.Groups["one"].Success){if(Correction.Apply(body,m.Groups["one"].Value,false) is {} one)return one+text[body.Length..];continue;}
+            string Written(string x)=>DictationText.Join(DictationText.Clean(x.Split(' ').Select(y=>new SpokenWord(y,0))),"x,").Trim();
+            // Numbers are written the way they stand in the text.
+            string old=Written(m.Groups["old"].Value),fresh=Written(m.Groups["new"].Value);if(old=="" || fresh=="")continue;
+            var there=Regex.Matches(body[from..],@"(?<![\w@])"+Regex.Escape(old)+@"(?![\w@])",Any).LastOrDefault();
+            if(there==null || there.Length<2)continue;
+            int start=from+there.Index;bool first=start==0 || Regex.IsMatch(body[..start],@"[.?!]\s+$|\n$");
+            return text[..start]+(first?DictationText.Upper(fresh):fresh)+text[(start+there.Length)..];
+        }
+        return null;
+    }
     static int Count(string n)=>n==""?1:int.TryParse(n,out int d)?d:Array.IndexOf("one two three four five six seven eight nine ten".Split(' '),n.ToLowerInvariant())+1;
     static string Shorter(string text,int n){
         for(;n>0;n--){text=text.TrimEnd();int at=text.LastIndexOfAny([' ','\n']);text=at<0?"":text[..(text[at]=='\n'?at+1:at)];}

@@ -27,6 +27,21 @@ public static partial class Desktop
         internal bool Document=>plainEnter || Draws;
         /// <summary>Google Docs draws its text itself. The box that takes the keys stays empty.</summary>
         public bool Draws{get;}
+        // LibreOffice Writer takes the keys in its window. First only the window has the focus, later the paragraph with
+        // the cursor, and each paragraph is another element. Its tool bars, lists and buttons are not the page.
+        readonly bool writer;
+        static bool Page(IntPtr h,string process,AutomationElement a){
+            if(!process.StartsWith("soffice",StringComparison.OrdinalIgnoreCase) || !Name(h).EndsWith(" Writer",StringComparison.Ordinal))return false;
+            var up=TreeWalker.ControlViewWalker;
+            for(int i=0;a!=null && i<20;i++,a=up.GetParent(a)){
+                var c=a.Current;
+                if(c.IsPassword || !c.IsEnabled)return false;
+                if(c.ClassName=="SALFRAME")return c.NativeWindowHandle==h.ToInt32();
+                var t=c.ControlType;
+                if(t!=ControlType.Document && t!=ControlType.Edit && t!=ControlType.Text && t!=ControlType.Pane && t!=ControlType.Custom && t!=ControlType.Group && t!=ControlType.Table && t!=ControlType.DataItem)return false;
+            }
+            return false;
+        }
         DictationField(IntPtr window,string process,AutomationElement box){
             this.window=window;this.process=process;this.box=box;Texts();
             var c=box.Current;bool native=(c.ClassName??"").Contains("edit",StringComparison.OrdinalIgnoreCase) && c.NativeWindowHandle!=0;
@@ -34,7 +49,8 @@ public static partial class Desktop
             // Only a box that says it holds several lines gets one. In a single line, Enter would send the form.
             lines=editor || native && (Style(c.NativeWindowHandle,-16)&4)==4 || WebLines();
             plainEnter=editor;
-            Draws=c.ClassName=="SALFRAME" || !editor && (c.Name=="Document content" || Name(window).Contains(" - Google Docs",StringComparison.Ordinal));
+            writer=Page(window,process,box);
+            Draws=writer || !editor && (c.Name=="Document content" || Name(window).Contains(" - Google Docs",StringComparison.Ordinal));
             // Only boxes that are known to take text this way. Word and others have their own.
             if(c.NativeWindowHandle!=0 && Regex.IsMatch(c.ClassName??"",@"^(?:RichEditD2DPT|RICHEDIT\d+W|RichEdit20\w*|Edit|WindowsForms\d+\.(?:EDIT|RichEdit\w*)\..*|T(?:Edit|Memo|RichEdit))$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)){
                 this.native=c.NativeWindowHandle;rich=c.ClassName!.Contains("rich",StringComparison.OrdinalIgnoreCase);
@@ -51,8 +67,7 @@ public static partial class Desktop
                 var a=AutomationElement.FocusedElement;
                 if(a==null || !InWindow(h,a))return null;
                 var c=a.Current;
-                // LibreOffice Writer takes keys in its window itself and never says that there is text in it.
-                if(process.StartsWith("soffice") && c.ClassName=="SALFRAME" && c.IsEnabled && !c.IsPassword && Name(h).EndsWith(" Writer",StringComparison.Ordinal))return new(h,process,a);
+                if(Page(h,process,a))return new(h,process,a);
                 if(c.ControlType!=ControlType.Edit && c.ControlType!=ControlType.Document || !c.IsEnabled)return null;
                 if(c.IsPassword){refuse="That’s a password box. I leave those to you.";return null;}
                 // LibreOffice has one program for all. Only its Writer holds text.
@@ -108,7 +123,7 @@ public static partial class Desktop
                         var now=AutomationElement.FocusedElement;
                         if(now!=null){
                             if(now.Current.IsPassword)throw new DictationLeft("That’s a password box, so I stopped writing.");
-                            if(Automation.Compare(now,box) || Adopt(now))return;
+                            if(Automation.Compare(now,box) || writer && Page(window,process,now) || Adopt(now))return;
                         }
                     }catch(Exception e)when(Gone(e)){}
                 }

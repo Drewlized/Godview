@@ -186,7 +186,17 @@ foreach(var (parts,want) in new[]{
     ("I will be late.|Scratch that.|I am on time.","I am on time."),("One is here. Two is there.|Scratch that.","One is here."),
     ("Make that two copies of the letter.","Make that two copies of the letter."),("Please delete the last word in the title.","Please delete the last word in the title."),("Put a question mark on the door.","Put a question mark on the door."),
     ("We met Northwind. Jessica will write the notes.|Sorry, I meant Hannah.","We met Northwind. Hannah will write the notes."),("I called Peter. Maybe he is home.|No, I meant Paul.","I called Paul. Maybe he is home."),("Jessica called Peter.|No, I meant Paul.","Jessica called Paul."),
-    ("We need two chairs.|No, make that three.","We need three chairs.")}){
+    ("We need two chairs.|No, make that three.","We need three chairs."),
+    ("I'll come on Monday.|I mean Tuesday.","I'll come on Tuesday."),("I'll come on Monday.|Actually, make that Tuesday.","I'll come on Tuesday."),
+    ("I'll come on Monday.|Change Monday to Tuesday.","I'll come on Tuesday."),("We need 20 chairs.|Change twenty to thirty.","We need 30 chairs."),
+    ("Send it to Anna and Paul.|No, not Paul, Peter.","Send it to Anna and Peter."),("Send it to Paul.|Peter, not Paul.","Send it to Peter."),
+    ("Write to Sean.|That's spelled S-H-A-U-N.","Write to Shaun."),("I saw Siobhan and Kathryn.|Kathryn is spelled C A T H R Y N.","I saw Siobhan and Cathryn."),
+    ("My mail is anna.lee@example.com.|No, I meant anna dot leigh at example dot com.","My mail is anna.leigh@example.com."),("The code is 4 5 6 1.|No, I meant 4 5 6 2.","The code is 4 5 6 2."),
+    ("We meet at 6:30 on Friday.|No, I meant Saturday at seven.","We meet at seven on Saturday."),
+    // These sound alike and are text.
+    ("I said no. I meant it.","I said no. I meant it."),("I'm late.|Sorry, I meant to call you yesterday.","I'm late. Sorry, I meant to call you yesterday."),
+    ("I like tea.|Change the subject to something else.","I like tea. Change the subject to something else."),("He is nice.|Not bad, really.","He is nice. Not bad, really."),
+    ("Mondays are fine, not Tuesdays.","Mondays are fine, not Tuesdays."),("I will come.|I mean it.","I will come. I mean it."),("I like cats.|My name is spelled wrong.","I like cats. My name is spelled wrong.")}){
     var d=new Dictation("",x=>new(parts.Split('|')[(int)x[0]],[],[]));for(int i=0;i<parts.Split('|').Length;i++)d.Finish([i]);Is(d.Text,want,parts);
 }
 // The change is never shown as text on the way.
