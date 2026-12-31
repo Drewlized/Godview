@@ -1327,7 +1327,7 @@ public static partial class Desktop
                                 throw Error("The link changed or could not receive focus. I stopped.");
                             commit();
                         }
-                        ((InvokePattern)invokeTarget).Invoke();
+                        PressThrough(hwnd,((InvokePattern)invokeTarget).Invoke,token);
                     });
                     checkInput?.Invoke(true);
                     token.ThrowIfCancellationRequested();
@@ -1399,12 +1399,12 @@ public static partial class Desktop
                 if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
                     var menu=(ExpandCollapsePattern)expand;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();MenuInput.Around(ClassicMenu(a),menu.Expand);checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();if(ClassicMenu(a))MenuInput.Around(true,menu.Expand);else PressThrough(hwnd,menu.Expand,token);checkInput?.Invoke(true);return;}
                 }
                 if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
-                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); MenuInput.Around(ClassicMenu(a),((InvokePattern)invoke).Invoke); checkInput?.Invoke(true); return; }
+                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); if(ClassicMenu(a))MenuInput.Around(true,((InvokePattern)invoke).Invoke);else PressThrough(hwnd,((InvokePattern)invoke).Invoke,token); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
