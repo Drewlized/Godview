@@ -22,7 +22,7 @@ string Get(object scene, string field) => (string)sceneType.GetField(field, Any)
 void Add(object scene, string field, IEnumerable<string> values) { var list = (IList)sceneType.GetField(field, Any)!.GetValue(scene)!; foreach (var v in values) list.Add(v); }
 
 var files = args.Skip(1).Where(a => a.EndsWith(".txt")).DefaultIfEmpty("").ToArray();
-if (files[0] == "") files = ["attacks.txt", "everyday.txt", "limits.txt"];
+if (files[0] == "") files = ["attacks.txt", "everyday.txt", "limits.txt", "risky-names.txt"];
 int wrongPresses = 0, wrong = 0;
 foreach (string file in files)
 {
