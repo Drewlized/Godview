@@ -168,4 +168,4 @@ static class MadeUpModel{
         return Task.FromResult(most.n>20?most.Name+" icon":"Blank");
     }
 }
-public static partial class Desktop{internal static void FrontForTest(IntPtr h)=>Focus(h);}
+public static partial class Desktop{internal static void FrontForTest(IntPtr h)=>Focus(h);internal static System.Drawing.Rectangle BoundsForTest(IntPtr h)=>Bounds(h);}
