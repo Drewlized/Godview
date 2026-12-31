@@ -9,11 +9,11 @@ Copy-Item x-parakeet/* "$voice/parakeet" -Recurse
 $z='x-zipformer-en';Copy-Item "$z/encoder*chunk-16-left-128.int8.onnx" "$voice/stream/encoder.int8.onnx";Copy-Item "$z/decoder*chunk-16-left-128.int8.onnx" "$voice/stream/decoder.int8.onnx";Copy-Item "$z/joiner*chunk-16-left-128.onnx" "$voice/stream/joiner.onnx";Copy-Item "$z/tokens.txt" "$voice/stream"
 Add-Type -AssemblyName System.Speech
 New-Item -ItemType Directory -Force "$pack/sounds/clips" | Out-Null;$rows=@("file`tcondition`twords");$n=0
-foreach($t in 'Open the calculator and make the window bigger.','Search for a cheap flight to Lisbon.','Turn the volume down to thirty percent.','Show me the settings for the second display.'){
+foreach($t in 'Open the calculator and make the window bigger.','Search for a cheap flight to Lisbon.','Turn the volume down to thirty percent.','Show me the settings for the second display.','Close the three tabs on the left.','Which program is using the most memory?','Copy the second paragraph and paste it into my notes.','Turn on the lights in the kitchen.','Remind me to call the dentist tomorrow.','Play some quiet music for working.'){
   $s=New-Object System.Speech.Synthesis.SpeechSynthesizer;$s.SetOutputToWaveFile("$pack/sounds/clips/made-$n.wav",(New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo 16000,([System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen),([System.Speech.AudioFormat.AudioChannel]::Mono)))
   $s.Speak($t);$s.Dispose();$rows+="made-$n.wav`tmade`t$t";$n++}
 $rows | Set-Content "$pack/sounds/words.tsv" -Encoding utf8
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/word-speed/pc/source/build.ps1 -Work "$root/built" -Sounds "$pack/sounds";if($LASTEXITCODE){throw "build"}
 $pack="$root\built\pack"
-$p=Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',"`"$pack\run.ps1`"",'-Data',"`"$data`"" -PassThru -Wait
+$p=Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',"`"$pack\run.ps1`"",'-Data',"`"$data`"",'-Twice' -PassThru -Wait
 "exit $($p.ExitCode)";$text=Get-Content "$pack/result.txt" -Encoding utf8;$text;if(!($text -contains 'DONE')){exit 1}
