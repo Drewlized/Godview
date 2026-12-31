@@ -13,13 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {on: windows-2025, apps: 'm-chrome,m-edge', list: requests}
-          - {on: windows-2025, apps: 'm-notepad,m-paint,m-explorer', list: requests}
-          - {on: windows-2025, apps: 'm-libreoffice,m-vlc,m-obs', list: requests}
-          - {on: windows-2025, apps: 'm-notepad++,m-7-zip,m-drawio', list: requests}
-          - {on: windows-2025, apps: 'f-chrome,f-firefox,f-explorer', list: fresh}
-          - {on: windows-2025, apps: 'f-gimp,f-notepad', list: fresh}
-          - {on: windows-2025, apps: 'f-libreoffice,f-obs,f-vlc', list: fresh}
+          - {on: windows-2025, apps: 'f-irfanview,f-paintdotnet,f-audacity,f-inkscape', list: fresh-2}
+          - {on: windows-2025, apps: 'f-edge,f-notepad++,f-7-zip', list: fresh-2}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 60
     env:
