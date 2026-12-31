@@ -148,7 +148,7 @@ public partial class Popup{
     // The caller has found the skill in the person's request and filled in its words. That is the
     // reason for the steps. It allows none of them: every question of today is still asked.
     // Here is asked again right before every input, for steps that belong to one site or one document.
-    internal async Task<KnownResult> RunKnown(string goal,IntPtr window,KnownStep[] steps,CancellationToken token,int traceId,Func<IntPtr,bool>? here=null){
+    internal async Task<KnownResult> RunKnown(string goal,IntPtr window,KnownStep[] steps,CancellationToken token,int traceId,Func<IntPtr,bool>? here=null,bool only=false){
         KnownResult Not(FastWhy why,string text)=>new(why,0,false,false,[],text);
         if(!Desktop.FastDesk.SkillsOn || check)return Not(FastWhy.BadPlan,"Skills are switched off.");
         if(steps.Length>0 && KnownSteps.Problems(steps,true) is {Count:>0} wrong)return Not(FastWhy.BadPlan,"That skill has a mistake in it, so I didn’t start. "+wrong[0]);
@@ -167,12 +167,12 @@ public partial class Popup{
         long started=Environment.TickCount64,asked=0;
         var desk=DeskFor(window,idle,new(goal,traceId,taken,Judge,
             Refuse:(_,_,_)=>Environment.TickCount64-started-Volatile.Read(ref asked)>=LongTask.LongestMs?"This job took ten minutes, so I paused it. Tell me what is left and I’ll go on from here.":null,
-            Asked:ms=>Interlocked.Add(ref asked,ms),AskAll:Navigate.IsChecked!=true,
+            Asked:ms=>Interlocked.Add(ref asked,ms),AskAll:Navigate.IsChecked!=true,Clear:only,
             Ready:here==null?null:()=>{if(!here(window))throw new InvalidOperationException("This is not the page those steps are for.");}))!;
         Flow(traceId,"known steps "+steps.Length);State(2,"Acting");
         var notes=new FastNotes();
         try{
-            var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways);
+            var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,only?null:desk.Ways); // Only: what shows now, without opening a menu to look for it.
             var r=await Task.Run(()=>loop.Carry(steps,true,notes,token),token);
             if(loop.Solved>0)Flow(traceId,"another way "+loop.Solved);
             token.ThrowIfCancellationRequested();
@@ -186,7 +186,7 @@ public partial class Popup{
     }
 
     sealed record DeskJob(string Goal,int TraceId,List<string> Steps,Func<SecondCheck.Step,FastMay> Judge,Action<string>? Saw=null,Func<string,string,string,string?>? Refuse=null,
-        Action<string,string,string>? Did=null,Action<long>? Asked=null,bool AskAll=false,Action? Ready=null);
+        Action<string,string,string>? Did=null,Action<long>? Asked=null,bool AskAll=false,Action? Ready=null,bool Clear=false);
     // The window as the fast loop sees it. The loop runs away from this window's own thread, because
     // reading controls waits for the other app. Everything shown here goes through the dispatcher.
     Desktop.FastDesk? DeskFor(IntPtr h,Desktop.Activity idle,DeskJob? job)=>Desktop.FastDesk.For(h,idle,new(
@@ -207,6 +207,6 @@ public partial class Popup{
             job.Steps.Add(desc);job.Did?.Invoke(act,label,desc);
             Dispatcher.InvokeAsync(()=>{HistoryStep(job.TraceId,desc);Thread(job.Goal,desc);});
         },
-        Judge:job?.Judge,AskAll:job?.AskAll==true));
+        Judge:job?.Judge,AskAll:job?.AskAll==true,Clear:job?.Clear==true));
     sealed class Aside(Action end):IDisposable{public void Dispose()=>end();}
 }

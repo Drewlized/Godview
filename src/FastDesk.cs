@@ -16,7 +16,9 @@ public static partial class Desktop{
     internal sealed record FastHost(Func<CancellationToken,Task> Checkpoint,Action RequireReady,Func<CancellationToken,Task<IDisposable>> Uncover,Func<Activity>? Measure=null,
         Func<string,string,CancellationToken,Task>? Consent=null,Action<string>? Tell=null,Action<string>? Saw=null,Func<string,string,string,string?>? Refuse=null,Action<string,string,string>? Did=null,
         // The second check of what this step has to do with the request. And whether every step needs a question.
-        Func<SecondCheck.Step,FastMay>? Judge=null,bool AskAll=false);
+        Func<SecondCheck.Step,FastMay>? Judge=null,bool AskAll=false,
+        // The one press of the job was judged by OnePress already: harmless, and all that was asked. The second check still counts.
+        bool Clear=false);
     // The job has reached one of its own limits. The message is for the person.
     internal sealed class FastStop(string message):Exception(message);
 
@@ -320,6 +322,7 @@ public static partial class Desktop{
             if(step.Do==KnownDo.Key)return KeyRule(step.Key);
             string name=step.Name?.FirstOrDefault()??"";
             if(step.Do==KnownDo.Fill)return FastMay.Go; // Judged at the field.
+            if(host.Clear && step.Do is (KnownDo.Press or KnownDo.Set))return FastMay.Go;
             if(LastingEffect(name) && !FastScope.Answer(name) || FormatsDisk(step.Role,name) || UnclearCommand(step.Role,name))return FastMay.Person;
             if(step.Do!=KnownDo.Right && ShowsOnly.Named(Program,step.Role,name,null))return FastMay.Go;
             return step.Do is KnownDo.Press or KnownDo.Set && OrdinaryClick(step.Role,name,"click "+name,false,step.Do==KnownDo.Set)?FastMay.Go:FastMay.Ask;
@@ -431,7 +434,7 @@ public static partial class Desktop{
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
                     string label=Shown(item);
                     // An answer such as OK can be agreed to. What changes, sends or removes something is the person's.
-                    return Both(Desktop.Automatic(target,"click",id,purpose,said:"") || OnlyShows(target,item)?FastMay.Go:
+                    return Both(host.Clear && step.Name?.Contains(label)==true || Desktop.Automatic(target,"click",id,purpose,said:"") || OnlyShows(target,item)?FastMay.Go:
                         LastingEffect(label) && !FastScope.Answer(label) || FormatsDisk(item.Kind,label) || UnclearCommand(item.Kind,label)?FastMay.Person:FastMay.Ask,Facts(target,"click",id));
                 },token).WaitAsync(TimeSpan.FromMilliseconds(CheckMs),token).ConfigureAwait(false);
             }catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){ready=null;return FastMay.Lost;}
