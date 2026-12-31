@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
-internal enum EditAct{Select,Style,Replace,Delete,Move,Spell}
+internal enum EditAct{Select,Style,Replace,Delete,Move,Spell,Add}
 /// <summary>A part of a text. Nth counts from 1, or from the end when it is negative. 0 is the one at the cursor.</summary>
 internal sealed record EditPart(string Unit,int Nth=0,string Words="",EditPart? In=null);
 
@@ -107,6 +107,22 @@ internal sealed record EditRequest(EditAct Act,EditPart Part,string From="",stri
         if(style.Success && ReadPart(style.Groups["part"].Value) is {} styled){
             return new(EditAct.Style,styled,Style:StyleName(style.Groups["style"].Value),
                 Off:style.Groups["off"].Success || Regex.IsMatch(bare,@"^(?:remove|take off|turn off)\b",Options));
+        }
+
+        // "Add a last line that says Saturday 14 June".
+        const string edge=@"(?:at|to) the (?:very )?(?<edge>top|start|beginning|bottom|end)(?: of (?:the |this |my )?(?:text|document|note|page|message|email|letter|list|file))?";
+        var add=Regex.Match(bare,@"^(?:add|write|insert|put) (?:an? |one |another |the )?(?<nth>new |last |final |first |extra |closing )?line(?: "+edge+@")?(?: that says| that reads| which says| saying| with(?: the words?| the text)?|:) (?<words>.+)$",Options);
+        if(!add.Success)add=Regex.Match(bare,@"^(?:(?:add|write|insert) (?<words>.+?)|put (?<words>[""“].+[""”])) (?:"+edge+@"|as (?:the|a) (?<nth>new |last |final |first |closing )line|on a new line)$",Options);
+        if(add.Success){
+            string line=add.Groups["words"].Value;
+            if(line[0] is not ('"' or '“')){
+                if(!add.Groups["edge"].Success && Regex.Match(line,"^(?<words>.+?) "+edge+"$",Options) is {Success:true} tail){add=tail;line=tail.Groups["words"].Value;}
+                if(Regex.IsMatch(line,@",? (?:and|then|and then) (?:(?:also|please|then) )?(?:send|save|close|print|delete|remove|erase|make|replace|change|move|put|select|copy|open|undo|fix|press|click)\b|^(?:it|this|that|them|these|those|the .+|my .+|an? .+)$",Options) && !Regex.IsMatch(bare," line\\b.* (?:says|reads|saying|with) |:",Options))return null;
+                if(Regex.IsMatch(line,@",? (?:and|then|and then) (?:(?:also|please|then) )?(?:send|save|close|print|delete|remove|erase|replace|copy|undo)\b",Options))return null;
+            }
+            line=Unquote(line);
+            string first=add.Groups["edge"].Value.ToLowerInvariant();
+            return line.Length is 0 or >400?null:new(EditAct.Add,new("line"),To:line,Top:first is "top" or "start" or "beginning" || Regex.IsMatch(bare,@"^\w+ (?:the |a )?first line\b",Options));
         }
 
         var move=Regex.Match(bare,@"^(?:put|move|bring|take) (?<part>.+?) (?:up |down |over )?(?:to|at|on|in) (?:the )?(?:very )?(?<where>top|start|beginning|bottom|end)(?: of (?:the |this |my )?(?:text|document|note|page|message|email|letter|list))?$",Options);
@@ -431,6 +447,13 @@ internal static class TextEdit
             var fixes=better.Select(w=>new TextChange(area.Value.Start+w.Start,w.Length,w.Better)).ToArray();
             string list=string.Join(", ",fixes.Take(4).Select(c=>$"{text.Substring(c.Start,c.Length)} → {c.New}"))+(fixes.Length>4?$" and {fixes.Length-4} more":"");
             return new(text,fixes,area.Value.Start,area.Value.Length,$"I fixed {(fixes.Length==1?"one word":fixes.Length+" words")}: {list}.{left}",$"Fix {list}?");
+        }
+        if(ask.Act==EditAct.Add){
+            var all=Trim(text,0,text.Length);var lines=Lines(text);
+            if(all.Length==0 || lines.Count==0)return No("There is no text here yet to add a line to.");
+            // It looks like the line beside it.
+            var beside=ask.Top?lines[0]:lines[^1];
+            return new(text,[ask.Top?new(all.Start,0,ask.To+"\n"):new(all.End,0,"\n"+ask.To)],beside.Start,beside.Length,$"I added “{Clip(ask.To)}” at the {(ask.Top?"top":"end")}.",$"Add “{Clip(ask.To)}” at the {(ask.Top?"top":"end")}?");
         }
         var (spot,reason)=Locate(text,ask.Part,cursor,selected);
         if(spot is not {} p)return ask.Selection?null:No(reason!);
