@@ -227,10 +227,11 @@ public partial class Popup{
         yield return ("engine lost",1,async()=>{
             await DayTyped("",DayQuestion(),DayAnswered);
             StandIn.Behave(dayRandom.Next(2)==0?"die":"compute error");
-            bool told;try{told=await DayTyped("",DayQuestion(),()=>Answer.Text.Contains("The local engine stopped working"));}finally{StandIn.Behave("ok");}
+            // Nobody asks again: the same question is answered on the processor.
+            bool itself;try{itself=await DayTyped("",DayQuestion(),DayAnswered) && GraphicsGuard.Paused;}finally{StandIn.Behave("ok");}
             bool processor=await DayTyped("",DayQuestion(),DayAnswered) && GraphicsGuard.Paused;
             Day.Later(TimeSpan.FromHours(30));
-            DayResult("engine lost",await DayTyped("",DayQuestion(),DayAnswered) && !GraphicsGuard.Paused && told && processor);
+            DayResult("engine lost",await DayTyped("",DayQuestion(),DayAnswered) && !GraphicsGuard.Paused && itself && processor);
         });
         yield return ("hidden and unloaded",2,async()=>{
             if(Live)TaskAction("--stop");await DayUntil(DayIdle);
