@@ -90,6 +90,7 @@ static class AcrossTalk
             await p.Say("Save it as a PDF on my desktop and open the folder.");await p.Say("Yes.");check(File.ReadAllText(At("Desktop","Letter.pdf"))!="old" && pc.Did.SequenceEqual(["open:Desktop"]),"yes replaces it and goes on: "+p.Said);
             Fresh("winword");pc.Shy="I asked Windows to open the folder, but I can’t see it yet.";await p.Say("Save it as a PDF on my desktop and open the folder.");check(p.Said.EndsWith(pc.Shy) && !p.Said.Contains("Opened"),"says only what it saw: "+p.Said);
             Fresh("powerpnt");await p.Say("Save it as a PDF called Trip plan on my desktop, then open it.");check(File.Exists(At("Desktop","Trip plan.pdf")) && pc.Did.SequenceEqual(["file:Trip plan.pdf"]),"slides, with a name: "+p.Said);
+            Fresh("explorer");await p.Say("Make a new folder called Trips on my desktop.");check(Directory.Exists(At("Desktop","Trips")) && !Directory.Exists(At("Downloads","Trips")),"a folder on the desktop, not in the open one: "+p.Said);
             Fresh("excel");await p.Say("Save this sheet as a PDF on my desktop.");check(File.Exists(At("Desktop","Budget.pdf")) && xl.Saves==0,"a sheet: "+p.Said);
             Fresh("winword");word.Stubborn=true;await p.Say("Save it as a PDF on my desktop and open the folder.");check(pc.Did.Count==0 && p.Said.Contains("didn’t write the PDF") && p.Said.EndsWith("I stopped there, because the next part depends on it."),"no PDF, no folder: "+p.Said);
 

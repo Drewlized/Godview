@@ -22,7 +22,7 @@ static class Desktop
     internal static bool Browser(nint h)=>App=="chrome";internal static string AppOf(nint h)=>App;internal static bool FolderWindow(nint h)=>App=="explorer";internal static nint Target(nint h)=>h;
 }
 static class LibreOffice{internal static bool Writer(string t)=>t.EndsWith("LibreOffice Writer");internal static bool Impress(string t)=>t.EndsWith("LibreOffice Impress");}
-static class Actions{internal static string CommandText(string q)=>q.TrimEnd('.','?');}
+static class Actions{/* The part of the shipped one that matters here. */internal static string CommandText(string q){string cmd=q.TrimEnd('.','?');return cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && !DirectRequest.KeepsDesktop(cmd)?cmd[..^14]:cmd;}}
 static class Intent{internal static bool IsDiscussion(string q)=>q.StartsWith("how do I",StringComparison.OrdinalIgnoreCase);}
 sealed class Switch{internal bool? IsChecked=true;}
 sealed class Loop
