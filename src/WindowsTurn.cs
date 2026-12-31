@@ -40,7 +40,9 @@ public partial class Popup
         if(spokenAt<=heardOpen?.Asked)heardOpen=null;
         DropPick(spokenAt);
     }
-    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();}
+    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();DropOwn(true);}
+    // The question about one of the settings, in OwnSettingsTurn.cs. Its card goes too, unless the answer is being read.
+    partial void DropOwn(bool card);
     partial void DropWaitingParts();
     /// <summary>"Yes, and close Chrome": keeps the second request until the first is through. False when nothing can keep it.</summary>
     bool KeepRest(string first,string more){bool kept=false;KeepForAfter(first,more,ref kept);return kept;}
@@ -52,7 +54,7 @@ public partial class Popup
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
-        windowsOpen=nothingOpen;windowsPrivate=false;
+        DropOwn(open.Own==null);windowsOpen=nothingOpen;windowsPrivate=false;
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
