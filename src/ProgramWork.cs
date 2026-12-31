@@ -53,6 +53,7 @@ public static partial class Desktop
         // A Save as window that is already open only needs the name.
         if(c.Act==ProgramAct.SaveAs && SaveBox(h)!=null)return way with{Dialog=true};
         if(PlanMenuWalk(way,process) is {} walk)return walk;
+        if(ProgramCommand.OnlyObs(c.Act))return process=="obs64" && OwnerOf(h,4)==0?FromObs(way):null;
         if(MenuWalk.Media(c.Act) || MenuWalk.Picture(c.Act) || ProgramCommand.OnlyArchiver(c.Act) && process!="7zfm")return null;
         // In a dialog the program's shortcuts are off or mean something else.
         if(OwnerOf(h,4)!=0 || AutomationClass(h)=="#32770")return null;
@@ -150,13 +151,48 @@ public static partial class Desktop
         view.Items.AddRange(late);
         return late.ToArray();
     }
+    // OBS has an "Add" in each of its panels, and turns "Start Recording" into "Stop Recording" while it records.
+    static ProgramWay? FromObs(ProgramWay way)
+    {
+        var act=way.Command.Act;View view;
+        try{InspectFor(way.Handle,"click add",out _);view=RequireView(way.Handle);}
+        catch(Exception e)when((e is InvalidOperationException or ElementNotAvailableException) && e is not InputTakeoverException){return null;}
+        Item[] Buttons(string name)=>view.Items.Where(i=>i.Kind=="Button" && ProgramCommand.Label(Named(i))==name).ToArray();
+        if(act is ProgramAct.StopRecording or ProgramAct.StopStreaming){
+            string what=act==ProgramAct.StopRecording?"recording":"streaming";
+            // While it runs, its own button is found by name as before.
+            return Buttons("stop "+what).Length==0 && Buttons("start "+what).Length==1?way with{Refusal=$"OBS isn’t {what} right now."}:null;
+        }
+        string panel=act==ProgramAct.AddScene?"Scenes":"Sources";
+        try{
+            var add=Buttons("add").Where(i=>{
+                var node=i.Element;
+                for(int up=0;up<6 && (node=TreeWalker.ControlViewWalker.GetParent(node))!=null;up++)if(node.Current.Name is {Length:>0} name && node.Current.ControlType==ControlType.Pane)return name==panel;
+                return false;
+            }).ToArray();
+            return add.Length==1?way with{Button=(view.Items.IndexOf(add[0])+1).ToString(),View=view}:null;
+        }catch(ElementNotAvailableException){return null;}
+    }
     static bool? SwitchedOn(AutomationElement a)
     {
         try{
             if(a.TryGetCurrentPattern(TogglePattern.Pattern,out var t))return ((TogglePattern)t).Current.ToggleState==ToggleState.On;
             if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s))return ((SelectionItemPattern)s).Current.IsSelected;
         }catch(ElementNotAvailableException){}
-        return null;
+        return OlderState(a);
+    }
+    [StructLayout(LayoutKind.Sequential)] struct OlderPoint{public int X,Y;}
+    [DllImport("oleacc.dll")] static extern int AccessibleObjectFromPoint(OlderPoint at,[MarshalAs(UnmanagedType.Interface)] out Accessibility.IAccessible? found,[MarshalAs(UnmanagedType.Struct)] out object child);
+    // LibreOffice says only through the older interface whether Bold is pressed. The part at that place has to have the same name.
+    static bool? OlderState(AutomationElement a)
+    {
+        try{
+            var box=a.Current.BoundingRectangle;string name=a.Current.Name??"";
+            if(name.Length==0 || box.IsEmpty || a.Current.IsOffscreen)return null;
+            var at=new OlderPoint{X=(int)(box.Left+box.Width/2),Y=(int)(box.Top+box.Height/2)};
+            if(AccessibleObjectFromPoint(at,out var part,out object child)!=0 || part==null || part.get_accName(child??=0)!=name)return null;
+            return part.get_accState(child) is int state?(state&0x18)!=0:null; // Pressed or ticked.
+        }catch(Exception e)when(e is ElementNotAvailableException or COMException or ArgumentException or NotImplementedException or InvalidCastException){return null;}
     }
     static bool? SwitchState(nint h,ProgramAct act)
     {
@@ -242,6 +278,12 @@ public static partial class Desktop
         else if(act is ProgramAct.Print or ProgramAct.ExportPdf or ProgramAct.Export){
             string word=act==ProgramAct.Print?"print":"export|pdf|save";
             seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),$@"(?i)\b(?:{word})"),2500,ct);
+        }
+        else if(act==ProgramAct.AddScene)seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),"(?i)scene"),2500,ct);
+        else if(act==ProgramAct.AddSource)seen=Until(()=>Opened(way)!=0 || OpenMenus(way.Process).Length>0,2500,ct);
+        else if(act is ProgramAct.InsertTable or ProgramAct.InsertLink){
+            string word=act==ProgramAct.InsertTable?"table":"(?:hyper)?link";
+            seen=Until(()=>Opened(way) is not 0 and var w && Regex.IsMatch(Name(w),$@"(?i)\b{word}\b"),2500,ct);
         }
         else if(act is ProgramAct.NewTab or ProgramAct.NewFile or ProgramAct.NewPicture or ProgramAct.CloseTab){
             // A question about unsaved work also opens a window. That one belongs to the person.
@@ -387,7 +429,7 @@ public static partial class Desktop
         }
         if(!NativeButton(window,button,ct,Last)){
             if(!button.TryGetCurrentPattern(InvokePattern.Pattern,out var press))return new($"“{name}” is filled in, but I couldn’t press Save.");
-            Last();((InvokePattern)press).Invoke();
+            Last();PressThrough(window,((InvokePattern)press).Invoke,ct);
         }
         if(folder!=null && Until(()=>FilesIn(folder) is {} now && ProgramCommand.Taken(now,name),5000,ct))return new($"Saved as “{name}”{where}.");
         nint front=GetForegroundWindow();
