@@ -117,7 +117,8 @@ public static partial class Desktop
         Point home;Point? hand;
         HashSet<nint> older=new();
         HashSet<string> known=new();Part[] first=[];
-        Part? root;bool opened;
+        Part? root;bool opened,missing;
+        readonly HashSet<string> tried=new();
 
         internal MenuTrip(nint h,uint pid,MenuRequest ask,string agreed,CancellationToken ct,Action guard)
         {
@@ -182,7 +183,7 @@ public static partial class Desktop
             problem="";
             string said=ask.Steps[0];
             if(said==MenuRequest.Main){
-                var main=first.Where(p=>p.Kind is "Button" or "MenuItem" or "SplitButton" && Regex.IsMatch(p.Name,@"(?i)^(?:chrome|settings and more\b.*|customi[sz]e and control .*|(?:open )?application menu|(?:open )?(?:main |app )?menu|menu|vivaldi|opera)$")).ToArray();
+                var main=first.Where(p=>p.Kind is "Button" or "MenuItem" or "SplitButton" && Regex.IsMatch(p.Name,@"(?i)^(?:chrome|firefox|brave|microsoft edge|settings and more\b.*|customi[sz]e and control .*|(?:open )?application menu|(?:open )?(?:main |app )?menu|menu|vivaldi|opera)$")).ToArray();
                 return main.Length==0?null:main.OrderBy(p=>p.Rect.Top).First();
             }
             if(said==MenuRequest.More){
@@ -217,7 +218,7 @@ public static partial class Desktop
             }
             int Rank(Part p)=>ask.Tab && p.Kind=="TabItem"?0:p.Kind=="MenuItem"?1:p.Kind=="ComboBox" || Opens(p)!=null?2:p.Kind=="TabItem"?3:p.Kind is "Button" or "SplitButton"?4:5;
             for(int need=3;need>=2;need--){
-                var hits=first.Where(p=>Math.Max(MenuRequest.Fits(said,p.Name),MenuRequest.Fits(said,Regex.Replace(p.Name,@"(?i) (?:tab|menu|options|button)$","")))>=need).ToArray();
+                var hits=first.Where(p=>!tried.Contains(p.Id) && Math.Max(MenuRequest.Fits(said,p.Name),MenuRequest.Fits(said,Regex.Replace(p.Name,@"(?i) (?:tab|menu|options|button)$","")))>=need).ToArray();
                 // Without the word menu it has to be something that opens one.
                 if(!ask.Sure)hits=hits.Where(p=>p.Kind=="MenuItem" || p.Kind is "Button" or "SplitButton" or "ComboBox" && Opens(p)!=null).ToArray();
                 if(hits.Length==0)continue;
@@ -260,7 +261,6 @@ public static partial class Desktop
             if(ask.Anywhere)return Search();
             first=Read(h,Kinds);
             known=first.Select(p=>p.Id).ToHashSet();
-            int step=0;
             if(ask.Point!=null){
                 if(!RightClick(out string why)){return new(why);}
             }else{
@@ -273,12 +273,23 @@ public static partial class Desktop
                 if(root==null && !page && ask.Sure && !ask.Tab)root=InRibbon();
                 known=first.Select(p=>p.Id).ToHashSet();
                 if(root==null)return problem!="" && ask.Sure?new(problem):null;
-                if(!root.Enabled)return new($"“{Shown(root)}” is turned off right now.");
-                if(LastingEffect(root.Name) && !Regex.IsMatch(root.Name,@"(?i)^(?:my )?(?:account|profile|user|settings|security|privacy|billing|payments?|orders?|share)$") && root.Kind is not ("MenuItem" or "TabItem" or "ComboBox") && Opens(root)==null)return null;
-                Open(root,ask.Steps[1]);
-                step=1;
+                MenuAnswer? answer=null;
+                for(int i=0;root!=null && i<3;i++){
+                    if(!root.Enabled)return answer??new($"“{Shown(root)}” is turned off right now.");
+                    if(LastingEffect(root.Name) && !Regex.IsMatch(root.Name,@"(?i)^(?:my )?(?:account|profile|user|settings|security|privacy|billing|payments?|orders?|share)$") && root.Kind is not ("MenuItem" or "TabItem" or "ComboBox") && Opens(root)==null)return answer;
+                    missing=false;
+                    Open(root,ask.Steps[1]);
+                    var now=Follow(1);
+                    if(!missing)return now;
+                    answer??=now;
+                    // The browser and the page can both have a button with that name.
+                    if(!page)return answer;
+                    tried.Add(root.Id);first=Read(h,Kinds);known=first.Select(p=>p.Id).ToHashSet();
+                    root=Root(out _);
+                }
+                return answer;
             }
-            return Follow(step);
+            return Follow(0);
         }
         // The button is on another tab of the ribbon. The tab that was open comes back when it isn't.
         Part? InRibbon()
@@ -291,6 +302,7 @@ public static partial class Desktop
                 if(!tab.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s) || !Calm(((SelectionItemPattern)s).Select))continue;
                 if(ct.WaitHandle.WaitOne(250))ct.ThrowIfCancellationRequested();
                 first=Read(h,Kinds);
+                Trace?.Invoke($"menu tab {tab.Name}: "+string.Join(", ",first.Where(p=>MenuRequest.Fits(ask.Steps[0],p.Name)>0).Select(p=>$"{p.Kind} {p.Name} {p.Rect} {Opens(p)!=null}")));
                 if(tab!=was && Root(out _) is {} found)return found;
             }
             return null;
@@ -309,7 +321,7 @@ public static partial class Desktop
                 }
                 if(part==null && !several && Deeper(said,seen) is {} hidden)part=hidden;
                 if(part==null){
-                    Close();
+                    Close();missing=step<=1;
                     string has=string.Join(", ",seen.Where(p=>p.Name!="").Select(Shown).Distinct().Take(6));
                     return new(several?$"I see more than one “{said}” in that menu, so I chose nothing.":
                         seen.Length==0?(ask.Point!=null?"I right-clicked, but no menu that I can read came up.":$"I tried to open the {inside}, but couldn’t read it."):
@@ -380,12 +392,13 @@ public static partial class Desktop
         // One level further: "Zoom in" can be in the menu Zoom of the menu View.
         Part? Deeper(string said,Part[] seen)
         {
-            foreach(var p in seen.Where(p=>p.Kind=="MenuItem" && p.Enabled && Opens(p)!=null).Take(12)){
+            foreach(var p in seen.Where(p=>p.Kind=="MenuItem" && p.Enabled && (page || Opens(p)!=null)).Take(12)){
                 var kept=known.ToHashSet();var windows=Popups().Length;
                 foreach(var s in seen)known.Add(s.Id);
-                try{Open(p,said,900);}catch(InvalidOperationException){known=kept;continue;} // Out of reach. The next one may do.
+                try{Open(p,said,900,true);}catch(InvalidOperationException){known=kept;continue;} // Out of reach. The next one may do.
                 bool several=false;
                 var hit=Pick(said,Fresh(),true,ref several);
+                Trace?.Invoke($"menu look in “{p.Name}”: {(hit==null?"-":hit.Name)}");
                 if(hit!=null && MenuRequest.Fits(said,hit.Name)>=2)return hit;
                 known=kept;
                 if(Popups().Length>windows)Escape();
@@ -393,7 +406,8 @@ public static partial class Desktop
             }
             return null;
         }
-        void Open(Part p,string next,int wait=1300)
+        /// <param name="look">Only to see what is inside. Then nothing is pressed.</param>
+        void Open(Part p,string next,int wait=1300,bool look=false)
         {
             Ready();Listen();
             opened=true;
@@ -420,6 +434,9 @@ public static partial class Desktop
                 if(p.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var tab)){Calm(((SelectionItemPattern)tab).Select);if(Came(wait))return;}
                 Press(p,false);Came(wait);return;
             }
+            // Windows 11 opens the menus inside its short menu under the mouse.
+            bool hovered=p.Window!=h && Regex.IsMatch(AutomationClass(p.Window),"PopupWindowSiteBridge|Xaml_WindowedPopup") && Opens(p)!=null;
+            if(hovered){Hover(p);if(Came(1200))return;}
             if(Opens(p) is {} fold){
                 bool closed=true;
                 try{closed=fold.Current.ExpandCollapseState!=ExpandCollapseState.Expanded;}catch(Exception e)when(e is ElementNotAvailableException or COMException){}
@@ -427,9 +444,11 @@ public static partial class Desktop
             }
             // Some menus only open under the mouse, and some only with a click.
             if(p.Window!=h || p.Kind=="MenuItem" && p!=root){
-                if(Opens(p)==null && p.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go) && Calm(((InvokePattern)go).Invoke) && Came(900))return;
-                Hover(p);if(Came(900))return;
+                if(!look && Opens(p)==null && p.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var go) && Calm(((InvokePattern)go).Invoke) && Came(900))return;
+                if(!hovered){Hover(p);if(Came(look?450:900))return;}
             }
+            if(look)return;
+            if(p==root && Opens(p)==null && page==false && p.Kind=="Button" && p.Element.TryGetCurrentPattern(InvokePattern.Pattern,out var push) && Calm(((InvokePattern)push).Invoke) && Came(900))return;
             if(Unfolded(p)){Came(wait);return;} // Pressing it now would close it.
             Trace?.Invoke($"menu press {p.Kind} “{p.Name}” · windows {string.Join(",",Popups().Select(w=>AutomationClass(w)))}");
             Press(p,false);
@@ -489,7 +508,7 @@ public static partial class Desktop
         {
             for(int i=0;i<(dialog?30:5);i++){
                 nint front=GetForegroundWindow();
-                if(front!=0 && front!=h){
+                if(front!=0 && front!=h && (NativeStyle(front,-16)&0x00C00000)==0x00C00000){
                     GetWindowThreadProcessId(front,out uint owner);
                     if(owner==pid && Clean(Name(front),60) is {Length:>1} title && title!=Clean(Name(h),60))return $" “{title}” is open.";
                 }
@@ -562,7 +581,7 @@ public static partial class Desktop
                 }
                 why="I couldn’t find an empty spot here.";return false;
             }
-            var names=MouseWords.Spellings(ask.Point!).Append(Regex.Replace(ask.Point!,@"(?i) tab$","")).Distinct().ToArray();
+            var names=MouseWords.Spellings(ask.Point!).Append(Regex.Replace(ask.Point!,@"(?i) (?:link|button|tab)$","")).Distinct().ToArray();
             static string Bare(string n)=>Regex.Replace(n,@"\.[A-Za-z0-9]{1,5}$","");
             int Kind(Part p)=>p.Kind switch{"ListItem" or "TreeItem" or "DataItem"=>0,"TabItem"=>ask.Point!.EndsWith(" tab",StringComparison.OrdinalIgnoreCase)?-1:1,"Hyperlink" or "Image" or "Button"=>2,"Custom" or "Group"=>3,"Text" or "Document" or "Edit" or "Pane"=>4,_=>5};
             foreach(string name in names){

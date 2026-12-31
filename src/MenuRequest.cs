@@ -52,7 +52,7 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
             if(parts.Count<2)return null;
             string at=Regex.Replace(parts[0],@"^(?:the|my|on|in) ","",Options);
             if(Regex.IsMatch(at,@"^(?:it|here|there|this|that)(?: (?:one|item|file|folder|icon|picture|image|song|row))?$",Options))at="";
-            var after=parts.Skip(1).Select(Plain).ToArray();after[^1]=State(after[^1]);
+            var after=parts.Skip(1).Select(Plain).ToArray();after[^1]=Leaf(State(parts[^1]));
             return after.All(Good)?new(after,at,On:on,Sure:true):null;
         }
         // "Under view, …" and "in the view menu, under show, choose file name extensions".
@@ -76,6 +76,13 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
             all.Add(from.Groups["a"].Value);all.Add(leaf);
             return Make(all,from.Groups["k"].Value);
         }
+        var under=Regex.Match(q,$@"^(?:under|in|from|inside) (?:the )?(?<a>.+?),? (?:choose|pick|select(?! all\b)|click(?: on)?) (?<leaf>.+)$",Options);
+        if(under.Success && Regex.IsMatch(under.Groups["a"].Value,Known,Options))return Make([under.Groups["a"].Value,..Split(Regex.Replace(under.Groups["leaf"].Value,"^the ","",Options))],"");
+        var bare=Regex.Match(q,@"^(?<leaf>\S+(?: \S+){0,3}) (?:in|from) the (?<a>\S+(?: \S+)?) menu$",Options);
+        if(bare.Success && !Regex.IsMatch(bare.Groups["leaf"].Value,@"\b(?:is|are|was|were|has|have|there|i|you|we|he|she|they|my|it|see|like|want|need|nothing|something|anything|problem|bug|error|read|explain|find|look|show|list|and|then)\b",Options))
+            return Make([bare.Groups["a"].Value,bare.Groups["leaf"].Value],"menu");
+        var plainly=Regex.Match(q,@"^(?:the )?(?<a>\S+(?: \S+)?) menu, (?!please|read|what|and|is|it)(?<rest>.+)$",Options);
+        if(plainly.Success)return Make([plainly.Groups["a"].Value+" menu",..Split(plainly.Groups["rest"].Value)],"");
         // "Open format, then align text, then centered", "File > Export > PDF".
         if(!Regex.IsMatch(q,$@"^(?:{Verb}) |[>→»]",Options))return null;
         var chain=Split(Regex.Replace(q,$@"^(?:{Verb}) ","",Options)).ToList();
@@ -92,10 +99,11 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
             if(Regex.IsMatch(first,@"^(?:windows )?start(?: menu)?$",Options) || Regex.IsMatch(near=dots.Success?dots.Groups["n"].Value:"",@"\b(?:first|second|third|fourth|fifth|last|top|bottom|left|right|\d+(?:st|nd|rd|th)) (?:video|clip|thumbnail|one|result)\b",Options))return null;
             if(Regex.IsMatch(first,"^menu$",Options)){head=More;sure=true;}
             if(dots.Success && !(kind=="" && first.ToLowerInvariant() is "options" or "more")){head=More;near=dots.Groups["n"].Value;sure=true;}
-            else if(owned.Success && kind!="" ){head=More;near=owned.Groups["n"].Value;}
-            else if(Regex.IsMatch(first,@"^(?:settings and more|(?:the )?(?:chrome|edge|browser|firefox|brave|hamburger|main|app|program)(?: menu)?|hamburger icon)$",Options) && (kind!="" || !Regex.IsMatch(first,@"^(?:the )?(?:chrome|edge|browser|firefox|brave|main|app|program)$",Options))){head=Main;sure=true;}
+            else if(owned.Success && (kind!="" || Regex.IsMatch(owned.Groups["d"].Value,"dot",Options))){head=More;near=owned.Groups["n"].Value;}
+            else if(Regex.IsMatch(first,@"^(?:settings and more|(?:the )?(?:chrome|edge|browser|firefox|brave|hamburger|main|app(?:lication)?|program)(?: menu)?|hamburger icon)$",Options) && (kind!="" || !Regex.IsMatch(first,@"^(?:the )?(?:chrome|edge|browser|firefox|brave|main|app(?:lication)?|program)$",Options))){head=Main;sure=true;}
             near=Regex.Replace(Regex.Replace(near,@"^(?:the|my) ","",Options),@" (?:menu|button)$","",Options);
             if(head==More && Regex.IsMatch(near,@"^(?:chrome|edge|browser|firefox|brave|window|the browser)$",Options)){head=Main;near="";}
+            sure|=head!=null;
             if(head==null){
                 bool said=Regex.IsMatch(first,@" (?:menu|submenu|drop ?down|list)$",Options);
                 sure|=said;tab|=Regex.IsMatch(first," tab$",Options);sure|=tab;
@@ -104,11 +112,13 @@ internal sealed record MenuRequest(string[] Steps,string? Point=null,string Near
             }
             var steps=all.Skip(1).Select(Plain).Prepend(head).ToArray();
             if(steps.Length<2)return null;
-            steps[^1]=Plain(State(steps[^1]));
+            steps[^1]=Leaf(State(all[^1]));
             return steps.Length<=6 && steps.All(Good)?new(steps,Near:near,On:on,Sure:sure,Tab:tab):null;
         }
     }
     static bool Good(string s)=>s=="?" || s.Length is >0 and <=70 && !Regex.IsMatch(s,"^(?:it|this|that|one|something|anything|everything|them|here)$",Options);
+    // "New tab" is an entry, and "the view tab" a place. Only the last step can be an entry.
+    static string Leaf(string s)=>Regex.Replace(Plain(s+"\u0001").Replace("\u0001",""),@"(?<=\S) (?:menu item|option|entry|item|button)$","",Options);
     static string Plain(string s)
     {
         s=Regex.Replace(s.Trim(' ',',','"','“','”'),@"^(?:in |on |under |to |from |the )+(?=\S)","",Options);
