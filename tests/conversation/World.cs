@@ -83,7 +83,7 @@ internal sealed class World
     }
     internal string Close(nint target,string goal){
         if(At(target) is not {} w)return "I couldn’t identify a target window.";
-        if(goal.EndsWith("tab") || w.Browser && goal is "it" or "this" or "that")return SpokenProbe.Act("tab:close","Requested tab close.");
+        if(goal.EndsWith("tab") || w.Browser && goal is "it" or "this" or "that")return SpokenProbe.Act("tab:close","Closed the tab.");
         if(goal is not ("it" or "this" or "that" or "window" or "app") && !Called(w,goal))return "I couldn’t verify that window. I left it open.";
         return Do("close",w).Reply;
     }

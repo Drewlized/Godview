@@ -3,6 +3,10 @@ namespace DrewOrbit;
 // Answers GODVIEW's questions through the app's own turn-taking code. Fixed texts
 // stand in for the two recognizers. No window, microphone, model or input.
 partial class Popup{
+    // Several pages of Settings follow each other in PagesTurn.cs. Here the first one is enough.
+    void PageShown(){}
+    Task<bool> PageSeen(string next,CancellationToken token)=>Task.FromResult(true);
+    Task<string> ShowPages(string q,WindowsSettings.Page[] pages,CancellationToken token){windows.OpenPage(pages[0].Uri);return Task.FromResult(WindowsSettings.Opening(new(pages[0],false,true)));}
     internal sealed class Ears{internal string Language="en",WhisperModel="default";internal bool RecentOutput;internal string Third="";internal Task<string> Whisper(float[] pcm,CancellationToken t)=>Task.FromResult(Third);internal Task<string> FirstReading(float[] pcm,CancellationToken t)=>Task.FromResult("");internal readonly Output OutputReference=new();}
     internal sealed class Output{internal long LastSound=long.MinValue/2;}
     internal sealed class Engine{internal AutoLevel? Level;}

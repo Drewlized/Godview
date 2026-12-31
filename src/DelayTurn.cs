@@ -189,7 +189,7 @@ public partial class Popup
     {
         string q=SpokenSites.Normalize(Desktop.FluentAction(text)),cmd=Actions.CommandText(q).TrimEnd('.','?','!');
         if(Intent.IsDiscussion(q) || Sensitive(q) || WindowsControl.OnlyAsks(q))return null;
-        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,_)=>{windows.ShowDesktop(show);return Task.FromResult(show?"Here’s the desktop.":"I brought the windows back.");});
+        if(DesktopRequest.Read(q) is bool show)return new(null,(_,_,ct)=>windows.ShowDesktop(show,ct));
         if(VolumeRequest.Read(q) is {} volume){
             int now=Actions.Volume.Current();
             return new(volume.Question(now),(_,_,_)=>{Actions.Volume.Apply(null,volume.Target(Actions.Volume.Current()));return Task.FromResult(Actions.Volume.Read().Text);});
