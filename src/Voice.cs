@@ -327,6 +327,7 @@ public sealed class Voice : IDisposable
             return await CaptureFormat(level,done,ct,device,true,current);
         }
     }
+    const int TailMs=400;
     sealed class FormatRejected : Exception {}
     async Task<float[]> CaptureFormat(Action<float> level,TaskCompletionSource done,CancellationToken ct,int device,bool stereo,Func<bool> current)
     {
@@ -334,42 +335,54 @@ public sealed class Voice : IDisposable
         var converter=stereo?new DrewOrbit.Input48():null;
         using var mic = new WaveInEvent {
             DeviceNumber = device, WaveFormat = stereo?new WaveFormat(48000,16,2):new WaveFormat(Rate,16,1),
-            BufferMilliseconds = 32, NumberOfBuffers = 5
+            BufferMilliseconds = 32,
+            // Windows keeps recording into these when a busy PC delays the callback. Five held only 160 ms.
+            NumberOfBuffers = 32
         };
+        var order=new DrewOrbit.PacketOrder(mic.NumberOfBuffers);
         var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
         // One lease per open. Drain an in-flight callback before disposing VAD,
         // including when StartRecording or StopRecording throws.
         object callbacks=new();
-        bool retired=false;
+        bool retired=false,enough=false;
         long lastPacket=0;
+        void Hear(byte[] bytes,int count)
+        {
+            var pcm = MemoryMarshal.Cast<byte, short>(bytes.AsSpan(0, count));
+            float gain = Math.Clamp(Gain, .25f, 4f);
+            MicLevel.Mine.Offer(bytes,count,gain);
+            if(converter!=null)
+            {
+                if(count%4!=0)throw new IOException("Incomplete stereo frame.");
+                var samples=converter.Convert(bytes.AsSpan(0,count),gain);
+                if(samples.Length==0)return;
+                pcm=pcm[..samples.Length];
+                for(int i=0;i<samples.Length;i++)
+                    pcm[i]=(short)Math.Clamp(samples[i]*32768f,short.MinValue,short.MaxValue);
+            }
+            else if (gain != 1f)
+                for (int i = 0; i < pcm.Length; ++i)
+                    pcm[i] = (short)Math.Clamp(pcm[i] * gain, short.MinValue, short.MaxValue);
+            level(Meter(pcm));
+            if (detector.Add(pcm) && (!Held || detector.Full)) { enough=true; done.TrySetResult(); }
+        }
         mic.DataAvailable += (_, e) =>
         {
             lock(callbacks)
             {
-                if (retired || ct.IsCancellationRequested || done.Task.IsCompleted || !current()) return;
+                if (retired || enough || ct.IsCancellationRequested || !current()) return;
                 try
                 {
                     if(e.BytesRecorded<0 || e.BytesRecorded>e.Buffer.Length || (e.BytesRecorded & 1)!=0)
                         throw new IOException("Invalid microphone packet. Try again.");
                     if(e.BytesRecorded==0)return;
-                    Interlocked.Exchange(ref lastPacket,Environment.TickCount64);
-                    var pcm = MemoryMarshal.Cast<byte, short>(e.Buffer.AsSpan(0, e.BytesRecorded));
-                    float gain = Math.Clamp(Gain, .25f, 4f);
-                    MicLevel.Mine.Offer(e.Buffer,e.BytesRecorded,gain);
-                    if(converter!=null)
+                    long now=Environment.TickCount64;
+                    Interlocked.Exchange(ref lastPacket,now);
+                    foreach(var (bytes,count) in order.Take(e.Buffer,e.BytesRecorded,now))
                     {
-                        if(e.BytesRecorded%4!=0)throw new IOException("Incomplete stereo frame.");
-                        var samples=converter.Convert(e.Buffer.AsSpan(0,e.BytesRecorded),gain);
-                        if(samples.Length==0)return;
-                        pcm=pcm[..samples.Length];
-                        for(int i=0;i<samples.Length;i++)
-                            pcm[i]=(short)Math.Clamp(samples[i]*32768f,short.MinValue,short.MaxValue);
+                        Hear(bytes,count);
+                        if(enough)break;
                     }
-                    else if (gain != 1f)
-                        for (int i = 0; i < pcm.Length; ++i)
-                            pcm[i] = (short)Math.Clamp(pcm[i] * gain, short.MinValue, short.MaxValue);
-                    level(Meter(pcm));
-                    if (detector.Add(pcm) && (!Held || detector.Full)) done.TrySetResult();
                 }
                 catch (Exception error) { done.TrySetException(error); }
             }
@@ -417,6 +430,12 @@ public sealed class Voice : IDisposable
                 CheckDevice();
             }
             await done.Task;
+            // The person let go of the key. What was said right before that can still be waiting in Windows.
+            long released=Environment.TickCount64;
+            while(!Volatile.Read(ref enough) && !stopped.Task.IsCompleted && Interlocked.Read(ref lastPacket)<released && Environment.TickCount64-released<TailMs)
+                await Task.Delay(8,ct);
+            // On a busy PC several packets come at once. Let the rest of them in.
+            if(!Volatile.Read(ref enough) && !stopped.Task.IsCompleted)await Task.Delay(16,ct);
         }
         finally
         {
