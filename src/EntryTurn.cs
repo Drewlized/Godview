@@ -10,6 +10,15 @@ namespace DrewOrbit;
 
 internal static class EntryRequest
 {
+    // What the browsers' makers list in their own help. Key, and whether Shift belongs to it.
+    static readonly (string Name,string Browsers,char Key,bool Shift)[] Browser=[("history","chrome msedge brave firefox",'H',false),("browsing history","chrome msedge brave firefox",'H',false),("downloads","chrome msedge brave firefox",'J',false),
+        ("bookmarks","chrome msedge brave firefox",'O',true),("bookmark manager","chrome msedge brave firefox",'O',true),("bookmarks bar","chrome msedge brave firefox",'B',true),("bookmark toolbar","chrome msedge brave firefox",'B',true),
+        ("new window","chrome msedge brave firefox",'N',false),("save as","chrome msedge brave firefox",'S',false),("page source","chrome msedge brave firefox",'U',false),("source code","chrome msedge brave firefox",'U',false),
+        ("mute tab","msedge firefox",'M',false),("duplicate tab","msedge",'K',true),("read aloud","msedge",'U',true),("add ons","firefox",'A',true),("extensions","firefox",'A',true),("page info","firefox",'I',false)];
+    /// <summary>The browser's own shortcut for this, or null. A switch only toggles, so "off" and "hide" are left to who can see its state.</summary>
+    internal static KeyRequest? InBrowser(string said,string process)=>
+        Browser.Where(b=>b.Browsers.Split(' ').Contains(process) && EntryWords.Same(said,b.Name)).Select(b=>new KeyRequest("Ctrl+"+(b.Shift?"Shift+":"")+b.Key,b.Key,true,b.Shift)).FirstOrDefault();
+
     /// <summary>The words of a request that can only ask for one command, without on and off. Null for talk, questions, and what names something to write or look for.</summary>
     internal static (string Said,bool? On)? Read(string text)
     {
@@ -42,7 +51,7 @@ public partial class Popup
         if(on==null && EntryWords.Usual(said) is string usual && usual!=q && await EverydayTurn(usual,target,token) is string done){Flow(traceId,"own words: a usual command");return done;}
         // On a web page the words belong to the page as often as to the browser.
         if(Desktop.Browser(target)){
-            if(on!=null || EntryWords.InBrowser(said,Desktop.RunsAs(target)) is not {} key)return null;
+            if(on!=null || EntryRequest.InBrowser(said,Desktop.RunsAs(target)) is not {} key)return null;
             Flow(traceId,"own words: the browser's shortcut");return await KeyTurn(q,key,target,token);
         }
         bool page=Desktop.PageApp(target);
