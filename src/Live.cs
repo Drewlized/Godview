@@ -1197,10 +1197,10 @@ public partial class Popup
                 if(owner==null && readFull==null && voice.Language=="en" && !AnswerExpected && NearVoice.StoodOut(samples) && !Plainly(refined) && NearVoice.Closer(samples) is {} closer){
                     string again=await Refine(closer,token);
                     if(!StillOwned(owner,epoch,token))return;
-                    if((Plainly(again) && !Regex.IsMatch(again,@"[.?!]\s+\p{L}") || HeardRequest.OnlyInFront(refined,again) || HeardRequest.OnlyBehind(refined,again) && StillOpen.Wait(again)==0) && !HeardRequest.LosesNo(refined+" "+streaming,again+" "+again)){Flow(id,"read again without what was in front");refined=again;streaming=words=HeardRequest.WithoutFront(streaming,again);}
+                    if((Plainly(again) && !Regex.IsMatch(again,@"[.?!]\s+\p{L}") || HeardRequest.OnlyInFront(refined,again) || HeardRequest.OnlyBehind(refined,again) && StillOpen.Wait(again)==0) && !HeardRequest.LosesNo(refined+" "+streaming,again+" "+again) && !HeardRequest.LosesSense(refined,streaming,again)){Flow(id,"read again without what was in front");refined=again;streaming=words=HeardRequest.WithoutFront(streaming,again);}
                     // Neither is a request that it knows, but the live words are, and they sound nearly the same: "new talent" for "new tab".
                     else if(Plainly(streaming) && !NeedsCompleteSpeech(streaming) && Math.Max(CloseName.Alike(streaming,refined),CloseName.Alike(streaming,again))>=.6 &&
-                        !HeardRequest.LosesNo(refined,streaming)){Flow(id,"live words kept, both readings are no request");refined=streaming;}
+                        !HeardRequest.LosesNo(refined,streaming) && !HeardRequest.LosesSense(refined,streaming,streaming)){Flow(id,"live words kept, both readings are no request");refined=streaming;}
                 }
                 // Somebody else talked on right after the request, much softer. The request alone is read again.
                 if(owner==null && readFull==null && voice.Language=="en" && !AnswerExpected && Beside.Louder(samples) is {} part){
