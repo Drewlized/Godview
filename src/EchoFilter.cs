@@ -25,6 +25,19 @@ internal sealed class EchoFilter
         xr=Make();xi=Make();wr=Make();wi=Make();trust=Make();
         for(int p=0;p<parts;p++)Array.Fill(trust[p],Start*MathF.Pow(.92f,p));
     }
+    // The way through the room as it was when it worked, for when the delay jumps.
+    float[][]? goodR,goodI,goodT;
+    internal void Keep()
+    {
+        float[][] Made()=>[..Enumerable.Range(0,parts).Select(_=>new float[Bins])];
+        goodR??=Made();goodI??=Made();goodT??=Made();
+        for(int p=0;p<parts;p++){wr[p].CopyTo(goodR[p],0);wi[p].CopyTo(goodI[p],0);trust[p].CopyTo(goodT[p],0);}
+    }
+    internal void Back()
+    {
+        if(goodR==null)return;
+        for(int p=0;p<parts;p++){goodR[p].CopyTo(wr[p],0);goodI![p].CopyTo(wi[p],0);goodT![p].CopyTo(trust[p],0);}
+    }
     // mic is changed in place.
     internal void Process(Span<float> mic,ReadOnlySpan<float> played)
     {

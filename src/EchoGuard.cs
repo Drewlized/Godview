@@ -37,6 +37,11 @@ internal sealed class EchoGuard
     const int Tries=750; // Steps of 16 ms.
     int useless;double quickHad,quickLeft;bool worse;
     internal bool Useless=>useless>=Tries;
+    // A loudspeaker that plays late, such as a Bluetooth one: from when on the filter looks. When the delay jumps, only this
+    // moves, and what the filter learned about the room stays.
+    readonly EchoDelay delay=new();int lag,sinceLook,lastFound=-1;double way=double.NaN;bool tried;
+    /// <summary>How much later than usual the loudspeaker plays, in ms.</summary>
+    internal int Behindhand=>lag/16;
     void Forget(){proven=clear=useless=0;had=left=quickHad=quickLeft=0;}
     void Weigh(double before,double after,double loud)
     {
@@ -70,11 +75,12 @@ internal sealed class EchoGuard
             was.CopyTo(packet,0);at=wasAt;
         }
         // Other loudspeakers have another way through the room. Starting fresh is quicker than changing the old one.
-        if(output?.Invoke() is {} now2 && now2!=known){known=now2;filter=new();Forget();}
+        if(output?.Invoke() is {} now2 && now2!=known){known=now2;filter=new();Forget();lag=0;way=double.NaN;lastFound=-1;delay.Clear();}
         var played=new float[packet.Length];
         // The loudspeaker's own sound has everything in it. Without it, only Godview's voice is known.
-        bool all=room!=null && working?.Invoke()!=false && (at.Own==0 || room.Heard(at.Time,600));
-        if(all){Follow(at.Time,played);if(!Useless)Wait();}else{cursor=double.NaN;OwnVoice(at.Own,played);}
+        bool all=room!=null && working?.Invoke()!=false && (at.Own==0 || room.Heard(at.Time,600+lag/16));
+        if(all){Follow(at.Time,played);if(!Useless)Wait();delay.Hear(packet);if(Playing)Look(packet.Length);}
+        else{cursor=double.NaN;delay.Clear();OwnVoice(at.Own,played);}
         bool sound=false;foreach(float v in played)if(Math.Abs(v)>.0002f){sound=true;break;}
         quiet=sound?0:Math.Min(int.MaxValue/2,quiet+packet.Length);
 
@@ -97,11 +103,33 @@ internal sealed class EchoGuard
         Open=(float[])packet.Clone();Played=played;
         return !Aside;
     }
+    // Costs a few ms, so about once a second, and rarely when there was nothing to take away for long.
+    void Look(int samples)
+    {
+        const int Early=1600,Far=4800; // 100 ms before the sound comes in, and only when it comes in later than 300 ms.
+        if((sinceLook+=samples)<(Useless?64000:16000) || !delay.Ready)return;
+        sinceLook=0;int found=delay.Find(room!,cursor,step),before=lastFound;lastFound=found;
+        // Twice the same, so one odd moment changes nothing.
+        if(found<0 || before<0 || Math.Abs(found-before)>32)return;
+        double now=found-lag;bool works=proven>0 && !worse && left<had*.5;
+        if(works){way=now;filter.Keep();tried=false;return;}
+        if(!double.IsNaN(way) && !tried){
+            // It worked, and then the delay jumped. The room is the same.
+            int jump=(int)Math.Round(now-way);
+            if(Math.Abs(jump)<16)return;
+            // Once. If it doesn't help, the room is another one, and the filter learns it by itself.
+            tried=true;if(lag+jump>=0){lag+=jump;lastFound=-1;filter.Back();}
+            return;
+        }
+        int wanted=found>Far?found-Early:0;
+        if(Math.Abs(wanted-lag)<Early/2 || now>=0 && now<=Far && lag>0)return;
+        lag=wanted;way=double.NaN;filter=new();Forget();
+    }
     // Is the newest sound missing although more keeps coming? Then wait longer from now on.
     void Wait()
     {
         long now=room!.Known;
-        if(now>soundEnd && cursor>now && cursor-now<(Longest-hold+1)*512)behind++;
+        if(now>soundEnd && cursor-lag>now && cursor-now<(Longest-hold+1)*512)behind++;
         soundEnd=now;
         if(++looked<64)return;
         if(behind>=20 && hold<Longest)hold++;
@@ -118,7 +146,7 @@ internal sealed class EchoGuard
         // it began does not matter: the filter learns that together with the room.
         least=Math.Min(least,off);
         if(++seen>=64){
-            if(!settled){settled=true;usual=least;moved=windows=0;step=1;seen=0;least=double.MaxValue;cursor=end;room!.Read(end-played.Length,1,played);return;}
+            if(!settled){settled=true;usual=least;moved=windows=0;step=1;seen=0;least=double.MaxValue;cursor=end;room!.Read(end-played.Length-lag,1,played);return;}
             double apart=(least-usual)/(64d*512);
             // Measured from the first window on, so it gets more exact with time.
             moved+=(step-1)*64*512;windows++;
@@ -126,7 +154,7 @@ internal sealed class EchoGuard
             step=1+Math.Clamp(runs+.3*apart,-.0005,.0005);seen=0;least=double.MaxValue;
         }
         cursor=end;
-        room!.Read(end-played.Length*step,step,played);
+        room!.Read(end-played.Length*step-lag,step,played);
     }
     // Godview's voice is known before it is played, in larger parts.
     void OwnVoice(long at,float[] played)

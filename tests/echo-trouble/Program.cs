@@ -36,6 +36,9 @@ var rows=new List<(string Name,Func<Case> Make)>{
     ("Bluetooth speaker, 300 ms late",()=>new(){Delay=_=>4800}),
     ("Bluetooth speaker, 500 ms late",()=>new(){Delay=_=>8000}),
     ("Speaker 800 ms late",()=>new(){Delay=_=>12800}),
+    ("Speaker 1.3 s late",()=>new(){Delay=_=>20800}),
+    ("Bluetooth 450 ms late, clocks 0.02% apart",()=>new(){Delay=_=>7200,Drift=.0002}),
+    ("Bluetooth jumps from 500 to 300 ms after 24 s",()=>new(){Delay=t=>t<24*Rate?8000:4800}),
     ("Bluetooth jumps 60 ms every 12 s",()=>new(){Delay=t=>3200+(t/(12*Rate)%2)*960}),
     ("Clocks 0.005% apart",()=>new(){Drift=.00005}),
     ("Clocks 0.02% apart",()=>new(){Drift=.0002}),
@@ -106,9 +109,9 @@ for(int r=0;r<rows.Count;r++){
     var x=results[r];string name=rows[r].Name;
     Check(x.Worst>-5,name+": never clearly more sound than without, not even for a second");
     Check(x.Voice>-.5,name+": the person is never worse to understand");
-    if(name is "Headphones" or "Speaker 800 ms late" or "Windows gives no sound" or "Windows gives the sound 1 s late" or "A TV that is not this PC")Check(x.Taken<.005,name+": the microphone is left as it is");
+    if(name is "Headphones" or "Windows gives no sound" or "Windows gives the sound 1 s late" or "A TV that is not this PC")Check(x.Taken<.005,name+": the microphone is left as it is");
     if(name is "Headphones" or "Muted after 24 s")Check(x.Useless,name+": the listener for stop rests");
-    if(name.StartsWith("Loudspeakers") || name.StartsWith("Clocks") || name is "Bluetooth speaker, 150 ms late" or "Bluetooth speaker, 300 ms late" or "Windows gives the sound 60 ms late" or "Two speakers, 200 ms apart")Check(x.Later>8,name+": most of the sound is gone");
+    if(name.StartsWith("Loudspeakers") || name.StartsWith("Clocks") || name is "Bluetooth speaker, 150 ms late" or "Bluetooth speaker, 300 ms late" or "Bluetooth speaker, 500 ms late" or "Speaker 800 ms late" or "Windows gives the sound 60 ms late" or "Two speakers, 200 ms apart")Check(x.Later>8,name+": most of the sound is gone");
 }
 Console.WriteLine(failed==0?"All passed":failed+" failed");return failed;
 
