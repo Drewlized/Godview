@@ -374,7 +374,7 @@ public partial class Popup : Window
         if(next==4)liveCapture.Invalidate();
         if(next==2){floating?.HideCross();if(label=="Acting"){replyActed=true;replyChanged=replyTold=false;}}
         if(next==2 && label is ("Acting" or "Opening" or "Navigating" or "Drawing"))moment.Step();
-        mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";
+        bool heardBefore=Hears;mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";if(!heardBefore)HearSoon();
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
         Orb.Input=SmallOrb.Input=0;
