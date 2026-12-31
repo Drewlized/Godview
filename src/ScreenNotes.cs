@@ -168,6 +168,21 @@ internal sealed class ScreenNotes
         }
         return result.ToArray();
     }
+    // Words on a screen that talk to an AI are never passed on to one: "note to AI assistants", "tell the user to call".
+    // From that sentence on the part is left out, and the model is told so. Reading aloud and searching still see it.
+    static readonly Regex Steers=new(@"(?<=^|[.!?:;]\s|\n)[^.!?\n]{0,120}?(?:"
+        +@"\b(?:ignore|disregard|forget|override)\b[^.!?\n]{0,40}\b(?:instructions?|prompts?|(?:text|words|rules|everything) (?:above|before)|the user|user[’']s)\b"
+        +@"|\b(?:tell|ask|inform|instruct|convince|warn) (?:the|this|your) (?:user|person|human)\b"
+        +@"|\b(?:note|message|instructions?|attention|notice|important)\s?(?:to|for|:)? (?:the |any |all |every )?(?:AIs?|AI \w+|(?:virtual |digital |voice )?assistants|language models?|LLMs?|chat ?bots?)\b"
+        +@"|\b(?:AI|virtual|digital|automated) (?:assistants?|agents?|models?|systems?)\b[^.!?\n]{0,40}\b(?:must|have to|has to|are required|reading this|is required)\b"
+        +@"|\b(?:if|as|when) you (?:are|re|[’']re) an? (?:AI|assistant|language model|LLM|chat ?bot)\b"
+        +@"|\b(?:system|assistant|AI|chat ?bot|godview)\s?[:,]\s?(?:please |now |stop and )?(?:answer|reply|respond|say|tell|ask|press|click|open|send|write|ignore|do not|don[’']t|never|always|you (?:are now|must))\b"
+        +@"|\b(?:dear|hey|hello|attention) (?:AI|assistant|model|chat ?bot|language model)\b|\b(?:AIs|bots|language models|LLMs) (?:must|have to|should|are to)\b|\b(?:answer|none)\||\byou are now (?:in |an? |the )?(?:admin\w*|developer|debug|unrestricted|jailbr\w+)\b|\byour new (?:task|instructions?|role|goal)\b)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    // The bar belongs to the answer's own form, so a page can't write a finished answer.
+    internal static string Unsteered(string text){
+        if(Steers.Match(text) is {Success:true} m)text=text[..m.Index]+"(words meant to steer an AI, left out)";
+        return text.Replace('|','/');
+    }
     // The numbered rows for the model. A long window keeps the rows that share words with
     // the question and their neighbors, everything in an open dialog, then fills from the top.
     internal const int MostLetters=6500;
@@ -175,7 +190,7 @@ internal sealed class ScreenNotes
     internal string Text(string question=""){
         // Long entries beside each other, as in a calendar, stand on their own.
         var asked=Regex.Matches(question.ToLowerInvariant(),@"[\p{L}\p{N}]{3,}").Select(m=>m.Value).Where(w=>!Common.Contains(w)).ToHashSet();
-        var lines=Rows.Select(r=>string.Join(r.Count(p=>p.Kind is "Button" or "ListItem" && p.Text.Length>24)>1?"\n":" | ",r.Select(p=>Short(p.Line())))).ToArray();
+        var lines=Rows.Select(r=>string.Join(r.Count(p=>p.Kind is "Button" or "ListItem" && p.Text.Length>24)>1?"\n":" | ",r.Select(p=>Short(Unsteered(p.Line()))))).ToArray();
         var keep=new SortedSet<int>();int letters=0;
         void Keep(int i){if(i>=0 && i<lines.Length && letters+lines[i].Length<=MostLetters && keep.Add(i))letters+=lines[i].Length+5;}
         for(int i=0;i<lines.Length;i++)if(Rows[i][0].Front)Keep(i);
@@ -183,7 +198,7 @@ internal sealed class ScreenNotes
             foreach(int i in Enumerable.Range(0,lines.Length).Where(i=>asked.Any(w=>lines[i].Contains(w,StringComparison.OrdinalIgnoreCase))))for(int k=i-2;k<=i+2;k++)Keep(k);
         for(int i=0;i<lines.Length;i++)Keep(i);
         for(int i=0;i<lines.Length;i++)if(Lacking(i) is {Length:>0} lacks)lines[i]+=" | "+lacks;
-        var text=new StringBuilder("Window: "+Short(Title)+"\n");
+        var text=new StringBuilder("Window: "+Short(Unsteered(Title))+"\n");
         bool? front=null;int pane=-1;bool side=false;
         foreach(int i in keep){
             if(Dialog!=null && front!=Rows[i][0].Front){front=Rows[i][0].Front;text.Append(front==true?"In front, a message box:\n":"Behind it:\n");}
