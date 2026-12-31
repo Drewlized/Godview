@@ -99,3 +99,36 @@ jobs:
           dotnet publish (Get-ChildItem scratch/*.csproj).FullName -c Release -r win-x64 --self-contained false -o program
           if ($LASTEXITCODE) { throw 'Build failed' }
           python newer/tests/windows-trial/conversation_real.py program 10
+  minute:
+    name: minute ${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: update-4, ref: f4c1d58fb1d61381de0fc5304af0e2cafa160fae}
+          - {version: update-5b, ref: b0b961edcf50d9004bd45a2ff16a94c310d85b3d}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: newer
+      - shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish (Get-ChildItem scratch/*.csproj).FullName -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          # On this kind of Windows, Notepad isn't in the Start menu. On an ordinary PC it is.
+          $l = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Notepad.lnk"); $l.TargetPath = "$env:windir\System32\notepad.exe"; $l.Save(); Start-Sleep 15
+          "Start menu: " + ((powershell -NoProfile -Command "Get-StartApps | ForEach-Object Name") -join ', ')
+          python newer/tests/windows-trial/in_a_minute.py program apps

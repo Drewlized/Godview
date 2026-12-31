@@ -2,7 +2,7 @@
 # The scratch build only adds a local hook for typing into GODVIEW, and leaves out its check for administrator windows.
 import sys;sys.stdout.reconfigure(encoding="utf-8",errors="replace")
 import os,json,time,subprocess,urllib.request,pathlib,ctypes,win32gui,win32con,win32process,win32api,psutil
-APP=pathlib.Path(sys.argv[1]);PORT=8931;OUT=pathlib.Path("out").resolve();OUT.mkdir(exist_ok=True)
+APP=pathlib.Path(sys.argv[1]);NEW=(APP/"Godview.exe").exists();PORT=8931;OUT=pathlib.Path("out").resolve();OUT.mkdir(exist_ok=True)
 def hook(p,d=None):return json.load(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{PORT}{p}",data=d),timeout=6))
 def windows():
     out={}
@@ -28,7 +28,7 @@ def ask(text,wait=3):
     hook("/type",text.encode());time.sleep(.4);end=time.time()+20
     while time.time()<end and hook("/state?since=999999999")["view"]["busy"]:time.sleep(.1)
     time.sleep(wait);v=hook("/state?since=999999999")["view"]
-    print(f'  "{text}" -> answer {v["answer"][:160]!r} pill {v["pill"][:100]!r} waiting card {v["review"]} | windows '+" / ".join(f"{n}: {t[:50]}" for n,t in windows().values() if n not in("explorer.exe","dreworbit.exe")),flush=True);return v
+    print(f'  "{text}" -> answer {v["answer"][:160]!r} pill {v["pill"][:100]!r} waiting card {v["review"]} | windows '+" / ".join(f"{n}: {t[:50]}" for n,t in windows().values() if n not in("explorer.exe","dreworbit.exe","godview.exe")),flush=True);return v
 def keys(*codes):
     for c in codes:win32api.keybd_event(c,0,0,0)
     for c in codes[::-1]:win32api.keybd_event(c,0,2,0)
@@ -39,12 +39,12 @@ def clean():
     for n in("notepad.exe","mspaint.exe","calc.exe","win32calc.exe","calculatorapp.exe"):
         for h in of(n):subprocess.run(["taskkill","/f","/im",n],capture_output=True)
     hook("/reset",b" ");time.sleep(1)
-folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit";folder.mkdir(exist_ok=True)
+folder=pathlib.Path(os.environ["LOCALAPPDATA"])/("Godview" if NEW else "Drew Orbit");folder.mkdir(exist_ok=True)
 (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
 for h in windows():
     try:win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
     except Exception:pass
-from pycaw.pycaw import AudioUtilities
+if "apps" not in sys.argv:from pycaw.pycaw import AudioUtilities
 def muted():
     try:return bool(AudioUtilities.GetSpeakers().EndpointVolume.GetMute())
     except AttributeError:
@@ -55,7 +55,7 @@ def ready():
     except Exception:return False
 def start():
     global app
-    app=subprocess.Popen([str(APP/"DrewOrbit.exe")],env=dict(os.environ,GODVIEW_TRIAL_PORT=str(PORT)),cwd=str(APP));t=time.time()
+    app=subprocess.Popen([str(APP/("Godview.exe" if NEW else "DrewOrbit.exe"))],env=dict(os.environ,GODVIEW_TRIAL_PORT=str(PORT)),cwd=str(APP));t=time.time()
     assert until(ready,60),"the app did not start";return time.time()-t
 def view():return hook("/state?since=999999999")["view"]
 def section(t):print("== "+t,flush=True)
@@ -76,11 +76,12 @@ try:
         clean();app.kill();app.wait();time.sleep(1)
     start();time.sleep(2);clean()
     section("waiting requests, the app runs until the time has come")
-    print("  sound is off before:",muted())
-    ask("mute in one minute",1);check(not muted(),"nothing is muted yet");t=time.time()
-    ok=until(muted,90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
-    check(bool(ok) and time.time()-t>45,"mute in one minute: the sound is off when the time has come, not before")
-    if ok:ask("unmute",1);check(not muted(),"unmute brings it back")
+    if "apps" not in sys.argv:
+        print("  sound is off before:",muted())
+        ask("mute in one minute",1);check(not muted(),"nothing is muted yet");t=time.time()
+        ok=until(muted,90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
+        check(bool(ok) and time.time()-t>45,"mute in one minute: the sound is off when the time has come, not before")
+        if ok:ask("unmute",1);check(not muted(),"unmute brings it back")
     ask("open Notepad in one minute",1);check(not of("notepad.exe"),"Notepad isn't open yet");t=time.time()
     ok=until(lambda:of("notepad.exe"),90);print(f"  {time.time()-t:.0f} s later: {view()['answer'][:140]!r} / {view()['pill'][:120]!r}, steps {view()['log'][-8:]}",flush=True)
     check(bool(ok) and time.time()-t>45,"open Notepad in one minute: Notepad opens when the time has come, not before")
