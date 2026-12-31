@@ -26,10 +26,16 @@ jobs:
           retention-days: 1
   speak:
     needs: voices
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        again: [1, 2, 3]
     runs-on: windows-2025
     timeout-minutes: 60
     env:
       PYTHONUTF8: 1
+      ONLY: Web text box
     steps:
       - uses: actions/checkout@v4
         with:

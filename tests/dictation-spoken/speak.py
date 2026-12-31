@@ -101,7 +101,7 @@ def check(ok,name,seen=""):
     print(("PASS " if ok else "FAIL ")+name+(" · "+seen if seen else ""))
 import platform;print("computer:",platform.processor(),os.cpu_count(),psutil.cpu_freq())
 x=time.time();sum(i*i for i in range(6000000));print(f"speed: {time.time()-x:.2f} s for a fixed sum, {psutil.cpu_percent(1)} % busy")
-for where,make in (("Notepad",note),("Web text box",web)):
+for where,make in [x for x in (("Notepad",note),("Web text box",web)) if os.environ.get("ONLY","") in ("",x[0])]:
     for c in cases:
         try:
             v=3 if c["voice"]%2 else 16;h,read=make();mark=count();b0,e0=seen("began"),seen("ended");say(f"start-{v}",0);wait("began",b0,20);time.sleep(.5)

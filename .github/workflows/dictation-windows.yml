@@ -2,6 +2,7 @@ name: Dictating into text boxes on real windows
 on:
   push:
     branches: [windows-tests/dictation]
+    paths: [src/**, tests/dictation-windows/**]
 permissions:
   contents: read
 concurrency:
