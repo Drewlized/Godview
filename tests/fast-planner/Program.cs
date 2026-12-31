@@ -40,6 +40,11 @@ foreach(var (say,name) in new[]{("click colours","Colors"),("click organise","Or
     Check(FastPlanning.Draft(say,new("music","Music",[new(name,"Button")]),[],Lasting) is {No:FastNo.None,Doubts.Length:0},$"“{say}” is “{name}”");
 foreach(string say in new[]{"click library then albums I changed my mind","click library then albums, I've changed my mind","click library then the one that my sister sent","click library and scrap that","click library and strike that","click library and abort","click library and disregard","click library then nah","click library then hold it","click library and changed my mind","click library and in ten minutes albums","click library then the one below it","click library then open the one below it","click library, never","click library then photos"})
     Check(FastPlanning.Draft(say,new("music","Music",[new("Library","Button"),new("Albums","Button")]),[],Lasting).No!=FastNo.None,$"“{say}” presses nothing");
+// A button that isn't on the screen may be in a menu. Keys, "all", "the third video" and what only a picture shows are no such buttons.
+foreach(string say in new[]{"press escape","hit enter","press control s","press f5","press page down","press the space bar","select all","select the whole column","click the first link","click the third video","click the heart","click the gear","click the red button","click the three dots"})
+    Check(FastPlanning.Draft(say,new("music","Music",[new("Library","Button")]),[],Lasting,true).No!=FastNo.None,$"“{say}” starts no search through the menus");
+foreach(string say in new[]{"click lyrics","press night light","click next page","click page setup","select dark mode"})
+    Check(FastPlanning.Draft(say,new("music","Music",[new("Library","Button")]),[],Lasting,true).No==FastNo.None,$"“{say}” is looked for");
 Console.WriteLine($"{cases.Length} requests: {without} planned without a model, {doubts} asked one, {cases.Length-without-doubts} went back at once.");
 
 foreach(var (part,label,near) in new[]{("recent","Recent songs",true),("network","Network & internet",true),("inbox","Inbox (12)",true),("library","Your Library",true),("harbor","Slow Harbour",true),("photo","Photos",true),

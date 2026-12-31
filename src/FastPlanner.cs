@@ -49,7 +49,7 @@ internal static class FastPlanning{
             }
             // Two that fit: only the person knows which.
             if(same.Length>1)return Refuse(FastNo.Unclear);
-            if(same.Length==0 && first && !(hidden && Pressed(request) && pressed.Count==0))return Refuse(FastNo.NotThere);
+            if(same.Length==0 && first && !(hidden && Pressed(request) && pressed.Count==0 && !FastAsked.Elsewhere(part)))return Refuse(FastNo.NotThere);
             labels.Add(same.Length==1?same[0].Name:part);
         }
         if(labels.Count==0)return Refuse(FastNo.NotOnlyPresses);
