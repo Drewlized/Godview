@@ -159,12 +159,17 @@ internal static class SystemJobs
 
     // ---- Night light ----
     const string NightKey=@"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
-    static NightBlock? ReadNight(){using var key=Registry.CurrentUser.OpenSubKey(NightKey);return NightBlock.Read(key?.GetValue("Data") as byte[]);}
+    static byte[]? NightBytes(){using var key=Registry.CurrentUser.OpenSubKey(NightKey);return key?.GetValue("Data") as byte[];}
+    static NightBlock? ReadNight()=>NightBlock.Read(NightBytes());
     internal static string Night(string action,CancellationToken ct)
     {
         var now=ReadNight();
-        if(action=="read")return now==null?"I can’t read night light on this PC. It may never have been used.":now.On?"Night light is on.":"Night light is off.";
+        if(action=="read")return now==null?NightBlock.Unused(NightBytes())?"Night light is off. It was never used on this PC.":"I can’t read night light on this PC.":now.On?"Night light is on.":"Night light is off.";
         bool on=action=="on";
+        if(now==null && NightBlock.Unused(NightBytes())){
+            if(!on)return "Night light is off already.";
+            Open("ms-settings:nightlight");return "Night light was never used on this PC, so I can’t switch it yet. I opened its page: press “Turn on now” there once. After that I can do it.";
+        }
         if(now==null){Open("ms-settings:nightlight");return "I can’t switch night light directly on this PC, so I opened its page. The switch is at the top.";}
         if(now.On==on)return on?"Night light is on already.":"Night light is off already.";
         var next=now.Switch(on,DateTimeOffset.UtcNow);

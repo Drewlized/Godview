@@ -25,6 +25,21 @@ static class SystemJobsWindows
     static Rectangle Frame(nint h) { DwmGetWindowAttribute(h, 9, out var b, Marshal.SizeOf<Box>()); return Rectangle.FromLTRB(b.Left, b.Top, b.Right, b.Bottom); }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(nint h, System.Text.StringBuilder name, int size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(nint h, System.Text.StringBuilder name, int size);
+    [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(nint h, out int process);
+    static string Texts(nint h)
+    {
+        try { return string.Join(" | ", System.Windows.Automation.AutomationElement.FromHandle(h).FindAll(System.Windows.Automation.TreeScope.Descendants, System.Windows.Automation.Condition.TrueCondition).Cast<System.Windows.Automation.AutomationElement>().Select(e => e.Current.Name).Where(n => n.Length > 0).Distinct().Take(25)); } catch (Exception e) { return e.Message; }
+    }
+    static string NightPage()
+    {
+        using var p = Process.Start(new ProcessStartInfo("ms-settings:nightlight") { UseShellExecute = true });
+        for (int i = 0; i < 40; i++)
+        {
+            Thread.Sleep(300);
+            foreach (nint h in Process.GetProcessesByName("ApplicationFrameHost").Select(x => x.MainWindowHandle).Where(h => h != 0)) { string all = Texts(h); if (all.Contains("Turn off now")) return "on"; if (all.Contains("Turn on now")) return "off"; }
+        }
+        return "not found, in front " + Front() + ": " + Texts(GetForegroundWindow());
+    }
     static string Front() { nint h = GetForegroundWindow(); var c = new System.Text.StringBuilder(200); var t = new System.Text.StringBuilder(200); GetClassName(h, c, 200); GetWindowText(h, t, 200); return $"{c} “{t}”"; }
     static void Photo(string name)
     {
@@ -92,12 +107,20 @@ static class SystemJobsWindows
         // ---- Night light: made-up bytes first, because this computer never used it ----
         const string night = @"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate";
         object? before = Registered(night, "Data");
-        if (before == null) Registry.SetValue(@"HKEY_CURRENT_USER\" + night, "Data", Convert.FromHexString("434201000A0201002A06F29BE4A8062A2B0E1043420100C6149AB8D5E9D3FEC0ED0100000000"), RegistryValueKind.Binary);
+        if (before is not byte[] { Length: > 20 })
+        {
+            Check(State("Night", "is night light on") == "Night light is off. It was never used on this PC.", "night light that was never used");
+            said = State("Night", "turn on night light"); Check(said.Contains("never used") && said.Contains("Turn on now"), "never used, so it opens the page: " + said);
+        }
+        if (before is not byte[] { Length: > 20 }) Registry.SetValue(@"HKEY_CURRENT_USER\" + night, "Data", Convert.FromHexString("434201000A0201002A06F29BE4A8062A2B0E1043420100C6149AB8D5E9D3FEC0ED0100000000"), RegistryValueKind.Binary);
         Note("night light was " + (before is byte[] kind0 ? "there already: " + Convert.ToHexString(kind0) : "never used here"));
         State("Night", "turn night light off"); said = State("Night", "turn on night light");
         Check(said == "Night light is on." && Registered(night, "Data") is byte[] lit && lit[18] == 0x12 && lit[23] == 0x10, "night light: " + said);
+        Thread.Sleep(1500); Note("Windows' own page says: " + NightPage());
         said = State("Night", "turn night light off");
         Check(said == "Night light is off." && Registered(night, "Data") is byte[] dim && dim[18] == 0x10, "night light off: " + said);
+        Thread.Sleep(1500); Note("Windows' own page says: " + NightPage());
+        foreach (var p in Process.GetProcessesByName("SystemSettings")) p.Kill();
 
         // ---- Do Not Disturb ----
         said = State("Quiet", "is do not disturb on");
@@ -131,7 +154,10 @@ static class SystemJobsWindows
         if (said.StartsWith("(True")) Check(Pixels() == new Size(1280, 720), "another size: " + said); else Note("no other size here: " + said);
         app.GetType("DrewOrbit.SystemJobs")!.GetMethod("Back", any)!.Invoke(null, [screen]); Thread.Sleep(2500);
         Check(Pixels() == size, "and the old size by itself");
-        using (var stop = new CancellationTokenSource()) { stop.CancelAfter(1); said = Call("SystemJobs", "Mode", Job("change the resolution to 1280 by 720"), screen, stop.Token); Thread.Sleep(2500); Check(Pixels() == size, "a stop during the change leaves the old size: " + said); }
+        using (var stop = new CancellationTokenSource()) { stop.CancelAfter(1); said = Call("SystemJobs", "Mode", Job("change the resolution to 1280 by 720"), screen, stop.Token);
+            // Quicker than the stop: then the trial's own clock takes it back, as above.
+            if (said.StartsWith("(True")) { Note("the change was quicker than the stop"); app.GetType("DrewOrbit.SystemJobs")!.GetMethod("Back", any)!.Invoke(null, [screen]); }
+            Thread.Sleep(2500); Check(Pixels() == size, "a stop during the change leaves the old size: " + said); }
         using (var other = Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { ArgumentList = { "trial", args[0] } })!) { other.WaitForExit(30000); Thread.Sleep(2500); Check(Pixels() == size, $"the old size comes back when the app ends during the trial, now {Pixels()}"); }
         said = Call("SystemJobs", "Mode", Job("change the resolution to 777 by 555"), screen, none); Check(said.Contains("doesn’t offer that") && Pixels() == size, "a size it doesn't have: " + said);
 
@@ -185,6 +211,12 @@ static class SystemJobsWindows
             byte[] Now() => Registered(desks, "CurrentVirtualDesktop") as byte[] ?? [];
             string Desk(string words) { string s = Call("Desktop", "DesktopJob", Job(words), none, free); Thread.Sleep(700); return s; }
             int had = Count(); var home = Now();
+            foreach (string name in new[] { "UserOOBEBroker", "WWAHost", "Microsoft.AAD.BrokerPlugin", "SystemSettings" }) foreach (var p in Process.GetProcessesByName(name)) { Note("ended " + name); try { p.Kill(); } catch (Exception) { } }
+            for (int i = 0; i < 4 && GetForegroundWindow() != a; i++)
+            {
+                GetWindowThreadProcessId(GetForegroundWindow(), out int owner); string who = ""; try { who = Process.GetProcessById(owner).ProcessName; } catch (Exception) { }
+                Note($"in the way: {Front()} of {who}: {Texts(GetForegroundWindow())}"); Escape(); SetForegroundWindow(a); Thread.Sleep(500);
+            }
             Note($"in front {Front()}, desktops listed {(Registered(desks, "VirtualDesktopIDs") as byte[])?.Length ?? -1}, explorer {Process.GetProcessesByName("explorer").Length}");
             Photo("before-desktops");
             said = Desk("make a new desktop"); Check(Count() == had + 1 && said.StartsWith("You’re on a new desktop"), "a new desktop: " + said);
@@ -242,7 +274,7 @@ static class SystemJobsWindows
         said = Call("ClipboardWork", "Run", Job("what is in my clipboard"), none); Check(said == "The clipboard holds: “a line to read”", "the clipboard is read: " + said);
         said = Call("ClipboardWork", "Run", Job("clear the clipboard"), none); Check(said == "The clipboard is cleared." && !Clipboard.ContainsText(), "the clipboard is cleared: " + said);
         if (kept == null) Registry.CurrentUser.OpenSubKey(clip, true)?.DeleteValue("EnableClipboardHistory", false); else Registry.SetValue(@"HKEY_CURRENT_USER\" + clip, "EnableClipboardHistory", kept);
-        if (before == null) Registry.CurrentUser.OpenSubKey(night, true)?.DeleteValue("Data", false);
+        if (before == null) Registry.CurrentUser.OpenSubKey(night, true)?.DeleteValue("Data", false); else Registry.SetValue(@"HKEY_CURRENT_USER\" + night, "Data", before, RegistryValueKind.Binary);
 
         Console.WriteLine(failed == 0 ? "PASS system jobs" : failed + " failed");
         return failed == 0 ? 0 : 1;

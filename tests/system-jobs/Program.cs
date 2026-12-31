@@ -55,6 +55,7 @@ Check(SystemPick.Placed(right, new(-1200, 0, 1201, 1040), work) == (true, false)
 byte[] id(byte n) => Enumerable.Repeat(n, 16).ToArray();
 Check(SystemPick.Desktop([.. id(1), .. id(2), .. id(3)], id(2)) == (2, 3) && SystemPick.Desktop(null, null) == (1, 1) && SystemPick.Desktop([], id(1)) == (1, 1) && SystemPick.Desktop([.. id(1), .. id(2)], null) == (0, 2) && SystemPick.Desktop([.. id(1), .. id(2)], id(9)) == (0, 2), "which desktop, and how many");
 
+Check(NightBlock.Unused(null) && NightBlock.Unused(Convert.FromHexString("434201000A0201002A2A000000")) && NightBlock.Read(Convert.FromHexString("434201000A0201002A2A000000")) == null && !NightBlock.Unused(Convert.FromHexString("434201000A0201002A2B000000")), "night light that was never used");
 var trial = new ScreenTrial();
 Check(trial.End() && !trial.End(), "yes, no and the clock: only the first one decides");
 Console.WriteLine($"System job checks: {passed} passed, {failed} failed.");
