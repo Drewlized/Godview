@@ -5,13 +5,13 @@ using System.Text.RegularExpressions;
 namespace DrewOrbit;
 
 /// <summary>What is true about Godview at this moment. Answers about itself come from here, never from the model.</summary>
-internal readonly record struct MeNow(bool Listening,bool Standby,bool KeepsListening,bool Online,bool NeedsAi,bool History);
+internal readonly record struct MeNow(bool Listening,bool Standby,bool KeepsListening,bool Online,bool NeedsAi,bool History,bool OnlineSees=false);
 
 /// <summary>The questions a new person asks about Godview itself: does it listen, what does it cost, how do I stop it.
 /// They are answered at once, also before the AI model is there. It only reads words and starts nothing. The whole sentence must be such a question.</summary>
 internal static class AboutMe
 {
-    internal enum Topic{None,Hello,Name,Real,Press,Listens,Records,Sees,Stop,Quiet,Free,Setup,Questions,Typing}
+    internal enum Topic{None,Hello,Name,Real,Press,Listens,Records,Sees,Offline,Stop,Quiet,Free,Setup,Questions,Typing}
 
     const RegexOptions Opt=RegexOptions.CultureInvariant|RegexOptions.IgnoreCase;
     const string Listen="(?:listen(?:ing)?|hear(?:ing)?)(?: (?:to|in on))?(?: (?:me|us|everything|anything|my voice|everybody|people))?(?: (?:i|we) say)?";
@@ -24,7 +24,8 @@ internal static class AboutMe
 
     static (Regex Form,Topic Topic)[] Forms(string me,string it)=>[
         (R($"(?:are|is|does|do) {me} {Always}(?:(?:recording|record|taping|tape)(?! my (?:screen|desktop|game))(?: {Said})?|(?:storing|store|saving|save|keeping|keep|sending|send) {Said})(?: (?:to (?:the )?(?:cloud|internet|somebody|someone|anyone|anybody)|anywhere|online))?{When}"),Topic.Records),
-        (R($"(?:where (?:does|do|is|are)|who (?:hears|gets|can hear)) (?:my (?:voice|words)|what i say)(?: (?:go|sent|kept|saved|stored))?(?: to)?|is (?:my (?:voice|privacy)|what i say) (?:being )?(?:private|safe|recorded|saved|stored|sent anywhere|kept)(?: with {You})?|(?:is|are) my data (?:private|safe) with {You}|how (?:do|does|can|is|are) {me} (?:hear|hearing|know|understand|listen to) (?:me|my voice|what i(?: am|m)? say(?:ing)?)|(?:are|is) {You} (?:private|safe|safe to use|spyware|online|offline)|(?:are|is) {me} (?:spying on|tracking) me|(?:do|does) {me} (?:spy on|track|spy) me|(?:i hope )?{me} (?:dont|doesnt|do not|does not|wont|will not) (?:spy on|track|record) me|i (?:dont|do not) want to be (?:recorded|tracked|spied on)|(?:do|does) {You} (?:(?:need|use|work without) (?:the )?internet|work (?:offline|online))"),Topic.Records),
+        (R($"(?:where (?:does|do|is|are)|who (?:hears|gets|can hear)) (?:my (?:voice|words)|what i say)(?: (?:go|sent|kept|saved|stored))?(?: to)?|is (?:my (?:voice|privacy)|what i say) (?:being )?(?:private|safe|recorded|saved|stored|sent anywhere|kept)(?: with {You})?|(?:is|are) my data (?:private|safe) with {You}|how (?:do|does|can|is|are) {me} (?:hear|hearing|know|understand|listen to) (?:me|my voice|what i(?: am|m)? say(?:ing)?)|(?:are|is) {You} (?:private|safe|safe to use|spyware)|(?:are|is) {me} (?:spying on|tracking) me|(?:do|does) {me} (?:spy on|track|spy) me|(?:i hope )?{me} (?:dont|doesnt|do not|does not|wont|will not) (?:spy on|track|record) me|i (?:dont|do not) want to be (?:recorded|tracked|spied on)"),Topic.Records),
+        (R($"(?:do|does|can|will) {You} (?:still )?(?:(?:need|use|require|work without|run without|work with no) (?:the |an |any )?(?:internet|wifi|wi fi)(?: connection)?|(?:work|run) (?:offline|online|locally|on this pc))(?: (?:to work|too|at all))*|(?:are|is) {You} (?:working |running )?(?:online|offline|local|in the cloud|on the internet|connected to the internet)(?: or .{{1,30}})?|what (?:if|happens (?:if|when|without)) (?:i (?:have no|dont have|lose)|there is no|the) internet(?: goes out| is down)?"),Topic.Offline),
         (R($"(?:(?:are|is|does|do) )?{me} {Always}{Listen}{When}|(?:are|is|does|do) {me} {Always}(?:on|awake|active|turned on|switched on){When}(?: or .{{0,40}})?|when (?:are|do|is|does) {me} {Listen}"),Topic.Listens),
         (R($"(?:can|do|does|are|is|will) {me} {Always}(?:see|seeing|watch|watching|look at|looking at) (?:me|my (?:screen|desktop|pc|computer|face)|what i(?: am|m)? do(?:ing)?|everything(?: i do)?)(?: (?:on (?:my|the) screen|through (?:my|the) (?:camera|webcam)))?{When}|(?:are|is|do|does) {me} (?:using|use) my (?:camera|webcam){When}"),Topic.Sees),
         (R($"(?:(?:can you )?(?:tell|show) me )?(?:how (?:do|can|would|could|should) (?:i|we|you)(?: get to| make)?|how to|(?:is there|isnt there) (?:a|any|some) (?:way|button|key) (?:to|i can)|what (?:do|can|should) i (?:say|do|press) to|can i(?: just| also)?|am i able to|where (?:do|can) i) (?:turn|switch|shut|stop|make|get|quit|close|exit|disable|pause|deactivate|kill|interrupt) (?:off )?{it}(?: (?:off|stop|go away))?(?: (?:from )?(?:listen|record)(?:ing)?(?: to)?(?: me| to me)?)?(?: (?:or|and) (?:turn|switch|shut|stop|quit|close|mute|pause) {it}(?: off| down| listening)?)?{When}"
@@ -68,7 +69,7 @@ internal static class AboutMe
         for(int i=0;i<parts.Length;i++){
             string q=Plain(parts[i]);
             if(q.Length==0)continue;
-            var one=Sentence(q,fresh,found==Topic.Hello);
+            var one=!fresh && !hello.IsMatch(q) && !meet.IsMatch(q) && !Names(q,parts[i])?Topic.None:Sentence(q,fresh,found==Topic.Hello);
             if(one==Topic.None){
                 // "Is this listening? I don't want to be recorded." A remark beside the question changes nothing.
                 if(found!=Topic.None && (Remark.IsMatch(q) || q=="godview" || q.StartsWith("i ") && Known(q)))continue;
@@ -79,6 +80,13 @@ internal static class AboutMe
             else if(one!=Topic.Hello && one!=found && !(one==Topic.Listens && found==Topic.Records))return Topic.None; // Two questions at once are for the model.
         }
         return found;
+    }
+    // Later a shop or a form can be in front. "Do I have to pay?" is about that, so the sentence has to name Godview or the microphone.
+    // In "is there a fee, Godview?" it is only spoken to.
+    static bool Names(string q,string raw){
+        string p=before.Replace(q,"");
+        if(Regex.IsMatch(raw,@",\s*(?:god ?view|orbit)\W*$",Opt))p=Regex.Replace(p," (?:god ?view|orbit)$","");
+        return Regex.IsMatch(p,@"\b(?:you|your|god ?view|mic|microphone)\b",Opt);
     }
     static readonly Regex Remark=R("i(?:m| am) (?:(?:a|bit|little|just|very|so|not|really|quite|on|budget|conscious|nervous|curious|careful|worried|cautious|new|asking|old|confused|sure|ready) ?)+|i (?:dont|do not) (?:want|like|need) (?:any |the |to pay |a )?(?:noise|subscriptions?|surprises|bills?|that|anything|money)?|or (?:just |only )?(?:pretending|not)|just (?:asking|checking|curious|wondering)|(?:thanks|thank you|please|okay|ok)|i want to be sure");
     static Topic Sentence(string q,bool fresh,bool greeted){
@@ -102,7 +110,8 @@ internal static class AboutMe
     static readonly (Regex Word,Topic Topic)[] subjects=[
         (R("free|costs?|pay|paying|paid|price|prices|subscription|charges?|fees?|trial|expensive|buy|credit|card"),Topic.Free),
         (R("password|account|login|log|sign|email|register|registration"),Topic.Setup),
-        (R("records?|recording|saves?|saving|stores?|storing|keeps?|keeping|sends?|sending|cloud|spy|spying|tracks?|tracking|private|privacy|data|conversations?|words|internet|offline|online|sound|audio|microphone|mic"),Topic.Records),
+        (R("records?|recording|saves?|saving|stores?|storing|keeps?|keeping|sends?|sending|cloud|spy|spying|tracks?|tracking|private|privacy|data|conversations?|words|sound|audio|microphone|mic"),Topic.Records),
+        (R("internet|offline|online"),Topic.Offline),
         (R("listens?|listening|hears?|hearing"),Topic.Listens),
         (R("stop|disable|quit|shut|deactivate|close|turn|switch"),Topic.Stop),
         (R("press|click|push|button|key|activate|start|wake|begin"),Topic.Press),
@@ -124,7 +133,7 @@ internal static class AboutMe
         bool mine=Regex.IsMatch(q,@"\b(?:do|does|are|is|when|if|what|that|you) (?:always |ever |really |still |just |only )?(?:you|god ?view|it|this (?:thing|app|program|assistant))\b") || Regex.IsMatch(q,@"\bmy (?:voice|words|conversations?|data|privacy)\b") && named;
         bool off=how && Regex.IsMatch(q,@"\b(?:stop|disable|quit|shut|deactivate|close)\b|\b(?:turn|switch)\b.*\boff\b");
         if(about.Contains(Topic.Stop)){
-            if(!off || !named && !Regex.IsMatch(q,@"\b(?:turn|switch|shut|disable|deactivate)\b") || about.Overlaps([Topic.Free,Topic.Setup,Topic.Questions]) || Regex.IsMatch(q,@"\b(?:sound|audio|internet|my (?!voice))"))return Topic.None;
+            if(!off || !named && !Regex.IsMatch(q,@"\b(?:turn|switch|shut|disable|deactivate)\b") || about.Overlaps([Topic.Free,Topic.Setup,Topic.Questions]) || Regex.IsMatch(q,@"\b(?:sound|audio|internet|my (?!voice))|\b(?:the|my|a) (?:computer|pc|windows|program|app)\b"))return Topic.None;
             return Topic.Stop;
         }
         if(about.Contains(Topic.Records) && about.Contains(Topic.Listens))about.Remove(Topic.Listens);
@@ -135,6 +144,7 @@ internal static class AboutMe
             Topic.Free=>how && !q.StartsWith("is ") || q.StartsWith("why")?Topic.None:Topic.Free,
             Topic.Setup=>Regex.IsMatch(q,@"\bmy (?:password|account|login|email)\b") || how?Topic.None:Topic.Setup,
             Topic.Records=>mine && !how?Topic.Records:Topic.None,
+            Topic.Offline=>mine && named && !how?Topic.Offline:Topic.None,
             Topic.Listens=>mine && !how?Topic.Listens:Topic.None,
             Topic.Press=>named && Regex.IsMatch(q,@"\b(?:i|to talk|to start)\b")?Topic.Press:Topic.None,
             Topic.Questions=>!named || !Regex.IsMatch(q,@"\bi\b.*\bask\b.*\byou")?Topic.None:how && q.StartsWith("how")?Topic.Press:Topic.Questions,
@@ -153,8 +163,9 @@ internal static class AboutMe
         Topic.Questions=>me.NeedsAi?"Yes, once my AI model is set up. Simple things work now, like “what’s 15% of 80”.":"Yes. Just ask.",
         Topic.Press=>(me.Listening?"The microphone is on, so just talk. ":me.KeepsListening?"Press the microphone once, then just talk. ":"Press the microphone each time you want to talk. ")+(me.KeepsListening || me.Listening?"It stays on until you say “stop listening”.":"It turns off after your request."),
         Topic.Listens=>On(me),
-        Topic.Records=>On(me)+" I turn your voice into words on this PC and don’t keep the sound."+(me.History?" Your task history is on, so I keep your requests on this PC.":"")+(me.Online?" You turned on an online AI, so your questions go to that service.":""),
-        Topic.Sees=>"While the microphone is on, I look at your screen so I know what you mean. I don’t save those pictures. I use the camera only when you ask."+(me.Online?" The online AI you turned on may get a picture if you allowed that.":""),
+        Topic.Records=>On(me)+" I turn your voice into words on this PC and don’t keep the sound. Of what you say, I keep only what you ask me to remember."+(me.History?" Your task history is on, so I also keep your requests on this PC.":"")+(me.Online?" You turned on an online AI, so what you ask can go to that service"+(me.OnlineSees?", and so can the window you ask about.":"."):""),
+        Topic.Offline=>"I work on this PC without the internet. I need it only to look things up and to download my files."+(me.Online?" The online AI you turned on needs it too.":""),
+        Topic.Sees=>"I look at your screen when you ask for something and while the microphone is on. I save no pictures. The camera waits until you ask."+(me.OnlineSees?" The online AI you turned on can get a picture of the window you ask about.":""),
         Topic.Stop=>"“Stop” ends what I’m doing. “Stop listening” turns the microphone off. “Quit Godview” closes me.",
         Topic.Quiet=>"Say “mute yourself” and I only write my answers. “Stop” ends what I’m saying now.",
         Topic.Free=>"You pay nothing to use me, and I need no account."+(me.Online?" The online AI you turned on may charge you.":""),

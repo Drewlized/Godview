@@ -17,11 +17,13 @@ foreach (string line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "s
 }
 var me = app.T("MeNow"); var topics = app.T("AboutMe+Topic");
 string Say(string topic, params bool[] f) => app.Text("AboutMe", "Answer", Enum.Parse(topics, topic), Activator.CreateInstance(me, f.Cast<object>().ToArray()));
-bool[] rest = [false, false, true, false, false, false], on = [true, false, true, false, false, false], sleep = [true, true, true, false, false, false], online = [false, false, true, true, false, false], none = [false, false, true, false, true, false], once = [false, false, false, false, false, false], history = [false, false, true, false, false, true];
+bool[] rest = [false, false, true, false, false, false, false], on = [true, false, true, false, false, false, false], sleep = [true, true, true, false, false, false, false], online = [false, false, true, true, false, false, false], none = [false, false, true, false, true, false, false], once = [false, false, false, false, false, false, false], history = [false, false, true, false, false, true, false], sees = [false, false, true, true, false, false, true];
 foreach (string t in Enum.GetNames(topics).Where(t => t != "None"))
-    foreach (var f in new[] { rest, on, sleep, online, none, once, history }) Check(Say(t, f) is { Length: > 10 and < 330 } s && !s.Contains("  "), t + " has an answer");
+    foreach (var f in new[] { rest, on, sleep, online, none, once, history, sees }) Check(Say(t, f) is { Length: > 10 and < 330 } s && !s.Contains("  "), t + " has an answer");
 Check(Say("Listens", rest).StartsWith("No.") && Say("Listens", on).Contains("on right now") && Say("Listens", sleep).Contains("wake up"), "The microphone answer is what is true now");
-Check(Say("Records", online).Contains("go to that service") && !Say("Records", rest).Contains("service") && Say("Records", history).Contains("task history"), "It says where words go");
+Check(Say("Records", online).Contains("can go to that service") && !Say("Records", rest).Contains("service") && Say("Records", sees).Contains("window you ask about") && !Say("Records", online).Contains("window") && Say("Records", rest).Contains("ask me to remember") && Say("Records", history).Contains("task history"), "It says where words go");
+Check(Say("Sees", rest).StartsWith("I look at your screen when you ask for something") && Say("Sees", sees).Contains("online AI") && !Say("Sees", online).Contains("online AI"), "It says when it looks");
+Check(Say("Offline", rest).Contains("without the internet") && Say("Offline", online).Contains("needs it too"), "Internet");
 Check(Say("Free", online).Contains("may charge") && !Say("Free", rest).Contains("charge"), "Cost of an online AI is named");
 Check(Say("Press", once).Contains("each time") && Say("Press", rest).Contains("stays on") && Say("Press", on).Contains("just talk"), "How to talk follows the setting");
 Check(Say("Questions", none).Contains("once my AI") && Say("Setup", none).Contains("download"), "Without the AI model it says so");

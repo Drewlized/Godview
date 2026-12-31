@@ -15,6 +15,6 @@ public partial class Popup
         if(about==AboutMe.Topic.None){if(!Intent.MicCheck(q) && AbilityQuestion.Read(q,false)==null)newHere=false;return null;}
         // Later a hello is small talk again, and the AI model is better at that.
         if(about==AboutMe.Topic.Hello && !newHere && !AiMissing)return null;
-        return AboutMe.Answer(about,new(Live,standby,Follow.IsChecked==true,brain.Online!=null,AiMissing,pastTasks.Enabled));
+        return AboutMe.Answer(about,new(Live,standby,Follow.IsChecked==true,brain.Online!=null,AiMissing,pastTasks.Enabled,brain.OnlineVision));
     }
 }

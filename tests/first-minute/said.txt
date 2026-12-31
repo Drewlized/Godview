@@ -96,7 +96,7 @@ Typing	can i type instead
 Records	do you send my voice to the cloud
 -	who made you
 -	are you chatgpt
-Records	do you work offline
+Offline	do you work offline
 -	turn yourself off
 -	stop listening
 -	quit godview
@@ -246,3 +246,31 @@ Press	Can you tell me how you work?
 Records	Does Godview hear me or just record?
 Free	Is this free to use, or do I have to pay?
 Heard	Do you understand my voice?
+=-	do i have to pay
+=-	is there a fee
+=-	are there any fees
+=-	is there a subscription
+=-	is there a subscription, godview
+=-	do i need to sign in
+=-	do i need an account
+=-	do i need a password
+=-	which button do i press
+=-	should i press the button
+=-	do i need to click anything
+=-	where do i type
+=-	where can i write
+=-	how much is it
+=-	is there a way to turn off the computer
+=-	can i ask a question
+=-	do i have to talk
+-	is there a way to turn off the computer
+-	how do i turn off my pc
+=Offline	do you need the internet
+=Offline	are you offline
+=Records	do you save my conversations
+=Free	do i have to pay to use you
+=Stop	how do i turn off godview
+=Press	which button do i press to talk to you
+=Typing	can i type to you
+=Stop	how do i turn off the microphone
+=Setup	do i need an account to use godview
