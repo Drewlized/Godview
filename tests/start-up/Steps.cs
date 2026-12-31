@@ -71,8 +71,8 @@ public partial class Popup{
             await Dispatcher.InvokeAsync(()=>StartSteps.At("POINT window answers"),DispatcherPriority.Input);
             if(StartSteps.First=="spoken"){
                 await StepsUntil(()=>recognizer is {IsCompletedSuccessfully:true} && StepsMic.Opened);StartSteps.At("POINT hears");
-                await StepsUntil(()=>PillText.Text.Contains("time",StringComparison.OrdinalIgnoreCase));StartSteps.At("POINT first words shown");
-                await StepsUntil(()=>Answer.Text!="" && session==null);StartSteps.At("POINT first request done");
+                // The words can be there and gone again before the answer is.
+                await StepsUntil(()=>{if(heard!="")StartSteps.Once("POINT first words heard");return Answer.Text!="" && session==null;});StartSteps.At("POINT first request done");
             }else{
                 if(StartSteps.First is "time" or "app" or "later"){
                     if(StartSteps.First=="later")await Task.Delay(1500); // Nobody types faster.
