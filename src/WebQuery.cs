@@ -22,16 +22,19 @@ public static partial class Desktop{
         if(!photos && !q.Contains("google"))return null;
         return(Actions.WithoutPlease(term),photos);
     }
+    /// <summary>Nothing was typed yet. The search can open the way every website opens, without the address bar.</summary>
+    internal sealed class NoAddressField():InvalidOperationException("I couldn't confirm the browser address field.");
     internal static string GoogleInTab(IntPtr h,string text,bool photos,CancellationToken ct,Action<string> log){
         ct.ThrowIfCancellationRequested();var page=FirstPage(h,ct,WebPage);var original=Val(page);
         var url="https://www.google.com/search?"+(photos?"udm=2&":"")+"q="+Uri.EscapeDataString(text);
         BrowserFocus(h,ct,log);ct.ThrowIfCancellationRequested();
         Send(Key(17),Key(76),Key(76,2),Key(17,2));
-        ShortPause.Wait(()=>AutomationElement.FocusedElement is {} at && AddressField(h,page,at),165,ct);
+        ShortPause.Wait(()=>AutomationElement.FocusedElement is {} at && AddressField(h,page,at),400,ct); // It goes on as soon as the field is there.
         ct.ThrowIfCancellationRequested();RequireFocus(h);
         var field=AutomationElement.FocusedElement;
         Check(h);
-        if(field==null || !AddressField(h,page,field) || Val(page)!=original)throw Error("I couldn't confirm the browser address field.");
+        if(Val(page)!=original)throw Error("The page changed, so I didn't search.");
+        if(field==null || !AddressField(h,page,field))throw new NoAddressField();
         log("verified address field");var activity=Measure();
         var keys=url.SelectMany(c=>new[]{Key(0,4,c),Key(0,6,c)}).ToArray();
         ct.ThrowIfCancellationRequested();activity.RequireUnchanged();Send(keys);

@@ -1157,7 +1157,12 @@ public partial class Popup : Window
                 answer=await Operate(q,target,token,traceId);
             }
             else if(!check && !conversationOnly && Navigate.IsChecked==true && Desktop.Browser(target) && Desktop.WebGoal(cmd,Desktop.Name(target)) is {} query){
-                State(2,"Acting");answer=await Uncovered(target,token,()=>Desktop.GoogleInTab(target,query.text,query.photos,token,TraceStep));
+                State(2,"Acting");
+                try{answer=await Uncovered(target,token,()=>Desktop.GoogleInTab(target,query.text,query.photos,token,TraceStep));}
+                catch(Desktop.NoAddressField) when(!query.photos){
+                    await TaskCheckpoint(token);RequireReadyToDispatch();
+                    TraceStep("search without the address bar");answer=new Intent("search",query.text).Launch(q);
+                }
             }
             else if(!check && !conversationOnly && Navigate.IsChecked==true && Desktop.Browser(target) && Desktop.NavigationGoal(cmd,Desktop.Name(target)) is string dest){
                 TraceStep("browser selected "+Desktop.DisplayLabel(target));State(2,"Acting");Thread(q,"Checking the browser target…");
