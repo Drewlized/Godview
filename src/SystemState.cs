@@ -44,6 +44,13 @@ internal sealed record NightBlock(ulong Written,bool On,byte[] Before,ulong Chan
     internal NightBlock Switch(bool on,DateTimeOffset now)=>this with{On=on,Written=Math.Max(Written+1,(ulong)now.ToUnixTimeSeconds()),Changed=(ulong)now.ToFileTime()};
 }
 
+/// <summary>A screen size on trial. Only the first of yes, no and the clock decides.</summary>
+internal sealed class ScreenTrial
+{
+    int ended;
+    internal bool End()=>System.Threading.Interlocked.Exchange(ref ended,1)==0;
+}
+
 /// <summary>Which device, network or window the person means, and where a window goes. Pure code.</summary>
 internal static class SystemPick
 {
@@ -72,6 +79,11 @@ internal static class SystemPick
         var scored=devices.Select(d=>(d,Score(d))).Where(x=>x.Item2>0).OrderByDescending(x=>x.Item2).ToArray();
         return scored.TakeWhile(x=>x.Item2==scored[0].Item2).Select(x=>x.d).ToArray();
     }
+    /// <summary>The words themselves name a sort of device, whether it is there or not.</summary>
+    internal static bool NamesDevice(string said)=>Regex.IsMatch(Plain(said),"\\b(?:head ?phones?|head ?set|ear ?(?:buds?|phones?)|air ?pods?|speakers?|sound ?bar|monitor|screen|display|tv|television|hdmi|bluetooth|laptop|pc|computer)\\b");
+    internal static bool SaysOutput(string said)=>Regex.IsMatch(said,"\\b(?:sound|audio) (?:output|device)\\b",RegexOptions.IgnoreCase);
+    internal static bool SaysWindow(string said)=>Regex.IsMatch(said,"\\b(?:windows?|apps?|programs?)\\b",RegexOptions.IgnoreCase);
+    internal static bool SaysWifi(string said)=>Regex.IsMatch(said,"\\b(?:wi[- ]?fi|wireless)\\b",RegexOptions.IgnoreCase);
     static bool Sort(string word,Device d)
     {
         string name=Plain(d.Name);

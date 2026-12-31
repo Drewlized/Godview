@@ -108,11 +108,11 @@ foreach (var (q, want) in new[] {
     ("show file extensions", "Files:show endings"),
     ("keep my screen on", "Awake:on"),
     ("put the music on my headphones", "Sound:use:headphones"),
-    ("turn off the screen", "Power:screen off"), ("put the computer to sleep", "Power:sleep"), ("make everything on the screen bigger", "Scale:up"), ("make everything smaller on my computer", "Scale:down"), ("make everything bigger", "Scale:up:bare"),
+    ("turn off the screen", "Power:screen off"), ("make everything on the screen bigger", "Scale:up"), ("make everything smaller on my computer", "Scale:down"), ("make everything bigger", "Scale:up:bare"),
     ("set the scaling to 150%", "Scale:set:150"), ("what is my display scaling", "Scale:read"), ("clear my notifications", "Panel:clear notifications"), ("open quick settings", "Panel:quick"), ("dismiss all notifications", "Panel:clear notifications"), ("Can you turn on night light please?", "Night:on"),
     ("hey, mute my mic", "Mic:mute"),
     ("switch to dark mode", "Look:dark"),
-    ("put it on the left half", "Snap:left"),
+    ("snap it to the left half", "Snap:left"),
     ("turn off dark mode", "Look:light") })
     Check(Job(q) == want, $"“{q}” is {want}, got {Job(q)}");
 
@@ -124,14 +124,21 @@ foreach (string q in new[] { "don't turn on night light", "do not mute my microp
     "show the desktop", "clean up my desktop", "open the desktop folder", "create a new folder on the desktop", "copy this", "paste it", "paste the link", "clear the page", "clear my notifications from Facebook", "read my email", "read the page",
     "search YouTube for dark mode", "play a video about night light", "turn off the light", "turn off the mic in Zoom", "mute this tab", "mute the video", "connect the dots", "join the meeting", "switch to the network tab", "change the password of the wifi",
     "is the internet bad for kids", "what is the best resolution for a monitor", "what is a good default browser", "open Chrome", "open my photos in Photoshop", "open links", "make Chrome bigger", "use chrome", "set a timer for 60 seconds", "hide this window",
-    "show me all my files", "show me the files", "hide the menu", "show the menu", "let me sleep", "go to sleep", "I want to sleep", "make the text bigger", "make the page bigger", "turn off the TV", "turn off the screen reader", "turn off the screen saver", "keep going", "keep it", "stay here", "open the last picture", "take a picture of my cat", "record a song", "take a break",
+    "show me all my files", "show me the files", "hide the menu", "show the menu", "let me sleep", "put the computer to sleep", "go to sleep", "I want to sleep", "make the text bigger", "make the page bigger", "turn off the TV", "turn off the screen reader", "turn off the screen saver", "keep going", "keep it", "stay here", "open the last picture", "take a picture of my cat", "record a song", "take a break",
     "turn on night light when it gets dark", "if it is late turn on night light", "I turned on dark mode yesterday", "is my microphone good enough for singing", "turn off my alarm", "turn on the light in the kitchen" })
     Check(Job(q) == "none", $"“{q}” is no job in Windows, got {Job(q)}");
 
 // Only what cuts the person off, takes a picture away or can't be taken back asks first.
 string? Question(string q) => Part(read.Invoke(null, [q]), "Question") as string;
-foreach (string q in new[] { "put my computer to sleep", "mute my microphone", "duplicate my screen", "only use the second screen", "only use the main screen", "clear my clipboard history", "disconnect from the wifi" }) Check(Question(q)?.Contains('?') == true, $"“{q}” asks first");
+foreach (string q in new[] { "mute my microphone", "duplicate my screen", "only use the main screen", "clear my clipboard history", "disconnect from the wifi" }) Check(Question(q)?.Contains('?') == true, $"“{q}” asks first");
 foreach (string q in new[] { "turn off the screen", "make everything on the screen bigger", "clear my notifications", "unmute my mic", "turn on night light", "extend my screen", "turn on do not disturb", "snap this window to the left", "make a new desktop", "clear the clipboard", "turn on dark mode", "hide the taskbar", "switch the sound to my headphones" }) Check(Question(q) == null, $"“{q}” is just done");
+
+foreach (string q in new[] { "put this on the right half", "put it in the top right corner", "put this in the middle of the screen", "only show the first", "use only this", "only show the other", "just use the second", "open my pdf in Chrome", "use Arial as the default", "play the audio from the beginning", "move the music to the usb stick", "center this", "center it", "put this in the middle", "put it in the top left corner", "move this to the bottom right corner", "make the colors warmer", "make the 800 by 600", "change to 800 by 600", "open pdf in chrome",
+    "use calibri as default", "set arial as the default", "only use this monitor" }) Check(Job(q) == "none", $"“{q}” is about something else, got {Job(q)}");
+foreach (string q in new[] { "switch the music to jazz", "play everything from the beginning", "change the audio to spanish", "change the output to a table", "send the audio to Mike", "put the title on the left and the chart on the right", "put chart and table side by side", "snap the grid to the left", "switch to food network" }) Check(Part(read.Invoke(null, [q]), "InList") == null, $"“{q}” is never one of several things");
+Check(Question("set my mic to 0") != null, "zero is the same as muted, so it asks first");
+var keeps = app.GetType("DrewOrbit.HeardRequest")!.GetMethod("Keeps", BindingFlags.Static | BindingFlags.NonPublic)!;
+foreach (var (said, yes) in new[] { ("keep it", true), ("yes, keep it", true), ("yeah keep it like this", true), ("don't keep it", false), ("keep playing", false) }) Check((bool)keeps.Invoke(null, [said])! == yes, $"“{said}” keeps a screen on trial: {yes}");
 
 // Two things in one request: the second one only follows a first one that worked.
 var things = app.GetType("DrewOrbit.SeveralThings", true)!; var know = things.GetMethod("Know", Any)!; Func<string, string?> none = _ => null;

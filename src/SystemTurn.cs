@@ -22,6 +22,12 @@ public partial class Popup
         if(SystemJob.Read(q) is not {} job)return null;
         // On a page, "make everything bigger" is the page.
         if(job.What=="bare" && Desktop.Browser(target))return null;
+        // "Switch the music to jazz" names no device, and "put the title on the left and the chart on the right" no window.
+        if(!await Task.Run(()=>SystemJobs.Fits(job,q),token))return null;
+        // "Open the headphones" on a shop page is a link.
+        if(job is {Kind:SystemJob.Do.Sound,Action:"use"} && System.Text.RegularExpressions.Regex.IsMatch(q,"^(?:please )?(?:open|go to) ",System.Text.RegularExpressions.RegexOptions.IgnoreCase) && Desktop.Browser(target))return null;
+        // On a page with a film, "change the resolution to 1080p" is about the film.
+        if(job is {Kind:SystemJob.Do.Mode,Action:"size"} && !SystemJob.SaysScreen(q) && Desktop.Browser(target))return null;
         if(job.Reads)return await RunSystem(job,q,target,token);
         // A film can say "mute my microphone", but it can't answer the question.
         return await Everyday(q,job.Question,job.Summary,"Continue",ct=>RunSystem(job,q,target,ct),token);
@@ -40,7 +46,7 @@ public partial class Popup
             case SystemJob.Do.Files:return await Do(()=>SystemJobs.Files(job.Action,token));
             case SystemJob.Do.Taskbar:return await Do(()=>SystemJobs.Taskbar(job.Action,token));
             case SystemJob.Do.Awake:return SystemJobs.Awake(job.Action=="on");
-            case SystemJob.Do.Displays:return job.Action=="list"?Desktop.ScreenList():await Do(()=>SystemJobs.Displays(job.Action,token));
+            case SystemJob.Do.Displays:return job.Action=="list"?Desktop.ScreenList():job.Action=="second"?await OtherScreen(token):await Do(()=>SystemJobs.Displays(job.Action,token));
             case SystemJob.Do.Mode:return await ScreenMode(job,target,token);
             case SystemJob.Do.Default:return await Do(()=>SystemJobs.Default(job));
             case SystemJob.Do.Wifi:return await Do(()=>job.Action=="read"?SystemJobs.Internet():SystemJobs.Wifi(job,token));
@@ -48,7 +54,7 @@ public partial class Popup
             case SystemJob.Do.Snap or SystemJob.Do.Pair:return await Do(()=>Desktop.SnapJob(job,target,token,RequireReadyToDispatch));
             case SystemJob.Do.Desktops:return await Do(()=>Desktop.DesktopJob(job,token,RequireReadyToDispatch));
             case SystemJob.Do.Scale:string screen=Desktop.ScreenOf(target);return await Do(()=>SystemJobs.Scale(job,screen,token));
-            case SystemJob.Do.Power:return await Do(()=>job.Action=="sleep"?SystemJobs.Sleep(token):SystemJobs.ScreenOff(token));
+            case SystemJob.Do.Power:return await Do(()=>SystemJobs.ScreenOff(token));
             case SystemJob.Do.Panel:return await Do(()=>Desktop.Panel(job.Action,token,RequireReadyToDispatch));
             case SystemJob.Do.Clipboard:return await ClipboardJob(job,q,target,token);
             default:return await ShotJob(job,target,token);
@@ -56,18 +62,30 @@ public partial class Popup
     }
 
     // A size the screen can't really show would leave the person in the dark, so it goes back by itself.
+    readonly Dictionary<string,ScreenTrial> screenTrials=[];
     async Task<string> ScreenMode(SystemJob job,IntPtr target,CancellationToken token)
     {
         string device=Desktop.ScreenOf(target);
         var (changed,said)=await Task.Run(()=>SystemJobs.Mode(job,device,token),token);
-        if(!changed)return said;
-        bool kept=false;
-        _=Task.Run(async()=>{await Task.Delay(20000);if(!Volatile.Read(ref kept))SystemJobs.Back(device);});
+        return changed?OnTrial(device,said,()=>SystemJobs.Back(device),()=>SystemJobs.Keep(device)):said;
+    }
+    // The other screen can be switched off itself, and then nobody sees anything.
+    async Task<string> OtherScreen(CancellationToken token)
+    {
+        var (said,undo)=await Task.Run(()=>SystemJobs.OnlyOther(token),token);
+        return undo==null?said:OnTrial("screens",said,undo,()=>true);
+    }
+    string OnTrial(string device,string said,Action back,Func<bool> keep)
+    {
+        // A second try on the same screen gets its own 20 seconds.
+        if(screenTrials.TryGetValue(device,out var older))older.End();
+        var trial=screenTrials[device]=new ScreenTrial();
+        _=Task.Run(async()=>{await Task.Delay(20000);if(trial.End())back();});
         string question=said+" Keep it? Without a yes it goes back in 20 seconds.";
         Ask(new(null,0,null,false,Each:new(question,_=>{
-            Volatile.Write(ref kept,true);
-            return Task.FromResult(SystemJobs.Keep(device)?"Kept.":"I couldn’t save it. It goes back when you restart.");
-        })),19);
+            if(!trial.End())return Task.FromResult("The screen went back already. Ask again to try once more.");
+            return Task.FromResult(keep()?"Kept.":"I couldn’t save it. It goes back when you restart.");
+        },No:()=>{if(trial.End())back();return "Okay. The screen goes back.";})),19);
         return question;
     }
 
@@ -110,12 +128,21 @@ public partial class Popup
 internal static class ClipboardWork
 {
     const string ClipKey=@"Software\Microsoft\Clipboard";
+    static bool Marked()
+    {
+        var data=System.Windows.Clipboard.GetDataObject();
+        if(data==null)return false;
+        if(data.GetDataPresent(CopyText.Excluded))return true;
+        return data.GetDataPresent("CanIncludeInClipboardHistory") && (data.GetData("CanIncludeInClipboardHistory") is not MemoryStream may || may.ReadByte()==0);
+    }
     /// <summary>Null when the next step is the list on the screen, or the paste.</summary>
     internal static async Task<string?> Run(SystemJob job,CancellationToken token)
     {
         const string off="Clipboard history isn’t on. Say “turn on clipboard history”. It keeps only what you copy after that.";
         switch(job.Action){
             case "read":
+                // Password managers mark what they copy.
+                if(Marked())return "The clipboard holds something that looks private, so I won’t read it out.";
                 if(System.Windows.Clipboard.ContainsText()){
                     string text=System.Windows.Clipboard.GetText().Trim();
                     return PrivateText.KeepOffClipboardHistory(text)?"The clipboard holds something that looks private, so I won’t read it out.":"The clipboard holds: “"+(text.Length>300?text[..299]+"…":text)+"”";
@@ -157,6 +184,7 @@ public static partial class Desktop
     // ---- Halves, corners, side by side ----
     // The visible frame. The window itself reaches a few invisible pixels further.
     static Rectangle Frame(nint h)=>DwmFrame(h,9,out var r,System.Runtime.InteropServices.Marshal.SizeOf<Rect>())==0?Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom):Bounds(h);
+    internal static bool IsOpen(string app)=>FindNamed(new("show",app)) is {Window:not null};
     internal static string SnapJob(SystemJob job,nint target,CancellationToken ct,Action guard)
     {
         (nint H,string Name)? Named(string app)=>FindNamed(new("show",app)) is {Window:{} w}?(w.Handle,w.Name):null;

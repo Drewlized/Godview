@@ -49,7 +49,7 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
             ?? Match(q,"mute (?:my|the) "+Mic+"|(?:turn|switch) (?:my|the) "+Mic+" off|(?:turn|switch) off (?:my|the) "+Mic,_=>new(Do.Mic,"mute"))
             ?? Match(q,"unmute (?:my|the) "+Mic+"|(?:turn|switch) (?:my|the) "+Mic+" (?:back )?on|(?:turn|switch) (?:back )?on (?:my|the) "+Mic,_=>new(Do.Mic,"unmute"))
             ?? Match(q,"(?:set|turn|change|put) (?:(?:my|the) )?"+Mic+" (?:(?:volume|level|input|sensitivity) )?(?:to|at) (?<n>[a-z0-9 ]+?)(?: percent)?|(?:set|turn|change) the (?:volume|level) of (?:my|the) "+Mic+" to (?<n>[a-z0-9 ]+?)(?: percent)?",
-                m=>Actions.Volume.Percent(m.Groups["n"].Value) is >=0 and <=100 and int n?new(Do.Mic,"level","",n):null)
+                m=>Actions.Volume.Percent(m.Groups["n"].Value) is >=0 and <=100 and int n?n==0?new(Do.Mic,"mute"):new(Do.Mic,"level","",n):null)
             ?? Match(q,"(?:make (?:my|the) "+Mic+" louder|turn (?:my|the) "+Mic+" up|turn up (?:my|the) "+Mic+")",_=>new(Do.Mic,"change","",15))
             ?? Match(q,"(?:make (?:my|the) "+Mic+" quieter|turn (?:my|the) "+Mic+" down|turn down (?:my|the) "+Mic+")",_=>new(Do.Mic,"change","",-15))
             ?? Match(q,"(?:use|switch to|change to) (?:the |my )?(?<x>.{2,40}?) (?:"+Mic+"|as (?:my |the )?"+Mic+")|(?:switch|change|set) (?:my |the )?(?:default )?"+Mic+" (?:over )?to (?:the |my )?(?<x>.{2,40}?)(?: "+Mic+")?|use (?:the )?"+Mic+" (?:on|of|in) (?:the |my )?(?<x>.{2,40})",
@@ -63,26 +63,26 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
             ?? Match(q,"(?:(?:switch|change|go)(?: back)?(?: over)? to|open) (?:the |my )(?<x>"+Phones+"|"+Speakers+")|use (?:the |my )?(?<x>"+Phones+"|"+Speakers+")",m=>new(Do.Sound,"use",m.Groups["x"].Value));
     }
     // A name can be anything, but not another place or a page.
-    static string? Device(string x)=>Regex.IsMatch(x,@"\b(?:and|or|percent|volume|spotify|youtube|chrome|playlist|song|louder|quieter|up|down|max|mute|zero|hold|pause|repeat|loop|shuffle|later|\d+)\b")?null:x.Trim();
+    static string? Device(string x)=>Regex.IsMatch(x,@"\b(?:and|or|percent|volume|spotify|youtube|chrome|playlist|song|louder|quieter|up|down|max|mute|zero|beginning|start|end|stick|usb|drive|folder|file|phone|hold|pause|repeat|loop|shuffle|later|\d+)\b")?null:x.Trim();
 
     static SystemJob? Night(string q)
     {
         const string light="(?:(?:the |my )?(?:night ?light|night mode|blue light filter))";
         return Match(q,"(?:is|check if|see if) "+light+"(?: is)?(?: turned)? (?:on|off)",_=>new(Do.Night,"read"))
-            ?? Match(q,"(?:turn|switch|put) (?:back )?on "+light+"|(?:turn|switch|put) "+light+" (?:back )?on|enable "+light+"|"+light+" on|make (?:the |my )(?:screen|display|colou?rs) (?:warmer|warm|less blue)|(?:turn off|remove|block|filter|reduce|less) (?:the )?blue light",_=>new(Do.Night,"on"))
-            ?? Match(q,"(?:turn|switch) (?:back )?off "+light+"|(?:turn|switch) "+light+" (?:back )?off|disable "+light+"|"+light+" off|make (?:the |my )(?:screen|display|colou?rs) (?:colder|cooler|normal again|blue again)",_=>new(Do.Night,"off"));
+            ?? Match(q,"(?:turn|switch|put) (?:back )?on "+light+"|(?:turn|switch|put) "+light+" (?:back )?on|enable "+light+"|"+light+" on|make (?:the |my )(?:screen|display)(?: colou?rs)? (?:warmer|warm|less blue)|(?:turn off|remove|block|filter|reduce|less) (?:the )?blue light",_=>new(Do.Night,"on"))
+            ?? Match(q,"(?:turn|switch) (?:back )?off "+light+"|(?:turn|switch) "+light+" (?:back )?off|disable "+light+"|"+light+" off|make (?:the |my )(?:screen|display)(?: colou?rs)? (?:colder|cooler|normal again|blue again)",_=>new(Do.Night,"off"));
     }
 
     static SystemJob? Display(string q)
     {
-        const string both="(?:both|all|all my|all the|my two|the two|every) (?:screens?|monitors?|displays?)",one="(?:screens?|displays?|monitors?|desktop)";
+        const string both="(?:both|all|all my|all the|my two|the two|every) (?:screens?|monitors?|displays?)",one="(?:screens?|displays?|monitors?|desktop)",screen="(?:screen|display|monitor)";
         return Match(q,"(?:extend|expand) (?:the |my |these |this )?"+one+"(?: (?:to|onto|across) (?:the |my )?(?:.{3,30}))?|use both (?:screens|monitors|displays)|(?:show|put) different things on "+both,_=>new(Do.Displays,"extend"))
             ?? Match(q,"(?:duplicate|mirror|clone) (?:the |my |these |this |both )?"+one+"|(?:show|put) the same (?:thing|picture|screen|image)? ?on "+both,_=>new(Do.Displays,"duplicate"))
-            ?? Match(q,"(?:only use|use only|only show|show only|just use) (?:the |my )?(?:second|other|external|tv) ?"+one+"?|second screen only",_=>new(Do.Displays,"second"))
-            ?? Match(q,"(?:only use|use only|only show|show only|just use) (?:the |my )?(?:main|first|primary|laptop|pc|computer|this) ?"+one+"?|(?:pc|computer) screen only",_=>new(Do.Displays,"first"))
+            ?? Match(q,"(?:only use|use only|only show|show only|just use) (?:the |my )?(?:(?:second|other|external|tv) "+screen+"|tv)|(?:second|other|external) screen only",_=>new(Do.Displays,"second"))
+            ?? Match(q,"(?:only use|use only|only show|show only|just use) (?:the |my )?(?:main|first|primary|laptop|pc|computer) "+screen+"|(?:pc|computer|main|first|laptop) screen only",_=>new(Do.Displays,"first"))
             ?? Match(q,"how many (?:screens|monitors|displays) (?:do i have|are (?:there|connected))|(?:what|which) (?:screens|monitors|displays) (?:do i have|are connected)",_=>new(Do.Displays,"list"))
             ?? Match(q,"(?:what|whats|what is|check|tell me)(?: (?:the|my))? (?:screen |display |monitor )?(?:resolution|refresh rate|hertz)(?: (?:is|of) (?:the |my |this )?(?:screen|monitor|display))?(?: (?:set to|running at|on))?",_=>new(Do.Mode,"read"))
-            ?? Match(q,"(?:change|set|switch|put|make) (?:the |my )?(?:screen |display |monitor )?(?:resolution )?(?:to )?(?<w>\\d{3,4}|1080p|1440p|4k|720p)(?: ?(?:by|x|times) ?(?<h>\\d{3,4}))?(?: resolution)?",m=>Regex.IsMatch(q,"resolution|\\d ?(?:by|x) ?\\d")?Size(m.Groups["w"].Value,m.Groups["h"].Value):null)
+            ?? Match(q,"(?:change|set|switch|put|make) (?:the |my )?(?:screen |display |monitor )?(?:resolution )?(?:to )?(?<w>\\d{3,4}|1080p|1440p|4k|720p)(?: ?(?:by|x|times) ?(?<h>\\d{3,4}))?(?: resolution)?",m=>SaysScreen(q) || q.Contains("resolution",StringComparison.Ordinal)?Size(m.Groups["w"].Value,m.Groups["h"].Value):null)
             ?? Match(q,"(?:change|set|switch|put|make) (?:the |my )?(?:screen |display |monitor )?(?:refresh rate )?(?:to )?(?<n>\\d{2,3}) ?(?:hertz|hz)?",m=>Regex.IsMatch(q,"refresh rate|hertz|hz")?new(Do.Mode,"rate","",int.Parse(m.Groups["n"].Value)):null);
     }
     static SystemJob? Power(string q)
@@ -90,11 +90,11 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
         const string pc="(?:(?:the|my|this) )?(?:pc|computer|laptop|machine)",screen="(?:(?:the|my|this) )?(?:screens?|displays?|monitors?)";
         const string where=" (?:on|in) (?:"+screen+"|"+pc+"|windows)",all="(?:everything|all the text|the text and icons|text and icons|the text|icons|the icons|things)";
         return Match(q,"(?:turn|switch) off "+screen+"|(?:turn|switch) "+screen+" off",_=>new(Do.Power,"screen off"))
-            ?? Match(q,"(?:put|send) "+pc+" to sleep|(?:sleep|suspend) "+pc+"|make "+pc+" (?:go to )?sleep",_=>new(Do.Power,"sleep"))
             ?? Match(q,"make "+all+where+" (?<x>bigger|larger|smaller)|make "+all+" (?<x>bigger|larger|smaller)"+where+"|make (?<bare>everything) (?<x>bigger|larger|smaller)",m=>new(Do.Scale,m.Groups["x"].Value=="smaller"?"down":"up",m.Groups["bare"].Success?"bare":""))
             ?? Match(q,"(?:set|change|put) (?:the |my )?(?:(?:screen|display|windows) )?(?:scale|scaling)(?: of (?:the |my )?(?:screen|display))? to (?<n>\\d{3})(?: percent| ?%)?",m=>new(Do.Scale,"set","",int.Parse(m.Groups["n"].Value)))
             ?? Match(q,"(?:what|whats|what is|check|read)(?: (?:the|my))? (?:(?:screen|display|windows) )?(?:scale|scaling)(?: (?:is|of) (?:the |my )?(?:screen|display))?",_=>new(Do.Scale,"read"));
     }
+    internal static bool SaysScreen(string q)=>Regex.IsMatch(q,"\\b(?:screen|display|monitor)\\b",RegexOptions.IgnoreCase);
     static SystemJob? Size(string w,string h)=>(w,h) switch{
         ("720p",_)=>new(Do.Mode,"size","",1280,720),("1080p",_)=>new(Do.Mode,"size","",1920,1080),("1440p",_)=>new(Do.Mode,"size","",2560,1440),("4k",_)=>new(Do.Mode,"size","",3840,2160),
         _=>int.TryParse(w,out int a) && int.TryParse(h,out int b) && a>=640 && b>=480?new(Do.Mode,"size","",a,b):null};
@@ -118,6 +118,8 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
             "top left" or "upper left" or "left top"=>"top left","top right" or "upper right" or "right top"=>"top right",
             "bottom left" or "lower left" or "left bottom"=>"bottom left","bottom right" or "lower right" or "right bottom"=>"bottom right",_=>null};
     }
+    // "Center this" in a text means the words, and "put it in the corner" in a drawing means the drawing. Only "snap it" is always a window.
+    static bool Loose(string q)=>Regex.IsMatch(q,"^(?:cent(?:er|re)|put|move|place|send|make|resize) (?:it|this|that)(?: |$)(?!(?:current |active )?(?:window|app|application|program|browser)\\b)");
     static SystemJob? Snap(string q)
     {
         const string place="(?<at>(?:to |on |in |onto )?(?:the )?(?:(?:top|upper|bottom|lower|left|right)(?: (?:hand|left|right))?)(?: (?:half|side|corner|quarter|part))?(?: of (?:the |my )?(?:screen|monitor|display))?)";
@@ -129,8 +131,8 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
             ?? Match(q,"(?:put|place|snap|show|arrange) (?:these|the|my|both|the last|these two|the two|my two|two|both my)(?: last| two)? (?:windows|apps) (?:side by side|next to each other)|split (?:the|my) screen|side by side",_=>new(Do.Pair,"last"))
             // "Move this to the left" may mean the display on the left, so without a half or a corner only "snap" and "dock" count.
             ?? Match(q,"(?:snap|dock|tile) (?:"+This+" )?"+place,m=>Spot(m.Groups["at"].Value) is {} at?new(Do.Snap,at):null)
-            ?? Match(q,"(?:put|move|place|send|make|resize) "+This+" (?:fill )?"+place,m=>Regex.IsMatch(m.Groups["at"].Value,"half|corner|quarter|part|side of|(?:top|upper|bottom|lower) (?:left|right)") && Spot(m.Groups["at"].Value) is {} at?new(Do.Snap,at):null)
-            ?? Match(q,"(?:cent(?:er|re) "+This+"|(?:put|move|place) "+This+" (?:in|to|into) the (?:middle|center|centre)(?: of (?:the |my )?(?:screen|monitor|display))?)",_=>new(Do.Snap,"center"))
+            ?? Match(q,"(?:put|move|place|send|make|resize) "+This+" (?:fill )?"+place,m=>Regex.IsMatch(m.Groups["at"].Value,"half|corner|quarter|part|side of|(?:top|upper|bottom|lower) (?:left|right)") && !Loose(q) && Spot(m.Groups["at"].Value) is {} at?new(Do.Snap,at):null)
+            ?? Match(q,"(?:cent(?:er|re) "+This+"|(?:put|move|place) "+This+" (?:in|to|into) the (?:middle|center|centre)(?: of (?:the |my )?(?:screen|monitor|display))?)",_=>Loose(q)?null:new(Do.Snap,"center"))
             ?? Match(q,"(?:snap|dock) (?<a>[a-z0-9 ]{2,30}?) (?<at>(?:to|on) the (?:left|right)(?: (?:half|side))?)",m=>Vague(m.Groups["a"].Value)?null:new(Do.Snap,Spot(m.Groups["at"].Value)!,App(m.Groups["a"].Value)));
     }
     static string App(string s)=>Regex.Replace(Regex.Replace(s.Trim(),"^(?:the|my) ",""),"(?: (?:window|app))$","");
@@ -212,7 +214,7 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
         const string kind="(?<k>(?:web )?browser|(?:pdf|video|music|media|photo|picture|image|mail|email)(?: (?:player|viewer|reader|app|program|editor))?)";
         return Match(q,"(?:whats|what is|which is|which|what)(?: app| browser)?(?: is)? (?:my |the )?default "+kind+"|(?:what|which) (?:browser|app) opens (?:my )?(?<k>links|pdfs?)",m=>new(Do.Default,"read",Sort(m.Groups["k"].Value)))
             ?? Match(q,"(?:make|set|use) (?<a>[a-z0-9 ]{2,30}?) (?:as |to be |be )?(?:my |the )?default(?: "+kind+")?|(?:change|set|switch) (?:my |the )?default "+kind+" to (?<a>[a-z0-9 ]{2,30})|(?:always )?open (?:my |all |all my )?(?<k>pdfs?|links|videos|photos|pictures) (?:with|in) (?<a>[a-z0-9 ]{2,30}?)(?: (?:from now on|by default|always))?",
-                m=>Regex.IsMatch(m.Groups["a"].Value,"^(?:it|this|that|the)\\b") || !Regex.IsMatch(q,"default|always|from now on") && !Regex.IsMatch(m.Groups["k"].Value,"^(?:pdf|link)")?null:new(Do.Default,"set",(Browsers.TryGetValue(m.Groups["a"].Value.Trim(),out var full)?full:m.Groups["a"].Value.Trim())+"|"+Sort(m.Groups["k"].Value)));
+                m=>Regex.IsMatch(m.Groups["a"].Value,"^(?:it|this|that|the)\\b") || !Regex.IsMatch(q,"default|always|from now on") && !Regex.IsMatch(m.Groups["k"].Value,"^(?:pdfs|links)$") || !m.Groups["k"].Success && !Browsers.ContainsKey(m.Groups["a"].Value.Trim())?null:new(Do.Default,"set",(Browsers.TryGetValue(m.Groups["a"].Value.Trim(),out var full)?full:m.Groups["a"].Value.Trim())+"|"+Sort(m.Groups["k"].Value)));
     }
     static string Sort(string k)=>k.StartsWith("pdf",StringComparison.Ordinal)?"pdf":k.StartsWith("video",StringComparison.Ordinal) || k.StartsWith("media",StringComparison.Ordinal)?"video":k.StartsWith("music",StringComparison.Ordinal)?"music":
         Regex.IsMatch(k,"^(?:photo|picture|image)")?"picture":k.Contains("mail")?"mail":"browser";
@@ -220,6 +222,9 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
     /// <summary>What it is as one of several things. Null when it leaves something open that waits for the person,
     /// such as a screen on trial, the notifications or the frame of a picture: then nothing can follow it.</summary>
     internal PartKind? InList=>(Kind,Action) switch{
+        // It may not be one of these after all: only a look at the open windows, the devices or the networks can tell.
+        (Do.Sound,"use") when !SystemPick.NamesDevice(What)=>null,
+        (Do.Pair,"named") or (Do.Wifi,"join")=>null,(Do.Snap,_) when What!=""=>null,(Do.Displays,"second")=>null,
         (Do.Mode or Do.Panel or Do.Power,_) or (Do.Desktops,"view" or "carry") or (Do.Clipboard,"show") or (Do.Shot,"area" or "record" or "last" or "folder")=>null,
         (Do.Snap,_) when What==""=>PartKind.Front,
         // Another window can be in front after these.
@@ -230,8 +235,6 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
     internal string? Question=>(Kind,Action) switch{
         (Do.Mic,"mute")=>"Mute the microphone for every app? Then I can’t hear you either, until you type “unmute my microphone”.",
         (Do.Displays,"duplicate")=>"Show the same picture on all screens? Windows can move your open windows.",
-        (Do.Power,"sleep")=>"Put this PC to sleep? Timers and alarms wait until it wakes up.",
-        (Do.Displays,"second")=>"Turn the main screen off and use only the other one?",
         (Do.Displays,"first")=>"Use only the main screen and turn the others off?",
         (Do.Clipboard,"clear all")=>"Clear the clipboard history? Pinned items stay. The rest can’t be brought back.",
         (Do.Wifi,"leave")=>"Disconnect from this Wi-Fi? Online AI stops until you are connected again.",

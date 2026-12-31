@@ -47,7 +47,7 @@ internal static class SystemJobs
                 return Seen(()=>Muted(now)==mute,600,ct)?mute?"The microphone is muted for every app. Type “unmute my microphone” to turn it back on.":"The microphone is on.":"The microphone didn’t change.";
             case "level" or "change":
                 float level=0;Volume(now,v=>v.GetMasterVolumeLevelScalar(out level));
-                float want=job.Action=="level"?job.Amount/100f:Math.Clamp(level+job.Amount/100f,0,1);
+                float want=job.Action=="level"?job.Amount/100f:Math.Clamp(level+job.Amount/100f,Math.Min(level,.1f),1);
                 Volume(now,v=>v.SetMasterVolumeLevelScalar(want,0));
                 Seen(()=>{Volume(now,v=>v.GetMasterVolumeLevelScalar(out level));return Math.Abs(level-want)<.02f;},600,ct);
                 return Math.Abs(level-want)<.02f?$"The microphone is at {Math.Round(level*100)}%.":"The microphone level didn’t change.";
@@ -70,6 +70,7 @@ internal static class SystemJobs
         try{for(int role=0;role<3;role++)policy.SetDefaultEndpoint(pick.Id,role);}finally{Marshal.ReleaseComObject(policy);}
         return Seen(()=>Current(flow)==pick.Id,1500,ct)?(mic?"The microphone is now ":"The sound now comes out of ")+Short(pick.Name)+".":"Windows didn’t change the "+what+".";
     }
+    internal static bool Knows(string name)=>SystemPick.Find(name,Devices(0)).Length>0;
     static SystemPick.Device[] Devices(int flow)
     {
         var found=new List<SystemPick.Device>();
@@ -261,6 +262,24 @@ internal static class SystemJobs
         return seen?action switch{"extend"=>"The screens are extended.","duplicate"=>"All screens show the same picture. Say “extend my screens” to go back.","second"=>"Only the other screen is on. Say “extend my screens” to go back.",_=>"Only the main screen is on. Say “extend my screens” to go back."}:
             System.Windows.Forms.Screen.AllScreens.Length<2?"Windows didn’t change that. It sees only one screen.":"Windows didn’t change the screens.";
     }
+    /// <summary>One screen went dark. Null when it didn't, or the way back.</summary>
+    internal static (string Said,Action? Undo) OnlyOther(CancellationToken ct)
+    {
+        uint before=Topology();string said="";bool done=false;
+        void Undo()=>SetDisplayConfig(0,0,0,0,0x80|(before is 1 or 2 or 4 or 8?before:4u));
+        try{said=Displays("second",ct);done=Topology()==8 && before!=8;}
+        // "Stop" can come while the screens still change.
+        catch(OperationCanceledException){if(before!=8)Undo();throw;}
+        return (said,done?Undo:null);
+    }
+    /// <summary>The words fit, but nothing here has that name, so it is somebody else's request.</summary>
+    internal static bool Fits(SystemJob job,string q)=>(job.Kind,job.Action) switch{
+        (SystemJob.Do.Sound,"use")=>SystemPick.NamesDevice(job.What) || SystemPick.SaysOutput(q) || Knows(job.What),
+        (SystemJob.Do.Wifi,"join")=>SystemPick.SaysWifi(q) || KnowsNetwork(job.What),
+        (SystemJob.Do.Pair,"named")=>SystemPick.SaysWindow(q) || job.What.Split('|').Any(Desktop.IsOpen),
+        (SystemJob.Do.Snap,_) when job.What!=""=>SystemPick.SaysWindow(q) || Desktop.IsOpen(job.What),
+        _=>true};
+    static bool KnowsNetwork(string name)=>WithWifi((handle,id)=>SystemPick.Network(name,Saved(handle,id))!=null,false);
     static uint Topology()
     {
         if(GetDisplayConfigBufferSizes(4,out int paths,out int modes)!=0)return 0;
@@ -287,14 +306,18 @@ internal static class SystemJobs
         }
         var want=fits[0];
         if(want.Width==now.Width && want.Height==now.Height && want.Rate==now.Rate)return (false,"This screen is set to that already.");
-        if(ChangeDisplaySettingsEx(device,ref want,0,2,0)!=0 || ChangeDisplaySettingsEx(device,ref want,0,0,0)!=0)return (false,"Windows didn’t accept that size.");
-        bool seen=Seen(()=>Now(device) is {} s && s.Width==want.Width && s.Height==want.Height && Math.Abs(s.Rate-want.Rate)<=1,3000,ct);
-        return (true,seen?$"This screen runs at {want.Width} by {want.Height}, {want.Rate} hertz.":"I asked for it, but the screen didn’t change.");
+        // Four: only for as long as this app runs, so the old size also comes back when it ends in between.
+        if(ChangeDisplaySettingsEx(device,ref want,0,2,0)!=0 || ChangeDisplaySettingsEx(device,ref want,0,4,0)!=0)return (false,"Windows didn’t accept that size.");
+        bool seen=false;
+        // "Stop" can come while the screen still changes. Then nothing would take it back later.
+        try{seen=Seen(()=>Now(device) is {} s && s.Width==want.Width && s.Height==want.Height && Math.Abs(s.Rate-want.Rate)<=1,3000,ct);}
+        finally{if(!seen)Back(device);}
+        return seen?(true,$"This screen runs at {want.Width} by {want.Height}, {want.Rate} hertz."):(false,"I asked for it, but the screen didn’t change.");
     }
     internal static bool Keep(string device){var m=Empty();return EnumDisplaySettings(device,-1,ref m) && ChangeDisplaySettingsEx(device,ref m,0,1,0)==0;}
     internal static void Back(string device)=>ChangeDisplaySettingsBack(device,0,0,0,0);
 
-    // ---- Size of everything, screen off, sleep ----
+    // ---- Size of everything, screen off ----
     static readonly int[] Steps=[100,125,150,175,200,225,250,300,350,400,450,500];
     /// <summary>Windows has no public call for this. Its own display page uses this one: steps up and down from the size it recommends.</summary>
     internal static string Scale(SystemJob job,string device,CancellationToken ct)
@@ -349,25 +372,6 @@ internal static class SystemJobs
             return Seen(()=>Volatile.Read(ref state)==0,4000,ct)?"The screen is off. Move the mouse to wake it.":"The screen didn’t turn off.";
         }finally{if(told)PowerSettingUnregisterNotification(registered);GC.KeepAlive(news);}
     }
-    /// <summary>"light" sleeps by turning the screen off, "deep" by asking for it.</summary>
-    internal static string? SleepKind()
-    {
-        var can=new byte[76];
-        return !GetPwrCapabilities(can)?null:can[20]!=0?"light":can[3]!=0 || can[4]!=0 || can[5]!=0?"deep":null;
-    }
-    internal static string Sleep(CancellationToken ct)
-    {
-        string? kind=SleepKind();
-        if(kind==null)return "Windows says that this PC can’t sleep.";
-        if(kind=="light")return ScreenOff(ct) is var said && said.StartsWith("The screen is off",StringComparison.Ordinal)?"The screen is off, and Windows puts this PC to sleep from here.":"This PC didn’t go to sleep.";
-        // Sleeping needs a right that every person at the PC has, but that is off until a program turns it on.
-        if(OpenProcessToken(Process.GetCurrentProcess().Handle,0x28,out nint own))
-            try{var right=new Right{Count=1,On=2};if(LookupPrivilegeValue(null,"SeShutdownPrivilege",out right.Id))AdjustTokenPrivileges(own,false,ref right,0,0,0);}finally{CloseHandle(own);}
-        ct.ThrowIfCancellationRequested();
-        // This comes back only after the PC woke up.
-        return SetSuspendState(false,false,false)?"The PC went to sleep and is awake again.":"Windows didn’t put this PC to sleep.";
-    }
-
     // ---- Default apps ----
     internal static string Default(SystemJob job)
     {
@@ -399,7 +403,7 @@ internal static class SystemJobs
     {
         var now=NetworkInformation.GetInternetConnectionProfile();
         if(now==null)return "This PC isn’t connected to a network.";
-        string net=now.IsWlanConnectionProfile?"the Wi-Fi “"+Short(now.ProfileName)+"”":"a cable (“"+Short(now.ProfileName)+"”)";
+        string net=now.IsWlanConnectionProfile?"the Wi-Fi “"+Short(now.ProfileName)+"”":(now.NetworkAdapter?.IanaInterfaceType==6?"a cable":"the network")+" “"+Short(now.ProfileName)+"”";
         return now.GetNetworkConnectivityLevel()==NetworkConnectivityLevel.InternetAccess?"You’re online through "+net+".":"You’re connected to "+net+", but the internet doesn’t answer.";
     }
     static T WithWifi<T>(Func<nint,Guid,T> use,T without)
@@ -411,6 +415,13 @@ internal static class SystemJobs
         }catch(DllNotFoundException){return without;}
         finally{if(list!=0)WlanFreeMemory(list);if(handle!=0)WlanCloseHandle(handle,0);}
     }
+    static List<string> Saved(nint handle,Guid id)
+    {
+        var saved=new List<string>();
+        if(WlanGetProfileList(handle,ref id,0,out nint list)==0)
+            try{for(int i=0,n=Marshal.ReadInt32(list);i<n;i++)saved.Add(Marshal.PtrToStringUni(list+8+i*516)??"");}finally{WlanFreeMemory(list);}
+        return saved;
+    }
     internal static string Wifi(SystemJob job,CancellationToken ct)
     {
         const string none="This PC has no Wi-Fi, or it’s turned off.";
@@ -421,10 +432,7 @@ internal static class SystemJobs
             return Seen(()=>!On(null),5000,ct)?"Disconnected from Wi-Fi.":"Wi-Fi is still connected.";
         },none);
         return WithWifi((handle,id)=>{
-            var saved=new List<string>();
-            if(WlanGetProfileList(handle,ref id,0,out nint list)==0)
-                try{for(int i=0,n=Marshal.ReadInt32(list);i<n;i++)saved.Add(Marshal.PtrToStringUni(list+8+i*516)??"");}finally{WlanFreeMemory(list);}
-            if(SystemPick.Network(job.What,saved) is not {} name){
+            if(SystemPick.Network(job.What,Saved(handle,id)) is not {} name){
                 Open("ms-availablenetworks:");
                 return $"“{job.What}” isn’t a network this PC knows. I opened the list: choose it there and type the password yourself.";
             }
@@ -444,15 +452,8 @@ internal static class SystemJobs
 
     delegate int ScreenNews(nint context,int type,nint data);
     [StructLayout(LayoutKind.Sequential)] struct ScreenAsk{public nint Call,Context;}
-    [StructLayout(LayoutKind.Sequential,Pack=4)] struct Right{public int Count;public long Id;public int On;}
     [DllImport("powrprof.dll")] static extern int PowerSettingRegisterNotification(ref Guid setting,int flags,ref ScreenAsk ask,out nint registered);
     [DllImport("powrprof.dll")] static extern int PowerSettingUnregisterNotification(nint registered);
-    [DllImport("powrprof.dll")] [return:MarshalAs(UnmanagedType.U1)] static extern bool GetPwrCapabilities(byte[] can);
-    [DllImport("powrprof.dll")] [return:MarshalAs(UnmanagedType.U1)] static extern bool SetSuspendState([MarshalAs(UnmanagedType.U1)] bool hibernate,[MarshalAs(UnmanagedType.U1)] bool force,[MarshalAs(UnmanagedType.U1)] bool noWake);
-    [DllImport("advapi32.dll")] static extern bool OpenProcessToken(nint process,int access,out nint token);
-    [DllImport("advapi32.dll",CharSet=CharSet.Unicode,EntryPoint="LookupPrivilegeValueW")] static extern bool LookupPrivilegeValue(string? pc,string name,out long id);
-    [DllImport("advapi32.dll")] static extern bool AdjustTokenPrivileges(nint token,bool none,ref Right right,int size,nint before,nint needed);
-    [DllImport("kernel32.dll")] static extern bool CloseHandle(nint h);
     [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo([In,Out] int[] ask);
     [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo([In] int[] ask);
     [DllImport("user32.dll",EntryPoint="QueryDisplayConfig")] static extern int QueryDisplayConfigAll(uint flags,ref int paths,nint path,ref int modes,nint mode,nint topology);

@@ -65,7 +65,7 @@ public partial class Popup
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
         // Stricter, because one of the files can be named in the reply. The question itself holds other people's words.
         open.Direct is {YesNo:true} direct?DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,direct.Asked,direct.Button,direct.Sends)?"yes":cmd:
-        open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
+        open.Each is {} each && (HeardRequest.Agrees(cmd,askedAbout) || each.No!=null && HeardRequest.Keeps(cmd))?"yes":cmd;
 
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
@@ -108,7 +108,7 @@ public partial class Popup
         if(open.Each is {} each){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
-                if(!agreed)return "Okay. I left it alone.";
+                if(!agreed)return each.No?.Invoke()??"Okay. I left it alone.";
                 return await each.Run(token);
             }
         }
