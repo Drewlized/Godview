@@ -387,6 +387,11 @@ public partial class Popup
                     // These run on the reading thread.
                     engineLoad.Result.TooLoud=()=>_=PostCaptureUpdate(attemptId,mic,()=>{Flow(phrase,"microphone too loud");MicrophoneTooLoud();});
                     engineLoad.Result.TooSoft=device=>_=PostCaptureUpdate(attemptId,mic,()=>MicrophoneTooSoft(device));
+                    engineLoad.Result.QuickOn=()=>glide!=null && voice.Language=="en";
+                    engineLoad.Result.QuickSaid=words=>{
+                        var stamp=StampDelivery();
+                        _=Dispatcher.InvokeAsync(()=>{if(live==mic && glide!=null && AcceptDelivery(stamp,token))GlideHears(words,false,true);});
+                    };
                     engineLoad.Result.Lag=(waiting,gone)=>_=PostCaptureUpdate(attemptId,mic,()=>Lagging(waiting,gone));
                     ExactWords.Wanted=()=>!token.IsCancellationRequested && Volatile.Read(ref captureAttempt)==attemptId &&
                         ExactOn && session==null && !standby;
@@ -752,6 +757,7 @@ public partial class Popup
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; moment.Hear(phrase+1,!final && heard.Length==0); if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         if(DictationWords(words,final,samples,token))return;
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
+        if(LiveModeOn && voice.Language=="en" && GlideHears(words,final))return;
         // Words that the quick reader adds late don't end an early reading from a real pause. FinalizeWords compares the two.
         if(draft!=null && (heardOpen!=null || !(draft.FromPause && words.Length>0) && !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();

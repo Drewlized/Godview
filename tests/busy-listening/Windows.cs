@@ -85,6 +85,8 @@ namespace DrewOrbit
     sealed class Voice
     {
         internal static (string, string[], float[]) ReadSoFar(float[] data) => ("", [], []);
+        internal static string FinalSpeech(float[] data, CancellationToken token) => "";
+        internal static MainVoice? MakeMainVoice() => null;
         internal readonly PlaybackReference OutputReference = new();
         internal float Gain = 1;
         internal bool RemovePcSound => false;

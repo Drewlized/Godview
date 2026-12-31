@@ -42,7 +42,7 @@ partial class Popup{
     void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
     bool BarShowsWords=>false;static bool BarHides(string words)=>false;static bool ScreenHides(string words)=>false;void BarReady(int sentence){} void BarHears(string words,bool careful=false,bool whole=false){}
     static string Tidy(string quick)=>quick;
-    static bool ExactOn=>false;
+    static bool ExactOn=>false;static bool LiveModeOn=>false;static bool GlideHears(string words,bool final)=>false;
     void Home(string? a=null,string? b=null)=>caption=a??"";
     void State(int next,string? label=null)=>mode=next;
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}

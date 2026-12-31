@@ -489,6 +489,7 @@ public sealed class Voice : IDisposable
     /// <summary>Loads the most accurate reader in the background, if it is installed. Safe to call at any time.</summary>
     internal static Task PrepareFinalWords()=>finalWords.Prepare();
     /// <summary>A stop over a TV or another voice: the most accurate reader first, then the usual one. Null until Hush is installed.</summary>
+    internal static MainVoice? MakeMainVoice()=>ModelInstaller.ComponentPresent(ModelInstaller.Hush)?new MainVoice(AssetPath(HushModel.File)):null;
     internal static RoomStop? MakeRoomStop()=>!ModelInstaller.ComponentPresent(ModelInstaller.Hush)?null:new(()=>new MainVoice(AssetPath(HushModel.File)),finalWords.Read,FinalSpeech);
     /// <summary>The careful reader's words and their times for a sentence that isn't finished. Empty while a finished one is being read.</summary>
     internal static (string Text,string[] Tokens,float[] Times) ReadSoFar(float[] data)

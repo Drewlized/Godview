@@ -9,6 +9,16 @@ Point home = new(50, 60), from = new(300, 300), to = new(900, 700);
 Task<bool> Yes() => Task.FromResult(true);
 Exception? Try(Action a) { try { a(); return null; } catch (Exception e) { return e; } }
 
+// A click that looks once more while the button is down.
+{
+    var m = new Fake(home); int looks = 0; MouseGesture.Click(m, from, 1, false, () => { }, default, new(300, 340), _ => looks++);
+    Check(looks == 1 && m.Presses == 1 && m.ReleasedAt == from && m.At == home, "A click that is still right lets go on the spot");
+    m = new Fake(home); var e = Try(() => MouseGesture.Click(m, from, 1, false, () => { }, default, new(300, 340), _ => throw new InvalidOperationException("other")));
+    Check(e?.Message == "other" && m.Presses == 1 && m.Releases == 1 && m.ReleasedAt == new Point(300, 340) && m.At == home && !m.IsDown, "A click that is no longer right lets go beside it, and the mouse goes home");
+    m = new Fake(home); e = Try(() => MouseGesture.Click(m, from, 1, false, () => { }, default, new(300, 340), b => { b.LetGoAt(new(420, 300)); throw new InvalidOperationException("other"); }));
+    Check(e != null && m.ReleasedAt == new Point(420, 300) && m.At == home, "The other place can be chosen at the last moment");
+}
+
 // 1. A drag that goes well.
 {
     var m = new Fake(home); MouseGesture.Drag(m, from, to, () => { }, Yes, default);

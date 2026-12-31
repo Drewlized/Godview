@@ -13,7 +13,7 @@ namespace DrewOrbit;
 public sealed record Reply(string Text, Action? Confirm = null, string? Button = null);
 
 /// <summary>Only call Match for a final user utterance. Never pass model output or screen data here.</summary>
-public static class Actions
+public static partial class Actions
 {
     public static string Help =>"You can say "+string.Join(", ",Abilities.Examples(Place.Anywhere,true).Select(s=>"“"+s+"”"))+". Ask “what can I say here?” for examples that fit the app in front.";
 
@@ -300,7 +300,7 @@ public static class Actions
     internal static string WithoutPlease(string term) =>
         Regex.Replace(term, @"(?i)(?<=\w['’”""]?)(?<! please)[, ]+(?:please|thanks|thank you)[.!]*$", m => Regex.IsMatch(term[..m.Index], "(?i)^please$") ? m.Value : "");
     internal static int? SpokenNumber(string text)=>Volume.Percent(text);
-    internal static class Volume
+    internal static partial class Volume
     {
         internal static int? DirectLevel(string cmd)
         {

@@ -84,14 +84,14 @@ internal sealed class HeldButton:IDisposable
 {
     readonly IMouseWire wire;
     readonly bool right;
-    readonly Point? safe;
+    Point? safe;
     readonly object gate=new();
     readonly CancellationTokenRegistration stop;
     readonly Timer watchdog;
     readonly EventHandler closing;
     readonly UnhandledExceptionEventHandler crashing;
     readonly Hand hand;
-    readonly nint began;
+    nint began;
     static object? debt; // The release that Windows hasn't taken yet. A newer press ends an older debt.
     bool held,dragging,ended;
 
@@ -128,6 +128,8 @@ internal sealed class HeldButton:IDisposable
         }
     }
     internal void Check(){lock(gate)RequireMine();}
+    /// <summary>Another place to let go if this press isn't finished. A button acts when it is let go on it, so beside it nothing happens.</summary>
+    internal void LetGoAt(Point beside){var window=wire.Under(beside);lock(gate){safe=beside;began=window;}}
     void RequireMine(){
         if(!held)throw new OperationCanceledException("The drag was stopped.");
         const string moved="You moved the mouse, so I let go and stopped.";
@@ -239,13 +241,16 @@ internal static class MouseGesture
     internal static bool Near(Point? a,Point b)=>a is {} p && Math.Abs((long)p.X-b.X)<=Slack && Math.Abs((long)p.Y-b.Y)<=Slack;
 
     /// <summary>One or two clicks in one place. <paramref name="check"/> looks at the target again with the mouse already there.</summary>
-    internal static void Click(IMouseWire wire,Point at,int count,bool right,Action check,CancellationToken token){
+    /// <param name="beside">Where the button is let go when the click isn't finished: stopped, or no longer right. Null is on the spot.</param>
+    /// <param name="again">Looks once more while the button is down, directly before it is let go. When it throws, nothing gets a click.</param>
+    internal static void Click(IMouseWire wire,Point at,int count,bool right,Action check,CancellationToken token,Point? beside=null,Action<HeldButton>? again=null){
         Borrow(wire,at,check,token,(front,hand)=>{
             for(int i=0;i<count;i++){
                 if(i>0)Rest(wire,at,front,70,token);
-                using var button=new HeldButton(wire,hand,right,null,1500,token);
+                using var button=new HeldButton(wire,hand,right,beside,1500,token);
                 AwaitDown(wire,button,right);
                 Pause(wire,button,front,25,token);
+                if(again!=null){again(button);Pause(wire,button,front,0,token);}
                 button.Finish();
             }
         });

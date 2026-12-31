@@ -712,6 +712,9 @@ internal sealed class Brain : IDisposable
             }
         }}
     };
+    /// <summary>One plan in a fixed shape. The local model can't answer in any other. Live mode's plans were only tried with 8B.</summary>
+    internal Task<string> Shaped(string instructions,string prompt,object format,CancellationToken token)
+        => Generate(prompt,null,_=>{},token,instructions,goal:prompt,shape:new(210,Format:format,Slot:EngineSlots.Planner),live:true);
     public Task<string> Route(string instructions, string prompt, CancellationToken token)
         => Generate(prompt,null,_=>{},token,instructions,true);
     public Task<string> RouteWindows(string instructions, string prompt, CancellationToken token)
@@ -732,7 +735,7 @@ internal sealed class Brain : IDisposable
     // Screen answers belong to the conversation, like any other reply. In memory only.
     internal void RememberScreen(string question,string answer)=>Remember(history,question,answer);
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,AnswerShape? shape=null,bool pick=false,bool small=false)
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,AnswerShape? shape=null,bool pick=false,bool small=false,bool live=false)
     {
         bool adaptive=Online==null && Profile=="Balanced";
         Interlocked.Increment(ref asked);reading?.Cancel();
@@ -763,6 +766,7 @@ internal sealed class Brain : IDisposable
             for(int again=0;;again++){
                 if(Online==null)wanted=Suited(chosen);
                 // Tried on 2026-12-30: 4B says yes to any name that shares a word.
+                if(live && Online==null && wanted is ("2B" or "4B"))throw new NotSupportedException("Live mode needs the 8B model or a larger one.");
                 if(pick && (wanted=="2B" || wanted=="4B" && !small))throw new IOException("This choice needs a larger model.");
                 int seen=Volatile.Read(ref moves);
                 try{

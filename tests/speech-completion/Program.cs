@@ -4,6 +4,7 @@ namespace DrewOrbit;
 // No Windows UI, microphone, model, or desktop input.
 public partial class Popup{
     readonly Voice voice=new();
+    static bool StopWords(string words)=>words=="stop";
     sealed class Voice{internal string Language=>"en";}
     long Now,issuedAt;
     string lastLive="";

@@ -30,6 +30,10 @@ internal sealed class Streaming : IDisposable
     // Another app plays sound right now.
     internal static Func<bool>? Playing;
     internal readonly OnlineRecognizer decoder;
+    /// <summary>The better, slower reader, for a short sound that was no clear order.</summary>
+    static Task<string> Reread(float[] sound)=>Task.Run(()=>Voice.FinalSpeech(sound,default));
+    /// <summary>While this says yes, a short order is read the moment the voice falls quiet, and goes to QuickSaid.</summary>
+    internal Func<bool>? QuickOn;internal Action<string>? QuickSaid;
     /// <summary>Hears a stop over a TV or another voice in the room.</summary>
     internal RoomStop? OverRoom;
     internal Func<float[],Task<float>>? Completion;
@@ -58,6 +62,7 @@ internal sealed class Streaming : IDisposable
     public sealed class Feed : IDisposable
     {
         readonly OnlineRecognizer decoder;
+        QuickWord? quick;NearestVoice? nearest;
         OnlineStream stream;
         readonly Action<string,bool,float[]> update;
         readonly System.Collections.Generic.List<float> recorded=new();
@@ -167,6 +172,8 @@ internal sealed class Streaming : IDisposable
         {
             pushed=Environment.TickCount64; // Reading takes time of its own.
             recorded.AddRange(buffer);
+            if(owner.QuickOn?.Invoke()!=true){quick=null;nearest?.Dispose();nearest=null;}
+            else foreach(string order in (quick??=new(owner.decoder,Reread,(nearest=new()).Clean)).Push(buffer))owner.QuickSaid?.Invoke(order);
             bool mine=WatchPause(buffer);
             if(half)calm=quiet==0?0:calm+buffer.Length;
             // The person goes on, so an end that was seen in the softer voice before them doesn't count.
@@ -225,7 +232,7 @@ internal sealed class Streaming : IDisposable
                 // Words that only one reader found in a sound that isn't speech. Single ones are common in noise.
                 if(!half && pendingText.Contains(' '))owner.Lost?.Invoke(HearReason.NotSpeech,pendingText);
             }
-            else if(pendingText!="")Tell(pendingText,true,said);
+            else if(pendingText!=""){quick?.Ended(pendingText);Tell(pendingText,true,said);}
             else if(voiced>=3072 && recorded.Count>=8000 && quiet>=Missed){
                 // A missed short utterance gets a second chance via offline ASR.
                 Tell("",true,said);
@@ -267,7 +274,7 @@ internal sealed class Streaming : IDisposable
             stream.Dispose();stream=decoder.CreateStream();half=true;calm=0;
             speech=false;checkedAt=0;heard.Clear();stops=Stops;pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=0;near.End(false);
         }
-        public void Dispose(){stream.Dispose();gate.Dispose();}
+        public void Dispose(){stream.Dispose();gate.Dispose();nearest?.Dispose();}
     }
     public Task Listen(Voice voice,Action<string,bool,float[]> callback,Action<float> meter,CancellationToken token,Action<float[]?>? pause=null)=>
         Listen(Task.FromResult(this),voice,callback,meter,token,pause);
