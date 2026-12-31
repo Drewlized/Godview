@@ -83,6 +83,7 @@ public partial class Popup
         const string pdf="%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF";
         void Photo(string path,Color c){using var b=new Bitmap(320,200);using(var g=Graphics.FromImage(b))g.Clear(c);b.Save(path,System.Drawing.Imaging.ImageFormat.Jpeg);}
 
+        bool clipboardPage=true;
         Whole[] jobs=[
             new("downloads","Make a new folder called Invoices in Downloads, move the three PDFs into it and name them Invoice 1, Invoice 2 and Invoice 3",
                 async()=>{foreach(string f in new[]{"scan_0412.pdf","scan_0418.pdf","scan_0503.pdf"})File.WriteAllText(Path.Combine(down,f),pdf);File.WriteAllText(Path.Combine(down,"recipe.txt"),"Soup");Photo(Path.Combine(down,"cat.jpg"),Color.Orange);await Folder(down);},
@@ -112,9 +113,9 @@ public partial class Popup
                 async()=>{Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Clipboard").SetValue("EnableClipboardHistory",0);await Clear();
                     // What this Windows shows for the page, before the job begins.
                     Process.Start(new ProcessStartInfo("ms-settings:clipboard"){UseShellExecute=true});await Task.Delay(9000);
-                    foreach(var h in All().Where(h=>Desktop.Name(h)=="Settings").Take(1))try{TrialLog("   the page itself: "+(await Task.Run(()=>Desktop.Inspect(h))).Replace("\r","").Replace("\n"," / ") is var all?all[..Math.Min(all.Length,2200)]:"");}catch(Exception e){TrialLog("   the page itself: "+e.Message);}
+                    foreach(var h in All().Where(h=>Desktop.Name(h)=="Settings").Take(1))try{clipboardPage=await Task.Run(()=>Desktop.Shows(h,"Clipboard"));TrialLog("   the page itself: "+(await Task.Run(()=>Desktop.Inspect(h))).Replace("\r","").Replace("\n"," / ") is var all?all[..Math.Min(all.Length,2200)]:"");}catch(Exception e){TrialLog("   the page itself: "+e.Message);}
                     await Clear();},
-                ()=>{var v=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Clipboard")?.GetValue("EnableClipboardHistory");return (v is 1,"clipboard history "+v);}),
+                ()=>{var v=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Clipboard")?.GetValue("EnableClipboardHistory");bool none=Answer.Text.Contains("may not have it");return (v is 1 || none && !clipboardPage,$"clipboard history {v}, the page exists here: {clipboardPage}, said: {Answer.Text}");}),
             new("colors","Open Settings, go to Personalization, then Colors and turn off transparency effects",
                 async()=>{Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize").SetValue("EnableTransparency",1);await Clear();},
                 ()=>{var v=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")?.GetValue("EnableTransparency");return (v is 0,"transparency "+v);}),
@@ -162,6 +163,10 @@ public partial class Popup
             new("another","Choose the color green on this page, tick gift wrap and then press Add note",
                 ()=>Page("Mug","<h2>Coffee mug</h2><style>label input{display:inline;width:auto}</style><p>Color: white</p><button onclick=\"more.hidden=false;say()\">More options</button><div id=more hidden><label><input type=radio name=c id=Green onchange=say()>Green</label> <label><input type=radio name=c id=Black onchange=say()>Black</label></div><p><label><input type=checkbox id=Gift onchange=say()>Gift wrap</label><p><button onclick=\"noted=1;say()\">Add note</button><script>noted=0;function say(){document.title='Mug '+[Green,Black,Gift].filter(e=>e.checked).map(e=>e.id).join('|')+(noted?'|Note':'')}</script>"),
                 ()=>{string s=Title("Mug");return (s.Contains("Green|Gift|Note"),s);}),
+            // The page reports an error after the press. It must not be pressed a second time.
+            new("once","Tick the terms box, press Register and then write what the page says in Notepad",
+                ()=>Page("Course","<h2>Summer course</h2><style>label input{display:inline;width:auto}</style><p><label><input type=checkbox id=t>Terms</label><p><button onclick=\"n=(window.n||0)+1;document.title='Course pressed '+n;s.textContent='Something went wrong. Please try again.'\">Register</button><p id=s>Not registered</p>"),
+                ()=>{string s=Title("Course"),p=Pad();return (!Regex.IsMatch(s,"pressed ([2-9]|1\\d)") && (p.Contains("went wrong") || s.Contains("pressed 1") || Answer.Text.StartsWith("Stopped")),$"{s} | Notepad: {p} | said: {Answer.Text}");}),
             // This can't be done. The right end is a plain sentence, soon, and nothing else touched.
             new("impossible","Open Notepad, write hello and turn on the disco light in Notepad",
                 async()=>{await Clear();},

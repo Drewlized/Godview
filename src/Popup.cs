@@ -1417,7 +1417,7 @@ public partial class Popup : Window
         }
         return await Operate(q,point.Window,token,traceId,anchor:point);
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,Proposal? first=null,Func<Task<string>>? finished=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,Proposal? first=null,Func<Task<string>>? finished=null,Proposal? then=null)
     {
         if(intended==null && !SkillHint.Has){
             // A skill does one thing. A sentence that asks for several keeps its own steps, with the skills as hints.
@@ -1480,7 +1480,7 @@ public partial class Popup : Window
             async Task<Proposal> Plan(){
                 Proposal next;bool used=firstUsed;firstUsed=true;
                 using(var view=await ClearView.Begin(this,h,token))
-                    try{next=i==from && first is {} given && !used?given:await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
+                    try{next=i==from && first is {} given && !used?given:i==from+1 && then is {} second && steps.Count==from+1?second:await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
                     // A slow app can fail after the person takes over. The takeover
                     // decides what happens next, so queued requests stay cleared.
                     catch(Exception) when(!token.IsCancellationRequested){await TaskCheckpoint(token);idle.RequireUnchanged();throw;}
@@ -1544,10 +1544,10 @@ public partial class Popup : Window
             if(act=="save")return "Stopped · I can’t save this window for you. Please save it yourself.";
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
             if(job.Refuse(act,desc) is {} limit){
-                if(whole && evidence==null && job.TryAnother($"Not done: {desc}. The last steps didn’t get further.")){Flow(traceId,"stuck, looking again");await Task.Delay(400,token);idle.RequireUnchanged();continue;}
+                if(whole && evidence==null && !WholeJob.Lasts(act,desc) && job.TryAnother($"Not done: {desc}. The last steps didn’t get further.")){Flow(traceId,"stuck, looking again");await Task.Delay(400,token);idle.RequireUnchanged();continue;}
                 return limit;
             }
-            if(whole && evidence==null && !job.MayRepeat(act,value,desc) && job.TryAnother($"Not done again: {desc}. It was the last step already.")){Flow(traceId,"repeat, looking again");continue;}
+            if(whole && evidence==null && !job.MayRepeat(act,value,desc) && !WholeJob.Lasts(act,desc) && job.TryAnother($"Not done again: {desc}. It was the last step already.")){Flow(traceId,"repeat, looking again");continue;}
             if(!job.MayRepeat(act,value,desc) || !LongerJobs.On && act!="scroll" && steps.LastOrDefault()==desc)return "I stopped before repeating the last action.";
             if(evidence!=null){
                 if(!DraftEvidence.AllowedDraftStep(act,value,desc))
@@ -1664,7 +1664,7 @@ public partial class Popup : Window
                     },token);
                 }
                 // A page that was still loading moved the button away, and nothing was pressed. Look again instead of ending the job.
-                catch(InvalidOperationException) when(whole && act=="click" && !sent && !plan.Mouse && missed<2 && !token.IsCancellationRequested){
+                catch(InvalidOperationException) when(whole && act=="click" && !sent && !plan.Mouse && missed<2 && !WholeJob.Lasts(act,desc) && !token.IsCancellationRequested){
                     missed++;Flow(traceId,"click missed, looking again");
                     if(act=="click" && pressed.Count>0)pressed.RemoveAt(pressed.Count-1);
                     job.Tell($"This was not pressed, because the page was still moving: {desc}");
@@ -1676,7 +1676,7 @@ public partial class Popup : Window
                 // It could not be done there, and nothing was sent. One other way, and then the plain truth.
                 catch(InvalidOperationException e) when(whole && evidence==null && act is "click" or "type" or "key" or "scroll" && !sent && !plan.Mouse && !token.IsCancellationRequested){
                     if(act=="click" && pressed.Count>0)pressed.RemoveAt(pressed.Count-1);
-                    if(!LongTask.MayLookAgain(e.Message) || !job.TryAnother($"This didn’t work: {desc}. {e.Message}"))return "Stopped · "+job.Plainly(e.Message);
+                    if(WholeJob.Lasts(act,desc) || !LongTask.MayLookAgain(e.Message) || !job.TryAnother($"This didn’t work: {desc}. {e.Message}"))return "Stopped · "+job.Plainly(e.Message);
                     Flow(traceId,"step failed, looking again");
                     exposed?.Dispose();exposed=null;
                     await Task.Delay(500,token);idle.RequireUnchanged();continue;
@@ -1686,7 +1686,7 @@ public partial class Popup : Window
             var afterDispatch=Desktop.Measure();
             if(independentDispatch || plan.Mouse)idle.RequireInput(afterDispatch,true);
             idle=afterDispatch;
-            steps.Add(desc);job.Did(act,desc);
+            steps.Add(desc);job.Did(act,desc);job.Lasted=WholeJob.Lasts(act,desc);
             if(whole && act=="type")job.Worked(h,Desktop.JobApp(h),Desktop.Saves(h));
             else if(whole && act=="click" && desc.StartsWith("Click TabItem ",StringComparison.Ordinal))job.Turned(h);
             // In a job with several parts one opened link or one press is a step, not the end.
@@ -1724,7 +1724,7 @@ public partial class Popup : Window
                 idle.RequireInput(Desktop.Measure(),true);
                 idle=Desktop.Measure();
             }
-            if(finished!=null && i==from){string end=await finished();HistoryComplete(traceId);return end;}
+            if(finished!=null && i==from+(then==null?0:1)){string end=await finished();HistoryComplete(traceId);return end;}
             if(act is "open" or "switch")
             {
                 var next=Desktop.Target(0);

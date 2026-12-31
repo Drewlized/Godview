@@ -111,14 +111,16 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
 
     int looks,lookedAt=-1;
     /// <summary>A step failed. The job may look again and try one other way, three times in all and never twice at the same point.</summary>
-    internal bool CanTry=>on && looks<3 && lookedAt!=steps.Count && steps.Count<Most && now()-started-waited<LongestMs;
+    /// <summary>The last step sent, bought or deleted something, or asked "are you sure?". What comes after it is the person's to say.</summary>
+    internal bool Lasted{get;set;}
+    internal bool CanTry=>on && !Lasted && looks<3 && lookedAt!=steps.Count && steps.Count<Most && now()-started-waited<LongestMs;
     internal bool TryAnother(string why){
         if(!CanTry)return false;
         looks++;lookedAt=steps.Count;told=why+" Look at the window again. If another control, a menu, a tab, a scroll or a key gets to the same result, choose that. Never go around a question, a warning or a sign-in. If there is no other way, choose stop and say in one sentence what is missing.";
         return true;
     }
     /// <summary>A question to the person, or a place where GODVIEW has to stop, is no failed step.</summary>
-    internal static bool MayLookAgain(string why)=>!Regex.IsMatch(why,@"\?|\b(?:password|passcode|pin|code|sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|captcha|robot|pay(?:ment)?|card|buy|purchase|order|check ?out|send|submit|delete|permission|approv\w*|allow\w*|confirm\w*|admin\w*|private|secure|security|warning|ambiguous|which)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    internal static bool MayLookAgain(string why)=>!Regex.IsMatch(why,@"\?|\b(?:password|passcode|pin|code|sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|captcha|robot|pay(?:ment)?|card|buy|purchase|order|check ?out|send|submit|delete|permission|approv\w*|sent|posted|publish\w*|submitted|bought|paid|deleted|removed|booked|ordered|cancel\w*|allow\w*|confirm\w*|admin\w*|private|secure|security|warning|ambiguous|which)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     /// <summary>The end of a job that did not work out, in plain words: what is missing, that it looked twice, and how far it got.</summary>
     internal string Plainly(string why){
         why=why.Trim();

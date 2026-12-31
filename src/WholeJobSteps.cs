@@ -135,6 +135,35 @@ public static partial class Desktop
             return found.Count==1?found[0]:null;
         }catch(Exception e)when(TextGone(e)){return null;}
     }
+    /// <summary>Whether the window shows this name anywhere. A page that this Windows doesn't have opens the start of Settings instead.</summary>
+    internal static bool Shows(IntPtr h,string name){
+        try{return AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,name,PropertyConditionFlags.IgnoreCase))!=null;}catch(Exception e)when(TextGone(e)){return true;}
+    }
+    static readonly Regex answerBox=new(@"\b(?:reply|repl(?:y|ies)|answer|response|respond|message|comment|write|body|chat)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    static readonly Regex noReply=new(@"\b(?:search|find|address|url|to|cc|bcc|subject|recipients?|name|e-?mail)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>The one empty box for a reply in this window. Null when there is none or more than one.</summary>
+    internal static (string Id,string Label,object? View)? AnswerBox(IntPtr h,string goal){
+        try{
+            InspectFor(h,goal,out var seen);
+            var fits=BlankFields(h).Where(b=>answerBox.IsMatch(b.Label) && !noReply.IsMatch(b.Label)).ToArray();
+            return fits.Length==1?(fits[0].Id,fits[0].Label,seen.View):null;
+        }catch(Exception e)when(TextGone(e)){return null;}
+    }
+    /// <summary>Whether a box in this window holds exactly these words now.</summary>
+    internal static bool BoxHolds(IntPtr h,string goal,string text){
+        try{
+            InspectFor(h,goal,out _);
+            return RequireView(h).Items.Any(i=>i.Kind=="Edit" && Val(i.Element).Trim()==text);
+        }catch(Exception e)when(TextGone(e)){return false;}
+    }
+    /// <summary>The window in front stays the same for a moment. While a menu closes or a program ends, Windows changes it by itself.</summary>
+    internal static async System.Threading.Tasks.Task FrontSettles(CancellationToken token){
+        nint last=GetForegroundWindow();int same=0;
+        for(int i=0;i<40 && same<5;i++){
+            await System.Threading.Tasks.Task.Delay(40,token);
+            nint now=GetForegroundWindow();same=now==last && now!=0?same+1:0;last=now;
+        }
+    }
     /// <summary>The empty boxes of a form, in order. Read only, private and filled boxes are left out.</summary>
     internal static (string Id,string Label,bool Focused)[] BlankFields(IntPtr h){
         var view=RequireView(h);var blank=new List<(string,string,bool)>();

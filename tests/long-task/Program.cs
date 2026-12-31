@@ -99,7 +99,13 @@ Check(LongTask.Mark(Tree(rows), null)is { Length: 129 } mark && !mark.Contains("
     Check(!job.CanTry && job.Refuse("click", "more") != null, "No second look goes past the end of a job");
     job = new LongTask(); job.Saw("a"); job.Did("click", Save); job.Saw("a"); job.TryAnother("x"); Check(job.Refuse("click", Save) != null, "The same step on the same screen stays refused after a second look");
 }
-foreach (var (why, look) in new[] { ("There is no button called Red", true), ("I can't find the list", true), ("Which Maria do you mean?", false), ("Please sign in first", false), ("It asks for a password", false), ("This needs your approval", false), ("The order button was not pressed", false), ("A warning is open", false) })
+{
+    // The program says "Are you sure?" and the person says no: nothing goes on by itself.
+    var job = new LongTask(); job.Saw("a"); job.Did("click", "Click Button “Delete” in Photos"); job.Lasted = true; job.Saw("b");
+    Check(!job.CanTry && !job.TryAnother("It wasn’t deleted.") && !job.Plainly("It wasn’t deleted.").Contains("looked again"), "After a step that lasts there is no second way");
+    job.Did("scroll", "Scroll down"); job.Lasted = false; Check(job.CanTry, "After an ordinary step there is");
+}
+foreach (var (why, look) in new[] { ("There is no button called Red", true), ("I can't find the list", true), ("Which Maria do you mean?", false), ("Please sign in first", false), ("It asks for a password", false), ("This needs your approval", false), ("The order button was not pressed", false), ("A warning is open", false), ("The message was not sent", false), ("It was not deleted", false) })
     Check(LongTask.MayLookAgain(why) == look, "Looks again: " + why);
 {
     LongerJobs.On = false; var job = new LongTask(); Check(!job.TryAnother("x") && job.Plainly("Stop.") == "Stop.", "Switched off, nothing changes"); LongerJobs.On = true;

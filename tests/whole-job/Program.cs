@@ -182,6 +182,22 @@ foreach(var (q,want) in new[]{("Work out 24 times 37","24 times 37 = 888"),("cal
     Check(One("Sum",q)==want,"Sum: "+q+" gave "+One("Sum",q));
 Check(Is("Work out 24 times 37 and write the answer in Notepad") && !Is("Work out 24 times 37") && !Is("Don't work out 24 times 37 and write the answer in Notepad"),"a sum and the place for it are a whole job");
 
+foreach(var (q,want) in new[]{("Write a reply that says I can come on Friday at 6, but don't send it","I can come on Friday at 6"),("Please type a short answer to her saying thanks, but do not send it yet","Thanks"),("Write a comment: great work, don't post it","Great work"),
+    ("Write a reply that says I can come",null),("Write a poem about rain, but don't send it",null),("Don't write a reply",null)})
+    Check(One("Reply",q)==want,"Reply: "+q+" gave "+One("Reply",q));
+Check(Is("Write a reply that says I can come on Friday at 6, but don't send it"),"a reply for the box in front is a job");
+string Lines(params string[] l)=>string.Join("\n",l.Select(x=>"Text: "+x));
+string? Low(string goal,string lines)=>(string?)Call("WholeJob","Cheapest",goal,lines);
+Check(Low("the cheapest one",Lines("Desk lamps","Lamp","Price","Aurora","$34.90","Comet","$19.80","Dune","$41.00"))=="the cheapest of 3 is Comet, $19.80","name and price on two lines");
+Check(Low("the most expensive one",Lines("Aurora $34.90","Dune: $1,041.00","Ember $220"))=="the most expensive of 3 is Dune, $1,041.00","on one line: "+Low("the most expensive one",Lines("Aurora $34.90","Dune: $1,041.00","Ember $220")));
+Check(Low("the cheapest",Lines("Lampe A","34,90 €","Lampe B","1.019,80 €"))=="the cheapest of 2 is Lampe A, 34,90 €","European prices");
+Check(Low("the cheapest",Lines("A","$34.90","$20.00","B","$25.00"))==null,"an old price beside a new one is not guessed");
+Check(Low("the cheapest",Lines("A","$5.00","B","$5.00"))==null && Low("the cheapest",Lines("A","$5.00"))==null && Low("the price",Lines("A","$5.00","B","$6.00"))==null && Low("the cheapest",Lines("A","$5.00","B","€4.00"))==null,"two the same, only one, not asked, or two kinds of money");
+bool Lasts(string act,string desc)=>(bool)Call("WholeJob","Lasts",act,desc)!;
+foreach(string b in new[]{"Send","Delete","Buy now","Place order","Submit","Add to cart","Post","Pay","Remove"})Check(Lasts("click",$"Click Button “{b}” in Shop"),"never a second way: "+b);
+foreach(string b in new[]{"Large","More options","Next","Colors"})Check(!Lasts("click",$"Click Button “{b}” in Send mail"),"may be tried another way: "+b);
+Check(Lasts("key","Press Enter in Chat") && !Lasts("key","Press Tab in Chat") && !Lasts("scroll","Scroll down"),"Enter can send");
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 

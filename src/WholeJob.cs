@@ -138,6 +138,36 @@ internal static class WholeJob
             return asked+" = "+Math.Round(total+sign*term,8).ToString("0.########",System.Globalization.CultureInfo.InvariantCulture);
         }catch(Exception e)when(e is FormatException or OverflowException or DivideByZeroException){return null;}
     }
+    /// <summary>"Write a reply that says I can come on Friday, but don't send it": the words for the box. Only with the limit, or it could mean a talk about it.</summary>
+    internal static string? Reply(string text)=>Limited(text) && Parts(text).Length==1 && Regex.Match(Plain(WithoutLimit(text)),"^"+Polite+
+        @"(?:write|type|draft|leave|put|enter)(?: (?:him|her|them))? (?:a |an |the |my |this )?(?:(?:short|quick|polite) )?(?:reply|answer|response|message|comment)(?: (?:here|to this|to (?:him|her|them)|in (?:the|this)(?: \w+)? box))?(?:,? (?:that says|that reads|saying|with the text)|:) (?<text>.{2,600})$",Loose) is {Success:true} m &&
+        m.Groups["text"].Value.Trim().Trim('"','“','”').Trim() is {Length:>1} said && !Regex.IsMatch(said,@"[\p{Cc}\p{Cf}]")?char.ToUpper(said[0])+said[1..]:null;
+    static readonly Regex price=new(@"^(?<name>.*?)[\s:–-]*(?<price>(?:[$€£¥]|USD|EUR|GBP)\s?(?<n>\d{1,3}(?:[ ,.]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)|(?<n>\d{1,3}(?:[ ,.]\d{3})*[.,]\d{2}|\d+(?:[.,]\d{2})?)\s?(?:[€£$]|USD|EUR|GBP|kr))$",Loose);
+    /// <summary>
+    /// "The cheapest one": worked out from the lines of the page, because a small model compares badly. Null when a price has no name of its own,
+    /// for example an old price beside a new one, or when two are the same.
+    /// </summary>
+    internal static string? Cheapest(string goal,string lines){
+        var asks=Regex.Match(goal,@"\b(?:(?<low>cheapest|lowest[- ]priced?|least expensive)|most expensive|priciest|highest[- ]priced?)\b",Loose);
+        if(!asks.Success)return null;
+        var found=new List<(string Name,string Price,decimal Value)>();string before="";string sign="";
+        foreach(string line in lines.Split('\n').Select(l=>Regex.Replace(l.Trim(),"^Text: ",""))){
+            if(price.Match(line) is not {Success:true} m){before=line;continue;}
+            string name=m.Groups["name"].Value.Trim(),of=Regex.Match(m.Groups["price"].Value,@"[^\d\s.,]+").Value;
+            if(name=="")name=before;
+            before="";
+            if(name=="" || name.Length>80 || found.Any(f=>f.Name==name) || sign!="" && sign!=of)return null;
+            sign=of;
+            string n=m.Groups["n"].Value.Replace(" ","");
+            // The last mark is the decimal one when two digits follow it.
+            n=Regex.IsMatch(n,@"[.,]\d{2}$")?Regex.Replace(n[..^3],"[.,]","")+"."+n[^2..]:Regex.Replace(n,"[.,]","");
+            found.Add((name,m.Groups["price"].Value,decimal.Parse(n,System.Globalization.CultureInfo.InvariantCulture)));
+        }
+        if(found.Count<2)return null;
+        bool low=asks.Groups["low"].Success;
+        decimal best=low?found.Min(f=>f.Value):found.Max(f=>f.Value);
+        return found.Count(f=>f.Value==best)==1 && found.First(f=>f.Value==best) is var one?$"{(low?"the cheapest":"the most expensive")} of {found.Count} is {one.Name}, {one.Price}":null;
+    }
     /// <summary>Whether a page is about what was searched for: at least half of the longer words are on it. A login or a notice isn't.</summary>
     internal static bool Answers(string page,string words){
         var asked=Regex.Matches(words,@"\p{L}{4,}").Select(m=>m.Value).Where(w=>!w.Equals("wikipedia",StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -167,6 +197,14 @@ internal static class WholeJob
     /// <summary>Buttons that change something for other people, on a website or on the PC, and have no word of their own in the general rules.</summary>
     internal static bool Acts(string label)=>Regex.IsMatch(label.Trim(),@"^(?:like|love|dislike|react|rate|tweet|retweet|repost|report|flag|print|enter|go|go live|update|upgrade|connect|poke|wave|invite|add friend|add (?:.+ )?to (?:the |my |your )?(?:cart|basket|bag|wish ?list|favou?rites))\b",Loose);
 
+    /// <summary>A step that sends, buys, deletes or changes something for good, by the name of what was pressed. It is never tried a second way.</summary>
+    internal static bool Lasts(string act,string desc){
+        if(act=="key")return Regex.IsMatch(desc,@"\b(?:enter|delete|backspace|return)\b",Loose);
+        if(act!="click")return false;
+        string label=Regex.Match(desc,"“(.*?)”").Groups[1].Value;
+        return label=="" || Desktop.LastingEffect(label) || Acts(label);
+    }
+
     /// <summary>"The details from my note" and a form: the person named both ends.</summary>
     internal static bool FillsForm(string goal)=>Regex.IsMatch(goal,@"\b(?:form|fields|boxes)\b|\bfill (?:in|out)\b",Loose);
     /// <summary>Whether the request names this app, such as Word for winword.</summary>
@@ -186,6 +224,8 @@ internal static class WholeJob
         if(parts.Length==0 || !Asks(text))return false;
         // "Work out 24 times 37 and write the answer in Notepad" leaves nothing to sort.
         if(parts.Length>1 && Sum(parts[0])!=null && WritesIn(text)!=null)return true;
+        // "Write a reply that says …, but don't send it" is for the box in front, not for a talk.
+        if(Reply(text)!=null)return true;
         if(parts.Length==1)return Limited(text) && kind is "app" or "site" or "view" or "link" or "system" or "navigation";
         // "Go to YouTube and play jazz" and "open Google and look up the weather" are one search.
         if(parts.Length==2 && Regex.IsMatch(parts[1],@"^(?:please )?(?:search|look up|look for|find|play|show)\b",Loose) && kind is "youtube" or "search" or "site" or "")return false;

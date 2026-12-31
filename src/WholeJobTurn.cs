@@ -46,6 +46,8 @@ public partial class Popup
             Flow(traceId,$"job step {act} {answer} {why} {found.Why}");
             // Nobody named it, and it does more than show something. One yes for ordinary steps doesn't cover that.
             if(act=="click" && found.Look!=SecondCheck.Look.Fine && (WholeJob.Acts(facts.Target) || facts.Kind is "CheckBox" or "RadioButton" || facts.Kind=="Button" && Desktop.InSettings(h)))answer=Desktop.JobStep.Ask;
+            // "Are you sure?" after a step that lasts: the answer is the person's, also when the step itself was allowed.
+            if(act=="click" && job.Lasted && Regex.IsMatch(facts.Target,@"^\W*(?:yes|ok|okay|sure|continue|proceed|confirm|agree|accept|allow|replace|overwrite|do(?:n['’]t| not) save|delete|remove)\b",RegexOptions.IgnoreCase))answer=Desktop.JobStep.Ask;
             if(act=="click")pressed.Add(facts.Target);
         }
         if(act=="type" && job.Unseen(value,goal) is {} number){desc=$"I haven’t seen “{number}” in any window of this job. Type it anyway";answer=Desktop.JobStep.Ask;}
@@ -94,6 +96,14 @@ public partial class Popup
     /// <summary>Does what needs no planning first: the Settings page, the app to open, and reading what the request points at.</summary>
     async Task<string> WholeTurn(string q,IntPtr target,CancellationToken token,int traceId){
         var job=new LongTask();
+        await Desktop.FrontSettles(token);
+        if(WholeJob.Reply(q) is {} reply && target!=0){
+            if(await Task.Run(()=>Desktop.AnswerBox(target,q),token) is not {} box)return $"I can’t find one empty box for a reply in “{Desktop.Name(target)}”. Click into the box, then ask again. I didn’t send anything.";
+            return await Operate(q,target,token,traceId,going:job,first:new Proposal("click",box.Id,0,0){View=box.View},then:new Proposal("type",reply,0,0),finished:async()=>{
+                for(int i=0;i<8;i++){if(await Task.Run(()=>Desktop.BoxHolds(target,q,reply),token))return $"I wrote it in “{box.Label}”. I didn’t send it.";await Task.Delay(200,token);}
+                return "Stopped · I typed it, but I can’t see it in the box. Please check it. I didn’t send it.";
+            });
+        }
         // "With the details from my note in Notepad": the window that was named is read, and stays where it is.
         // Not with an online model: a note would leave the PC without a question.
         if(brain.Online==null)foreach(var (window,title,text) in await Task.Run(()=>Desktop.NamedNotes(q,target),token)){
@@ -111,6 +121,9 @@ public partial class Popup
             if(WholeJob.Turns(q) is {} turn){
                 (string Id,bool On,object? View)? there=null;
                 for(int i=0;i<12 && there==null;i++){if(i==5){RequireReadyToDispatch();windows.OpenPage(page.Uri);}there=await Task.Run(()=>Desktop.SwitchNamed(front,turn.Name,q),token);if(there==null)await Task.Delay(300,token);}
+                // Not every Windows has every page. Then nothing there can be the switch, and looking around would only take minutes.
+                if(there==null && !await Task.Run(()=>Desktop.Shows(front,page.Title),token))
+                    return $"Settings didn’t open a “{page.Title}” page, so this Windows may not have it. I changed nothing.";
                 string what=char.ToUpper(turn.Name[0])+turn.Name[1..],way=turn.On?"on":"off";
                 if(there is {} found){
                     if(found.On==turn.On)return $"{what} is already {way}.";
@@ -135,6 +148,11 @@ public partial class Popup
             }
             string lines=brain.Online==null?await Desktop.ReadPage(target,token):"";
             job.Read(target,Desktop.Name(target),lines==""?tree:lines,DraftEvidence.Filter,q);
+            if(WholeJob.Cheapest(q,lines) is {} cheapest){
+                string worked="Worked out from the prices: "+cheapest;
+                job.Read(-1,"Worked out","Text: "+cheapest);job.Did("read",worked);
+                return await Operate(q,target,token,traceId,done:[worked],going:job,first:new("open",app,0,0));
+            }
             return await Operate(q,target,token,traceId,going:job,first:new("open",app,0,0));
         }
         if(WholeJob.Parts(q).Select(WholeJob.Sum).FirstOrDefault(s=>s!=null) is {} sum){
