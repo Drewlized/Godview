@@ -201,6 +201,8 @@ static class SystemJobsWindows
                 said = Call("Desktop", "SnapJob", Job(words), a, none, free);
                 Check(Near(Frame(a), want) && said.Contains(" is on the "), $"{words}: {said}, seen {Frame(a)}");
             }
+            // A console of the test computer can come up at any time, and GODVIEW leaves those alone.
+            foreach (var p in Process.GetProcessesByName("wsl")) try { p.Kill(); } catch (Exception) { }
             SetForegroundWindow(b); Thread.Sleep(300); SetForegroundWindow(a); Thread.Sleep(300);
             said = Call("Desktop", "SnapJob", Job("put these windows side by side"), a, none, free);
             Check(Math.Abs(Frame(a).Right - Frame(b).Left) < 15 && Near(Frame(a), new(work.X, work.Y, work.Width / 2, work.Height)), $"side by side: {said}, seen {Frame(a)} and {Frame(b)}");
