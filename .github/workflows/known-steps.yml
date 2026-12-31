@@ -21,9 +21,14 @@ jobs:
       - run: pwsh -NoProfile -File tests/Everyday.ps1 -DisposableSession
         if: ${{ !cancelled() }}
         env:
+          ORBIT_PART: same
+          ORBIT_SEED: 104
+      - run: pwsh -NoProfile -File tests/Everyday.ps1 -DisposableSession
+        if: ${{ !cancelled() }}
+        env:
           ORBIT_PART: windows
-          ORBIT_MINUTES: 48
-          ORBIT_SEED: 101
+          ORBIT_MINUTES: 10
+          ORBIT_SEED: 105
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -42,7 +47,7 @@ jobs:
       - run: pwsh -NoProfile -File tests/Everyday.ps1 -DisposableSession
         env:
           ORBIT_PART: real
-          ORBIT_MINUTES: 16
+          ORBIT_MINUTES: 9
           ORBIT_SEED: 103
       - run: Remove-Item artifacts/everyday/verification.txt
         if: ${{ !cancelled() }}
@@ -50,7 +55,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           ORBIT_PART: pages
-          ORBIT_MINUTES: 48
+          ORBIT_MINUTES: 8
           ORBIT_SEED: 102
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

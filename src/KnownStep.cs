@@ -20,9 +20,9 @@ internal sealed record KnownCheck(string[]? See=null,string[]? Gone=null,string[
 // Text: the words for Fill, or what the person has to do for Yours. "{thing}" is filled in from the request.
 // Match: "starts" when the name is only the beginning, such as "{person}" for "Anna, last message ...".
 // Then: what shows that the step worked. Unless: skipped when this is on the screen already.
-// Maybe: skipped when the control does not come.
+// Maybe: skipped when the control does not come. Not: a longer name that was said, so the control is not the one that was meant when that is there too.
 internal sealed record KnownStep(KnownDo Do,string[]? Name=null,string Role="",string In="",string Text="",string Key="",
-    bool? On=null,KnownCheck? Then=null,int Wait=5000,bool Maybe=false,string Match="",KnownCheck? Unless=null);
+    bool? On=null,KnownCheck? Then=null,int Wait=5000,bool Maybe=false,string Match="",KnownCheck? Unless=null,string Not="");
 
 internal static class KnownSteps{
     internal const int Most=40,LongestWait=30_000,ShortestWait=200,MostText=800,MostName=200,MostNames=8;
