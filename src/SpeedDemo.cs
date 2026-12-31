@@ -41,8 +41,8 @@ public partial class Popup{
    // The first exact words wait for the answer whether the keyboard is in a password field.
    var ready=typeof(Popup).GetMethod("BarReady",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
    using(var pad=Process.Start("notepad")!){await Task.Delay(2500);var waits=new List<double>();
-    for(int i=0;i<12;i++){story.Clear();secretAt=0;lastHeard="";RefreshPill();await Task.Delay(1000);ready?.Invoke(this,[1000+i]);await Task.Delay(400);double t=T();BarHears("open the garden list",true);while(PillTitle.Text!="open the garden list" && T()<t+1500)await Task.Delay(1);waits.Add(T()-t);}
-    waits.Sort();Say($"FIRST WORDS wait for the keyboard check: median {waits[6]:0} ms, slowest {waits[^1]:0} ms, asked early: {ready!=null}");try{pad.Kill();}catch{}}
+    for(int i=0;i<12;i++){story.Clear();secretAt=0;lastHeard="";mode=1;RefreshPill();await Task.Delay(1000);ready?.Invoke(this,[1000+i]);await Task.Delay(400);double t=T();BarHears("open the garden list",true);while(PillTitle.Text!="open the garden list" && T()<t+1500)await Task.Delay(1);waits.Add(T()-t);}
+    waits.Sort();Say($"FIRST WORDS wait for the keyboard check: median {waits[6]:0} ms, slowest {waits[^1]:0} ms, asked early: {ready!=null}");mode=0;RefreshPill();try{pad.Kill();}catch{}}
    Say("animations off: "+ReducedMotion);Say("DONE");
   }catch(Exception e){Say("FAILED: "+e);}
   Process.GetCurrentProcess().Kill();
