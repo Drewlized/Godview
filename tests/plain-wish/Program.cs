@@ -33,4 +33,13 @@ void Press(string said,int want,bool browser,params string[] labels)=>Is(Hits(sa
 Press("add this to my wishlist",1,true,"Button:Add to your wishlist","Button:Add to Cart");Press("add this to my cart",1,true,"Hyperlink:Add to Cart");Press("go to the community",1,true,"Hyperlink:COMMUNITY","Hyperlink:STORE");
 Press("open cats",0,true,"Hyperlink:Cats");Press("community",0,true,"Hyperlink:Community");Press("save this song",0,true,"Button:Save");Press("add this",0,true,"Button:Add");
 Press("add a song to my playlist",0,true,"Button:Add to playlist");Press("share my screen",1,false,"Button:Share screen");Press("use the eraser",1,false,"Button:Eraser");
+// Skills that never ran: only a press that can be taken back or opens something, by the shared rules
+var book=app.GetType("DrewOrbit.SkillBook",true)!;var one=M("OnePress","May");
+var skills=((IEnumerable)book.GetProperty("All",All)!.GetValue(null)!).Cast<object>().ToArray();var mode=app.GetType("DrewOrbit.SkillMode",true)!;
+string Id(object s)=>(string)s.GetType().GetProperty("Id",All)!.GetValue(s)!;bool One(object s,string m)=>(bool)one.Invoke(null,[s,Enum.Parse(mode,m)])!;
+var may=skills.Where(s=>One(s,"Do")).Select(Id).ToHashSet();
+foreach(var yes in new[]{"discord.mute","discord.deafen"})Is(may.Contains(yes).ToString(),"True",yes+" may run when its button shows");
+foreach(var no in new[]{"discord.leave","discord.camera-on","obs.stream","obs.vcam-start"})Is(may.Contains(no).ToString(),"False",no+" goes the old way");
+Is(skills.Any(s=>One(s,"Maybe")||One(s,"Explain")).ToString(),"False","never on a guess");
+if(Environment.GetEnvironmentVariable("SHOW")!=null)Console.WriteLine(string.Join("\n",may.Order()));
 Console.WriteLine($"Plain wish checks: {passed} passed, {failed} failed.");return failed==0?0:1;

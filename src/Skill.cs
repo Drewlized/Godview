@@ -21,13 +21,15 @@ internal sealed record SkillSource(string Url,string Read);
 /// <param name="Source">A name from the file's list of sources.</param>
 /// <param name="Checked">"page": the maker's page names these keys or controls. "part": it confirms the feature, and a name or address comes from elsewhere. "other": only a page of someone else could be read.</param>
 /// <param name="Tested">none, github or pc: where the steps really ran.</param>
+/// <param name="Mouse">A menu in a menu that only the real mouse keeps open. It then depends on the setting for using the mouse.</param>
 internal sealed record Skill(string Id,string Do,string[] Say,KnownStep[] Steps,string How,string Source,string Checked,
-    string Go="",string Needs="",string Wrong="",string Undo="",string Asks="",bool Anywhere=false,string Tested="none")
+    string Go="",string Needs="",string Wrong="",string Undo="",string Asks="",bool Anywhere=false,string Tested="none",bool Mouse=false)
 {
     [JsonIgnore] internal string[] Apps{get;init;}=[];
     [JsonIgnore] internal SkillSource? From{get;init;}
     // Ran in the real program, or leaves every step to the person.
     [JsonIgnore] internal bool Proven=>Tested!="none" || Steps.All(s=>s.Do==KnownDo.Yours);
+    [JsonIgnore] internal bool UsesMouse=>Mouse || Steps.Any(s=>s.Do is KnownDo.Double or KnownDo.Right);
     [JsonIgnore] internal string AppName=>SkillApps.Find(Apps[0])!.Name;
 }
 internal sealed record SkillFile(int Format,string[] Apps,string Version,string Language,Dictionary<string,SkillSource> Sources,Skill[] Skills);
@@ -46,11 +48,6 @@ internal static class SkillBook
     /// Without it only a skill with a clear request and proven steps is used. The rest goes the way it went before.
     /// </summary>
     internal static readonly bool Everything=Environment.GetEnvironmentVariable("ORBIT_SKILLS")=="1";
-    /// <summary>
-    /// A skill that never ran, but is one press of one button. When a button with exactly that name shows in that app now,
-    /// there is nothing left to prove. When it doesn't, nothing is pressed and the request goes the way it went before.
-    /// </summary>
-    internal static bool OnePress(Skill skill,SkillMode mode)=>mode==SkillMode.Do && skill.Go=="" && skill.Steps is [{Do:KnownDo.Press or KnownDo.Set,Match:"",Maybe:false,Name.Length:>0}];
     internal static bool Ready(Skill skill,SkillMode mode)=>Everything || skill.Tested!="none" && mode!=SkillMode.Maybe;
     static readonly Lazy<Skill[]> all=new(()=>{
         var assembly=typeof(SkillBook).Assembly;

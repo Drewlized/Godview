@@ -51,9 +51,9 @@ public partial class Popup
     /// Carries out the steps and says how it went. Null hands the task to the planner, which gets the steps as a hint:
     /// a name that this version of the app does not have is no reason to give up. Not after input whose result is unknown.
     /// </summary>
-    async Task<string?> CarrySkill(string goal,IntPtr window,string app,KnownStep[] steps,CancellationToken token,int traceId)
+    async Task<string?> CarrySkill(string goal,IntPtr window,string app,KnownStep[] steps,CancellationToken token,int traceId,bool only=false)
     {
-        var r=await RunKnown(goal,window,steps,token,traceId,h=>Desktop.SkillStill(h,app));
+        var r=await RunKnown(goal,window,steps,token,traceId,h=>Desktop.SkillStill(h,app),only);
         // A button such as "Start Recording" is never pressed by known steps. The planner may, after the question that it asks today.
         bool own=steps[^1].Do==KnownDo.Yours;
         // The words about the last press may still be on their way to the window. The answer comes after them.
@@ -78,8 +78,10 @@ public partial class Popup
         try{front=await Task.Run(()=>Desktop.SkillPlace(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
         catch(TimeoutException){return null;}
         // Looked for among all of them, so that a request for an unproven one is not taken for its neighbour.
-        if(SkillFinder.Find(q,front) is not {} found || !SkillBook.Ready(found.Skill,found.Mode) && !(front.Contains(found.App) && SkillBook.OnePress(found.Skill,found.Mode)))return null;
+        if(SkillFinder.Find(q,front) is not {} found || !SkillBook.Ready(found.Skill,found.Mode) && !(front.Contains(found.App) && OnePress.May(found.Skill,found.Mode)))return null;
         var skill=found.Skill;
+        // The person decides in Settings whether their mouse may be borrowed.
+        if(skill.UsesMouse && !LongerJobs.On && found.Mode!=SkillMode.Explain)return null;
         string app=SkillApps.Find(found.App)!.Name;
         Flow(traceId,"skill "+skill.Id);
         if(found.Mode==SkillMode.Explain)return SkillReply.Explain(skill,app);
@@ -88,7 +90,7 @@ public partial class Popup
         if(!SkillBook.Ready(found.Skill,found.Mode)){
             if(KnownSteps.Fill(skill.Steps,found.Values) is not {} press)return null;
             if(Navigate.IsChecked!=true)await Review(q,skill.Do+" in "+app+"?","Continue",token);
-            return await CarrySkill(q,target,found.App,press,token,traceId);
+            return await CarrySkill(q,target,found.App,press,token,traceId,true);
         }
         return await Everyday(q,found.Mode==SkillMode.Maybe?SkillReply.Suggest(skill,app):null,skill.Do+" in "+app+"?","Continue",
             ct=>DoSkill(q,found,front.Contains(found.App)?target:IntPtr.Zero,ct,traceId),token);

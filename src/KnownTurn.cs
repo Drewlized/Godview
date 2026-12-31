@@ -139,7 +139,7 @@ public partial class Popup{
     // The caller has found the skill in the person's request and filled in its words. That is the
     // reason for the steps. It allows none of them: every question of today is still asked.
     // Here is asked again right before every input, for steps that belong to one site or one document.
-    internal async Task<KnownResult> RunKnown(string goal,IntPtr window,KnownStep[] steps,CancellationToken token,int traceId,Func<IntPtr,bool>? here=null){
+    internal async Task<KnownResult> RunKnown(string goal,IntPtr window,KnownStep[] steps,CancellationToken token,int traceId,Func<IntPtr,bool>? here=null,bool only=false){
         KnownResult Not(FastWhy why,string text)=>new(why,0,false,false,[],text);
         if(!Desktop.FastDesk.SkillsOn || check)return Not(FastWhy.BadPlan,"Skills are switched off.");
         if(steps.Length>0 && KnownSteps.Problems(steps,true) is {Count:>0} wrong)return Not(FastWhy.BadPlan,"That skill has a mistake in it, so I didn’t start. "+wrong[0]);
@@ -163,7 +163,7 @@ public partial class Popup{
         Flow(traceId,"known steps "+steps.Length);State(2,"Acting");
         var notes=new FastNotes();
         try{
-            var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,desk.Ways);
+            var loop=new FastLoop(desk,null,Desktop.LastingEffect,TimeProvider.System,only?null:desk.Ways); // Only: what shows now, without opening a menu to look for it.
             var r=await Task.Run(()=>loop.Carry(steps,true,notes,token),token);
             if(loop.Solved>0)Flow(traceId,"another way "+loop.Solved);
             token.ThrowIfCancellationRequested();

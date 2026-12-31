@@ -1,0 +1,67 @@
+# app	skill	start	words	expect
+# clip: with a made-up tone. a: all of it selected. undo: is what Audacity itself says can be undone.
+audacity	audacity.amplify	tone.wav Ctrl+A	make this part louder	title:^Amplify
+audacity	audacity.compressor	tone.wav Ctrl+A	compress this track	title:^Compressor
+audacity	audacity.limiter	tone.wav Ctrl+A	limit this track	title:^Limiter
+audacity	audacity.normalize	tone.wav Ctrl+A	normalize the audio	title:^Normalize
+audacity	audacity.loudness	tone.wav Ctrl+A	set the loudness	title:^Loudness Normalization
+audacity	audacity.fade-in	tone.wav Ctrl+A	add a fade in	undo:Fade In
+audacity	audacity.fade-out	tone.wav Ctrl+A	add a fade out	undo:Fade Out
+audacity	audacity.studio-fade	tone.wav Ctrl+A	add a smooth fade out	undo:Studio Fade Out
+audacity	audacity.pitch	tone.wav Ctrl+A	change the pitch	title:^Change Pitch
+audacity	audacity.tempo	tone.wav Ctrl+A	change the tempo	title:^Change Tempo
+audacity	audacity.speed	tone.wav Ctrl+A	change the speed	title:^Change Speed
+audacity	audacity.bass	tone.wav Ctrl+A	boost the bass	title:^Bass and Treble
+audacity	audacity.graphic-eq	tone.wav Ctrl+A	open the graphic eq	title:^Graphic EQ
+audacity	audacity.curve-eq	tone.wav Ctrl+A	open the filter curve	title:^Filter Curve
+audacity	audacity.high-pass	tone.wav Ctrl+A	remove the rumble	title:^High-Pass
+audacity	audacity.low-pass	tone.wav Ctrl+A	add a low pass filter	title:^Low-Pass
+audacity	audacity.noise	tone.wav Ctrl+A	remove the background noise	title:^Noise Reduction
+audacity	audacity.clicks	tone.wav Ctrl+A	remove the clicks	title:^Click Removal
+audacity	audacity.noise-gate	tone.wav Ctrl+A	add a noise gate	title:^Noise Gate
+audacity	audacity.echo	tone.wav Ctrl+A	add an echo	title:^Echo
+audacity	audacity.reverb	tone.wav Ctrl+A	add some reverb	title:^Reverb
+audacity	audacity.distortion	tone.wav Ctrl+A	add distortion	title:^Distortion
+audacity	audacity.reverse	tone.wav Ctrl+A	play this part backwards	undo:Reverse
+audacity	audacity.invert	tone.wav Ctrl+A	invert the waveform	undo:Invert
+audacity	audacity.truncate	tone.wav Ctrl+A	remove the silences	title:^Truncate Silence
+audacity	audacity.vocals	tone.wav Ctrl+A	remove the vocals	title:^Vocal Reduction
+audacity	audacity.repeat	tone.wav Ctrl+A	repeat this part several times	title:^Repeat
+audacity	audacity.plugins	-	open the plugin manager	title:Plugin
+audacity	audacity.export	tone.wav	export the audio	title:^Export Audio
+audacity	audacity.export-labels	tone.wav	export the labels	
+audacity	audacity.import	-	add a song	title:Select one or more
+audacity	audacity.import-labels	-	import labels	title:Select a text file
+audacity	audacity.open-project	-	open a project	title:Select one or more
+audacity	audacity.trim	tone.wav Ctrl+A	trim the audio to the selection	undo:Trim
+audacity	audacity.silence-part	tone.wav Ctrl+A	silence this part	undo:Silence
+audacity	audacity.split	tone.wav Ctrl+A	split the clip here	undo:Split
+audacity	audacity.split-new	tone.wav Ctrl+A	move the selection to a new track	
+audacity	audacity.join	tone.wav Ctrl+A	join the clips	undo:Join
+audacity	audacity.label	tone.wav Ctrl+A	add a label here	undo:Added label
+audacity	audacity.label-editor	-	open the label editor	title:^Edit Labels
+audacity	audacity.preferences	-	open audacity settings	title:Preferences
+audacity	audacity.history	tone.wav	open the history	title:^History
+audacity	audacity.mixer	tone.wav	open the mixer	title:Mixer
+audacity	audacity.zoom-selection	tone.wav Ctrl+A	zoom to the selection	
+audacity	audacity.fit-width	tone.wav	show the whole project	
+audacity	audacity.fit-height	tone.wav	show all my tracks	
+audacity	audacity.clipping	tone.wav	show clipping in the waveform	
+audacity	audacity.mono-track	-	add a mono track	undo:Created new
+audacity	audacity.stereo-track	-	add a stereo track	undo:Created new
+audacity	audacity.label-track	-	add a label track	undo:Created new
+audacity	audacity.to-mono	tone.wav Ctrl+A	turn the track into mono	
+audacity	audacity.mix-new	tone.wav Ctrl+A	mix the tracks into a new track	undo:Mix
+audacity	audacity.mute-all	tone.wav	mute all tracks	
+audacity	audacity.unmute-all	tone.wav	unmute all tracks	
+audacity	audacity.align	tone.wav Ctrl+A	align the tracks end to end	undo:Align
+audacity	audacity.align-start	tone.wav Ctrl+A	align the tracks together	undo:Align
+audacity	audacity.rescan	-	rescan the audio devices	
+audacity	audacity.tone	-	make a test tone	title:^Tone
+audacity	audacity.gen-silence	-	add some silence	title:^Silence
+audacity	audacity.noise-gen	-	make white noise	title:^Noise
+audacity	audacity.click-track	-	make a click track	title:^Rhythm Track
+audacity	audacity.spectrum	tone.wav Ctrl+A	show the spectrum	title:^Frequency Analysis
+audacity	audacity.find-clipping	tone.wav Ctrl+A	find the clipping	title:^Find Clipping
+audacity	audacity.label-sounds	tone.wav Ctrl+A	label the sounds	title:^Label Sounds
+audacity	audacity.macros	-	open the macros	title:Macros

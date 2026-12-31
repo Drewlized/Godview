@@ -40,7 +40,7 @@ partial class Popup{
     void CutReply(){}void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
     void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
-    bool BarShowsWords=>false;static bool BarHides(string words)=>false;static bool ScreenHides(string words)=>false;void BarHears(string words,bool careful=false,bool whole=false){}
+    bool BarShowsWords=>false;static bool BarHides(string words)=>false;static bool ScreenHides(string words)=>false;void BarReady(int sentence){} void BarHears(string words,bool careful=false,bool whole=false){}
     static string Tidy(string quick)=>quick;
     static bool ExactOn=>false;
     void Home(string? a=null,string? b=null)=>caption=a??"";
@@ -299,6 +299,7 @@ partial class Popup{
         }
     }
     static async Task Main(){
+        await EndedSooner();if(Environment.GetEnvironmentVariable("ONLY")=="sooner"){Console.WriteLine($"{passed} passed, {failed} failed");return;}
         await SaidTwice();await DontDoThat();await TaskEndsMeanwhile();
         await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.
@@ -600,6 +601,13 @@ partial class Popup{
         Hear(Room.Playing);var plain=Open();await plain.Say("turn on wi-fi");Is(plain.Done.Contains("wifi on"),"an ordinary request still runs");
         await WhileLoading();
         await OneReader();
+        // Somebody softer after a request is left out. What can be the person's own soft words never is.
+        string? Alone(string own,string rest,bool far=false,string? live=null)=>Beside.Own(live??(own+" "+rest).ToUpperInvariant().Replace(".","").Replace("?",""),own+" "+rest,own,far);
+        foreach(string rest in new[]{"Did you feed the dog yet?","Dinner is almost ready.","It's really cold in here.","What time do we eat?"})Is(Alone("Open YouTube.",rest)=="OPEN YOUTUBE","left out: "+rest);
+        foreach(string rest in new[]{"Stop.","No.","Nah.","Don't.","Please don't.","Hang on.","Leave it.","That's wrong.","Oops, wrong one.","Undo that.","Go back.","Halt.","Be quiet.","The other one.","The other one with music.","Later.","Music, I meant.","Rather Netflix.","Tomorrow at five in the morning."})
+            foreach(bool far in new[]{false,true})Is(Alone("Open YouTube.",rest,far)==null,$"kept, far={far}: {rest}");
+        Is(Alone("Open YouTube.","Stuff it is now.",true,"OPEN YOUTUBE STOP IT NOW")==null,"a stop that only the quick reader has is kept");
+        foreach(string own in new[]{"Delete the file.","Close the window.","Type hello Anna.","Send it to Anna."})Is(Alone(own,"How are you doing today?",true)==null,"every word of it counts: "+own);
         Console.WriteLine($"{passed} passed, {failed} failed");
         Environment.Exit(failed==0?0:1);
     }
@@ -627,6 +635,25 @@ partial class Popup{
         foreach(var risky in new[]{"close it","delete the file","quit word","exit chrome"}){Hear(Room.Quiet);var p=Open();await Once(p,risky,risky);Is(p.ran.Count==0 && p.caption.EndsWith('?'),"asks first: "+risky);}
     }
     // What was said while the speech model was still loading.
+    // A whole request may end before the live reader has written its last word. The careful reading is carried out as it is.
+    static async Task EndedSooner(){
+        Strays=true;
+        foreach(var whole in new[]{"Scroll down.","Scroll down a little bit.","Scroll up a little.","Go back.","Mute the sound.","Turn the volume up.","Turn the volume up a bit.","Minimize this window.","Go to the next tab.","Next tab.","Open a new tab.","Pause the video.","Skip this song.","What time is it?","Open Spotify.","Open YouTube.","Open Paint.","Open settings.","Open my downloads.","Open File Explorer.","Refresh the page."}){
+            string all=whole.TrimEnd('.','?').ToUpperInvariant();
+            async Task<string> Ran(string live){
+                var p=Open();p.voice.Third=whole;p.decoded=whole;p.OnWords(live,true,new float[16000],p.live!.Token);
+                for(int i=0;i<40 && p.ran.Count==0;i++)await p.Settle(1);
+                return string.Join(" | ",p.ran);
+            }
+            string usual=await Ran(all);
+            Is(usual!="","runs: "+whole);
+            foreach(int n in Enumerable.Range(2,all.Length-2).Where(n=>all[n]==' ' || n%3==0)){
+                string live=all[..n].Trim(),got=await Ran(live);
+                Is(got.TrimEnd('.')==usual.TrimEnd('.'),$"live \"{live}\", careful \"{whole}\": \"{got}\"");
+            }
+        }
+        Strays=false;
+    }
     static async Task WhileLoading(){
         // "Click this" means the place where the pointer was when it was said.
         static void Point(int x)=>Desktop.Pointer=new((IntPtr)7,new(x,50),new(0,0,4000,900),0,9,"Page");

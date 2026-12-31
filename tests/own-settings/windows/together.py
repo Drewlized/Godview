@@ -109,9 +109,10 @@ try:
     say("set my microphone to 2 percent");check(level.read()>60 and "may not hear you" in words("CardText"),"almost off needs a click too: "+words("CardText"));level.write(first);time.sleep(1)
 
     time.sleep(8);check("No sound" not in bar(),"a quiet room is no problem: "+bar())
-    print("== a microphone that is too loud");x=sound("long");room.play(np.clip(x/np.abs(x).max()*6,-1,1))
-    # Those words are a request too. The line waits until its answer is there and closed.
-    until(lambda:len(words("CardText")+words("Answer"))>20,120);print("the answer to it:",story());time.sleep(3);ask();c=find("CardClose",1)
+    print("== a microphone that is too loud");c=find("CardClose",1);c and c.BoundingRectangle.width()>0 and click(c,"close the question");before=story()[3];x=sound("long");room.play(np.clip(x/np.abs(x).max()*6,-1,1))
+    # Those words are a request too. While its answer is open, the bar alone says it. The card comes once the answer is closed.
+    until(lambda:len(story()[3])>20 and story()[3]!=before,150);print("the answer to it:",story());check(until(lambda:"too loud" in bar(),20),"the bar says it while the answer is open: "+bar())
+    c=find("CardClose",1)
     if c and c.BoundingRectangle.width()>0 and "too loud" not in words("CardText"):click(c,"close the answer")
     loud=until(lambda:"too loud" in words("CardText"),170);check(loud,"it says so: "+words("CardText"))
     if loud:

@@ -39,11 +39,22 @@ internal static class SkillApps
         new("teams","Teams","(?:microsoft |ms )?teams",["ms-teams","teams"],@"^teams\.(?:microsoft|live)\.com(?:/|$)|^teams\.cloud\.microsoft(?:/|$)","Microsoft Teams"),
         new("chrome","Chrome","(?:google )?chrome",["chrome"],null,"Google Chrome"),
         new("edge","Edge","(?:microsoft |ms )?edge",["msedge"],null,"Microsoft Edge"),
+        new("firefox","Firefox","(?:mozilla )?firefox|fire fox",["firefox"],null,"Firefox"),
+        new("vlc","VLC","vlc(?: media)?(?: player)?|v l c",["vlc"],null,"VLC media player"),
+        new("audacity","Audacity","audacity",["audacity"],null,"Audacity"),
+        new("calculator","Calculator","calculator|calc",["calculatorapp"],null,"Calculator"),
+        new("mediaplayer","Media Player","media player|windows media player",["microsoft.media.player"],null,"Media Player"),
+        new("notepad","Notepad","notepad|note pad",["notepad"],null,"Notepad"),
+        new("npp","Notepad++","notepad ?(?:\\+\\+|plus plus)|note pad plus plus",["notepad++"],null,"Notepad++"),
+        new("paint","Paint","paint|ms paint|microsoft paint",["mspaint"],null,"Paint"),
+        new("photos","Photos","photos|photos app|microsoft photos",["photos","microsoft.photos"],null,"Photos"),
+        new("snipping","Snipping Tool","snipping tool|snip tool|snip and sketch",["snippingtool"],null,"Snipping Tool"),
         new("photoshop","Photoshop","(?:adobe )?photoshop|photo shop",["photoshop"],null,"Adobe Photoshop"),
         new("illustrator","Illustrator","(?:adobe )?illustrator",["illustrator"],null,"Adobe Illustrator"),
         new("premiere","Premiere Pro","(?:adobe )?premiere pro|adobe premiere",["adobe premiere pro","adobe premiere"],null,"Adobe Premiere Pro"),
         new("resolve","DaVinci Resolve","da ?vinci resolve",["resolve"],null,"DaVinci Resolve"),
         new("blender","Blender","blender|blender 3d",["blender"],null,"Blender"),
+        new("handbrake","HandBrake","hand ?brake",["handbrake"],null,"HandBrake"),
         new("gimp","GIMP","gimp",["gimp","gimp-3","gimp-3.0","gimp-3.2","gimp-2.10"],null,"GIMP"),
     ];
     internal static SkillApp? Find(string id)=>All.FirstOrDefault(a=>a.Id==id);
@@ -57,6 +68,8 @@ internal static class SkillApps
             found.AddRange(All.Where(a=>a.Site!=null && Regex.IsMatch(place,a.Site,RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)).Select(a=>a.Id));
         // Windows Settings is drawn by a program that hosts many store apps.
         if(process=="applicationframehost" && title.Trim()=="Settings")found.Add("settings");
+        if(process=="applicationframehost" && title.Trim()=="Calculator")found.Add("calculator");
+        if(process=="applicationframehost" && Regex.IsMatch(title.Trim(),@"^(?:.* - )?Media Player$"))found.Add("mediaplayer");
         found.AddRange(All.Where(a=>a.Process.Contains(process)).Select(a=>a.Id));
         return found.ToArray();
     }

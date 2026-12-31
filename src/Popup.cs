@@ -78,6 +78,7 @@ public partial class Popup : Window
         }
         if(args.Contains("--verify-model-routing")){CheckRecognitionRoutes().GetAwaiter().GetResult();return;}
         if(args.Contains("--benchmark-asr")){SpeechAudit.Benchmark().GetAwaiter().GetResult();return;}
+        if(StartCheck.File(args,StartCheck.Before) is {} report){Environment.ExitCode=StartCheck.Run(report);return;}
         if(args.Contains("--speech-audit")){SpeechAudit.Listen().GetAwaiter().GetResult();return;}
         if(args.Contains("--verify-displays") || args.Contains("--verify-grounding")){Desktop.Probe(args.Contains("--verify-grounding"));return;}
         check=args.Contains("--verify");
@@ -234,6 +235,7 @@ public partial class Popup : Window
         PrepareMenuLight();
         GetReadyToHear();
         PlayOpeningSoon();
+        ReportStart();
     }
     async Task Prepare(){
         // The first request would wait half a second for the list of skills.
@@ -685,6 +687,10 @@ public partial class Popup : Window
                 }
                 q=PageSays.Request(q);
             }
+            BarBegins(q);
+            // The bar gets its turn to draw first. What follows can keep this thread busy for a moment.
+            // From here on another request waits for this one, and "stop" meets a task that is under way.
+            if(!check && !fieldMode){State(2,"Thinking");await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
             bool across=!mine && request==0 && AcrossTakes(q,target);
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
             bool presses=!mine && !across && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
@@ -692,6 +698,7 @@ public partial class Popup : Window
             if(!mine && !across && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
                 await SplitRequest(q,fromMic,turn,windowsAsked.Click,token) is string firstPart){
                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
+                BarBegins(q);
             }
             // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
             else if(request==0 && !mine && !across && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
@@ -709,7 +716,6 @@ public partial class Popup : Window
                 SameWindow(partList!,target);
             }
             BeginCallTurn(q);
-            BarBegins(q);
             if(!check && !fieldMode && !conversationOnly && request!=1 && NewsRequest(q) is string newsReply){
                 predictions.Reset();TraceStep("what is new");
                 Thread(q,newsReply);if(Live)Caption(newsReply);return;
@@ -1379,7 +1385,7 @@ public partial class Popup : Window
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
             TraceStep("response");bool proven=false;BarProof(answer,ref proven);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
-            if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate){recent=q[..Math.Min(q.Length,300)]+LastExchange.Arrow+answer[..Math.Min(260,answer.Length)];recentPlain=brain.PlainAnswer==answer;}
+            if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate){recent=PictureClaims.Kept(q,answer);recentPlain=brain.PlainAnswer==answer;}
             Attach(0);
             if(speechTurn.Active)
             {

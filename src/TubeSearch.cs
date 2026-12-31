@@ -15,8 +15,9 @@ public static partial class Desktop
     static bool ExactFocus(AutomationElement e)=>e.Current.HasKeyboardFocus &&
         AutomationElement.FocusedElement is {} focused && Automation.Compare(e,focused);
     static bool AddressField(IntPtr h,AutomationElement page,AutomationElement e,bool focused=true){
-        if(e.Current.ControlType!=ControlType.Edit || !Regex.IsMatch(e.Current.Name??"",
-            @"\A(?:address and search bar|address bar|search or enter address|search or enter web address|barra de direcciones y de búsqueda)\z",
+        // Firefox calls its address bar a combo box, and names the search engine in it.
+        if(e.Current.ControlType!=ControlType.Edit && e.Current.ControlType!=ControlType.ComboBox || !Regex.IsMatch(e.Current.Name??"",
+            @"\A(?:address and search bar|address bar|search or enter address|search with [^\r\n]{1,40} or enter address|search or enter web address|barra de direcciones y de búsqueda)\z",
             RegexOptions.IgnoreCase|RegexOptions.CultureInvariant) || !UsableText(e))return false;
         var rect=e.Current.BoundingRectangle;
         var area=page.Current.BoundingRectangle;

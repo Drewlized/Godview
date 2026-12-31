@@ -427,6 +427,29 @@ public static partial class Desktop
         }),token);
     }
 
+    /// <summary>File Explorer closes a menu inside a menu again at once, unless the mouse opened it.</summary>
+    internal static bool SubmenuNeedsMouse(IntPtr h,string id)=>
+        LongerJobs.On && ResolveItem(h,id,0,0) is {Kind:"MenuItem"} item && ProcessName(RequireView(h).Pid)=="explorer" && TopAt(ActionPoint(item.Element))!=h &&
+        item.Element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p) && ((ExpandCollapsePattern)p).Current.ExpandCollapseState==ExpandCollapseState.Collapsed;
+    /// <summary>One click on an entry that only opens the menu behind it.</summary>
+    internal static void OpenSubmenu(IntPtr h,string id,CancellationToken token,Action<bool> checkInput,object? expectedView,Action? ready=null){
+        token.ThrowIfCancellationRequested();
+        var view=RequireView(h);
+        InspectionGuard.RequireSame(expectedView,view);
+        var item=ResolveItem(h,id,0,0,view)??throw Error("I need a control that I can read for that.");
+        if(item.Kind!="MenuItem")throw Error("That is not a menu.");
+        checkInput(false);
+        var at=ActionPoint(item.Element);
+        void Check(){
+            // Bringing the window itself forward would close the menu.
+            if(GetForegroundWindow() is var front && front!=h && !MenuOf(h,front))throw Error("The window changed. I stopped.");
+            if(!Settled(()=>ReferenceEquals(view,RequireView(h)) && Unchanged(item) && OwnsPoint(h,item,at) && Receives(item.Element,at),token))throw Error("That item moved or changed, so I stopped.");
+        }
+        Check();
+        AnnounceIndependent(at,token);
+        MouseGesture.Click(new WindowsMouse(ready),at,1,false,Check,token,stay:true);
+    }
+
     /// <summary>The mouse for live mode, for the window that is in front now. Dispose it after each piece of work.</summary>
     internal static HeldMouse HoldMouse(IntPtr h,CancellationToken token,Action? ready=null,int longestMs=HeldMouse.Longest){
         if(!LongerJobs.On)throw Error("Using your mouse is switched off.");

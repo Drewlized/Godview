@@ -280,7 +280,21 @@ public static partial class Desktop {
     // the app window that owns it, but the window at that point is the menu.
     // Qt programs such as OBS open a menu without saying whose it is. The process is compared below.
     static bool LooseMenu(IntPtr h,IntPtr top)=>GetAncestor(top,3)==top && AutomationClass(top).Contains("QWindowPopup",StringComparison.Ordinal) && GetForegroundWindow() is var front && (front==h || front==top);
+    // The programs of Windows that are shown in a frame open their menus as windows of the program itself, not of the frame.
+    static bool HostedPopup(IntPtr h,IntPtr top){
+        if(h==IntPtr.Zero || top==IntPtr.Zero || top==h || !IsWindowVisible(top))return false;
+        var name=new StringBuilder(120);GetClassName(top,name,name.Capacity);
+        if(name.ToString()!="Xaml_WindowedPopupClass")return false;
+        name.Clear();GetClassName(h,name,name.Capacity);
+        if(name.ToString()!="ApplicationFrameWindow")return false;
+        var inner=FindWindowEx(h,IntPtr.Zero,"Windows.UI.Core.CoreWindow",null);
+        if(inner==IntPtr.Zero)return false;
+        GetWindowThreadProcessId(inner,out uint shown);
+        GetWindowThreadProcessId(top,out uint pid);
+        return pid==shown && FramedProgram(ProcessName(pid));
+    }
     static bool PopupOf(IntPtr h,IntPtr top){
+        if(HostedPopup(h,top))return true;
         if(top==IntPtr.Zero || top==h || !IsWindowVisible(top) || GetAncestor(top,3)!=h && FastDesk.OwnerOf(top)!=h && !QtMenu(top) && !LooseMenu(h,top) || (NativeStyle(top,-16)&0x00C00000)==0x00C00000)return false;
         GetWindowThreadProcessId(h,out uint owner);
         GetWindowThreadProcessId(top,out uint pid);
@@ -313,7 +327,10 @@ public static partial class Desktop {
             // The end of File Explorer's toolbar opens as a small window with buttons in it.
             GetWindowThreadProcessId(h,out uint pid);
             // So does the find bar of Edge, with its field.
-            if(!(item.Kind=="Button" && ProcessName(pid)=="explorer" || item.Kind=="Edit" && ProcessName(pid)=="msedge"))return false;
+            // Firefox's own menu holds buttons, and the lists of Windows 11's programs open in a window of their own.
+            string program=ProcessName(pid),kind=AutomationClass(top);
+            if(!(item.Kind=="Button" && (program=="explorer" || program=="firefox" && kind=="MozillaDropShadowWindowClass") || item.Kind=="Edit" && program=="msedge" ||
+                 item.Kind=="ListItem" && program is "photos" or "mspaint" or "notepad" or "snippingtool" && kind is "Microsoft.UI.Content.PopupWindowSiteBridge" or "Xaml_WindowedPopupClass"))return false;
         }
         return PopupOf(h,top);
     }

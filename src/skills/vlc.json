@@ -1,0 +1,844 @@
+{
+  "format": 1,
+  "apps": [
+    "vlc"
+  ],
+  "version": "VLC 3.0 for Windows",
+  "language": "en-US",
+  "sources": {
+    "menus": {
+      "url": "https://raw.githubusercontent.com/videolan/vlc/3.0.21/modules/gui/qt/menus.cpp",
+      "read": "2026-12-31"
+    },
+    "prefs": {
+      "url": "https://raw.githubusercontent.com/videolan/vlc/3.0.21/modules/gui/qt/components/simple_preferences.cpp",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "vlc.open-file",
+      "do": "Open a video or song",
+      "say": [
+        "(open|play|load|pick|choose) [me] (a|an|another|the|my) (video|movie|film|clip|episode|song|track|music|file) [from] [my|the] [computer|pc|disk]",
+        "(open|play|load) (a|another) media file"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"title": ["Select one or more files to open"]}}
+      ],
+      "how": "Press Ctrl+O.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.open-files",
+      "do": "Open several files at once",
+      "say": [
+        "(open|play|load) (several|multiple|many|more|a few|some) (files|videos|songs|movies|clips|tracks)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+O", "then": {"title": ["Open Media"]}}
+      ],
+      "how": "Press Ctrl+Shift+O.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.open-folder",
+      "do": "Play a whole folder",
+      "say": [
+        "(open|play|load) (a|an|the|my|this) [whole|entire|complete] folder",
+        "(play|open) everything in (a|the|this|my) folder"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"title": ["Open Folder", "Select Folder", "Select Directory"]}}
+      ],
+      "how": "Press Ctrl+F.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.open-disc",
+      "do": "Play a disc",
+      "say": [
+        "(open|play|load|watch) (a|the|my|this) (disc|disk|dvd|bluray|blu ray|cd|audio cd)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"title": ["Open Media"]}}
+      ],
+      "how": "Press Ctrl+D.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.open-url",
+      "do": "Play a video from a link",
+      "say": [
+        "(open|play|load) (a|the|this|my) [network] (stream|link|url|web address|internet stream|online video|video link)",
+        "(open|play|watch) (a|the|this) (video|stream) from (a|the|this) (link|url|address|internet)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"title": ["Open Media"]}}
+      ],
+      "how": "Press Ctrl+N.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.open-camera",
+      "do": "See a camera or capture card",
+      "say": [
+        "(open|show|use) (a|the|my) (capture device|capture card|webcam|camera)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Media"], "role": "MenuItem"},
+        {"do": "press", "name": ["Open Capture Device..."], "role": "MenuItem", "then": {"title": ["Open Media"]}}
+      ],
+      "how": "Choose Media, Open Capture Device.",
+      "source": "menus",
+      "checked": "page",
+      "wrong": "The camera starts only when you choose Play.",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.convert",
+      "do": "Convert a video or song",
+      "say": [
+        "(convert|change) (a|the|this|my) (video|movie|film|clip|episode|song|track|music|file) [to|into] [a|an] [mp3|mp4|mkv|webm|another format|other format|different format]",
+        "(convert|transcode) (a file|files|videos|something)",
+        "make an mp3 (from|of|out of) (a|this|the) (video|movie|film|clip|episode|song|track|music|file)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"title": ["Open Media"]}}
+      ],
+      "how": "Choose Media, Convert / Save, add the file and pick the format.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.effects",
+      "do": "Open the effects",
+      "say": [
+        "+open((effects|filters|effects and filters|adjustments|adjustments and effects))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+E.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.equalizer",
+      "do": "Open the equalizer",
+      "say": [
+        "+open((equalizer|equaliser|eq|audio effects|sound effects|compressor|spatializer))",
+        "(change|adjust|boost|turn up) [the|my] (bass|treble|eq|equalizer|equaliser)",
+        "more bass"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Effects and Filters"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tools, Effects and Filters. The equalizer is on the first page.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.video-effects",
+      "do": "Change brightness, crop or rotate the video",
+      "say": [
+        "+open((video effects|picture settings|image adjust|video adjustments))",
+        "(change|adjust|fix|turn up|turn down|raise|lower) [the|my] [video|picture|image] (brightness|contrast|hue|saturation|gamma|colors|colours|sharpness)",
+        "(rotate|turn|flip|mirror) (the|this|my) (video|picture|movie|film|clip)",
+        "(the|this|my) (video|movie|film|picture|clip) is (sideways|upside down|too dark|too bright)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"see": ["Video Effects"]}, "wait": 25000},
+        {"do": "press", "name": ["Video Effects"], "role": "TabItem", "then": {"see": ["Essential", "Image adjust", "Brightness"]}, "wait": 25000}
+      ],
+      "how": "Choose Tools, Effects and Filters, Video Effects. Turning the picture is under Geometry.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "vlc.sync",
+      "do": "Fix sound or subtitles that are out of step",
+      "say": [
+        "+open((track synchronization|track synchronisation|synchronization|sync settings))",
+        "(fix|adjust|change|correct) [the] (audio sync|sound sync|subtitle sync|sync|audio delay|subtitle delay|subtitle timing|lip sync)",
+        "[the] (sound|audio|subtitles|voice|voices) (is|are) (out of sync|not in sync|too early|too late|delayed|behind|ahead)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Track Synchronization"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Tools, Track Synchronization, and change the seconds.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.info",
+      "do": "See the details of this file",
+      "say": [
+        "+open((media information|media info|file info|file information|file details|tags))",
+        "(what|who) is this (song|track|video|movie|film)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"title": ["Current Media Information"]}}
+      ],
+      "how": "Press Ctrl+I.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.codec",
+      "do": "See the format of this file",
+      "say": [
+        "+open((codec information|codec info|codec|codecs|codec details|resolution))",
+        "(what|which) (codec|format|resolution|frame rate|bitrate) (is this|does this [file|video] (use|have))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+J", "then": {"title": ["Current Media Information"]}}
+      ],
+      "how": "Press Ctrl+J.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.bookmarks",
+      "do": "Mark places in this file",
+      "say": [
+        "(add|make|set|create|edit|manage|open|show) [me] [a|an|the|my] [custom] (bookmark|bookmarks)",
+        "(mark|remember|save) this (place|spot|moment|position)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+B", "then": {"title": ["Edit Bookmarks"]}}
+      ],
+      "how": "Choose Playback, Custom Bookmarks, Manage.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file"
+    },
+    {
+      "id": "vlc.messages",
+      "do": "See VLC’s messages",
+      "say": [
+        "+open((messages|error messages|message log|log|debug log))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+M", "then": {"title": ["Messages"]}}
+      ],
+      "how": "Press Ctrl+M.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.plugins",
+      "do": "Manage plugins and extensions",
+      "say": [
+        "+open((plugins|extensions|addons|plugins and extensions))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Plugins and extensions"], "role": "MenuItem", "then": {"title": ["Plugins and extensions"]}}
+      ],
+      "how": "Choose Tools, Plugins and extensions.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.customize",
+      "do": "Change the buttons of VLC",
+      "say": [
+        "(customize|customise|change|edit|rearrange) [the|my] [vlc] (interface|toolbar|toolbars|buttons|controls|layout)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Customize Interface..."], "role": "MenuItem", "then": {"title": ["Toolbars Editor"]}}
+      ],
+      "how": "Choose Tools, Customize Interface.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.preferences",
+      "do": "Open the settings",
+      "say": [
+        "+open(([vlc] settings|[vlc] preferences|[vlc] options))",
+        "+change(([vlc] settings|[vlc] preferences|[vlc] options))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}}
+      ],
+      "how": "Choose Tools, Preferences.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.subtitle-style",
+      "do": "Change how subtitles look",
+      "say": [
+        "(change|adjust|set|edit|pick) [the|my] (subtitle|subtitles|caption|captions) (font|size|color|colour|style|settings|look|text size|font size)",
+        "+open((subtitle settings|subtitles settings|caption settings))",
+        "make [the|my] (subtitles|captions|subtitle text) (bigger|larger|smaller|yellow|easier to read)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Subtitles / OSD"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
+      ],
+      "how": "Choose Tools, Preferences, Subtitles / OSD.",
+      "source": "prefs",
+      "checked": "part",
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.hotkeys",
+      "do": "Change the hotkeys",
+      "say": [
+        "+open((hotkeys|hot keys|keyboard shortcuts|shortcuts|key bindings))",
+        "+change((hotkeys|hot keys|keyboard shortcuts|shortcuts|a hotkey|a shortcut|key bindings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Hotkeys"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
+      ],
+      "how": "Choose Tools, Preferences, Hotkeys.",
+      "source": "prefs",
+      "checked": "part",
+      "wrong": "Nothing changes until you choose Save."
+    },
+    {
+      "id": "vlc.video-settings",
+      "do": "Open the video settings",
+      "say": [
+        "+open((video settings|video preferences|video output settings|snapshot settings|snapshot folder))",
+        "+change((video settings|video output|snapshot folder|snapshot format))",
+        "where do [the|my] snapshots go"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Video"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
+      ],
+      "how": "Choose Tools, Preferences, Video.",
+      "source": "prefs",
+      "checked": "part",
+      "wrong": "Nothing changes until you choose Save."
+    },
+    {
+      "id": "vlc.audio-settings",
+      "do": "Open the sound settings",
+      "say": [
+        "+open((audio settings|sound settings|audio preferences|audio output settings))",
+        "+change((audio settings|sound settings|audio output|preferred audio language))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Audio"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
+      ],
+      "how": "Choose Tools, Preferences, Audio.",
+      "source": "prefs",
+      "checked": "part",
+      "wrong": "Nothing changes until you choose Save."
+    },
+    {
+      "id": "vlc.codec-settings",
+      "do": "Open the codec settings",
+      "say": [
+        "+open((codec settings|input settings|hardware decoding|hardware acceleration|input and codecs|caching settings))",
+        "+change((hardware decoding|hardware acceleration|network caching|caching|codec settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}, "wait": 25000},
+        {"do": "press", "name": ["Input / Codecs"], "role": "CheckBox", "then": {"unsure": true}, "wait": 25000}
+      ],
+      "how": "Choose Tools, Preferences, Input / Codecs.",
+      "source": "prefs",
+      "checked": "part",
+      "wrong": "Nothing changes until you choose Save.",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.playlist",
+      "do": "Show or hide the playlist",
+      "say": [
+        "+show((playlist|play list|queue|list of songs))",
+        "+hide((playlist|play list|queue|list of songs))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.on-top",
+      "do": "Keep VLC on top of other windows",
+      "say": [
+        "(keep|make|put|pin) (vlc|it|this|the video|the player|the window|this window) [always] (on top|in front) [of] [everything|other windows|the other windows|all windows]",
+        "(turn on|turn off|stop|enable|disable) always on top"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Always on top"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Always on top.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "The same menu entry again.",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.minimal",
+      "do": "Hide or show VLC’s menus and buttons",
+      "say": [
+        "+show((minimal interface|minimal view|menus and buttons|menu bar and controls))",
+        "+hide((minimal interface|minimal view|menus and buttons|menu bar and controls|all the controls))",
+        "(use|switch to|go to) [the] minimal (interface|view)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+H.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Press Ctrl+H.",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.status-bar",
+      "do": "Show or hide the status bar",
+      "say": [
+        "+show((status bar|statusbar))",
+        "+hide((status bar|statusbar))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Status Bar"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Status Bar.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.advanced-controls",
+      "do": "Show or hide the record and frame buttons",
+      "say": [
+        "+show((advanced controls|record button|recording button|frame buttons|extra buttons))",
+        "+hide((advanced controls|record button|recording button|frame buttons|extra buttons))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Advanced Controls"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Advanced Controls.",
+      "source": "menus",
+      "checked": "page"
+    },
+    {
+      "id": "vlc.faster",
+      "do": "Play faster",
+      "say": [
+        "(play|make|run) [it|this|the video|the movie|the audio] faster",
+        "speed (it|this|the video|the movie|things) up",
+        "speed up [the|this|my] (video|movie|playback|audio|film)",
+        "(increase|raise|turn up) [the] [playback|play|video] speed"
+      ],
+      "steps": [
+        {"do": "key", "key": "NumPlus", "then": {"unsure": true}}
+      ],
+      "how": "Choose Playback, Speed, Faster.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file"
+    },
+    {
+      "id": "vlc.slower",
+      "do": "Play slower",
+      "say": [
+        "(play|make|run) [it|this|the video|the movie|the audio] slower",
+        "slow (it|this|the video|the movie|things) down",
+        "slow down [the|this|my] (video|movie|playback|audio|film)",
+        "(decrease|lower|reduce|turn down) [the] [playback|play|video] speed"
+      ],
+      "steps": [
+        {"do": "key", "key": "Minus", "then": {"unsure": true}}
+      ],
+      "how": "Choose Playback, Speed, Slower.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file"
+    },
+    {
+      "id": "vlc.speed-normal",
+      "do": "Play at normal speed",
+      "say": [
+        "(play|go back|return|set|put|reset|back) [it|this|the video] [back] (at|to) [the] (normal|regular|original|default) speed",
+        "reset [the] [playback|play|video] speed",
+        "(normal|regular) [playback] speed"
+      ],
+      "steps": [
+        {"do": "key", "key": "Plus", "then": {"unsure": true}}
+      ],
+      "how": "Choose Playback, Speed, Normal Speed.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file"
+    },
+    {
+      "id": "vlc.faster-fine",
+      "do": "Play a little faster",
+      "say": [
+        "(play|make) [it|this|the video] (a little|a bit|slightly) faster",
+        "speed (it|this|the video) up (a little|a bit|slightly)"
+      ],
+      "steps": [
+        {"do": "key", "key": "RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Choose Playback, Speed, Faster (fine).",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file"
+    },
+    {
+      "id": "vlc.slower-fine",
+      "do": "Play a little slower",
+      "say": [
+        "(play|make) [it|this|the video] (a little|a bit|slightly) slower",
+        "slow (it|this|the video) down (a little|a bit|slightly)"
+      ],
+      "steps": [
+        {"do": "key", "key": "LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Choose Playback, Speed, Slower (fine).",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file"
+    },
+    {
+      "id": "vlc.jump-forward",
+      "do": "Skip ahead",
+      "say": [
+        "(skip|jump|go|move) (ahead|forward|forwards) [a bit|a little]",
+        "fast forward [a bit|a little]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Right", "then": {"unsure": true}}
+      ],
+      "how": "Choose Playback, Jump Forward.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file"
+    },
+    {
+      "id": "vlc.jump-back",
+      "do": "Skip back",
+      "say": [
+        "(skip|jump|go|move) (back|backward|backwards) (a bit|a little|a few seconds|some seconds)",
+        "rewind (a bit|a little|a few seconds|the video|it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Left", "then": {"unsure": true}}
+      ],
+      "how": "Choose Playback, Jump Backward.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file"
+    },
+    {
+      "id": "vlc.goto",
+      "do": "Go to a time in the video",
+      "say": [
+        "(go|jump|skip) to (a|another|a certain|a specific|a particular) (time|minute|moment|point)",
+        "+open((go to time window|jump to time window))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+T", "then": {"title": ["Go to Time"]}}
+      ],
+      "how": "Press Ctrl+T.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.stop",
+      "do": "Stop playing",
+      "say": [
+        "stop [playing] (the|this|my) (video|movie|film|clip|episode|song|track|music|file)",
+        "stop (playback|playing)"
+      ],
+      "steps": [
+        {"do": "key", "key": "S", "then": {"unsure": true}}
+      ],
+      "how": "Choose Playback, Stop.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open file",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.subtitle-file",
+      "do": "Add a subtitle file",
+      "say": [
+        "(add|open|load|use|choose|import) [me] (a|the|my|another|external) (subtitle|subtitles|caption|captions) [file]",
+        "(add|load|import) (subtitles|captions)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Subtitle"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add Subtitle File..."], "role": "MenuItem", "then": {"title": ["Open subtitles..."]}, "wait": 25000}
+      ],
+      "how": "Choose Subtitle, Add Subtitle File.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.snapshot",
+      "do": "Take a picture of the video",
+      "say": [
+        "(take|make|grab|get|save) [me] a (snapshot|still|screenshot|picture|frame) (of|from) (the|this|my) (video|movie|film|clip|picture)",
+        "(take|make|grab) a (snapshot|video snapshot|video still)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Choose Video, Take Snapshot. The picture goes to your Pictures folder.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video"
+    },
+    {
+      "id": "vlc.wallpaper",
+      "do": "Show the video as the desktop background",
+      "say": [
+        "(use|set|put|show) (the|this|my) (video|movie|film|clip) as [the|my|a] [desktop] (wallpaper|background)"
+      ],
+      "steps": [
+        {"do": "key", "key": "W", "then": {"unsure": true}}
+      ],
+      "how": "Choose Video, Set as Wallpaper.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video",
+      "undo": "The same menu entry again."
+    },
+    {
+      "id": "vlc.fit-window",
+      "do": "Fit the video to the window",
+      "say": [
+        "(always|make it) fit [the|this] (video|picture|window) [to|in] [the] [window]",
+        "fit the video (to|in|into) the window"
+      ],
+      "steps": [
+        {"do": "key", "key": "O", "then": {"unsure": true}}
+      ],
+      "how": "Choose Video, Always Fit Window.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video"
+    },
+    {
+      "id": "vlc.aspect-wide",
+      "do": "Show the picture as 16:9",
+      "say": [
+        "(set|change|switch|make|put) [the|this] [video] [aspect ratio|picture|video] [to|in] (16 9|16 by 9|sixteen by nine|widescreen)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Video"], "role": "MenuItem"},
+        {"do": "press", "name": ["Aspect Ratio"], "role": "MenuItem", "wait": 25000},
+        {"do": "press", "name": ["16:9"], "role": "MenuItem", "then": {"unsure": true}, "wait": 25000}
+      ],
+      "how": "Choose Video, Aspect Ratio, 16:9.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video"
+    },
+    {
+      "id": "vlc.aspect-old",
+      "do": "Show the picture as 4:3",
+      "say": [
+        "(set|change|switch|make|put) [the|this] [video] [aspect ratio|picture|video] [to|in] (4 3|4 by 3|four by three)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Video"], "role": "MenuItem"},
+        {"do": "press", "name": ["Aspect Ratio"], "role": "MenuItem", "wait": 25000},
+        {"do": "press", "name": ["4:3"], "role": "MenuItem", "then": {"unsure": true}, "wait": 25000}
+      ],
+      "how": "Choose Video, Aspect Ratio, 4:3.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video"
+    },
+    {
+      "id": "vlc.aspect-default",
+      "do": "Show the picture in its own shape",
+      "say": [
+        "(reset|fix|restore) [the] [video] (aspect ratio|picture shape)",
+        "(set|change|put) [the] [video] aspect ratio [back] to (default|normal|original)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Video"], "role": "MenuItem"},
+        {"do": "press", "name": ["Aspect Ratio"], "role": "MenuItem", "wait": 25000},
+        {"do": "press", "name": ["Default"], "role": "MenuItem", "then": {"unsure": true}, "wait": 25000}
+      ],
+      "how": "Choose Video, Aspect Ratio, Default.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video"
+    },
+    {
+      "id": "vlc.zoom-double",
+      "do": "Show the video at double size",
+      "say": [
+        "(show|make|set|play) (the|this|my) video [at|to] (double size|twice the size|twice as big|200 percent)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+4", "then": {"unsure": true}}
+      ],
+      "how": "Choose Video, Zoom, 2:1 Double.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video"
+    },
+    {
+      "id": "vlc.zoom-original",
+      "do": "Show the video at its own size",
+      "say": [
+        "(show|make|set|play) (the|this|my) video [at|to|in] [its] (original size|actual size|real size|own size|normal size|100 percent)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+3", "then": {"unsure": true}}
+      ],
+      "how": "Choose Video, Zoom, 1:1 Original.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video"
+    },
+    {
+      "id": "vlc.zoom-half",
+      "do": "Show the video at half size",
+      "say": [
+        "(show|make|set|play) (the|this|my) video [at|to] (half size|half the size|50 percent)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+2", "then": {"unsure": true}}
+      ],
+      "how": "Choose Video, Zoom, 1:2 Half.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video"
+    },
+    {
+      "id": "vlc.visual",
+      "do": "Show moving pictures with the music",
+      "say": [
+        "+on((visualizer|visualiser|visualization|visualisation|visualizations|spectrum))",
+        "+show((visualizer|visualiser|visualization|visualisation|spectrum|spectrometer))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Audio"], "role": "MenuItem"},
+        {"do": "press", "name": ["Visualizations"], "role": "MenuItem"},
+        {"do": "press", "name": ["Spectrum"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Audio, Visualizations, Spectrum.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open song"
+    },
+    {
+      "id": "vlc.visual-off",
+      "do": "Hide the moving pictures",
+      "say": [
+        "+hide((visualizer|visualiser|visualization|visualisation|visualizations|spectrum|spectrometer))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Audio"], "role": "MenuItem"},
+        {"do": "press", "name": ["Visualizations"], "role": "MenuItem", "then": {"see": ["Disable"]}},
+        {"do": "yours", "text": "Choose Disable."}
+      ],
+      "how": "Choose Audio, Visualizations, Disable.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open song",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.fullscreen",
+      "do": "Show the video full screen or go back",
+      "say": [
+        "(make|put|get|show|play|watch) (vlc|it|this|the video|the movie|the film) [in|into|on|to] [a|the] (full screen|fullscreen)",
+        "(go|enter|switch to|turn on) (full screen|fullscreen)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F", "then": {"unsure": true}}
+      ],
+      "how": "Choose Video, Fullscreen.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open video",
+      "undo": "Press Esc.",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.updates",
+      "do": "Look for a new version",
+      "say": [
+        "(check|look) for ([vlc] updates|an update|a new version|a newer version)",
+        "is there (an update|a new version|a newer version)",
+        "update vlc"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Help"], "role": "MenuItem"},
+        {"do": "press", "name": ["Check for Updates..."], "role": "MenuItem", "then": {"title": ["VLC media player updates"]}}
+      ],
+      "how": "Choose Help, Check for Updates.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "vlc.about",
+      "do": "See which version this is",
+      "say": [
+        "(which|what) version (of vlc|is this|do i have)",
+        "(which|what) version of vlc (is this|do i have)",
+        "+open((about window|about vlc|version))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Help"], "role": "MenuItem"},
+        {"do": "press", "name": ["About"], "role": "MenuItem", "then": {"title": ["About"]}}
+      ],
+      "how": "Choose Help, About.",
+      "source": "menus",
+      "checked": "page",
+      "tested": "github"
+    }
+  ]
+}

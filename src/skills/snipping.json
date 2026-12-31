@@ -1,0 +1,174 @@
+{
+  "format": 1,
+  "apps": [
+    "snipping"
+  ],
+  "version": "Windows 11 Snipping Tool 11.26",
+  "language": "en-US",
+  "sources": {
+    "names": {
+      "url": "https://github.com/Drewlized/Godview/actions/runs/52875345131",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "snipping.area-window",
+      "do": "Take pictures of one window",
+      "say": [
+        "(set|change|switch) [the] [snipping|snip|capture] [mode|area|shape|tool] to (window|one window|a window|single window) [mode|snip]",
+        "(use|choose|pick|select) [the] (window|one window|a window|single window) (mode|snip|shape)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Snipping Area Dropdown Menu"], "role": "ComboBox", "then": {"see": ["Freeform"]}},
+        {"do": "press", "name": ["Window"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the list of shapes and choose Window.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "snipping.area-full",
+      "do": "Take pictures of the whole screen",
+      "say": [
+        "(set|change|switch) [the] [snipping|snip|capture] [mode|area|shape|tool] to (full screen|fullscreen|whole screen|entire screen) [mode|snip]",
+        "(use|choose|pick|select) [the] (full screen|fullscreen|whole screen|entire screen) (mode|snip|shape)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Snipping Area Dropdown Menu"], "role": "ComboBox", "then": {"see": ["Freeform"]}},
+        {"do": "press", "name": ["Full screen"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the list of shapes and choose Full screen.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "snipping.area-freeform",
+      "do": "Take pictures of any shape",
+      "say": [
+        "(set|change|switch) [the] [snipping|snip|capture] [mode|area|shape|tool] to (freeform|free form|freehand|any shape) [mode|snip]",
+        "(use|choose|pick|select) [the] (freeform|free form|freehand|any shape) (mode|snip|shape)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Snipping Area Dropdown Menu"], "role": "ComboBox", "then": {"see": ["Freeform"]}},
+        {"do": "press", "name": ["Freeform"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the list of shapes and choose Freeform.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "snipping.area-rectangle",
+      "do": "Take pictures of a rectangle",
+      "say": [
+        "(set|change|switch) [the] [snipping|snip|capture] [mode|area|shape|tool] to (rectangle|rectangular|rectangle area|box) [mode|snip]",
+        "(use|choose|pick|select) [the] (rectangle|rectangular|rectangle area|box) (mode|snip|shape)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Snipping Area Dropdown Menu"], "role": "ComboBox", "then": {"see": ["Freeform"]}},
+        {"do": "press", "name": ["Rectangle"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the list of shapes and choose Rectangle.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "snipping.delay-3",
+      "do": "Wait 3 seconds before the picture",
+      "say": [
+        "(set|add|use|make|give me) [a|the] [snip|snipping|timer] [delay|timer] [of|to|for] (3|three) (seconds|second delay|second timer)",
+        "wait (3|three) seconds [before] [the|taking] [a|the] [snip|picture|screenshot]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Snip Delay Dropdown Menu"], "role": "ComboBox", "then": {"see": ["5 second delay"]}},
+        {"do": "press", "name": ["3 second delay"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the list of delays and choose 3 second delay.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "snipping.delay-5",
+      "do": "Wait 5 seconds before the picture",
+      "say": [
+        "(set|add|use|make|give me) [a|the] [snip|snipping|timer] [delay|timer] [of|to|for] (5|five) (seconds|second delay|second timer)",
+        "wait (5|five) seconds [before] [the|taking] [a|the] [snip|picture|screenshot]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Snip Delay Dropdown Menu"], "role": "ComboBox", "then": {"see": ["5 second delay"]}},
+        {"do": "press", "name": ["5 second delay"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the list of delays and choose 5 second delay.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "snipping.delay-10",
+      "do": "Wait 10 seconds before the picture",
+      "say": [
+        "(set|add|use|make|give me) [a|the] [snip|snipping|timer] [delay|timer] [of|to|for] (10|ten) (seconds|second delay|second timer)",
+        "wait (10|ten) seconds [before] [the|taking] [a|the] [snip|picture|screenshot]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Snip Delay Dropdown Menu"], "role": "ComboBox", "then": {"see": ["5 second delay"]}},
+        {"do": "press", "name": ["10 second delay"], "role": "ListItem", "then": {"unsure": true}}
+      ],
+      "how": "Open the list of delays and choose 10 second delay.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "snipping.delay-off",
+      "do": "Take the picture without a wait",
+      "say": [
+        "(turn off|remove|stop|no|switch off) [the] [snip|snipping] (delay|timer)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Snip Delay Dropdown Menu"], "role": "ComboBox", "then": {"see": ["No delay"]}},
+        {"do": "yours", "text": "Choose No delay."}
+      ],
+      "how": "Open the list of delays and choose No delay.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "snipping.new",
+      "do": "Take a new picture of the screen",
+      "say": [
+        "(take|make|start|new) [a|an|another] [new] (snip|screenshot|screen shot|capture)",
+        "(snip|capture) (something|the screen|a part of the screen)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["New screenshot"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose New, or press Ctrl+N. Then draw around the part.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "snipping.text",
+      "do": "Copy text out of the screen",
+      "say": [
+        "(copy|get|grab|read|extract|take) [the] text (from|out of|off) (the screen|my screen|a picture|an image|the picture|this picture)",
+        "+open((text extractor))",
+        "(use|start) [the] text extractor"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Text extractor"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Text extractor and draw around the text.",
+      "source": "names",
+      "checked": "part",
+      "tested": "github"
+    }
+  ]
+}

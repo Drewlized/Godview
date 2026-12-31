@@ -69,6 +69,14 @@ foreach(var s in skills)foreach(var mode in Enum.GetValues<SkillMode>())
     Check(SkillBook.Everything || SkillBook.Ready(s,mode)==(s.Tested!="none" && mode!=SkillMode.Maybe),$"{s.Id} {mode} is used only when it is proven and clear");
 Console.WriteLine($"proven {skills.Count(s=>s.Tested!="none")} of {skills.Length}");
 
+// Buttons that only show something go without a question. A name that does more, or one in another place, does not.
+foreach(var (program,role,name,title,yes) in new (string,string,string,string?,bool)[]{("explorer","MenuItem","Tiles","Inner",true),("explorer","Button","Up to \"Pictures\" (Alt + Up Arrow)","Inner",true),
+    ("explorer","Button","Refresh \"Inner\" (F5)","Inner",true),("explorer","MenuItem","Delete","Inner",false),("explorer","ListItem","Tiles","Inner",false),("explorer","Button","Up to date, delete","Inner",false),
+    ("obs64","ListItem","Stream","Settings",true),("obs64","ListItem","Stream","OBS 33.1.0 - Profile: Untitled",false),("obs64","ListItem","Beach","Settings",false),("obs64","Button","Start Streaming","OBS 33.1.0",false),
+    ("obs64","Button","Studio Mode","OBS 33.1.0",false),("obs64","MenuItem","Stats","OBS 33.1.0",true),("chrome","MenuItem","More tools","Page",true),("chrome","MenuItem","Translate","Page",false),("chrome","MenuItem","Task manager Shift+Esc","Page",true),("chrome","MenuItem","Delete browsing data… Ctrl+Shift+Del","Page",false),
+    ("chrome","MenuItem","Clear browsing data…","Page",false),("firefox","Button","Customize toolbar…","Page",true),("firefox","Button","Translate page…","Page",false),("notes","MenuItem","Details","Page",false)})
+    Check(ShowsOnly.Named(program,role,name,title)==yes,$"{program} {role} “{name}” in “{title}” only shows something: {yes}");
+
 string[] Front(string app)=>app switch{"youtube" or "gmail" or "docs"=>[app,"chrome"],"settings"=>["settings"],_=>[app]};
 string Capital(string s)=>char.ToUpperInvariant(s[0])+s[1..];
 if(args.Contains("--ways"))return Done();

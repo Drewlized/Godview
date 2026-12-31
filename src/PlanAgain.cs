@@ -111,7 +111,9 @@ internal static class PlanAgain
         var all=view.Split('\n').Select(l=>Any.Match(l)).Where(m=>m.Success && m.Groups["id"].Value!=id && m.Groups["kind"].Value is "Button" or "Hyperlink" or "MenuItem" or "TabItem" or "CheckBox" or "RadioButton" or "SplitButton" or "ListItem")
             .Select(m=>(Id:m.Groups["id"].Value,Kind:m.Groups["kind"].Value,Name:Words(m.Groups["label"].Value))).ToArray();
         // Names that were said in full and hold the chosen one, which was not said on its own as well.
-        var longer=all.Where(c=>c.Name.Length>name.Length && c.Name.Contains(name,StringComparison.Ordinal) && said.Contains(c.Name,StringComparison.Ordinal) && !said.Replace(c.Name," | ").Contains(name,StringComparison.Ordinal)).ToArray();
+        var longer=all.Where(c=>c.Name.Length>name.Length && c.Name.Contains(name,StringComparison.Ordinal) && said.Contains(c.Name,StringComparison.Ordinal) && !said.Replace(c.Name," | ").Contains(name,StringComparison.Ordinal) &&
+            // "Click send to finish" is Send, not a button named "Send to".
+            (said.EndsWith(c.Name,StringComparison.Ordinal) || !Regex.IsMatch(c.Name.Replace(name," "),@"^(?: |to\b|in\b|on\b|as\b|for\b|with\b)+$"))).ToArray();
         if(longer.Length==0 && Regex.Match(said,Regex.Escape(name)+"(?<kind>link|tab|button|checkbox|check box|tick box)s? ") is {Success:true} kind){
             string wanted=kind.Groups["kind"].Value switch{"link"=>"Hyperlink","tab"=>"TabItem","button"=>"Button",_=>"CheckBox"};
             if(found.Kind!=wanted)longer=all.Where(c=>c.Name==name && c.Kind==wanted).ToArray();

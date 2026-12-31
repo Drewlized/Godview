@@ -3,18 +3,17 @@ explorer	explorer.extensions-on	-	show file extensions	+notes.txt
 explorer	explorer.extensions-off	-	hide file extensions	+notes ; -notes.txt
 explorer	explorer.hidden-on	-	show hidden files	+secret*
 explorer	explorer.hidden-off	-	hide hidden files	-secret*
-explorer	explorer.checkboxes-on	-	show check boxes	
-explorer	explorer.checkboxes-off	-	hide check boxes	
+explorer	explorer.checkboxes-on	-	show check boxes	state:notes=[Off]
+explorer	explorer.checkboxes-off	-	hide check boxes	nostate:notes=[Off]
 explorer	explorer.navigation-off	-	hide the navigation pane	-Namespace Tree Control
 explorer	explorer.navigation-on	-	show the navigation pane	+Namespace Tree Control
-explorer	explorer.compact	-	turn on compact view	
-explorer	explorer.preview	-	show the preview pane	
-explorer	explorer.details	-	show the details pane	
+explorer	explorer.compact	-	turn on compact view	denser
+explorer	explorer.preview	-	show the preview pane	new:Select a file to preview.
+explorer	explorer.details	-	show the details pane	new:Details Pane
 explorer	explorer.properties	- Down Down	show the properties of this file	title:Properties
 explorer	explorer.up	-	go up a folder	title:^Made-up
-explorer	explorer.new-tab	-	open a new folder tab	title:^Home
 explorer	explorer.options	-	open folder options	title:Folder Options
-explorer	explorer.quick-access	-	pin this folder to quick access	
+explorer	explorer.quick-access	-	pin this folder to quick access	tree:Inner
 explorer	explorer.refresh	-	refresh this folder	
 explorer	explorer.rename	- Down Down	rename this file	focus:^Edit
 explorer	explorer.address	-	go to the address bar	focus:Address
@@ -24,3 +23,4 @@ explorer	explorer.view-details-view	-	show files in details view	on:Details
 explorer	explorer.view-list	-	show files as a list	off:Details
 explorer	explorer.view-details-view	-	show files in details view	on:Details
 explorer	explorer.view-tiles	-	show files as tiles	off:Details
+explorer	explorer.new-tab	-	open a new folder tab	title:^Home
