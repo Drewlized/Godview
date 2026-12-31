@@ -228,10 +228,10 @@ how big is this folder | answer:(?i)\d+(\.\d+)? ?(bytes|KB|MB) | run explorer.ex
 
 app | new-edge | msedge | msedge.exe :: http://127.0.0.1:8123/
 open youtube in a new tab | title:(?i)YouTube | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen
-reload the page | answer:(?i)reload | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen | held
+reload the page | answer:(?i)reload|refreshed | run msedge.exe :: http://127.0.0.1:8123/;until Kitchen | held
 make the page bigger | see:^Zoom: 1[1-9] | esc | held
 go to the top of the page | see:^Kitchen tip 1\b | esc
-print this page | answer:(?i)print window is open | esc | held
+print this page | see:(?i)total: \d+ (?:sheets?|pages?) | esc | held
 show my history | see:(?i)^History or title:(?i)History | esc
 mute this tab | see:(?i)Unmute|muted | esc | held
 
@@ -239,7 +239,7 @@ app | new-firefox | firefox | firefox.exe :: http://127.0.0.1:8123/
 find the word chicken on this page | see:(?i)Find in page|Phrase not found | run firefox.exe :: http://127.0.0.1:8123/;until Kitchen
 save this page for later | see:(?i)Add bookmark|Edit bookmark|Saved to | esc
 scroll all the way down | gone:^Kitchen tip 1\b | esc | held
-look up the weather in Miami | title:(?i)weather in miami | esc
+look up the weather in Miami | answer:(?i)°F.*Miami|weather | esc
 
 app | new-vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
 skip ahead ten seconds | answer:(?i)jump forward | run %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"

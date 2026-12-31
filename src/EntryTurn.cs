@@ -41,7 +41,10 @@ public partial class Popup
         if(target==0 || Navigate.IsChecked!=true || EntryRequest.Read(q) is not (string said,var on))return null;
         if(on==null && EntryWords.Usual(said) is string usual && usual!=q && await EverydayTurn(usual,target,token) is string done){Flow(traceId,"own words: a usual command");return done;}
         // On a web page the words belong to the page as often as to the browser.
-        if(Desktop.Browser(target))return null;
+        if(Desktop.Browser(target)){
+            if(on!=null || EntryWords.InBrowser(said,Desktop.RunsAs(target)) is not {} key)return null;
+            Flow(traceId,"own words: the browser's shortcut");return await KeyTurn(q,key,target,token);
+        }
         bool page=Desktop.PageApp(target);
         async Task<string?> Choose(params string[] steps){
             try{return await MenuTurn(q,new MenuRequest(steps,On:on),target,token);}

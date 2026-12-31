@@ -87,6 +87,7 @@ public static partial class Desktop
         }
         return BrowserCommand.Reply(command.Kind,app,sign);
     }
+    internal static string RunsAs(IntPtr h)=>ProcessName(Check(h));
     internal static bool RunsAs(IntPtr h,string process)=>ProcessName(Check(h))==process;
     static HashSet<IntPtr> BrowserWindows(string process)
     {

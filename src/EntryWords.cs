@@ -112,6 +112,7 @@ internal static class EntryWords
         }
         // To add something is what an entry of that name does anyway: "Table" and "Insert table" are the same.
         if(ideas.Count>1)ideas.Remove("_add");
+        if(ideas.Count>1)ideas.Remove("open");
         return ([..ideas],[..things],known);
     }
     // "Crop the photo" is Crop. But "open photos" isn't Open, and "delete the folder" isn't Delete: there the thing says what is meant.
@@ -124,7 +125,7 @@ internal static class EntryWords
         // "Delete this line" and "New layer": what it works on is part of the command then.
         return a.Ideas.Length>0 && a.Ideas.SequenceEqual(b.Ideas) && (a.Things.Length==0 || (b.Things.Length==0?a.Ideas.Any(Clear):a.Things.Intersect(b.Things).Any() && !a.Things.Except(b.Things).Any(Own))) &&
             // "Table" isn't "Text to Table", and "Settings" isn't "Settings folder". A list of details is no information about one thing.
-            !b.Things.Except(a.Things).Any(t=>t=="text" || Own(t)) && !(a.Ideas.Contains("_info") && MenuRequest.Label(shown)=="details" && MenuRequest.Label(said)!="details") &&
+            !b.Things.Except(a.Things).Any(t=>t=="text" || Own(t) || !a.Ideas.Any(Clear)) && !(a.Things.Contains("folder") && !b.Things.Contains("folder")) && !(a.Ideas.Contains("_info") && MenuRequest.Label(shown)=="details" && MenuRequest.Label(said)!="details") &&
             (!a.Ideas.Contains("_new") && !a.Ideas.Contains("_add") || a.Things.SequenceEqual(b.Things));
     }
 
@@ -132,6 +133,15 @@ internal static class EntryWords
     static readonly (string Name,string Ask)[] Proven=[("print","print this"),("undo","undo that"),("redo","redo that"),("select all","select all"),("zoom in","zoom in"),("zoom out","zoom out"),("full screen","full screen"),
         ("go to the top","go to the top"),("go to the bottom","go to the bottom"),("bookmark","bookmark this page"),("new private window","open a private window"),("private window","open a private window")];
     internal static string? Usual(string said)=>Proven.Where(o=>Same(said,o.Name)).Select(o=>o.Ask).FirstOrDefault();
+
+    // What the browsers' makers list in their own help. Key, and whether Shift belongs to it.
+    static readonly (string Name,string Browsers,char Key,bool Shift)[] Browser=[("history","chrome msedge brave firefox",'H',false),("browsing history","chrome msedge brave firefox",'H',false),("downloads","chrome msedge brave firefox",'J',false),
+        ("bookmarks","chrome msedge brave firefox",'O',true),("bookmark manager","chrome msedge brave firefox",'O',true),("bookmarks bar","chrome msedge brave firefox",'B',true),("bookmark toolbar","chrome msedge brave firefox",'B',true),
+        ("new window","chrome msedge brave firefox",'N',false),("save as","chrome msedge brave firefox",'S',false),("page source","chrome msedge brave firefox",'U',false),("source code","chrome msedge brave firefox",'U',false),
+        ("mute tab","msedge firefox",'M',false),("duplicate tab","msedge",'K',true),("read aloud","msedge",'U',true),("add ons","firefox",'A',true),("extensions","firefox",'A',true),("page info","firefox",'I',false)];
+    /// <summary>The browser's own shortcut for this, or null. A switch only toggles, so "off" and "hide" are left to who can see its state.</summary>
+    internal static KeyRequest? InBrowser(string said,string process)=>
+        Browser.Where(b=>b.Browsers.Split(' ').Contains(process) && Same(said,b.Name)).Select(b=>new KeyRequest("Ctrl+"+(b.Shift?"Shift+":"")+b.Key,b.Key,true,b.Shift)).FirstOrDefault();
 
     // Where programs keep such commands. Only that menu is opened.
     static readonly (string Ideas,string[] Menus)[] Homes=[
