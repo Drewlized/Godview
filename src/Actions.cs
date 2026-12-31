@@ -141,7 +141,7 @@ public static class Actions
         if (focus.Success)
         {
             var target = Target.Read(previousWindow);
-            if (target == null) return new("Focus the window you want to change, then bring Orbit back with the shortcut.");
+            if (target == null) return new("Focus the window you want to change, then bring Godview back with the shortcut.");
             (string label, int mode) = focus.Groups[1].Value[..3] switch
             {
                 "min" => ("Minimize", 6), "max" => ("Maximize", 3), _ => ("Restore", 9)
@@ -201,7 +201,7 @@ public static class Actions
         value=SpokenRepair.Unquote(value);
         var editor = Target.Read(previousWindow);
         if (editor is not { IsEditor: true })
-            return new("For direct insertion, place the cursor in Notepad and reopen Orbit with the shortcut. Or say “copy” followed by your text.");
+            return new("For direct insertion, place the cursor in Notepad and reopen Godview with the shortcut. Or say “copy” followed by your text.");
         return new($"Insert at the cursor in {editor.Label}? Any selected text will be replaced.\n\n{value}",
             () => editor.Insert(value), "Insert");
     }
@@ -258,7 +258,7 @@ public static class Actions
         if (Class(edit) is not ("Edit" or "RichEditD2DPT" or "RICHEDIT50W" or "RichEdit20W") ||
             !IsWindowEnabled(edit) || (GetWindowLong(edit, -16) & 0x824) != 4)
             throw new InvalidOperationException("Place the cursor in a writable Notepad document and try again.");
-        if (SendMessageTimeout(edit, 0xC2, 1, text, 2, 500, out _) == IntPtr.Zero)
+        if (SendMessageTimeout(edit, 0xC2, 1, text, 2, 2000, out _) == IntPtr.Zero)
             throw new InvalidOperationException("The editor didn’t confirm the insertion. Please check the document.");
     }
 
