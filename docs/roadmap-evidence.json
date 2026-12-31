@@ -805,7 +805,16 @@
     ],
     "result": "Nine synthetic timing cases and 225 Windows offline checks passed.",
     "limitations": "Native provider calls can exceed the polling deadline. Physical scroll latency and pane targeting remain unverified.",
-    "evidence": "docs/verification/scroll-settlement.md"
+    "evidence": "docs/verification/scroll-settlement.md",
+    "additionalEvidence": [
+      {
+        "revision": "e162f592fcaf7c85e4ba3dbe2b3b1cbf0de72dca",
+        "scope": "fixture",
+        "checks": ["dotnet run --project tests/scroll-settlement -c Release"],
+        "result": "16 synthetic timing checks passed, including bounded grace for late movement and rejection of late first observations.",
+        "limitations": "No Windows session. Real pane targeting, player and PDF handling, focus handover and provider latency remain unverified."
+      }
+    ]
   },
   "P0-02": {
     "status": "in-progress",

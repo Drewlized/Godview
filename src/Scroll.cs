@@ -37,6 +37,8 @@ public static partial class Desktop
         q=ScrollSmooth.Replace(q,"").Trim();
         q=ScrollSpace.Replace(q," ");
         if(ScrollPointing.IsMatch(q))return null;
+        bool here=q.StartsWith("scroll ",StringComparison.Ordinal) && q.EndsWith(" here",StringComparison.Ordinal);
+        if(here)q=q[..^5];
         var m=ScrollVertical.Match(q);
         string direction;
         if(m.Success)direction=m.Groups["dir"].Value;
@@ -45,11 +47,11 @@ public static partial class Desktop
             direction=horizontalMatch.Groups["dir"].Value;
         else if(ScrollRepeat.IsMatch(q))direction="repeat";
         else return null;
-        return "scroll "+direction+(shortStep?" small":"")+(smooth?" smooth":"");
+        return "scroll "+direction+(shortStep?" small":"")+(smooth?" smooth":"")+(here?" here":"");
     }
 
     // Retain only geometry and ephemeral identifiers, never document text.
-    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,ScrollPageIdentity Page,bool Up,bool Horizontal,bool Small,bool Smooth,double Position,double ViewSize,long When);
+    sealed record ScrollStep(nint Window,uint Pid,Rectangle Bounds,string Owner,ScrollPageIdentity Page,bool Up,bool Horizontal,bool Small,bool Smooth,double Position,double ViewSize,long When,Point? Pointer);
     static ScrollStep? lastScroll;
     // No concurrent dispatches or stale continuation publication. This lock
     // protects only small in-memory state; never hold it across UIA or callbacks.
@@ -118,9 +120,6 @@ public static partial class Desktop
         if(TopAt(center)!=h)throw Error(Covering(h,center,"The middle of that window"));
         var centerOwner=ScrollOwner(center,h,token,horizontal);
         bool browser=Browser(h);
-        // Keep the existing native center route. In a browser a center hit is
-        // insufficient: UIA can return one of two independent panes at a gutter.
-        if(!browser && centerOwner!=null)return(centerOwner,center);
         var root=browser?FirstPage(h,token,ReadingPage):AutomationElement.FromHandle(h);
         var filter=new AndCondition(new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true),
             new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
@@ -135,8 +134,7 @@ public static partial class Desktop
         using(cache.Activate())options=root.FindAll(TreeScope.Subtree,filter);
         RequireScrollLease(token);
         if(options.Count>40)throw Error("Several areas can scroll. Choose the panel first.");
-        AutomationElement? deepest=centerOwner;
-        (AutomationElement Owner,Point Point)? choice=null;
+        var choice=new ScrollChoice<AutomationElement>(centerOwner,center,(a,b)=>ScrollAncestor(a,b,token));
         foreach(AutomationElement node in options){
             RequireScrollLease(token);
             var axis=node.GetCachedPropertyValue(axisProperty,true);
@@ -145,21 +143,14 @@ public static partial class Desktop
             }else if(!node.TryGetCurrentPattern(ScrollPattern.Pattern,out var raw) || !AxisScrollable((ScrollPattern)raw,horizontal))continue;
             var box=System.Windows.Rect.Intersect(node.Cached.BoundingRectangle,new(bounds.Left,bounds.Top,bounds.Width,bounds.Height));
             if(box.IsEmpty || box.Width<48 || box.Height<48)continue;
-            if(browser){
-                if(deepest==null || ScrollAncestor(deepest,node,token))deepest=node;
-                // Two separate panels: the one under the mouse, otherwise the larger one.
-                else if(!ScrollAncestor(node,deepest,token)){if(PreferPanel(node.Cached.BoundingRectangle,deepest.Current.BoundingRectangle))deepest=node;else continue;}
-                if(centerOwner!=null)continue;
-            }
+            if(centerOwner!=null && Automation.Compare(centerOwner,node))continue;
             var p=new Point((int)(box.X+box.Width*.5),(int)(box.Y+box.Height*.5));
             if(!OwnsScroll(node,p,h,token,horizontal))continue;
-            if(choice!=null){
-                if(!ScrollAncestor(choice.Value.Owner,node,token) && !PreferPanel(box,choice.Value.Owner.Current.BoundingRectangle))continue;
-            }
-            choice=(node,p);
+            choice.Consider(node,p);
+            if(choice.Ambiguous)
+                throw Error("Point at the panel you want and say scroll up here or scroll down here.");
         }
-        if(centerOwner!=null)return(centerOwner,center);
-        return choice??throw Error("No visible scrollable area in this window.");
+        return choice.Target??throw Error("No visible scrollable area in this window.");
     }
     // Never reduce page identity to a 32-bit hash. A tab change can
     // preserve the URL and reuse the same renderer window.
@@ -184,7 +175,7 @@ public static partial class Desktop
         var documents=visible.Where(x=>x.Cached.ControlType==ControlType.Document).ToArray();
         var page=documents.FirstOrDefault(x=>Uri.TryCreate(Val(x),UriKind.Absolute,out var uri) && uri.Scheme is "http" or "https")
             ??documents.FirstOrDefault(x=>ReadablePage(Val(x)));
-        if(page==null || page.Current.IsOffscreen)throw Error("The scroll page is no longer visible.");
+        if(page==null || page.Current.IsOffscreen || !ScrollAncestor(page,owner,token))throw Error("The scroll page is no longer visible.");
         var selected=StripTabs(visible.Where(x=>x.Cached.ControlType==ControlType.TabItem),
             BoxOf,BoxOf(page));
         if(selected.Length!=1 || selected[0].Current.IsOffscreen ||
@@ -210,17 +201,33 @@ public static partial class Desktop
         var previous=BeginScroll(token);
         try{
             RequireScrollLease(token);
-            if(!Regex.IsMatch(value,@"^scroll (?:up|down|left|right|repeat)(?: small)?(?: smooth)?$"))throw Error("I need a scroll direction.");
+            if(!Regex.IsMatch(value,@"^scroll (?:up|down|left|right|repeat)(?: small)?(?: smooth)?(?: here)?$"))throw Error("I need a scroll direction.");
             bool repeat=value.StartsWith("scroll repeat",StringComparison.Ordinal);
             uint pid=Check(h);
             var bounds=Bounds(h);
+            Point? pointer=repeat?previous?.Pointer:null;
+            if(value.EndsWith(" here",StringComparison.Ordinal)){
+                if(!GetCursorPos(out var cursor) || TopAt(cursor)!=h)
+                    throw Error("Point inside the target window and ask again.");
+                if(pointer is Point prior && prior!=cursor)
+                    throw Error("The pointer moved. Give me a new scroll direction.");
+                pointer=cursor;
+            }
+            void CheckPointer(){
+                if(pointer is Point expected && (!GetCursorPos(out var now) || now!=expected || TopAt(now)!=h))
+                    throw Error("The pointer or panel changed. I stopped scrolling.");
+            }
             const string expired="The scroll context changed. Should I scroll up or down?";
             if(repeat && (previous==null || previous.Window!=h || previous.Pid!=pid || previous.Bounds!=bounds ||
                           Environment.TickCount64-previous.When is <0 or >20000))throw Error(expired);
             bool horizontal=repeat?previous!.Horizontal:value.StartsWith("scroll left",StringComparison.Ordinal)||value.StartsWith("scroll right",StringComparison.Ordinal);
             before?.Invoke();RequireScrollLease(token);BrowserFocus(h,token);RequireFocus(h);
             var idle=Measure();
-            var (owner,p)=VisibleScroll(h,bounds,token,horizontal);
+            CheckPointer();
+            if(!repeat)bounds=Bounds(h);
+            var (owner,p)=pointer is Point at
+                ? (ScrollOwner(at,h,token,horizontal)??throw Error("That area doesn't expose scrolling."),at)
+                : VisibleScroll(h,bounds,token,horizontal);
             var page=ScrollPage(h,owner,token);
             var key=string.Join(".",owner.GetRuntimeId());
             bool up=repeat?previous!.Up:value.StartsWith("scroll up",StringComparison.Ordinal)||value.StartsWith("scroll left",StringComparison.Ordinal);
@@ -237,14 +244,18 @@ public static partial class Desktop
             if(repeat && (previous!.Page!=page || previous.Owner!=key || previous.ViewSize!=visible ||
                          !double.IsFinite(position) || Math.Abs(previous.Position-position)>tolerance))throw Error(expired);
             void Guard(bool dispatched){
-                if(!dispatched)before?.Invoke();
+                if(!dispatched){
+                    before?.Invoke();
+                    if(repeat && Environment.TickCount64-previous!.When is <0 or >20000)throw Error(expired);
+                }
                 RequireScrollLease(token);
                 if(bounds!=Bounds(h))throw Error("The window moved. I stopped scrolling.");
+                CheckPointer();
                 GuardLinkInput(idle,bounds,true,dispatched);
             }
             double otherStart=horizontal?AxisPosition(scroll,false):0;
             Guard(false);
-            var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,small,smooth,page,bounds,true,horizontal,otherStart);
+            var settled=ApplyScroll(h,p,owner,scroll,up,token,Guard,small,smooth,page,bounds,pointer==null,horizontal,otherStart);
             Guard(true);
             RequireScrollTarget(h,p,owner,page,bounds,token,horizontal);
             if(AxisPosition(scroll,horizontal)!=settled.Position || AxisSize(scroll,horizontal)!=settled.ViewSize ||
@@ -254,7 +265,7 @@ public static partial class Desktop
             token.ThrowIfCancellationRequested();
             lock(scrollLeaseLock){
                 RequireScrollLease(token);
-                lastScroll=new(h,pid,bounds,key,page,up,horizontal,small,smooth,settled.Position,settled.ViewSize,Environment.TickCount64);
+                lastScroll=new(h,pid,bounds,key,page,up,horizontal,small,smooth,settled.Position,settled.ViewSize,Environment.TickCount64,pointer);
             }
             if(horizontal)return up?"Scrolled left.":"Scrolled right.";
             return up?"Scrolled up.":"Scrolled down.";
@@ -308,16 +319,21 @@ public static partial class Desktop
             point.Y is >=short.MinValue and <=short.MaxValue && renderer!=h &&
             GetAncestor(renderer,2)==h && GetClassName(renderer,name,name.Capacity)>0 &&
             name.ToString()=="Chrome_RenderWidgetHostHWND" &&
-            (role==ControlType.Document || role==ControlType.Group || role==ControlType.Pane || role==ControlType.Custom);
+            role==ControlType.Document;
         check?.Invoke(false);
         RequireScrollLease(token);
-        if(unpointed && browser){
+        if(unpointed){
             var selected=VisibleScroll(h,bounds,token,horizontal);
             if(selected.Point!=point || !Automation.Compare(selected.Owner,owner))
                 throw Error("The scroll target changed. I stopped scrolling.");
         }
         RequireScrollTarget(h,point,owner,page,bounds,token,horizontal);
         CheckOtherAxis();
+        // Embedded players and PDF surfaces can consume a wheel event. Target
+        // the verified owner directly unless the document itself is hit.
+        if(wheel)wheel=Automation.Compare(owner,AutomationElement.FromPoint(new System.Windows.Point(point.X,point.Y)));
+        check?.Invoke(false);
+        RequireScrollLease(token);RequireFocus(h);
         if(AxisPosition(scroll,horizontal)!=start || AxisSize(scroll,horizontal)!=size ||
             WindowFromPoint(point)!=renderer || GetAncestor(renderer,2)!=h)throw Error("Scroll target changed.");
         RequireScrollLease(token);
@@ -352,7 +368,7 @@ public static partial class Desktop
         sampleCache.Add(horizontal?ScrollPattern.HorizontalScrollPercentProperty:ScrollPattern.VerticalScrollPercentProperty);
         sampleCache.Add(horizontal?ScrollPattern.HorizontalViewSizeProperty:ScrollPattern.VerticalViewSizeProperty);
         double minimum=size>0 && size<100?Math.Min(100,3*size/(100-size)):0;
-        while(Environment.TickCount64-began<ScrollSettlement.LimitMs){
+        while(settlement.CanPoll(Environment.TickCount64-began)){
             RequireScrollLease(token);RequireFocus(h);
             check?.Invoke(true);
             RequireScrollLease(token);
