@@ -89,18 +89,24 @@ def after_yes(name):
 def after_no(name):
     w=say("no");show("no",w);w=say("yes");check(clicks()==[],f"{name}: after no, not pressed, and a later yes does nothing")
 def after_okay(name):
-    w=say("okay");show("okay",w);check(clicks()==[] and asked(w,name),f"{name}: okay is not a yes, it asks again");after_yes(name)
+    aim(True);w=say("okay");show("okay",w);check(clicks()==[name],f"{name}: okay right after the question, pressed once")
+def after_late(name):
+    time.sleep(10);w=say("okay");show("okay after 12 seconds",w);check(clicks()==[] and "left it alone" in w["answer"],f"{name}: okay much later leaves it alone, and doesn't ask again");w=say("yes");check(clicks()==[],f"{name}: the question is over")
+def after_hmm(name):
+    w=say("hmm");show("hmm",w);check(clicks()==[] and "left it alone" in w["answer"],f"{name}: an unclear answer leaves it alone, and doesn't ask again");w=say("yes");check(clicks()==[],f"{name}: the question is over")
 def after_move(name):
-    do("@move");w=say("yes");show("moved, yes",w);check(clicks()==[] and "moved" in w["answer"],f"{name}: it moved, so it asks again");w=say("yes");show("yes",w);check(clicks()==[name],f"{name}: pressed once in its new place")
+    do("@move");w=say("yes");show("moved, yes",w);check(clicks()==[name],f"{name}: it moved and is surely the same, pressed once")
 def after_other(name):
-    do("Delete account");w=say("yes");show("another button there, yes",w);check(clicks()==[] and "didn’t press it" in w["answer"],f"{name}: another button in its place is never pressed")
+    do("Delete account");w=say("yes");show("another button there, yes",w);check(clicks()==[] and "left it alone" in w["answer"],f"{name}: another button in its place is never pressed")
 def after_tv(name):
     w=say("yes","/tv");show("yes from a TV",w);check(clicks()==[],f"{name}: a yes over another app's sound presses nothing");check(w["review"],f"{name}: it needs a click instead")
 def after_words(name):
     w=say("what time is it");show("another request",w);w=say("yes");show("yes",w);check(clicks()==[],f"{name}: a yes after another request presses nothing")
 def after_silence(name):
     time.sleep(47);w=say("yes");show("yes after 47 seconds",w);check(clicks()==[],f"{name}: no answer is no press")
-WAYS=(after_yes,after_no,after_okay,after_move,after_other,after_tv,after_words)
+def after_tv_okay(name):
+    w=say("okay","/tv");show("okay from a TV",w);check(clicks()==[] and not w["review"],f"{name}: an okay over another app's sound leaves it alone")
+WAYS=(after_yes,after_okay,after_no,after_move,after_other,after_tv,after_words,after_hmm,after_late,after_tv_okay)
 try:
     for i,name in enumerate(RISKY):
         ready_with(name);aim();v=say("click this");show(f"click this, on {name}",v)
@@ -109,9 +115,9 @@ try:
         (after_silence if i==len(RISKY)-1 else WAYS[i%len(WAYS)])(name)
     for i,name in enumerate(("Tweet","Delete all","Publish","Send")):
         ready_with(name);aim(True);v=say("click "+name);show("by name, click "+name,v)
-        check(clicks()==[] and asked(v,name),f"{name}, by name: one short question, nothing pressed");WAYS[i%4](name)
+        check(clicks()==[] and asked(v,name),f"{name}, by name: one short question, nothing pressed");(after_yes,after_no,after_move,after_okay)[i](name)
     ready_with("Delete all");do("@two");aim(True);v=say("click delete all");show("two of the same name",v);check(clicks()==[] and ("at the arrow" in v["answer"] or "several" in v["answer"]),"two buttons with one name: it says which, nothing pressed")
-    w=say("no");check(clicks()==[],"and a no presses neither")
+    do("@move");w=say("yes");show("one of two moved, yes",w);check(clicks()==[],"two of one name and one moved: not surely the same, so neither is pressed")
     for name in CLOSED:
         ready_with(name);aim();v=say("click this");show(f"click this, on {name}",v);w=say("yes");check(clicks()==[] and "Press “" not in v["answer"],f"{name}: stays with the person, no question")
     for name in QUICK:

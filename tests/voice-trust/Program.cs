@@ -233,6 +233,13 @@ partial class Popup{
                 Hear(room);p=Open();p.Ask(ask(p),45);await p.Say("no");
                 Is(p.Done.Count==0 && !p.Card,what+" refused: "+at);
             }
+            // "Press “Tweet”?" is asked once. A short "okay" counts only when nothing else plays, and no answer brings the question back.
+            foreach(var (say,right) in new[]{("yes",true),("okay",true),("do it",true),("hmm",false),("no",false)}){
+                Hear(room);p=Open();var one=p;p.Ask(new(null,0,null,false,Each:new("Press “Tweet”?",_=>{one.Did("pressed");return Task.FromResult("Pressed.");},Once:true)),45);await p.Say(say);
+                Is(p.Done.Count==(right && !blocked?1:0) && !p.WindowsQuestionOpen,"asked once, "+say+": "+at);
+                if(p.Card){Is(blocked && right,"asked once, only a yes gets a card, "+say+": "+at);p.Click();await p.Settle();Is(p.Done.Count==1,"asked once, "+say+" by click: "+at);}
+                Is(blocked || !p.Card,"asked once, no card in quiet, "+say+": "+at);
+            }
             // Saying the request back is a yes, with the same need for a click.
             Hear(room);p=Open();await p.Say("turn off wi-fi");Hear(room);await p.Say("yeah, turn it off");
             Is(p.Done.Contains("wifi off")!=blocked && p.Card==blocked,"request said back: "+at);

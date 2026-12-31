@@ -29,10 +29,22 @@ foreach(string n in new[]{"Settings","Next","Refresh","Release notes","Trade his
 foreach(string n in new[]{"Sеnd","Dеlete"})Check(!May(n,"click this",true),"letters of two scripts");
 Check(!May("Delete","click this",true,"Document") && !May("Send","click this",true,"Edit") && !May("","click this",true) && !May(new string('a',71)+" delete","click this",true),"no other kinds, no empty or endless names");
 
-string Same(string now,Rectangle box,bool usable=true,bool window=true)=>Call("SamePress","Tweet",now,new Rectangle(100,100,80,30),box,usable,window).ToString()!;
+string Same(string now,Rectangle box,bool usable=true,bool window=true,bool row=true,bool several=false)=>Call("SamePress","Tweet",now,new Rectangle(100,100,80,30),box,usable,window,row,several).ToString()!;
 var here=new Rectangle(100,100,80,30);
 Check(Same("Tweet",here)=="Same","the same button");
-Check(Same("Tweet",new(101,100,80,30))=="Moved" && Same("Tweet",new(300,100,80,30))=="Moved","moved, even a little, is a new question");
+Check(Same("Tweet",new(101,100,80,30))=="Moved" && Same("Tweet",new(300,100,80,30))=="Moved","it moved, and is surely the same");
+Check(Same("Tweet",new(101,100,80,30),several:true)=="Changed" && Same("Tweet",new(300,100,90,30))=="Changed" && Same("Tweet",new(300,100,80,30),row:false)=="Changed","it moved, and may be another one");
+Check(Same("Tweet",here,several:true)=="Same" && Same("Tweet",here,row:false)=="Changed","the same place, but the row shows something else");
 Check(Same("Delete",here)=="Changed" && Same("Tweet",here,usable:false)=="Changed" && Same("Tweet",here,window:false)=="Changed" && Same("Tweet",Rectangle.Empty)=="Changed","anything else is no press");
+// One question. Its answer is a yes, a no, or it is left alone. Nothing asks again.
+var control=desk.Assembly.GetType("DrewOrbit.WindowsControl",true)!;
+string Reply(string said,long after=2000,bool sound=false)=>control.GetMethod("ReadOnce",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,[said,after,sound])!.ToString()!;
+foreach(string w in new[]{"Okay.","OK","sure","Yeah.","yep","do it","Do that.","go ahead","okay do it","all right"}){
+    Check(Reply(w)=="Yes",w+" right after the question");Check(Reply(w,7900)=="Yes" && Reply(w,8100)=="Unclear",w+" later is left alone");Check(Reply(w,2000,true)=="Unclear" && Reply(w,-1)=="Unclear",w+" over another sound, or before the question");
+}
+foreach(string w in new[]{"Yes.","yes please","yes do it","yes go ahead","confirm"})Check(Reply(w)=="Yes" && Reply(w,40000)=="Yes",w+" is clear for as long as the question is open");
+foreach(string w in new[]{"No.","nope","no thanks","not now","leave it","skip it"})Check(Reply(w)=="No" && Reply(w,40000,true)=="No",w+" always counts");
+foreach(string w in new[]{"hmm","um","maybe","I guess","I guess so","not sure","I'm not sure","I don't know","wait","hold on","right","fine","cool","what?","yes and no"})Check(Reply(w)=="Unclear",w+" is no yes");
+foreach(string w in new[]{"open Chrome","okay but open Chrome first","what time is it","yeah no","sure thing buddy","click settings"})Check(Reply(w)=="Other",w+" is a request of its own, or talk");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;

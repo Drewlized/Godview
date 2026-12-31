@@ -1271,9 +1271,8 @@ public partial class Popup : Window
             // The yes was for one control. It is looked at again, and nothing else is ever pressed for it.
             var press=agreed;agreed=null;
             if(press!=null){
-                var (same,moved)=await Task.Run(()=>Desktop.Again(press),token);
-                if(moved!=null)return AskToPress(moved,goal,steps,pressed,true);
-                if(same==null)return "“"+BestChoice.Short(press.Name,44)+"” or its window changed, so I didn’t press it.";
+                var same=await Task.Run(()=>Desktop.Again(press),token);
+                if(same==null)return "“"+BestChoice.Short(press.Name,44)+"” or its window changed, so I left it alone.";
                 plan=new("click",same,0,0);
             }
             else using(var view=await ClearView.Begin(this,h,token))

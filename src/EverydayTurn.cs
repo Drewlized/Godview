@@ -7,8 +7,8 @@ namespace DrewOrbit;
 /// <summary>Small everyday requests with one fixed meaning. A null answer means another route may know it.</summary>
 public partial class Popup
 {
-    /// <summary>One step that waits for a clear yes on the next turn.</summary>
-    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false);
+    /// <summary>One step that waits for a clear yes on the next turn. Once: it is never asked again.</summary>
+    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,bool Once=false);
     // A page change this app made a moment ago. "Undo that" still means that page first.
     Desktop.PageStep? undoPage;
 
