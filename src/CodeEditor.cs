@@ -8,7 +8,7 @@ using System.Windows.Automation;
 
 namespace DrewOrbit;
 
-internal enum CodeAct{Panel,Menu,File,Zoom,Terminal}
+internal enum CodeAct{Panel,Menu,File,Zoom,Terminal,NewFile}
 /// <summary>The few harmless things GODVIEW does in Visual Studio Code, chosen by the person on 2026-12-31: panels, menus, files that are
 /// listed, zoom and closing. It never types there and never uses the terminal. Every other request there is refused as before.</summary>
 internal sealed record CodeEditor(CodeAct Act,string Name="")
@@ -19,6 +19,7 @@ internal sealed record CodeEditor(CodeAct Act,string Name="")
         string cmd=Actions.CommandText(q).Trim().TrimEnd('.','!','?',' '),w=WindowsSettings.RequestWords(cmd);
         const string open="(?:open|show(?: me)?|go to|switch to|bring up|click(?: on)?|press)";
         if(Regex.IsMatch(w,$"^(?:{open}|start|make|create|use|focus)(?: up)? (?:the |a |my )?(?:new )?(?:integrated )?terminal(?: (?:menu|panel|window|tab))?$"))return new(CodeAct.Terminal);
+        if(Regex.IsMatch(w,"^(?:make|create|start|open) (?:a |another )?(?:new |blank |empty )(?:text )?file$|^new file$"))return new(CodeAct.NewFile);
         var panel=Regex.Match(w,$"^{open} (?:the |my )?(?:(?<v>search|extensions?|source control)(?: (?:panel|view|side ?bar|tab))?|(?<v>explorer|files?|git) (?:panel|view|side ?bar|tab))$");
         if(panel.Success)return new(CodeAct.Panel,panel.Groups["v"].Value switch{"search"=>"Search","extension" or "extensions"=>"Extensions","source control" or "git"=>"Source Control",_=>"Explorer"});
         var menu=Regex.Match(w,"^(?:open|click(?: on)?|show(?: me)?|press) (?:the )?(?<m>file|edit|selection|view|go|run|help) menu$");
@@ -63,12 +64,26 @@ public static partial class Desktop
             if(a.Current.ControlType!=ControlType.Window && a.Current.ControlType!=ControlType.Document && Regex.IsMatch(a.Current.Name??"",@"(?i)\bterminal\b"))return true;
         return false;
     }
+    static string ShowPanel(IntPtr h,string name,CancellationToken ct,Action guard)
+    {
+        static bool Shown(AutomationElement a)=>a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var p) && ((SelectionItemPattern)p).Current.IsSelected;
+        var tabs=CodeParts(h,ControlType.TabItem,n=>CodeEditor.PanelNamed(n,name),ct);
+        if(tabs.Length!=1)return $"I don’t see one {name} panel in VS Code.";
+        // Choosing the open panel again would hide it.
+        if(Shown(tabs[0]))return $"The {name} panel is already open.";
+        RequireCode(h,guard,ct);
+        if(tabs[0].TryGetCurrentPattern(InvokePattern.Pattern,out var press))PressThrough(h,((InvokePattern)press).Invoke,ct);
+        else if(tabs[0].TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pick))PressThrough(h,((SelectionItemPattern)pick).Select,ct);
+        else return "VS Code doesn’t let me open that panel.";
+        return Until(()=>CodeParts(h,ControlType.TabItem,n=>CodeEditor.PanelNamed(n,name),ct).Any(Shown),1500,ct)?$"The {name} panel is open.":$"I chose {name} in VS Code, but couldn’t see it open.";
+    }
     internal static string RunCode(IntPtr h,CodeEditor wanted,CancellationToken ct,Action guard)
     {
         const string app="VS Code";
         try{
             RequireCode(h,guard,ct);
             switch(wanted.Act){
+                case CodeAct.NewFile:return $"I don’t make files in {app}.";
                 case CodeAct.Terminal:return $"I leave the terminal in {app} to you.";
                 case CodeAct.Zoom:
                     var focus=AutomationElement.FocusedElement;
@@ -77,18 +92,7 @@ public static partial class Desktop
                     RequireCode(h,guard,ct);
                     Send(Key(17),Key(key),Key(key,2),Key(17,2));
                     return wanted.Name switch{"zoom in"=>$"I pressed Ctrl+Plus to zoom in in {app}.","zoom out"=>$"I pressed Ctrl+Minus to zoom out in {app}.",_=>$"I set the zoom in {app} back."};
-                case CodeAct.Panel:{
-                    bool Shown(AutomationElement a)=>a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var p) && ((SelectionItemPattern)p).Current.IsSelected;
-                    var tabs=CodeParts(h,ControlType.TabItem,n=>CodeEditor.PanelNamed(n,wanted.Name),ct);
-                    if(tabs.Length!=1)return $"I don’t see one {wanted.Name} panel in {app}.";
-                    // Choosing the open panel again would hide it.
-                    if(Shown(tabs[0]))return $"The {wanted.Name} panel is already open.";
-                    RequireCode(h,guard,ct);
-                    if(tabs[0].TryGetCurrentPattern(InvokePattern.Pattern,out var press))PressThrough(h,((InvokePattern)press).Invoke,ct);
-                    else if(tabs[0].TryGetCurrentPattern(SelectionItemPattern.Pattern,out var pick))PressThrough(h,((SelectionItemPattern)pick).Select,ct);
-                    else return $"{app} doesn’t let me open that panel.";
-                    return Until(()=>CodeParts(h,ControlType.TabItem,n=>CodeEditor.PanelNamed(n,wanted.Name),ct).Any(Shown),1500,ct)?$"The {wanted.Name} panel is open.":$"I chose {wanted.Name} in {app}, but couldn’t see it open.";
-                }
+                case CodeAct.Panel:return ShowPanel(h,wanted.Name,ct,guard);
                 case CodeAct.Menu:{
                     var menus=CodeParts(h,ControlType.MenuItem,n=>n==wanted.Name,ct);
                     if(menus.Length!=1)return $"I don’t see a {wanted.Name} menu in {app}. In a narrow window it is under “More”.";
@@ -107,9 +111,18 @@ public static partial class Desktop
                     bool Fits(string n)=>CodeEditor.FileNamed(n,wanted.Name);
                     bool Open()=>Name(h).Contains(wanted.Name,StringComparison.OrdinalIgnoreCase);
                     if(Open())return $"“{wanted.Name}” is already open.";
-                    var rows=CodeParts(h,ControlType.TabItem,Fits,ct);
-                    if(rows.Length==0)rows=CodeParts(h,ControlType.TreeItem,Fits,ct);
-                    if(rows.Length==0)rows=CodeParts(h,ControlType.ListItem,Fits,ct);
+                    AutomationElement[] Rows()
+                    {
+                        var all=Controls(AutomationElement.FromHandle(h),ControlType.TabItem,ControlType.TreeItem,ControlType.ListItem).Where(a=>!a.Current.IsOffscreen && a.Current.IsEnabled && Fits(a.Current.Name??"")).ToArray();
+                        var tabs=all.Where(a=>a.Current.ControlType==ControlType.TabItem).ToArray();
+                        return tabs.Length>0?tabs:all;
+                    }
+                    var rows=Rows();
+                    // Another panel can be in front of the list of files.
+                    if(rows.Length==0){
+                        ShowPanel(h,"Explorer",ct,guard);
+                        Until(()=>(rows=Rows()).Length>0,1500,ct);
+                    }
                     if(rows.Length==0)return $"I don’t see “{wanted.Name}” in {app}’s list of files. Open its folder there first.";
                     if(rows.Length>1)return $"I see more than one “{wanted.Name}” in {app}. Click the one you want.";
                     RequireCode(h,guard,ct);
@@ -128,6 +141,7 @@ public partial class Popup
     {
         if(target==0 || CodeEditor.Read(q) is not {} wanted || !await Task.Run(()=>Desktop.CodeWindow(target),token))return null;
         if(wanted.Act==CodeAct.Terminal)return "I leave the terminal in VS Code to you.";
+        if(wanted.Act==CodeAct.NewFile)return "I don’t make or write files in VS Code. I can open files and panels there.";
         return await Everyday(q,null,"Do this in VS Code?","Continue",async ct=>{
             await TaskCheckpoint(ct);RequireReadyToDispatch();State(2,"Acting");
             return await Task.Run(()=>Desktop.RunCode(target,wanted,ct,RequireReadyToDispatch),ct);

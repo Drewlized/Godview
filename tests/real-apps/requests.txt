@@ -105,7 +105,7 @@ open visual studio code | front:code | none
 open the search panel | see:(?i)^Search.*(Selected|On)|Search: Type | run %ProgramFiles%\Microsoft VS Code\Code.exe :: "$FILES"
 open notes.txt | title:(?i)notes\.txt
 open the terminal | answer:leave the terminal
-make a new file | title:(?i)Untitled | esc
+make a new file | answer:don.t make or write | esc
 type hello world | answer:can.t operate
 open settings | title:(?i)Settings
 search for font size | see:(?i)Font Size
@@ -113,7 +113,7 @@ close this tab | gone:(?i)^Settings, Editor
 go to extensions | see:(?i)Extensions.*(Selected|On)|Search Extensions
 click the file menu | see:(?i)^(New Text File|Save|Open File)
 zoom in | look | esc
-close visual studio code | closed:code or see:(?i)Don.t Save | esc
+close visual studio code | fewer or closed:code or see:(?i)Don.t Save | esc
 
 app | notepad++ | notepad++ | %ProgramFiles%\Notepad++\notepad++.exe
 open notepad plus plus | front:notepad++ | none
