@@ -25,7 +25,7 @@ $groups=@{
   moved=@('Grounding','Takeover','Obstruction','FeatureTrial')
   grounding=@('Grounding')
   trial=@('FeatureTrial')
-  flow=@('Offline','WindowsFlow','SpokenIntent');windows=@('Obstruction','HitTest','StalledControls','TabStep','WindowReasons','VerticalTabs','DialogButton')
+  offline=@('Offline');flow=@('Offline','WindowsFlow','SpokenIntent');windows=@('Obstruction','HitTest','StalledControls','TabStep','WindowReasons','VerticalTabs','DialogButton')
   features=@('FeatureTrial','Takeover','WindowsFaults','Setup','FastHelper')
 }
 # Projects that need the built app. Everything else runs without arguments.

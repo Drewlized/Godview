@@ -1,7 +1,7 @@
 name: Existing Windows tests
 on:
   push:
-    branches: [windows-tests/second-listening]
+    branches: [windows-tests/offline-check]
 permissions:
   contents: read
 concurrency:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [flow, conversation, around, projects-words]
+        group: [offline]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,89 +43,3 @@ jobs:
           name: existing-${{ matrix.group }}
           path: out/
           retention-days: 14
-  real-windows:
-    runs-on: windows-2025
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: Build with the test hook
-        shell: pwsh
-        run: |
-          pip install -q pywin32 psutil pillow
-          python tests/windows-trial/spoken/apply.py src scratch
-          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
-          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
-          if ($LASTEXITCODE) { throw 'Build failed' }
-      - name: Talk to it by typing, with real windows
-        shell: pwsh
-        run: python tests/windows-trial/conversation_real.py program
-      - if: always()
-        run: python tests/windows-trial/conversation_real.py program 24
-  echo-check:
-    runs-on: windows-2025
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          pip install -q pywin32 pillow numpy "sherpa-onnx==1.13.8" uiautomation
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:GodviewLocal=true -o local
-          if ($LASTEXITCODE) { throw 'Build with the local checks failed' }
-          curl.exe -sSL --fail -o voice.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-libritts_r-medium.tar.bz2
-          tar xf voice.tar.bz2
-      # A pretend sound card, VB-CABLE (donationware). This computer is thrown away afterwards.
-      - shell: pwsh
-        run: |
-          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
-          Expand-Archive cable.zip cable
-          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
-          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
-          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
-          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
-          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
-      - name: Let programs use the microphone, as on a PC where a person allowed it
-        shell: pwsh
-        run: |
-          foreach ($r in 'HKLM:', 'HKCU:') { foreach ($k in '', '\NonPackaged') {
-            $p = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone$k"
-            "$p was $((Get-ItemProperty $p -ErrorAction SilentlyContinue).Value)"
-            if (!(Test-Path $p)) { New-Item -Force $p | Out-Null }; Set-ItemProperty $p Value Allow } }
-          Restart-Service Audiosrv -Force; Start-Sleep 3
-          python -c "import ctypes as c;w=c.windll.winmm;print('microphones',w.waveInGetNumDevs());f=(c.c_byte*18).from_buffer_copy(__import__('struct').pack('<HHIIHHH',1,1,16000,32000,2,16,0));h=c.c_void_p();print('waveInOpen',w.waveInOpen(c.byref(h),c.c_uint(0xffffffff),f,0,0,0))"
-      - name: Fetch the models as the app does
-        shell: pwsh
-        run: |
-          $exe = (Get-ChildItem local/Godview.exe, local/DrewOrbit.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
-          $p = Start-Process $exe '--prepare-local' -PassThru; $null = $p.Handle
-          if (!$p.WaitForExit(960000)) { $p.Kill($true); 'TIMEOUT' }
-          "exit $($p.ExitCode)"
-          # The build with local checks keeps its files beside itself. The shipped build looks in LOCALAPPDATA.
-          $m = Get-ChildItem local/LocalProfile -Directory | Where-Object { Test-Path "$_/Models" } | Select-Object -First 1; New-Item -ItemType Directory -Force "$env:LOCALAPPDATA/$($m.Name)" | Out-Null
-          Move-Item "$m/Models" "$env:LOCALAPPDATA/$($m.Name)/Models"
-          # The preparing step leaves out the small speech gate, which the settings would fetch.
-          $sha, $size, $id, $file, $url = (Select-String -Path src/speech-models.txt -Pattern ' vad ').Line -split '\s+'
-          curl.exe -sSL --fail --retry 4 -o "$env:LOCALAPPDATA/$($m.Name)/Models/voice/$file" $url
-          if ((Get-FileHash "$env:LOCALAPPDATA/$($m.Name)/Models/voice/$file").Hash -ne $sha) { throw 'The speech gate has other content' }
-          Get-ChildItem $env:LOCALAPPDATA, local -Recurse -Filter setup.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ | Select-Object -First 60 }
-          Get-ChildItem $env:LOCALAPPDATA -Recurse -Include *hush* -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length)" }
-      - shell: pwsh
-        run: python tests/windows-trial/echo_window.py program vits-piper-en_US-libritts_r-medium
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: echo-check
-          path: out/*.png
-
-
