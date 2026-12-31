@@ -134,9 +134,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: |
-            ~/AppData/Local/Drew Orbit/Models
-            ~/AppData/Local/Drew Orbit/models.sha256
-          key: godview-models-${{ fromJSON(needs.plan.outputs.plan).model || 'speech' }}-${{ hashFiles('src/speech-models.txt', 'src/strong-models.txt') }}
+            ~/AppData/Local/Godview/Models
+            ~/AppData/Local/Godview/models.sha256
+          key: godview-models2-${{ fromJSON(needs.plan.outputs.plan).model || 'speech' }}-${{ hashFiles('src/speech-models.txt', 'src/strong-models.txt') }}
       - name: Prepare the test
         shell: pwsh
         run: |
@@ -160,7 +160,7 @@ jobs:
         timeout-minutes: 12
         shell: pwsh
         run: |
-          $home2 = "$env:LOCALAPPDATA/Drew Orbit"; $list = "$home2/models.sha256"
+          $home2 = "$env:LOCALAPPDATA/Godview"; $list = "$home2/models.sha256"
           function Get-Sums { Get-ChildItem "$home2/Models" -Recurse -File | Sort-Object FullName | ForEach-Object { "$((Get-FileHash $_).Hash) $($_.FullName.Substring($home2.Length))" } }
           if (Test-Path $list) {
             # From the cache: every file must be the one the app's own installer had checked.

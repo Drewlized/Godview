@@ -458,7 +458,7 @@ def prepare():
     print("stand-in Spotify in the app list:",any(x.Name=="Spotify" for x in folder.Items()))
     class DM(ctypes.Structure):_fields_=[("n",ctypes.c_wchar*32),("a",ctypes.c_ushort*4),("fields",ctypes.c_uint),("b",ctypes.c_byte*16),("c",ctypes.c_short*5),("form",ctypes.c_wchar*32),("lp",ctypes.c_ushort),("bpp",ctypes.c_uint),("w",ctypes.c_uint),("h",ctypes.c_uint),("rest",ctypes.c_uint*10)]
     d=DM();d.a[2]=ctypes.sizeof(d);u.EnumDisplaySettingsW(None,-1,ctypes.byref(d));d.w,d.h,d.fields=1920,1080,0x180000;print("display",u.ChangeDisplaySettingsW(ctypes.byref(d),0))
-    folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit";folder.mkdir(exist_ok=True)
+    folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Godview";folder.mkdir(exist_ok=True)
     (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
     for h,w in windows().items():win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
 prepare();keep=set(windows());every=json.load(open(CASES));BED_TEXT.update({int(c["id"].split("-")[1]):" ".join(c["say"]) for c in every if c["list"]=="bed"});PLAIN=[c for c in every if c["list"]=="plain"];every=[c for c in every if c["list"] not in("bed","plain")];cases=[c for i,c in enumerate(every) if i%PARTS==PART];random.Random(5).shuffle(cases)
@@ -466,7 +466,7 @@ cases.sort(key=lambda c:c["list"]=="tv")
 FRESH="FRESH:1" in SETUP   # GODVIEW starts anew before every sixth case and has never heard this person
 KNOWN="KNOWN:1" in SETUP   # after every start the person first makes plain requests in a quiet room, until GODVIEW knows how loud they are
 def meet():
-    for f in (pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit/microphones").glob("*.txt"):f.unlink()
+    for f in (pathlib.Path(os.environ["LOCALAPPDATA"])/"Godview/microphones").glob("*.txt"):f.unlink()
 def usual():
     v=hook("/state?since=999999999")["view"];return v.get("usual",0),v.get("sure")
 def plain_first():
