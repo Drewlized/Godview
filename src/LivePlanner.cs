@@ -191,8 +191,8 @@ public partial class Popup
         if(token.IsCancellationRequested || id!=phrase || !ReferenceEquals(work,draft) ||
            string.IsNullOrWhiteSpace(refined) || IsEcho(refined) || session!=null || earlyDone!="")return;
         if(Intent.IsDiscussion(heard) && !Intent.IsDiscussion(refined))return;
-        Caption(refined);
-        if(!mini)Answer.Text=refined;
+        BarHears(refined,careful:true,whole:true);bool hide=ScreenHides(refined);if(!BarShowsWords && !hide)Caption(refined);
+        if(!mini && !hide)Answer.Text=refined;
         if(AnswerEarly(refined,token) && (await EarlyAnswerHolds() || token.IsCancellationRequested || id!=phrase ||
             !ReferenceEquals(work,draft) || session!=null || earlyDone!=""))return;
         if(Desktop.Destination(refined)==null && !Regex.IsMatch(Actions.CommandText(refined),@"(?i)^(?:open|launch|start|play|click|press|show|scroll|switch|bring|go|close)\b"))Predict(refined,token,true);

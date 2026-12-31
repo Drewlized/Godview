@@ -248,6 +248,8 @@ internal sealed class Brain : IDisposable
     internal ReplyMemory? Preferences {get;set;}
     public bool Ready { get { lock(lifecycle)return startup?.IsCompletedSuccessfully == true && process is { HasExited:false }; } }
     public bool Failed => startup?.IsFaulted == true;
+    // The model or its engine was never installed. Nothing else counts as missing.
+    internal bool Missing => startup?.Exception?.GetBaseException() is FileNotFoundException;
     readonly SemaphoreSlim switching=new(1,1);
     public string Profile {get; private set;}="Manual";
     public string ActiveModel {get;private set;}="";
@@ -552,10 +554,13 @@ internal sealed class Brain : IDisposable
     // A question about the window. The rules come first and stay the same, so the engine keeps them.
     internal Task<string> Screen(string rules,string prompt,string? picture,string grammar,Action<string> stream,CancellationToken token)
         => Generate(prompt,picture,stream,token,rules,offlineOnly:true,screen:grammar);
+    // One pick from a list that the app made. Only the engine on this PC, because other providers don't read these grammars.
+    internal Task<string> FastPick(string instructions,string prompt,string grammar,CancellationToken token)
+        => Generate(prompt,null,_=>{},token,instructions,goal:prompt,offlineOnly:true,screen:grammar,pick:true);
     // Screen answers belong to the conversation, like any other reply. In memory only.
     internal void RememberScreen(string question,string answer)=>Remember(history,question,answer);
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,string? screen=null)
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,string? screen=null,bool pick=false)
     {
         bool adaptive=Online==null && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
@@ -569,6 +574,8 @@ internal sealed class Brain : IDisposable
             bool begun=false,twice=false,paused=GraphicsGuard.Paused;
             for(int again=0;;again++){
                 if(Online==null)wanted=Suited(chosen);
+                // Tried on 2026-12-30: 4B says yes to any name that shares a word.
+                if(pick && wanted is ("2B" or "4B"))throw new IOException("This choice needs the 8B model or a larger one.");
                 int seen=Volatile.Read(ref moves);
                 try{
                     var answer=await GenerateCore(prompt,picture,words=>{begun=true;stream(words);},token,planner,route,localFrame,wanted,offlineOnly,windows,screen);

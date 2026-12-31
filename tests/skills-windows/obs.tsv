@@ -1,0 +1,45 @@
+# app	skill	start	words	expect
+# One OBS session, in this order. Written for OBS Studio 33.1 from its source. Every expectation is about what OBS or Windows shows.
+# The second studio-on must leave Studio Mode on. The last five open windows of their own, so they come last.
+obs	obs.settings	-	open the settings	title:^Settings$
+obs	obs.service	-	open the stream settings	title:^Settings$ ; +Service
+obs	obs.output	-	open the output settings	title:^Settings$ ; +Output Mode ; +Recording Path
+obs	obs.audio	-	open the audio settings	title:^Settings$ ; +Sample Rate
+obs	obs.video	-	open the video settings	title:^Settings$ ; +Base (Canvas) Resolution
+obs	obs.hotkeys	-	open the hotkeys	title:^Settings$ ; +Filter by Hotkey
+obs	obs.appearance	-	open the appearance settings	title:^Settings$ ; +Theme
+obs	obs.advanced	-	open the advanced settings	title:^Settings$ ; +Process Priority
+obs	obs.advanced-audio	-	open the advanced audio properties	title:^Advanced Audio Properties ; +Sync Offset
+obs	obs.remux	-	convert my mkv to mp4	title:^Remux Recordings
+obs	obs.scene-filters	-	open the scene filters	title:^Filters for
+obs	obs.browser-docks	-	put twitch chat inside obs	title:^Custom Browser Docks
+obs	obs.plugins	-	open the plugin manager	title:^Plugin Manager
+obs	obs.about	-	which version of obs is this	title:^About
+obs	obs.wizard	-	open the auto configuration wizard	title:^Auto-Configuration Wizard
+obs	obs.studio-on	-	turn on studio mode	new:Quick Transitions ; title:^OBS Studio
+obs	obs.studio-on	-	turn on studio mode	+Quick Transitions ; title:^OBS Studio
+obs	obs.studio-off	-	turn off studio mode	-Quick Transitions ; title:^OBS \d
+obs	obs.fullscreen	-	make obs full screen	full
+obs	obs.fullscreen	-	leave full screen	notfull
+obs	obs.log	-	open the current log	title:^Log Viewer
+obs	obs.multiview	-	open the multiview	title:Multiview$
+obs	obs.stats	-	open the stats	title:^Stats
+obs	obs.recordings	-	open the recordings folder	title:^Videos
+obs	obs.logs	-	open the log folder	title:^logs
+# Not run: GODVIEW leaves buttons with start, stop, save, camera and reset in the name to the person, and nobody is there to press them.
+# record, record-stop, stream, stream-stop, replay-start, replay-stop, replay-save, vcam-start, vcam-stop, vcam-setup, docks-reset.
+# The last step of these is the person's. OBS has to be ready for it.
+obs	obs.add-source	-	add a source	title:^Add Source
+obs	obs.add-scene	-	add a scene	title:^Add Scene
+obs	obs.language	-	change the language of obs	title:^Settings$ ; +Language
+obs	obs.replay-setup	-	set up the replay buffer	title:^Settings$ ; +Output Mode
+obs	obs.collection-new	-	make a new scene collection	title:^Add Scene Collection
+obs	obs.profile-new	-	make a new profile	title:^Add Profile
+obs	obs.collection	-	switch the scene collection	+Check for Missing Files
+obs	obs.profile	-	switch the profile	+Duplicate...
+obs	obs.on-top	-	keep obs on top	+Always On Top
+obs	obs.docks	-	show the audio mixer	+Full-Height Docks
+obs	obs.docks-lock	-	lock the docks	+Lock Docks
+obs	obs.grid	-	show my scenes as a grid	+Grid
+obs	obs.transition-choose	-	change the scene transition	+Cut
+# Not run: these need a running recording, a chosen source, a second scene or two different scenes: record-pause, record-resume, properties, filters, fit, scene, transition. mute only tells the person which button it is.

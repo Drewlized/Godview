@@ -9,5 +9,5 @@ Copy-Item "$PSScriptRoot/OnWindows.cs" $work
 dotnet publish "$work/DrewOrbit.csproj" -c Release -r win-x64 --self-contained false -p:StartupObject=DrewOrbit.ScreensOnWindows -p:OutputType=Exe -v q -o "$work/app"
 if($LASTEXITCODE){throw 'Build failed'}
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
-node "$PSScriptRoot/windows.cjs" "$work/app/DrewOrbit.exe"
+node "$PSScriptRoot/windows.cjs" "$work/app/Godview.exe"
 if($LASTEXITCODE){throw 'The screens could not be read'}

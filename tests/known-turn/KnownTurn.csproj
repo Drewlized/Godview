@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>CS0649;CS0414;CS0169</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Src>../../src</Src>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/>
+    <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
+    <Compile Include="$(Src)/KnownTurn.cs;$(Src)/KnownStep.cs;$(Src)/LongTask.cs;$(Src)/SecondCheck.cs"/>
+    <Compile Include="$(Src)/FastPlan.cs;$(Src)/FastLoop.cs;$(Src)/AnotherWay.cs;$(Src)/FastPlanner.cs;$(Src)/FastSignals.cs"/>
+    <Compile Include="$(Src)/SceneChange.cs;$(Src)/SceneIndex.cs;$(Src)/InspectionGuard.cs"/>
+  </ItemGroup>
+  <!-- The host record and the stop come from the real file, which needs WPF. The two places that must call this are checked. -->
+  <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Src ParameterType="System.String" Required="true"/><Target ParameterType="System.String" Required="true"/></ParameterGroup>
+    <Task><Using Namespace="System.IO"/><Code Type="Fragment" Language="cs"><![CDATA[
+      string desk=File.ReadAllText(Path.Combine(Src,"FastDesk.cs")).Replace("\r\n","\n"),popup=File.ReadAllText(Path.Combine(Src,"Popup.cs")).Replace("\r\n","\n");
+      int At(string text,string what,int from){int i=text.IndexOf(what,from,StringComparison.Ordinal);if(i<0)throw new Exception("No longer connected: "+what);return i;}
+      int operate=At(popup,"async Task<string> Operate(",0),part=At(popup,"await KnownPart(goal,h,idle,steps,pressed,new(null,true),token,traceId) is var direct",operate);
+      At(popup,"if(direct.Answer!=null)return direct.Answer;",part);
+      At(popup,"await Operator.Next(brain,",part);
+      if(popup.IndexOf("await Operator.Next(brain,",operate,StringComparison.Ordinal)<part)throw new Exception("The model is asked before the known part.");
+      // Before a sentence is split into several requests, too.
+      if(At(popup,"await KnownPresses(q,target,token)",0)>At(popup,"await SplitRequest(q,",0))throw new Exception("The presses are split first.");
+      int turn=popup.LastIndexOf("await KnownPresses(q,target,token)",StringComparison.Ordinal);
+      // After every phrase that is understood today, and before the model that routes the rest.
+      if(popup.LastIndexOf("await RouteSpoken(q,target,token)",StringComparison.Ordinal)<turn || At(popup,"await MakeImage(q,prompt,token)",0)>turn || At(popup,"Desktop.PositionLaunch(installed",0)>turn)throw new Exception("Wrong place for the known presses.");
+      int host=At(desk,"internal sealed record FastHost(",0),stop=At(desk,"internal sealed class FastStop",0);
+      File.WriteAllText(Target,"namespace DrewOrbit;\npublic static partial class Desktop{\n"+desk.Substring(host,At(desk,");\n",host)-host+3)+desk.Substring(stop,desk.IndexOf('\n',stop)-stop+1)+"}\n");
+    ]]></Code></Task>
+  </UsingTask>
+  <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Src="$(Src)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+</Project>

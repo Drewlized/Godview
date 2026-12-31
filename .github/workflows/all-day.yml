@@ -32,6 +32,13 @@ jobs:
         run: |
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o out/app -v q
           dotnet run -c Release --project tests/two-things -- out/app
+      - name: Look at the engine, calls, battery and Windows' own numbers
+        if: ${{ !matrix.args }}
+        shell: pwsh
+        run: |
+          $bad=0
+          foreach($t in 'graphics-recovery','quiet-calls','on-battery','windows-parts'){dotnet run -c Release --project tests/$t | Select-Object -Last 3;if($LASTEXITCODE){"FAIL $t";$bad++}}
+          exit $bad
       - name: Measure the start
         if: ${{ !cancelled() && !matrix.args }}
         run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/start-up/StartUp.ps1 -Minutes 28
