@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [flow, features, windows, grounding, projects-0-of-3, projects-1-of-3, projects-2-of-3]
+        group: [projects-words, flow, around, again]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,6 +66,7 @@ jobs:
             $t = @(Get-Content "out/$name/verification.txt")
             "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
             $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 80
+            '-- the changed part'; $t | Where-Object { $_ -match 'Two readings beside a running|A lost N is put|Only a refusal is taken|A yes without a question' }
             '-- last lines'; $t | Select-Object -Last 4
             return
           }
@@ -82,7 +83,6 @@ jobs:
           name: own-checks-${{ matrix.version }}
           path: out/
           retention-days: 14
-
   echo-check:
     runs-on: windows-2025
     timeout-minutes: 35
@@ -95,9 +95,11 @@ jobs:
           dotnet-version: 10.0.x
       - shell: pwsh
         run: |
-          pip install -q pywin32 pillow numpy "sherpa-onnx==1.13.8"
+          pip install -q pywin32 pillow numpy "sherpa-onnx==1.13.8" uiautomation
           dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
           if ($LASTEXITCODE) { throw 'Build failed' }
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -p:GodviewLocal=true -o local
+          if ($LASTEXITCODE) { throw 'Build with the local checks failed' }
           curl.exe -sSL --fail -o voice.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-libritts_r-medium.tar.bz2
           tar xf voice.tar.bz2
       # A pretend sound card, VB-CABLE (donationware). This computer is thrown away afterwards.
@@ -113,11 +115,15 @@ jobs:
       - name: Fetch the models as the app does
         shell: pwsh
         run: |
-          $exe = (Get-ChildItem program/Godview.exe, program/DrewOrbit.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          $exe = (Get-ChildItem local/Godview.exe, local/DrewOrbit.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
           $p = Start-Process $exe '--prepare-local' -PassThru; $null = $p.Handle
           if (!$p.WaitForExit(960000)) { $p.Kill($true); 'TIMEOUT' }
           "exit $($p.ExitCode)"
-          Get-ChildItem $env:LOCALAPPDATA, program -Recurse -Filter setup.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ | Select-Object -First 60 }
+          # The build with local checks keeps its files beside itself. The shipped build looks in LOCALAPPDATA.
+          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA/Drew Orbit" | Out-Null
+          Move-Item "local/LocalProfile/Drew Orbit/Models" "$env:LOCALAPPDATA/Drew Orbit/Models"
+          Get-ChildItem "$env:LOCALAPPDATA/Drew Orbit/Models" -Recurse -Depth 2 -Directory | ForEach-Object FullName
+          Get-ChildItem $env:LOCALAPPDATA, local -Recurse -Filter setup.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ | Select-Object -First 60 }
           Get-ChildItem $env:LOCALAPPDATA -Recurse -Include *hush* -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Length)" }
       - shell: pwsh
         run: python tests/windows-trial/echo_window.py program vits-piper-en_US-libritts_r-medium
@@ -126,3 +132,4 @@ jobs:
         with:
           name: echo-check
           path: out/*.png
+

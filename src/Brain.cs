@@ -735,16 +735,31 @@ internal sealed class Brain : IDisposable
         while(await reader.ReadLineAsync(limit.Token).ConfigureAwait(false) is string line)
         {
             limit.Token.ThrowIfCancellationRequested();
-            if(!line.StartsWith("data: ")) continue;
-            if(line.Trim()=="data: [DONE]"){ended=true;break;}
-            using var data=JsonDocument.Parse(line.AsMemory(6));
+            if(!line.StartsWith("data:",StringComparison.Ordinal))continue;
+            // Event streams allow the field separator with or without a space.
+            var payloadText=line.AsMemory(5).Trim();
+            if(payloadText.IsEmpty)continue;
+            if(payloadText.Span.SequenceEqual("[DONE]")){ended=true;break;}
+            using var data=JsonDocument.Parse(payloadText);
             decode=ReadDecodeTiming(data.RootElement)??decode;
             // The engine reports a failure inside a stream that already returned 200.
             if(data.RootElement.ValueKind==JsonValueKind.Object && data.RootElement.TryGetProperty("error",out var error) && error.ValueKind!=JsonValueKind.Null)
                 throw provider=="Local AI" && error.ToString().Contains(Compute,StringComparison.Ordinal)?new EngineFaultException("The local engine stopped working. Please try again."):new IOException($"{provider} reported an error before the reply finished. Please try again.");
             var choices=data.RootElement.GetProperty("choices");
-            if(choices.GetArrayLength()>0 && choices[0].TryGetProperty("finish_reason",out var finish) && finish.ValueKind==JsonValueKind.String && finish.GetString() is {Length:>0} why){reason=why;ended=true;}
-            if(choices.GetArrayLength()>0 && choices[0].GetProperty("delta").TryGetProperty("content",out var part))
+            if(choices.GetArrayLength()==0)continue; // Usage after a finished choice.
+            var choice=choices[0];
+            if(ended){
+                // Some engines send one more empty piece. The first reason for ending counts.
+                if(choice.TryGetProperty("delta",out var late) && late.ValueKind==JsonValueKind.Object && late.TryGetProperty("content",out var extra) && extra.ValueKind==JsonValueKind.String && extra.GetString() is {Length:>0})
+                    throw new IOException("The provider sent more text after finishing the reply.");
+                continue;
+            }
+            if(choice.TryGetProperty("finish_reason",out var finish) && finish.ValueKind==JsonValueKind.String && finish.GetString() is {Length:>0} why){reason=why;ended=true;}
+            if(!choice.TryGetProperty("delta",out var delta) || delta.ValueKind==JsonValueKind.Null){
+                if(ended)continue;
+                throw new IOException("The provider omitted a response fragment.");
+            }
+            if(delta.TryGetProperty("content",out var part))
             {
                 string chunk=part.GetString()??"";
                 if(chunk.Length>0){
@@ -778,6 +793,7 @@ internal sealed class Brain : IDisposable
         }
     }
 
+    // End of standalone completion stream checks.
     bool GraphicsStopped(int expected){lock(lifecycle)return generation!=expected && GraphicsGuard.Paused;}
     // The connection can close a moment before Windows reports that the engine ended.
     static async Task<bool> Ended(Process? engine){

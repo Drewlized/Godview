@@ -661,7 +661,7 @@ public partial class Popup
             if(Valid())Caption("I couldn’t read that sentence, so I did nothing with it.");
         }finally{speakerPending--;}
     }
-    long roomStopped=long.MinValue/2;
+    long roomStopped=long.MinValue/2;int stoppedAt; // The number of the last sentence before that stop.
     // Music or a TV can keep that sentence open for many seconds, so its end counts too. A new task or question can always be stopped.
     bool JustStopped=>session==null && !AnswerExpected && Now-roomStopped<2500;
     // A stop that was heard over a TV or another voice. It ends the task or the spoken answer and the requests
@@ -671,14 +671,18 @@ public partial class Popup
     {
         if(standby || session==null || !(mode is 2 or 3 || beside && mode==4) || !beside && IsEcho("stop"))return;
         roomStopped=Now;Flow(phrase,"stopped over another voice");
-        CutReply();DropReplyAsk();ReleaseStopHold();ResetTurns();DropDraft();heard="";phrase++;EndTurn();
+        CutReply();DropReplyAsk();ReleaseStopHold();ResetTurns();DropDraft();heard="";stoppedAt=++phrase;EndTurn();
         State(1,"Listening");Caption("Stopped · still listening");
     }
     void OnWords(string words,bool final,float[] samples,CancellationToken token)
     {
         if(token.IsCancellationRequested)return;
         // The usual listener can hear the same stop a little later. Then it is not a second one.
-        if(final && JustStopped && (string.IsNullOrWhiteSpace(words) || StopRequest.Is(words))){DropDraft();return;}
+        if(final && JustStopped && (string.IsNullOrWhiteSpace(words) || StopRequest.Is(words))){
+            // Another sentence came after that stop and is still being read. Then this is a new stop, and it is for that one.
+            if(phrase!=stoppedAt && !string.IsNullOrWhiteSpace(words)){ResetTurns();stoppedAt=++phrase;roomStopped=Now;Caption("Stopped · still listening");}
+            DropDraft();return;
+        }
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);
         if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
@@ -1094,7 +1098,7 @@ public partial class Popup
         var scroll=Desktop.ScrollRequest(current);
         return scroll==null || Desktop.ScrollRequest(streaming)!=scroll || Desktop.ScrollRequest(decoded)!=scroll;
     }
-    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null)
+    async Task FinalizeWords(string words,float[] samples,int id,CancellationToken token,Desktop.Pointing? reference,int epoch,CancellationTokenSource? owner=null,Func<Task<string>>? readFull=null)
     {
         try
         {
@@ -1106,14 +1110,22 @@ public partial class Popup
                 if(NeedsCompleteSpeech(streaming))DropDraft();
                 var precomputed=SpeechDraft.Take(ref draft);
                 string refined;
-                try{refined=await ConfirmTranscript(precomputed?.Text,()=>Refine(samples,token),token);}
+                try{refined=await ConfirmTranscript(precomputed?.Text,readFull??(()=>Refine(samples,token)),token);}
                 finally{precomputed?.Release();}
                 if(!StillOwned(owner,epoch,token))return;
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.
                 var names=Apps.SpokenNames();
                 string named=CloseName.Fix(streaming,names);
                 refined=CloseName.Broken(refined,streaming,named,names)?named:CloseName.Command(CloseName.Fix(refined,names),streaming);streaming=words=named;
+                refined=HeardRequest.WithLostNo(streaming,refined);
+                // Both readings must point the same way before a garbled beginning is taken for "open" and an app.
+                var here=Apps.HereNames();string meant=CloseName.Meant(refined,named,here,Apps.OpensFreely);
+                if(meant!=refined){Flow(id,"name by its sound");refined=streaming=words=meant;}
+                else if(refined.Length==0)streaming=words=CloseName.Guess(named,here,Apps.OpensFreely);
                 decoded=refined;
+                if(!AnswerExpected && !StopWords(streaming) && HeardRequest.OnlyAPart(streaming,refined)){
+                    predictions.Reset();Flow(id,"part of a sentence held");NotHeard(HearReason.ReadingsDiffer,refined);return;
+                }
                 if(string.IsNullOrWhiteSpace(refined) && (owner==null || !EndsWork(streaming) && !NeedsCompleteSpeech(streaming))){
                     if(LostNo(streaming,"yes",id))return; // Only a no in the live reading.
                     if(owner!=null && SpokenRepair.Interrupts(streaming)){
@@ -1124,7 +1136,7 @@ public partial class Popup
                     if(decodeFailed){if(id==phrase && heard=="")Caption(NoSpeech);return;}
                     // "Mute" and "close this" are read a third time, and any doubt there empties the result.
                     // The live reading is a second witness. Two that agree are enough.
-                    string first=await FirstReading(samples,token);
+                    string first=CloseName.Guess(CloseName.Fix(await FirstReading(samples,token),names),here,Apps.OpensFreely);
                     if(!StillOwned(owner,epoch,token))return;
                     bool alike=ShortRequest(VideoGoal.Clean(first)) && !NeedsCompleteSpeech(first) && CloseName.Alike(streaming,first)>=.5;
                     if(!alike && !HeardRequest.Same(streaming,first)){

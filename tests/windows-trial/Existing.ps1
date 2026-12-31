@@ -17,6 +17,8 @@ $scripts=@{
 # The spoken phrase list five times in a row, to see which phrases change between runs.
 1..5 | ForEach-Object {$scripts["SpokenIntent-$_"]=$scripts.SpokenIntent}
 $groups=@{
+  again=@('Setup','Obstruction')
+  phrases=@('SpokenIntent');around=@('Takeover','Grounding')
   intent=@(1..5 | ForEach-Object {"SpokenIntent-$_"})
   moved=@('Grounding','Takeover','Obstruction','FeatureTrial')
   grounding=@('Grounding')
@@ -61,6 +63,7 @@ if($groups.ContainsKey($Group)){
   foreach($p in Get-ChildItem tests -Recurse -Filter *.csproj | Where-Object FullName -notmatch '\\(bin|obj)\\' | Sort-Object FullName){
     $n=$p.Directory.Name
     if($Group -match '^projects-(\d)-of-(\d)$' -and ($script:at++ % [int]$Matches[2]) -ne [int]$Matches[1]){continue}
+    if($Group -eq 'projects-words' -and $n -notin 'voice-trust','spoken-repair','stop-phrases','fixed-phrases','truncated-replies','speech-completion','speech-turns','steering','main-voice','room-stop','meant-for-me','near-voice','mic-health','ways-to-begin','close-name','echo-guard','echo-correlation'){continue}
     if($skip -contains $n){$rows+="$n`tSKIPPED`t0`tneeds models, recordings or a second account";continue}
     $a=@('run','-c','Release','--project',"`"$($p.FullName)`"")
     if($folderArg -contains $n){$a+='--',"`"$appDir`""}elseif($dllArg -contains $n){$a+='--',"`"$dll`""}elseif($n -eq 'hidden-cover'){$a+='--','src'}

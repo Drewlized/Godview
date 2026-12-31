@@ -174,6 +174,10 @@ public static class Apps
 
     /// <summary>What an app can be called when somebody asks for it. Waits for nothing.</summary>
     internal static IReadOnlyCollection<string> SpokenNames()=>Known.Concat(CatalogReady?Installed:[]).SelectMany(a=>a.Names.Append(a.Name)).Concat(Intent.Sites.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    /// <summary>Only what is really on this PC, for a name that has to be guessed.</summary>
+    internal static IReadOnlyCollection<string> HereNames()=>CatalogReady?Installed.SelectMany(a=>a.Names.Append(a.Name)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray():[];
+    /// <summary>An app that opens without a question. A guess is not enough for any other.</summary>
+    internal static bool OpensFreely(string name)=>Installed.Any(a=>!NeedsReview(a.Name) && a.Names.Append(a.Name).Contains(name,StringComparer.OrdinalIgnoreCase));
     internal static bool CatalogReady=>Cache.IsValueCreated && Cache.Value.IsCompletedSuccessfully;
     // Only an exact installed name that needs no question may open before the sentence ends.
     internal static string? EarlyName(string name){

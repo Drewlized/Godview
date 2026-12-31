@@ -843,6 +843,25 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
                 Assert(!pendingTurns.Any(t=>t.Item1.Contains("close")),"A yes without a question closes nothing");
                 ResetTurns();
+                // Pairs of readings from a recording. None of them asks for a repeat.
+                workingText=priorSpeech="open paint";
+                foreach(var (live,full,waits) in new[]{
+                    ("UNDU ONE WOULD","He asked unnecessary one with the",""),("open the folder","Open the folder with the",""),("open the folder","Open the folder with the arrow.","Open the folder with the arrow."),
+                    ("SEND","Do not click send.","Do not click send."),("DO NOT CLICK SEND","Click send.",""),
+                    ("CLICK SAVE","Don't click the blue one, click Save.","click Save."),("click on the","Click the red button.","Click the red button."),
+                    ("mute","Unmute.","Unmute."),("unmute","Mute.","Mute."),("volume up","lower volume","lower volume")
+                }){
+                    await FinalizeWords(live,new float[4800],++phrase,default,null,speechEpoch,busy,()=>Task.FromResult(full));
+                    Assert(string.Join("|",pendingTurns.Select(t=>t.Item1))==waits && heardOpen==null && session==busy && !busy.IsCancellationRequested,
+                        "Two readings beside a running task: "+live+" / "+full);
+                    ResetTurns();priorSpeech="open paint";
+                }
+                Assert(HeardRequest.WithLostNo("prison as a corn","And ever delete that file.")=="Never delete that file." &&
+                    HeardRequest.WithLostNo("KNOW THE BLUE BUTT","Know the blue button.")=="No, the blue button." &&
+                    HeardRequest.WithLostNo("know the link","Do you know the link?")=="Do you know the link?","A lost N is put back");
+                Assert(HeardRequest.OnlyRefusesInput("Please don't press Enter") && !HeardRequest.RefusesInput("Type do not click send") &&
+                    !HeardRequest.RefusesInput("Don't forget to unmute") && !HeardRequest.OnlyRefusesInput("Don't click that, click Save."),"Only a refusal is taken for one");
+                workingText=priorSpeech="";
                 {
                     AskHeard("close this tab",null,phrase);
                     var previewCancel=new CancellationTokenSource();

@@ -27,18 +27,26 @@ def until(t,s):
         if r:=t():return r
         time.sleep(.2)
 def key(h,k):
-    win32api.keybd_event(win32con.VK_MENU,0,0,0);win32api.keybd_event(win32con.VK_MENU,0,2,0)
-    try:win32gui.SetForegroundWindow(h)
-    except Exception as e:print("  front:",e)
+    # A click on the title bar gives the window the keyboard, as a person would. Alt would open the window menu, and Escape then only closes that.
+    l,t,r,_=win32gui.GetWindowRect(h);win32api.SetCursorPos(((l+r)//2,t+14))
+    win32api.mouse_event(2,0,0,0,0);win32api.mouse_event(4,0,0,0,0)
     time.sleep(.3);win32api.keybd_event(k,0,0,0);time.sleep(.05);win32api.keybd_event(k,0,2,0)
 def shot(n):
     try:ImageGrab.grab().save(OUT/(n+".png"))
     except Exception as e:print("  no picture",e)
+def says(h):
+    # What the window shows, so that the log can be read without the pictures.
+    try:
+        import uiautomation as ui
+        c=ui.ControlFromHandle(h);return " / ".join(x.Name.replace("\n"," ") for x in c.GetChildren() if x.Name)[:400]
+    except Exception as e:return "?"+type(e).__name__
 def start():return subprocess.Popen([str(exe),"--echo-check"],cwd=str(APP))
 print("== it opens, and Escape closes it")
 a=start();h=until(lambda:window(a.pid),40);check(bool(h),"the window opens: "+(win32gui.GetWindowText(h) if h else "none"))
 if h:
-    time.sleep(12);shot("1-open");check(a.poll() is None,"it is still open after 12 seconds");key(h,win32con.VK_ESCAPE)
+    time.sleep(12);shot("1-open");print("  says:",says(h));check(a.poll() is None,"it is still open after 12 seconds");key(h,win32con.VK_ESCAPE)
+    if a.poll() is None:time.sleep(3)
+    if a.poll() is None:print("  in front:",win32gui.GetWindowText(win32gui.GetForegroundWindow()),"| again");key(h,win32con.VK_ESCAPE)
     try:a.wait(20);check(a.returncode==0,f"Escape closes it, exit {a.returncode}")
     except subprocess.TimeoutExpired:check(False,"Escape closes it");a.kill()
 check(not find(),"a check that was closed saves no report")
@@ -46,11 +54,11 @@ print("== a whole check with talk from this computer, no headphones")
 winsound.PlaySound("talk.wav",winsound.SND_FILENAME|winsound.SND_ASYNC|winsound.SND_LOOP)
 b=start();h=until(lambda:window(b.pid),40);t=time.time();check(bool(h),"the window opens")
 for n in range(5):
-    if b.poll() is None:time.sleep(18);shot(f"2-{n}-{time.time()-t:.0f}s")
+    if b.poll() is None:time.sleep(18);shot(f"2-{n}-{time.time()-t:.0f}s");print(f"  {time.time()-t:.0f} s says:",says(h),flush=True)
 # The question about headphones comes after about a minute. Space means none, and Space before it is ignored.
 end=time.time()+90
 while time.time()<end and not find() and b.poll() is None:key(h,win32con.VK_SPACE);time.sleep(4)
-shot("3-end");r=find();check(bool(r),"the report is saved")
+shot("3-end");print("  at the end says:",says(h));r=find();check(bool(r),"the report is saved")
 if r:print("\n".join("  | "+l for l in r[0].read_text(encoding="utf-8-sig").splitlines()))
 if b.poll() is None:
     key(h,win32con.VK_ESCAPE)

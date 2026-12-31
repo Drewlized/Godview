@@ -297,10 +297,14 @@ internal sealed class Streaming : IDisposable
             var callbacks=new object();
             bool retired=false,started=false;
             Exception? failure=null;
+            var captureFailed=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             long lastPacket=0;
             void Fail(Exception error)
             {
-                if(Interlocked.CompareExchange(ref failure,error,null)==null)queue.End(error);
+                if(Interlocked.CompareExchange(ref failure,error,null)==null){
+                    captureFailed.TrySetResult();
+                    queue.End(error);
+                }
             }
             void RequireCurrent()
             {
@@ -367,7 +371,15 @@ internal sealed class Streaming : IDisposable
                 health.Start(Environment.TickCount64);
                 mic.StartRecording();started=opened=true;
                 CheckDevice();
+                // A failed microphone must retire even when the shared model never finishes loading.
+                // Cancel only this wait, leaving the model available to other listeners.
+                if(!load.IsCompleted){
+                    try{await Task.WhenAny(load,captureFailed.Task).WaitAsync(ct).ConfigureAwait(false);}
+                    finally{captureFailed.TrySetResult();} // Release the losing registration on cancellation.
+                    CheckDevice();
+                }
                 var reader=await load.WaitAsync(ct).ConfigureAwait(false);
+                RequireCurrent();
                 Volatile.Write(ref engine,reader);
                 using var ear=echo==null?null:new StopEar(reader.decoder);var once=new StopEar.Once();
                 using var feed=new Feed(reader,(words,final,samples)=>{

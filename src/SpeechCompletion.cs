@@ -116,6 +116,7 @@ public partial class Popup{
         EndTurn();
         priorSpeech=prior;priorAt=Now;replacementExpected=prior.Length>0;
     }
+    partial void CorrectsRunning(string words,ref bool corrects);
     void SubmitSpeech(string words,Desktop.Pointing? point,int id){
         string transcript=words;
         if(session!=null && Steering.EndsTask(words)){Cancel(this,new());return;}
@@ -128,6 +129,9 @@ public partial class Popup{
         if(!active)AnswerWindowsTurn(words,ref prior);
         var turn=SpokenRepair.Resolve(words,prior,active,replacementExpected);
         replacementExpected=false;
+        // "Don't send it, save it as a draft": what is under way ends first, and the second half is done instead.
+        bool corrects=false;if(active && id>=0 && turn.Kind==SpokenRepair.Kind.Rewritten)CorrectsRunning(words,ref corrects);
+        if(corrects)turn=turn with{Kind=SpokenRepair.Kind.Replace};
         switch(turn.Kind){
             // A retraction without a replacement must never become a new request.
             case SpokenRepair.Kind.Withdrawn:
