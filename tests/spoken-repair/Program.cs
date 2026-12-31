@@ -387,5 +387,12 @@ Middle("Remind me at five, no, six, no, forget it.", "");
 Middle("Turn on Bluetooth, no, thanks.", "?");
 Middle("Send an email to Anna about the party on Monday, no, on Tuesday.", "Send an email to Anna about the party on Monday, no, on Tuesday.");
 
+// What can't be taken back never goes on beside the order that replaces it.
+Middle("Send the email, no, open Spotify.", "open Spotify");
+Middle("restart the computer, actually, open Notepad", "open Notepad");
+Middle("empty the recycle bin, no, close Chrome", "close Chrome");
+Middle("buy the ticket, wait, close the tab", "close the tab");
+foreach (string s in new[]{"send a message hello, no, open the door", "send the message no open the door", "send the email, no, send it tomorrow", "send the email, no, delete it"}) Middle(s, s);
+
 Console.WriteLine($"{count - failed} of {count} passed");
 return failed == 0 ? 0 : 1;
