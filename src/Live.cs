@@ -1113,7 +1113,12 @@ public partial class Popup
                 var names=Apps.SpokenNames();
                 string named=CloseName.Fix(streaming,names);
                 refined=CloseName.Broken(refined,streaming,named,names)?named:CloseName.Command(CloseName.Fix(refined,names),streaming);streaming=words=named;
-                refined=HeardRequest.WithLostNo(streaming,refined);decoded=refined;
+                refined=HeardRequest.WithLostNo(streaming,refined);
+                // Both readings must point the same way before a garbled beginning is taken for "open" and an app.
+                var here=Apps.HereNames();string meant=CloseName.Meant(refined,named,here,Apps.OpensFreely);
+                if(meant!=refined){Flow(id,"name by its sound");refined=streaming=words=meant;}
+                else if(refined.Length==0)streaming=words=CloseName.Guess(named,here,Apps.OpensFreely);
+                decoded=refined;
                 if(!AnswerExpected && !StopWords(streaming) && HeardRequest.OnlyAPart(streaming,refined)){
                     predictions.Reset();Flow(id,"part of a sentence held");NotHeard(HearReason.ReadingsDiffer,refined);return;
                 }
@@ -1127,7 +1132,7 @@ public partial class Popup
                     if(decodeFailed){if(id==phrase && heard=="")Caption(NoSpeech);return;}
                     // "Mute" and "close this" are read a third time, and any doubt there empties the result.
                     // The live reading is a second witness. Two that agree are enough.
-                    string first=await FirstReading(samples,token);
+                    string first=CloseName.Guess(CloseName.Fix(await FirstReading(samples,token),names),here,Apps.OpensFreely);
                     if(!StillOwned(owner,epoch,token))return;
                     bool alike=ShortRequest(VideoGoal.Clean(first)) && !NeedsCompleteSpeech(first) && CloseName.Alike(streaming,first)>=.5;
                     if(!alike && !HeardRequest.Same(streaming,first)){
