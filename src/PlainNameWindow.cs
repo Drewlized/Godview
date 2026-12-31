@@ -69,7 +69,7 @@ public static partial class Desktop{
     // A press that needs no question: the name is plain, and the window shows no risk.
     static bool PlainNamePress(View view,Item item,string goal){
         // The cheap checks come first. Reading around the button costs calls into the other app.
-        if(item.Kind!="Button" || item.Caption.Length>0 || !PlainName(item.Label) || !SaidWholeName(goal,item.Label))return false;
+        if(item.Kind!="Button" || item.Caption.Length>0 || item.Source!=BorrowedName.From.Own || !PlainName(item.Label) || !SaidWholeName(goal,item.Label))return false;
         return PlainSceneOf(view,item,goal) is {} scene && PlainPress(scene).Length==0;
     }
     // "Next" in a window that takes money or a password, signs in or installs.
