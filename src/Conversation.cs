@@ -78,8 +78,11 @@ internal sealed class Conversation
     {
         Thing? t;
         lock(gate){if(front==0 || things.Count==0 || frontAfter==front || steps.Find(s=>s.Thing!=null)?.Kind is not ("open" or "show" or "restore"))return;t=things[0];}
-        if(t.Site!=null || t.Window!=0 && t.Window!=front || read(front) is not {} f || !(t.Window==0?Same(f.App,t.Name):t.Is(f)))return;
-        lock(gate)if(things.Count>0 && ReferenceEquals(things[0],t)){if(t.Window==0)t.Bind(f);frontAfter=front;}
+        if(t.Site!=null || read(front) is not {} f)return;
+        // Some apps show a small start window first, and close it when their real one is there.
+        nint was=t.Window;bool next=was==0 || was!=front && f.Process==t.Process && !(read(was) is {} old && t.Is(old));
+        if(!(next?Same(f.App,t.Name):t.Is(f)))return;
+        lock(gate)if(things.Count>0 && ReferenceEquals(things[0],t) && t.Window==was){if(next)t.Bind(f);frontAfter=front;}
     }
     /// <summary>The open question got its answer.</summary>
     internal void Answered(bool done,long now,nint before,nint after)
@@ -226,7 +229,9 @@ internal sealed class Conversation
     // A launched app shows its window a moment later. A page opens in whichever browser is in front.
     static Desktop.WindowFact? Seek(Thing t,Pc pc)
     {
-        var found=t.Site!=null?pc.Front is {Browser:true} b?b:null:pc.Front is {} f && Same(f.App,t.Name)?f:pc.Find(t.Name);
+        Desktop.WindowFact? Named(string name)=>pc.Front is {} f && Same(f.App,name)?f:pc.Find(name);
+        // Every page of Settings is in the one window that is named only "Settings". A program such as "Java settings" goes first.
+        var found=t.Site!=null?pc.Front is {Browser:true} b?b:null:Named(t.Name)??(t.Name.EndsWith(" settings",StringComparison.OrdinalIgnoreCase)?Named("Settings"):null);
         if(found!=null)t.Bind(found);
         return found;
     }
@@ -422,7 +427,11 @@ internal sealed class Conversation
             // Just after a close, "close it" is most likely the same request heard twice.
             if(things.Count==0 && last is {Kind:"close",Done:true})return new(s,Reply:kind=="close"?"I already closed "+last.Thing!.Name+". Say the name of anything else to close.":"I closed "+last.Thing!.Name+". Say the name of the window you mean.");
             if(things.Count==0)return null;
-            if(Subject(pc) is not {} it)return new(s,Reply:Gone(things[0]));
+            if(Subject(pc) is not {} it){
+                // "This window" is the one the person looks at, whatever was done before. It needs no memory.
+                if(word is "this window" or "this app" or "this program" && pc.Front!=null)return null;
+                return new(s,Reply:Gone(things[0]));
+            }
             bool front=pc.Front?.Handle==it.Now.Handle;
             // In a browser "bigger" is the page, unless the window itself was just opened or moved.
             if(size && front && it.Now.Browser && last?.Kind!="maximize" && (kind=="restore" || it.Now.Max || last?.Kind is not ("open" or "site" or "show" or "move" or "restore")))

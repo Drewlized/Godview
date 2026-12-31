@@ -1,0 +1,965 @@
+{
+  "format": 1,
+  "apps": [
+    "discord"
+  ],
+  "version": "Discord for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.discord.com/hc/en-us/articles/225977308",
+      "read": "2026-12-30"
+    },
+    "voice": {
+      "url": "https://support.discord.com/hc/en-us/articles/33030151293079-Discord-Voice-Video-Streaming-Guide",
+      "read": "2026-12-30"
+    },
+    "look": {
+      "url": "https://support.discord.com/hc/en-us/articles/207260127-How-to-Change-Discord-Color-Themes-and-Customize-Appearance-Settings",
+      "read": "2026-12-30"
+    },
+    "streamer": {
+      "url": "https://support.discord.com/hc/en-us/articles/218485407-Streamer-Mode-101",
+      "read": "2026-12-30"
+    },
+    "status": {
+      "url": "https://support.discord.com/hc/en-us/articles/227779547-Changing-Online-Status",
+      "read": "2026-12-30"
+    },
+    "krisp": {
+      "url": "https://support.discord.com/hc/en-us/articles/360040843952-Krisp-FAQ",
+      "read": "2026-12-30"
+    },
+    "share": {
+      "url": "https://support.discord.com/hc/en-us/articles/360040816151-Go-Live-and-Screen-Share",
+      "read": "2026-12-30"
+    },
+    "search": {
+      "url": "https://support.discord.com/hc/en-us/articles/115000468588-How-to-Use-Search-on-Discord",
+      "read": "2026-12-30"
+    },
+    "nav": {
+      "url": "https://support.discord.com/hc/en-us/articles/31232432266647-Discord-Commands-Shortcuts-and-Navigation-Guide",
+      "read": "2026-12-30"
+    },
+    "pins": {
+      "url": "https://support.discord.com/hc/en-us/articles/221421867-Pin-Messages-FAQ",
+      "read": "2026-12-30"
+    },
+    "threads": {
+      "url": "https://support.discord.com/hc/en-us/articles/4403205878423-Threads-FAQ",
+      "read": "2026-12-30"
+    },
+    "sounds": {
+      "url": "https://support.discord.com/hc/en-us/articles/12612888127767-Discord-Soundboard-Guide-Using-Adding-and-Managing-Sounds",
+      "read": "2026-12-30"
+    },
+    "talk": {
+      "url": "https://support.discord.com/hc/en-us/articles/211376518-Voice-Input-Modes-101-Push-to-Talk-Voice-Activated",
+      "read": "2026-12-30"
+    },
+    "binds": {
+      "url": "https://support.discord.com/hc/en-us/articles/217083547-How-do-I-add-different-Keybinds",
+      "read": "2026-12-30"
+    },
+    "trouble": {
+      "url": "https://support.discord.com/hc/en-us/articles/360045138471-Discord-Voice-and-Video-Troubleshooting-Guide",
+      "read": "2026-12-30"
+    },
+    "inbox": {
+      "url": "https://support.discord.com/hc/en-us/articles/360045027712-Inbox-FAQ",
+      "read": "2026-12-30"
+    },
+    "leave": {
+      "url": "https://support.discord.com/hc/en-us/community/posts/360051945534-Remove-or-change-the-disconnect-button-from-voice-channel-grid-view",
+      "read": "2026-12-30"
+    },
+    "calls": {
+      "url": "https://support.discord.com/hc/en-us/articles/223657667-Group-Chat-and-Calls",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "discord.mute",
+      "do": "Mute your microphone",
+      "say": [
+        "mute (me|my mic|my microphone|myself|the mic|the microphone|mic|microphone|my audio)",
+        "(turn|switch|shut) off (my|the) (mic|microphone)",
+        "(turn|switch|shut) (my|the) (mic|microphone) off",
+        "(kill|cut|silence) [my|the] (mic|microphone) [now|real quick]"
+      ],
+      "steps": [
+        {"do": "set", "name": ["Mute"], "role": "Button", "on": true}
+      ],
+      "how": "Choose the microphone at the bottom left, or press Ctrl+Shift+M.",
+      "source": "keys",
+      "checked": "part",
+      "wrong": "It uses the button by its name and never the shortcut, because the shortcut would switch an already muted microphone on.",
+      "undo": "Choose it again.",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "discord.unmute",
+      "do": "Turn your microphone on",
+      "say": [
+        "unmute (me|my mic|my microphone|myself|the mic|the microphone|mic|microphone|my audio)",
+        "turn on (my|the) (mic|microphone)",
+        "turn (my|the) (mic|microphone) [back] on",
+        "[turn] [my|the] (mic|microphone) [back] on [again]"
+      ],
+      "steps": [
+        {"do": "set", "name": ["Mute"], "role": "Button", "on": false}
+      ],
+      "how": "Choose the microphone at the bottom left, or press Ctrl+Shift+M.",
+      "source": "keys",
+      "checked": "part",
+      "wrong": "Others can hear you after this.",
+      "undo": "Mute again.",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "discord.deafen",
+      "do": "Stop hearing everyone",
+      "say": [
+        "deafen (me|myself|discord)",
+        "(stop hearing|don't let me hear) (everyone|everybody|them|people|the call)",
+        "turn deafen on"
+      ],
+      "steps": [
+        {"do": "set", "name": ["Deafen"], "role": "Button", "on": true}
+      ],
+      "how": "Choose the headphones at the bottom left, or press Ctrl+Shift+D. It also mutes you.",
+      "source": "keys",
+      "checked": "part",
+      "undo": "Choose it again."
+    },
+    {
+      "id": "discord.undeafen",
+      "do": "Hear everyone again",
+      "say": [
+        "undeafen (me|myself|discord)",
+        "hear (everyone|everybody|them|people|the call) [again]",
+        "turn deafen off"
+      ],
+      "steps": [
+        {"do": "set", "name": ["Deafen"], "role": "Button", "on": false}
+      ],
+      "how": "Choose the headphones at the bottom left, or press Ctrl+Shift+D.",
+      "source": "keys",
+      "checked": "part"
+    },
+    {
+      "id": "discord.leave",
+      "do": "Leave the voice channel or call",
+      "say": [
+        "(leave|exit|quit|end|get out of|get me out of|get outta|get me outta|disconnect from) [this|the|my] (call|voice|voice channel|voice chat|voice call)",
+        "(drop|get|step) out of (this|the) (call|voice|voice channel|voice chat)",
+        "hang up [the call|on them]",
+        "disconnect me [from voice|from the call]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Disconnect"], "role": "Button", "then": {"gone": ["Disconnect"]}}
+      ],
+      "how": "Choose Disconnect, the phone at the bottom left.",
+      "source": "leave",
+      "checked": "other",
+      "needs": "a voice channel or call you are in",
+      "asks": "You are out of the call after this.",
+      "wrong": "It leaves the call and never the server."
+    },
+    {
+      "id": "discord.camera-off",
+      "do": "Turn your camera off",
+      "say": [
+        "(turn|switch|shut) off (my|the) (camera|video|webcam|cam)",
+        "(turn|switch|shut) (my|the) (camera|video|webcam|cam) off",
+        "(stop|hide|disable|kill|cut) (my|the) (camera|video|webcam|cam)",
+        "hide my face",
+        "stop showing (me|my face)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Turn Off Camera"], "role": "Button", "then": {"see": ["Turn On Camera"]}}
+      ],
+      "how": "In a call, choose the camera button.",
+      "source": "calls",
+      "checked": "part",
+      "needs": "a voice channel or call you are in",
+      "wrong": "It uses the button by its name, so a camera that is off stays off.",
+      "undo": "Turn it on again.",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "discord.camera-on",
+      "do": "Turn your camera on",
+      "say": [
+        "(turn|switch|put) on (my|the) (camera|video|webcam|cam)",
+        "(turn|switch|put) (my|the) (camera|video|webcam|cam) [back] on",
+        "(start|show|enable) (my|the) (camera|video|webcam|cam)",
+        "let them see me",
+        "show (them|everyone) my face"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Turn On Camera"], "role": "Button", "then": {"see": ["Turn Off Camera"]}}
+      ],
+      "how": "In a call, choose the camera button.",
+      "source": "calls",
+      "checked": "part",
+      "needs": "a voice channel or call you are in",
+      "wrong": "Others can see you after this.",
+      "undo": "Turn it off again.",
+      "asks": "GODVIEW asks before it presses that button."
+    },
+    {
+      "id": "discord.find",
+      "do": "Find a server, channel or person",
+      "say": [
+        "(go to|open|find|jump to|switch to|take me to) (the channel|the server|the dm with|my dm with|the chat with|my chat with) {who}",
+        "(message|dm|open a dm with|find) {who}"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+K", "then": {"see": ["Quick switcher", "Where would you like to go?"]}},
+        {"do": "fill", "name": ["Quick switcher", "Where would you like to go?"], "role": "ComboBox", "text": "{who}"},
+        {"do": "yours", "text": "Choose the right one in the list."}
+      ],
+      "how": "Press Ctrl+K and type the name. Enter opens the first one.",
+      "source": "keys",
+      "checked": "part"
+    },
+    {
+      "id": "discord.search-here",
+      "do": "Search in this channel",
+      "say": [
+        "(search|look|find something|find a message|find an old message) (in|inside|within) (this|the) (channel|chat|dm|conversation)",
+        "search (this|the) (channel|chat|dm|conversation)",
+        "(look for|find|search for) (that|the|a|an old) (link|message|word|picture|photo|file|post) [someone|somebody|he|she|they|i] [posted|sent|wrote|shared] (in here|here|in this channel|in this chat)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F and type the words.",
+      "source": "search",
+      "checked": "page",
+      "needs": "an open channel or chat"
+    },
+    {
+      "id": "discord.search-server",
+      "do": "Search in the whole server",
+      "say": [
+        "(search|look|find something|find a message) (in|inside|within|across|through) (this|the|all of this) [whole|entire] server",
+        "(search|look) (in|across|through) (all|every) (channels|channel)",
+        "search (this|the) [whole|entire] server"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+F and type the words, or use the search bar at the top right.",
+      "source": "nav",
+      "checked": "page",
+      "needs": "the server open"
+    },
+    {
+      "id": "discord.mentions",
+      "do": "Open the inbox with your mentions",
+      "say": [
+        "+open((mentions|recent mentions|inbox|pings))",
+        "who (mentioned|pinged|tagged) me [while i was (gone|away|out)]",
+        "did (anyone|anybody|someone) (mention|ping|tag) me"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"see": ["Mark Inbox As Read", "Unreads"]}, "unless": {"see": ["Mark Inbox As Read", "Unreads"]}}
+      ],
+      "how": "Press Ctrl+I, or choose the Inbox at the top right. It has the tabs Mentions and Unreads.",
+      "source": "inbox",
+      "checked": "page"
+    },
+    {
+      "id": "discord.unreads",
+      "do": "See all unread messages in the inbox",
+      "say": [
+        "+open((unreads|unread messages|unread mentions|unread channels|unread tab))",
+        "what did i miss [here|on discord]",
+        "(catch me up|show me) (on|with) [all] [the] unread messages"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"see": ["Unreads"]}, "unless": {"see": ["Unreads"]}},
+        {"do": "press", "name": ["Unreads"], "role": "TabItem", "then": {"see": ["Mark Inbox As Read"]}}
+      ],
+      "how": "Press Ctrl+I and choose Unreads.",
+      "source": "inbox",
+      "checked": "page"
+    },
+    {
+      "id": "discord.members",
+      "do": "Show or hide the member list",
+      "say": [
+        "(show|hide|toggle|see|open|close) [me] [the] (member list|members|members list|user list|list of members|people in this server)",
+        "who is (online|here|in this server|in this channel)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+U. It works both ways.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.pins",
+      "do": "See the pinned messages",
+      "say": [
+        "+open((pinned messages|pins|pinned stuff|pin list|pinned posts))",
+        "(show|see|pull up|open) [me] [the] (stuff|things|messages|posts) (people|they|we|someone|somebody|i) pinned",
+        "what (is|did they|did we) (pinned|pin) [here|in this channel]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Pinned Messages", "Pins"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose the pin at the top right of the channel, or press Ctrl+P.",
+      "source": "pins",
+      "checked": "part",
+      "needs": "an open channel or chat",
+      "wrong": "GODVIEW does not press Ctrl+P, because it prints in other apps."
+    },
+    {
+      "id": "discord.pin-message",
+      "do": "Pin a message",
+      "say": [
+        "pin (this|a|the|that) (message|post)",
+        "(keep|save) (this|that) message (in|to) the pins"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Point at the message, choose More at its right, then Pin Message."}
+      ],
+      "how": "Point at the message, choose More at its right, Pin Message, then confirm it.",
+      "source": "pins",
+      "checked": "page",
+      "needs": "the right to pin in this channel",
+      "wrong": "Everyone in the channel sees what is pinned."
+    },
+    {
+      "id": "discord.threads",
+      "do": "See the threads of this channel",
+      "say": [
+        "+open((threads|thread list|list of threads|all threads))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Threads", "Threads Discovery"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose the Threads button at the top of the channel.",
+      "source": "threads",
+      "checked": "part",
+      "needs": "an open channel that has threads"
+    },
+    {
+      "id": "discord.new-thread",
+      "do": "Start a thread from a message",
+      "say": [
+        "(start|make|create|open) (a|a new|new) thread [here|from this|from this message|on this message|about this]"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Point at the message, choose the three dots, then Create Thread."}
+      ],
+      "how": "Point at the message, choose the three dots, then Create Thread.",
+      "source": "threads",
+      "checked": "page",
+      "needs": "the right to create threads"
+    },
+    {
+      "id": "discord.emoji",
+      "do": "Pick an emoji",
+      "say": [
+        "(open|show|pick|insert|add|choose|use) [me] [the|an|a] (emoji|emojis|emoji picker|emoji menu|emoji list)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+E.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.gif",
+      "do": "Pick a GIF",
+      "say": [
+        "(open|show|pick|insert|add|choose|use|find) [me] [the|a] (gif|gifs|gif picker|gif menu|funny gif)",
+        "(throw|drop|put) in a [funny] gif"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+G and choose one.",
+      "source": "nav",
+      "checked": "page"
+    },
+    {
+      "id": "discord.upload",
+      "do": "Attach a file",
+      "say": [
+        "(attach|upload|share|add) [a|the|some|my] (file|files|photo|picture|image|video|document) [here|to this channel|to this chat]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+U", "then": {"see": ["File name:"]}}
+      ],
+      "how": "Press Ctrl+Shift+U and choose the file. You send it yourself.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.group",
+      "do": "Start a group chat",
+      "say": [
+        "(make|create|start|open) [me] [a|an] [new|private] (group|group chat|group dm|private group)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+T", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+T and choose the people.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.shortcuts",
+      "do": "See all keyboard shortcuts",
+      "say": [
+        "+open((keyboard shortcuts|shortcuts|shortcut list|list of shortcuts|hotkeys|discord shortcuts))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+/.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.help",
+      "do": "Open Discord’s help",
+      "say": [
+        "+open((help|help page|discord help|help center|support page))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+H.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.keybinds",
+      "do": "Set your own shortcut keys",
+      "say": [
+        "+open((keybinds|key binds|keybind settings))",
+        "+change((keybinds|key binds|hotkeys|keyboard shortcuts))",
+        "(make|add|create|set|set up) [a|my own|a new] (keybind|key bind|hotkey) [for muting|for mute|for deafen]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Keybinds"], "role": "TabItem", "then": {"see": ["Add a Keybind", "Add Keybind"]}}
+      ],
+      "how": "Choose the gear next to your name, Keybinds, then Add a Keybind.",
+      "source": "binds",
+      "checked": "page"
+    },
+    {
+      "id": "discord.next-channel",
+      "do": "Go to the next channel",
+      "say": [
+        "[go|move|switch|jump] [down] [to] [the] next (channel|chat)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Down", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Down.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.previous-channel",
+      "do": "Go to the previous channel",
+      "say": [
+        "[go|move|switch|jump] [up] [to] [the] previous (channel|chat)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+Up", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Up.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.next-unread",
+      "do": "Go to the next unread channel",
+      "say": [
+        "[go|move|switch|jump] [to] [the|my] next unread [channel|message|chat|one]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+Down", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+Down.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.previous-unread",
+      "do": "Go to the previous unread channel",
+      "say": [
+        "[go|move|switch|jump] [to] [the|my] previous unread [channel|message|chat|one]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+Up", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+Up.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.oldest-unread",
+      "do": "Go to the oldest unread message in this channel",
+      "say": [
+        "(go|jump|take me|scroll|get me) [back] [up] to [the|my] (oldest|first) unread [message]",
+        "(go|jump|take me|scroll|get me) [back] to where i (stopped|left off) [reading]",
+        "where i (stopped|left off) reading"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+PageUp.",
+      "source": "keys",
+      "checked": "page"
+    },
+    {
+      "id": "discord.channel-read",
+      "do": "Mark this channel as read",
+      "say": [
+        "(mark|set) (this|the) (channel|chat|conversation) [as] read"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Press Esc. If a call is ringing, Esc declines it, so wait until it stops."}
+      ],
+      "how": "Press Esc in the channel.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open channel",
+      "wrong": "Esc also declines a call that is ringing, so you press it yourself."
+    },
+    {
+      "id": "discord.server-read",
+      "do": "Mark the whole server as read",
+      "say": [
+        "(mark|set) (this|the|my) [whole|entire] server [as] read",
+        "mark (everything|all|all channels|all messages) [here|on this server|in this server] [as] read",
+        "(make|get) all [this|the|these] unread (stuff|things|messages|channels|dots) [to] (go away|gone) [on this server|here]",
+        "(clear|get rid of) [all] [the|these] unread (messages|channels|dots|stuff) [on this server|here]"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Press Shift+Esc. Every channel of this server counts as read after that."}
+      ],
+      "how": "Press Shift+Esc on that server.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the server open"
+    },
+    {
+      "id": "discord.settings",
+      "do": "Open your settings",
+      "say": [
+        "+open((settings|user settings|discord settings|preferences|options))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}}
+      ],
+      "how": "Choose the gear next to your name at the bottom left.",
+      "source": "look",
+      "checked": "page"
+    },
+    {
+      "id": "discord.voice-settings",
+      "do": "Open the voice and video settings",
+      "say": [
+        "+open((voice settings|voice and video|voice and video settings|audio settings|mic settings|microphone settings|video settings|camera settings))",
+        "+change((audio device|audio settings|voice settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Voice & Video"], "role": "TabItem", "then": {"see": ["Input Device"]}}
+      ],
+      "how": "Choose the gear next to your name, then Voice & Video.",
+      "source": "voice",
+      "checked": "page"
+    },
+    {
+      "id": "discord.output",
+      "do": "Choose the headphones or speakers",
+      "say": [
+        "+change((output device|sound output|audio output|headphones|headset|speakers|speaker))",
+        "(pick|choose|select) [the|my] (sound output|output|headphones|headset|speakers)",
+        "(use|switch to) (my|the|another|other|different) (headphones|headset|speakers)",
+        "i (can't|cannot) hear (anyone|anybody|them|people|anything) [on discord|in the call]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Voice & Video"], "role": "TabItem", "then": {"see": ["Input Device"]}},
+        {"do": "yours", "text": "Choose them under Output Device."}
+      ],
+      "how": "Choose the gear next to your name, Voice & Video, then Output Device.",
+      "source": "voice",
+      "checked": "page"
+    },
+    {
+      "id": "discord.input",
+      "do": "Choose the microphone",
+      "say": [
+        "+change((microphone|mic|input device|audio input))",
+        "(use|switch to) (another|a different|the other|my other|my new) (mic|microphone)",
+        "(they|people|my friends) (can't|cannot) hear me",
+        "(nobody|no one) (can hear|hears) me"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Voice & Video"], "role": "TabItem", "then": {"see": ["Input Device"]}},
+        {"do": "yours", "text": "Choose it under Input Device."}
+      ],
+      "how": "Choose the gear next to your name, Voice & Video, then Input Device.",
+      "source": "voice",
+      "checked": "page"
+    },
+    {
+      "id": "discord.mic-test",
+      "do": "Test your microphone",
+      "say": [
+        "(test|check|try out) [the|my] (mic|microphone)",
+        "(do|start|run) a mic test",
+        "hear myself [talk]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Voice & Video"], "role": "TabItem", "then": {"see": ["Input Device"]}},
+        {"do": "yours", "text": "Under Mic Test, choose Let’s Check and say something."}
+      ],
+      "how": "Choose the gear next to your name, Voice & Video, then Let’s Check under Mic Test.",
+      "source": "trouble",
+      "checked": "page"
+    },
+    {
+      "id": "discord.push-to-talk",
+      "do": "Use push to talk",
+      "say": [
+        "+on((push to talk|ptt|push to talk mode))",
+        "(use|set up|switch to|change to|change|set) [the] (push to talk|ptt) [key|button|mode]",
+        "only (send my voice|hear me|talk|transmit|let them hear me) (when|while|if) i (hold|press|push) (a|the|my) (key|button)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Voice & Video"], "role": "TabItem", "then": {"see": ["Input Device"]}},
+        {"do": "yours", "text": "Under Input Mode, choose Push to Talk, then Edit Keybind, and press your key."}
+      ],
+      "how": "Choose the gear next to your name, Voice & Video, Push to Talk under Input Mode, then Edit Keybind.",
+      "source": "talk",
+      "checked": "page",
+      "undo": "Choose Voice Activity under Input Mode."
+    },
+    {
+      "id": "discord.voice-activity",
+      "do": "Talk without holding a key",
+      "say": [
+        "+off((push to talk|ptt|push to talk mode))",
+        "(use|switch to|change to) voice (activity|activation|detection)",
+        "talk without (holding|pressing) (a|the|my) (key|button)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Voice & Video"], "role": "TabItem", "then": {"see": ["Input Device"]}},
+        {"do": "yours", "text": "Under Input Mode, choose Voice Activity."}
+      ],
+      "how": "Choose the gear next to your name, Voice & Video, then Voice Activity under Input Mode.",
+      "source": "talk",
+      "checked": "page",
+      "undo": "Choose Push to Talk under Input Mode.",
+      "wrong": "Your microphone sends whenever it hears you."
+    },
+    {
+      "id": "discord.sensitivity",
+      "do": "Change how loud you must be to be heard",
+      "say": [
+        "+change((input sensitivity|mic sensitivity|microphone sensitivity|voice sensitivity))",
+        "my (mic|microphone) (picks up|hears) (everything|every noise|my keyboard|too much)",
+        "(my words|the ends of my words|my voice) (get|gets|keep getting|keeps getting) cut off"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Voice & Video"], "role": "TabItem", "then": {"see": ["Input Device"]}},
+        {"do": "yours", "text": "Turn off Automatically determine input sensitivity and move the slider."}
+      ],
+      "how": "Choose the gear next to your name, Voice & Video, turn off Automatically determine input sensitivity and move the slider.",
+      "source": "talk",
+      "checked": "page",
+      "needs": "Voice Activity as the Input Mode"
+    },
+    {
+      "id": "discord.look",
+      "do": "Change how Discord looks",
+      "say": [
+        "+change((theme|discord theme|colors|appearance|look of discord))",
+        "(turn on|turn off|use|switch to) (dark mode|light mode|dark theme|light theme|the light theme|the dark theme)",
+        "+open((appearance settings|appearance))",
+        "make (discord|the app|it) (dark|light|darker|brighter)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Appearance"], "role": "TabItem", "then": {"see": ["Light", "Dark"]}},
+        {"do": "yours", "text": "Choose the look you want."}
+      ],
+      "how": "Choose the gear next to your name, then Appearance. Pick Light, Ash, Dark, Onyx or Sync with computer.",
+      "source": "look",
+      "checked": "page"
+    },
+    {
+      "id": "discord.text-size",
+      "do": "Change the size of the chat text",
+      "say": [
+        "make [the|discord's|discord] (text|font|letters|chat font|chat text|messages|words) (bigger|smaller|larger|tinier)",
+        "+change((text size|font size|chat font|chat font size|size of the text))",
+        "[the] (letters|text|words|messages|font) (are|is) (too|way too|so) (small|tiny|big|large)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Appearance"], "role": "TabItem", "then": {"see": ["Light", "Dark"]}},
+        {"do": "yours", "text": "Move Chat Font Scaling until you can read it well."}
+      ],
+      "how": "Choose the gear next to your name, Appearance, then move Chat Font Scaling.",
+      "source": "look",
+      "checked": "page"
+    },
+    {
+      "id": "discord.density",
+      "do": "Fit more or fewer messages on the screen",
+      "say": [
+        "+on((compact mode|compact view))",
+        "(use|switch to) (compact|compact mode|spacious|spacious mode)",
+        "+change((ui density|message spacing|spacing))",
+        "(show|fit) more messages (at once|on the screen|on screen)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Appearance"], "role": "TabItem", "then": {"see": ["Light", "Dark"]}},
+        {"do": "yours", "text": "Choose Compact, Default or Spacious under UI Density. Chat Message Display has a compact list too."}
+      ],
+      "how": "Choose the gear next to your name, Appearance, then UI Density or Chat Message Display.",
+      "source": "look",
+      "checked": "page"
+    },
+    {
+      "id": "discord.zoom-in",
+      "do": "Make everything in Discord bigger",
+      "say": [
+        "zoom in",
+        "make (everything|discord|the whole app|the whole window) (bigger|larger)",
+        "(everything|discord) is (too|way too|so) (small|tiny)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and the plus key. Zoom Level in Appearance does it too.",
+      "source": "look",
+      "checked": "page",
+      "undo": "Ctrl+Minus"
+    },
+    {
+      "id": "discord.zoom-out",
+      "do": "Make everything in Discord smaller",
+      "say": [
+        "zoom out",
+        "make (everything|discord|the whole app|the whole window) smaller",
+        "(everything|discord) is (too|way too|so) (big|large|huge)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl and the minus key. Zoom Level in Appearance does it too.",
+      "source": "look",
+      "checked": "page",
+      "undo": "Ctrl+Plus"
+    },
+    {
+      "id": "discord.streamer",
+      "do": "Hide personal information while streaming",
+      "say": [
+        "+on((streamer mode))",
+        "hide [my] personal (info|information|details) [while|when] [streaming|i stream|i'm streaming]",
+        "+open((streamer mode|streamer mode settings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Streamer Mode"], "role": "TabItem", "then": {"see": ["Enable Streamer Mode"]}},
+        {"do": "yours", "text": "Turn on Enable Streamer Mode."}
+      ],
+      "how": "Choose the gear next to your name, Streamer Mode, then turn on Enable Streamer Mode.",
+      "source": "streamer",
+      "checked": "page",
+      "undo": "Choose Disable in the bar at the top."
+    },
+    {
+      "id": "discord.status-online",
+      "do": "Set your status to Online",
+      "say": [
+        "(set|change|switch|put|make) [my|me] [discord] [status] [to|on|as] (online|available|active)",
+        "(appear|show me as|show as|go|look) (online|available|active)",
+        "(i am|i'm) (online|available|active)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Set Status", "User area"], "role": "Button", "then": {"see": ["Do Not Disturb"]}},
+        {"do": "press", "name": ["Online"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose your picture at the bottom left, then Online.",
+      "source": "status",
+      "checked": "part"
+    },
+    {
+      "id": "discord.status-idle",
+      "do": "Set your status to Idle",
+      "say": [
+        "(set|change|switch|put|make) [my|me] [discord] [status] [to|on|as] (idle|away|afk)",
+        "(appear|show me as|show as|go|look) (idle|away|afk)",
+        "(i am|i'm) (idle|away|afk)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Set Status", "User area"], "role": "Button", "then": {"see": ["Do Not Disturb"]}},
+        {"do": "press", "name": ["Idle"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose your picture at the bottom left, then Idle.",
+      "source": "status",
+      "checked": "part"
+    },
+    {
+      "id": "discord.status-dnd",
+      "do": "Set your status to Do Not Disturb",
+      "say": [
+        "(set|change|switch|put|make) [my|me] [discord] [status] [to|on|as] (do not disturb|dnd|busy)",
+        "(appear|show me as|show as|go|look) (do not disturb|dnd|busy)",
+        "(i am|i'm) (do not disturb|dnd|busy)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Set Status", "User area"], "role": "Button", "then": {"see": ["Do Not Disturb"]}},
+        {"do": "press", "name": ["Do Not Disturb"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose your picture at the bottom left, then Do Not Disturb.",
+      "source": "status",
+      "checked": "part"
+    },
+    {
+      "id": "discord.status-invisible",
+      "do": "Set your status to Invisible",
+      "say": [
+        "(set|change|switch|put|make) [my|me] [discord] [status] [to|on|as] (invisible|offline|hidden)",
+        "(appear|show me as|show as|go|look) (invisible|offline|hidden)",
+        "(i am|i'm) (invisible|offline|hidden)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Set Status", "User area"], "role": "Button", "then": {"see": ["Do Not Disturb"]}},
+        {"do": "press", "name": ["Invisible"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose your picture at the bottom left, then Invisible.",
+      "source": "status",
+      "checked": "part"
+    },
+    {
+      "id": "discord.noise",
+      "do": "Turn noise suppression on or off",
+      "say": [
+        "+on((noise suppression|krisp|noise cancellation|noise cancelling|noise canceling|background noise removal))",
+        "+off((background noise|noise suppression|krisp|noise cancellation|noise cancelling|noise canceling|background noise removal))",
+        "(remove|block|cut|filter|suppress) [out] [the|my] background noise"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Noise Suppression", "Noise Suppression powered by Krisp"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "In a voice channel, choose the noise suppression button at the bottom left and switch Krisp on or off.",
+      "source": "krisp",
+      "checked": "page",
+      "needs": "a voice channel you are in"
+    },
+    {
+      "id": "discord.soundboard",
+      "do": "Open the soundboard",
+      "say": [
+        "+open((soundboard|sound board|sound effects))",
+        "(play|make) (a|a funny|some|some funny) (sound|sounds|sound effect|soundboard sound) [for everybody|for everyone|in the call|here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Open Soundboard", "Soundboard"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "In a voice channel, choose the Soundboard button at the bottom left, then point at a sound and choose Play.",
+      "source": "sounds",
+      "checked": "part",
+      "needs": "a voice channel you are in",
+      "wrong": "Everyone in the channel hears a sound that you play, so you choose it yourself."
+    },
+    {
+      "id": "discord.soundboard-volume",
+      "do": "Make the soundboard louder or quieter",
+      "say": [
+        "+change((soundboard volume|volume of the soundboard|sound effects volume))",
+        "(turn|make) [the] (soundboard|sound board|soundboard sounds) (down|up|louder|quieter|off)",
+        "the (soundboard|sound board) is (too|way too) (loud|quiet)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["User Settings"], "role": "Button", "then": {"see": ["My Account"]}},
+        {"do": "press", "name": ["Voice & Video"], "role": "TabItem", "then": {"see": ["Input Device"]}},
+        {"do": "yours", "text": "Under Soundboard, move Soundboard Volume. At 0% you hear none of it."}
+      ],
+      "how": "Choose the gear next to your name, Voice & Video, then move Soundboard Volume.",
+      "source": "sounds",
+      "checked": "page"
+    },
+    {
+      "id": "discord.share",
+      "do": "Share your screen",
+      "say": [
+        "(share|stream|show) [my|the] (screen|window|game|desktop) [here|in this call|to this channel]",
+        "(start|begin) (streaming|screen sharing|screen share|sharing my screen|a stream)",
+        "go live"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Share Your Screen"], "role": "Button", "then": {"see": ["Applications", "Entire Screen", "Screens"]}},
+        {"do": "yours", "text": "Choose what to show, then Go Live. Others see it from then on."}
+      ],
+      "how": "In a voice channel or call, choose Share Your Screen, pick a window or screen, then Go Live.",
+      "source": "share",
+      "checked": "page",
+      "needs": "a voice channel or call you are in",
+      "asks": "Others see what you share, so you choose Go Live yourself."
+    },
+    {
+      "id": "discord.stream-quality",
+      "do": "Change the quality of your stream",
+      "say": [
+        "+change((stream quality|streaming quality|screen share quality|frame rate|stream resolution|resolution of my stream|fps of my stream))",
+        "make my (stream|screen share) (sharper|clearer|smoother|look better|better quality|higher quality)",
+        "my (stream|screen share) (looks|is) (blurry|choppy|laggy|bad|pixelated) [bump the quality|bump up the quality|fix the quality]",
+        "(bump|bump up|raise|lower) [the|my] (stream|streaming) quality"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Point at the small picture of your stream, choose the gear, then Stream Quality."}
+      ],
+      "how": "Point at the small picture of your stream, choose the gear, Stream Quality, then Frame Rate and Resolution. In a private call it is under the down arrow.",
+      "source": "share",
+      "checked": "page",
+      "needs": "a stream you are showing"
+    },
+    {
+      "id": "discord.stop-stream",
+      "do": "Stop sharing your screen",
+      "say": [
+        "(stop|end|quit|finish) [the|my] (stream|streaming|screen share|screen sharing|sharing|sharing my screen|sharing the screen)",
+        "(turn|switch) off [the|my] (stream|screen share)",
+        "stop showing (them|everyone) my (screen|game|desktop)"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Point at the small picture of your stream and choose the button that ends it."}
+      ],
+      "how": "Point at the small picture of your stream and choose the button that ends it.",
+      "source": "share",
+      "checked": "part",
+      "needs": "a stream you are showing"
+    }
+  ]
+}

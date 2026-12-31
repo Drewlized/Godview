@@ -19,7 +19,8 @@ public partial class Popup{
     // then passes every normal check as if it had just been asked.
     string? HistoryTurn(ref string request){
         string? command=TaskHistoryRules.Command(Actions.CommandText(request));
-        if(command==null)return null;
+        var past=command==null?TaskRecall.Read(Actions.CommandText(request),DateTimeOffset.UtcNow,TimeZoneInfo.Local):null;
+        if(command==null && past==null)return null;
         try{
             if(command=="on"){
                 pastTasks.TurnOn();
@@ -27,6 +28,7 @@ public partial class Popup{
             }
             if(command=="off"){pastTasks.TurnOff();return "Task history is off and deleted.";}
             if(!pastTasks.Enabled)return "Task history is off. Say “turn on task history” to start saving it on this PC.";
+            if(past!=null)return TaskRecall.Answer(past,pastTasks.List(),DateTimeOffset.UtcNow,TimeZoneInfo.Local);
             if(command=="clear"){pastTasks.Clear();return "Task history cleared.";}
             var items=pastTasks.List();
             if(command=="show")return TaskHistoryRules.Describe(items,DateTimeOffset.UtcNow);

@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <NoWarn>CA1416</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Godview Condition="'$(Godview)'==''">../..</Godview>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs"/>
+    <Compile Include="$(Godview)/src/EchoFilter.cs"/>
+    <Compile Include="$(Godview)/src/EchoGuard.cs"/>
+    <Compile Include="$(Godview)/src/EchoDelay.cs"/>
+    <Compile Include="$(Godview)/src/RoomSound.cs"/>
+    <Compile Include="$(Godview)/src/StopEar.cs"/>
+    <Compile Include="$(Godview)/src/StopRequest.cs"/>
+    <Compile Include="$(Godview)/src/EchoCompare.cs"/>
+    <Compile Include="$(Godview)/src/WideCorrelation.cs"/>
+    <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>
+  </ItemGroup>
+  <!-- Tests the app's real filter and playback record, with a simulated clock. -->
+  <UsingTask TaskName="Take" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><Root ParameterType="System.String" Required="true"/><Target ParameterType="System.String" Required="true"/></ParameterGroup>
+    <Task><Using Namespace="System.IO"/><Code Type="Fragment" Language="cs"><![CDATA[
+      string Cut(string file,string name){
+        var text=File.ReadAllText(Path.Combine(Root,"src",file));
+        int a=text.IndexOf("internal sealed class "+name),depth=0,i=text.IndexOf('{',a);
+        for(;;i++){if(text[i]=='{')depth++;if(text[i]=='}' && --depth==0)break;}
+        return text.Substring(a,i-a+1).Replace("Environment.TickCount64","Clock.Now");
+      }
+      File.WriteAllText(Target,"using System;using System.Numerics;using System.Threading;\nnamespace DrewOrbit;\n"+
+        "internal static class Clock{internal static long Now=1000;}\n"+Cut("Voice.cs","PlaybackReference")+"\n"+Cut("Streaming.cs","MicrophoneFilter"));
+    ]]></Code></Task>
+  </UsingTask>
+  <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Root="$(Godview)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+</Project>

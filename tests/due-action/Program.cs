@@ -32,12 +32,13 @@ Check(p.Did==2 && p.Routes.Count==2 && p.Told.Count==0,"two at once both run");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;
 
-namespace System.Media{static class SystemSounds{internal static class Asterisk{internal static void Play(){}} internal static class Exclamation{internal static void Play(){}}}}
+namespace System.Media{sealed class SystemSound;static class SystemSounds{internal static readonly SystemSound Asterisk=new(),Exclamation=new();}}
 namespace DrewOrbit{
     static class Actions{internal static class Volume{internal static int Switches=>0;}}
     sealed class Board{internal void Hide(){}}
     sealed class Box{internal bool? IsChecked=true;}
     public partial class Popup{
+        static void Chime(System.Media.SystemSound sound){} // The app asks first whether a call is on.
         sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run);
         sealed record WindowsOpen(object? Ask,nint Window,object? Pages,bool Fix,EverydayAsk? Each=null,bool Click=false);
         static readonly WindowsOpen nothingOpen=new(null,0,null,false);

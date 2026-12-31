@@ -1,0 +1,461 @@
+{
+  "format": 1,
+  "apps": [
+    "chrome"
+  ],
+  "version": "Chrome for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.google.com/chrome/answer/157179",
+      "read": "2026-12-30"
+    },
+    "translate": {
+      "url": "https://support.google.com/chrome/answer/173424",
+      "read": "2026-12-30"
+    },
+    "extensions": {
+      "url": "https://support.google.com/chrome/answer/2664769",
+      "read": "2026-12-11"
+    },
+    "theme": {
+      "url": "https://support.google.com/chrome/answer/9275525",
+      "read": "2026-10-06"
+    },
+    "strings": {
+      "url": "https://raw.githubusercontent.com/chromium/chromium/159.0.8154.59/chrome/app/generated_resources.grd",
+      "read": "2026-12-30"
+    },
+    "shortcuts": {
+      "url": "https://raw.githubusercontent.com/chromium/chromium/159.0.8154.59/chrome/browser/ui/accelerator_table.cc",
+      "read": "2026-12-30"
+    },
+    "media": {
+      "url": "https://support.google.com/chrome/answer/9692215",
+      "read": "2026-12-30"
+    },
+    "tabs": {
+      "url": "https://support.google.com/chrome/answer/2391819",
+      "read": "2026-12-30"
+    },
+    "panel": {
+      "url": "https://support.google.com/chrome/answer/13156494",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "chrome.task-manager",
+      "do": "See which tab uses the most",
+      "say": [
+        "+open((chrome task manager|browser task manager|task manager))",
+        "(which|what) tab (is|uses) [using|hogging|eating] [up] [the most|so much|all my|all the] (memory|cpu|ram|the most)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["More tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Task manager"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+Esc, or open the menu with three dots and choose More tools, Task manager.",
+      "source": "strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.extensions",
+      "do": "Manage the extensions",
+      "say": [
+        "(open|show|see|view|manage|check|edit|list|go to|turn off|remove) [me] [the|my|all my] (extensions|chrome extensions|browser extensions|extension list|add ons|addons)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Extensions"], "role": "MenuItem"},
+        {"do": "press", "name": ["Manage extensions"], "role": "MenuItem", "then": {"title": ["Extensions"]}}
+      ],
+      "how": "Choose the three dots, Extensions, then Manage extensions. Each one has its own switch.",
+      "source": "extensions",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.translate",
+      "do": "Translate this page",
+      "say": [
+        "translate (this|the|this whole|the whole) [page|site|website|web page|article] [for me|to english|into english|to my language]",
+        "(put|show) [me] this page in (english|my language)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Translate"], "role": "MenuItem", "then": {"see": ["Translate options"]}}
+      ],
+      "how": "Choose the three dots, then Translate, and pick the language. When the page is in another language, the button is also in the address bar.",
+      "source": "strings",
+      "checked": "part",
+      "wrong": "The menu entry is grey on pages that Chrome can’t translate.",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.theme",
+      "do": "Change how Chrome looks",
+      "say": [
+        "+change((chrome theme|browser theme|theme|look of chrome|chrome colors|browser colors))",
+        "(make chrome|make the browser|turn chrome) (dark|light)",
+        "(use|turn on|switch to) dark mode in (chrome|the browser)",
+        "customize chrome"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["More tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Customize Chrome"], "role": "MenuItem", "then": {"see": ["Dark"]}},
+        {"do": "yours", "text": "Choose Light, Dark or Device."}
+      ],
+      "how": "Choose the three dots, More tools, then Customize Chrome. Under Appearance, choose Light, Dark or Device.",
+      "source": "strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.split-view",
+      "do": "Show two tabs side by side",
+      "say": [
+        "[show|put|open] [me] (two|2) (tabs|pages|sites|websites) (side by side|next to each other)",
+        "+open((split view|split screen))",
+        "split (this|the) (tab|screen|window)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+N", "then": {"title": ["Choose a tab"]}}
+      ],
+      "how": "Press Shift+Alt+N and choose the other tab.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.help",
+      "do": "Open Chrome’s help",
+      "say": [
+        "+open((chrome help|chrome help center))"
+      ],
+      "steps": [
+        {"do": "key", "key": "F1", "then": {"title": ["Chrome Help"]}}
+      ],
+      "how": "Press F1.",
+      "source": "keys",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.pin",
+      "do": "Pin or unpin this tab",
+      "say": [
+        "(pin|unpin|stick) (this|the|my) [current] (tab|page) [down|to the left|so i don't lose it]"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Right-click the tab and choose Pin, or Unpin."}
+      ],
+      "how": "Right-click the tab and choose Pin. It stays small at the left. Unpin is in the same place.",
+      "source": "tabs",
+      "checked": "page"
+    },
+    {
+      "id": "chrome.mute-site",
+      "do": "Mute or unmute the site in this tab",
+      "say": [
+        "(mute|unmute|silence|shush|hush) (this|the|my) [current] (tab|page|site|website)",
+        "shut (this|the) (tab|page|site|website) up",
+        "(turn off|turn on) [the] sound (for|of|in) (this|the) (tab|page|site)"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Right-click the tab and choose Mute site, or Unmute site."}
+      ],
+      "how": "Right-click the tab and choose Mute site. Every tab of that site is quiet then. Unmute site is in the same place.",
+      "source": "strings",
+      "checked": "page"
+    },
+    {
+      "id": "chrome.duplicate",
+      "do": "Duplicate this tab",
+      "say": [
+        "(duplicate|copy|clone) (this|the|my) [current] tab",
+        "open this (tab|page) (twice|one more time|a second time)",
+        "[give me|make] another copy of this (tab|page)"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Right-click the tab and choose Duplicate."}
+      ],
+      "how": "Right-click the tab and choose Duplicate.",
+      "source": "strings",
+      "checked": "page"
+    },
+    {
+      "id": "chrome.group",
+      "do": "Put this tab in a group",
+      "say": [
+        "(put|add|move) (this|the) tab (in|into|to) a [new] [tab] group",
+        "group (this|the) tab"
+      ],
+      "steps": [
+        {"do": "yours", "text": "Right-click the tab and choose Add tab to new group, or Add tab to group."}
+      ],
+      "how": "Right-click the tab and choose Add tab to new group. When there is a group already, it is called Add tab to group.",
+      "source": "tabs",
+      "checked": "page",
+      "undo": "Right-click the tab and choose Remove from group."
+    },
+    {
+      "id": "chrome.new-group",
+      "do": "Start a new tab group",
+      "say": [
+        "(make|create|start|open|add) [me] [a|another] [new] tab group"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+P", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+Shift+P. It opens a new tab in a new group.",
+      "source": "shortcuts",
+      "checked": "page"
+    },
+    {
+      "id": "chrome.tab-search",
+      "do": "Search the open tabs",
+      "say": [
+        "+open((tab search|list of tabs|tab list))",
+        "(search|look through|search through) [all] [my|the] [open] tabs",
+        "(find|show) [me] (one of my tabs|a tab i have open|all my open tabs|all open tabs)",
+        "(find|which is) the tab i (need|want|am looking for)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+A and type a part of the name.",
+      "source": "shortcuts",
+      "checked": "page"
+    },
+    {
+      "id": "chrome.vertical-tabs",
+      "do": "Show the tabs at the side",
+      "say": [
+        "(show|put|move) [the|my] tabs [down|on|to|at] [the] (side|left side|vertically)",
+        "(turn on|use|switch to|enable) vertical tabs"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["More tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show tabs vertically"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots, More tools, then Show tabs vertically.",
+      "source": "strings",
+      "checked": "part",
+      "undo": "Three dots, More tools, then Show tabs horizontally."
+    },
+    {
+      "id": "chrome.horizontal-tabs",
+      "do": "Show the tabs at the top again",
+      "say": [
+        "(show|put|move) [the|my] tabs [back] [on|to|at] [the] (top|horizontally)",
+        "(turn off|disable|stop using) vertical tabs"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["More tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show tabs horizontally"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots, More tools, then Show tabs horizontally.",
+      "source": "strings",
+      "checked": "part",
+      "undo": "Three dots, More tools, then Show tabs vertically."
+    },
+    {
+      "id": "chrome.reading-mode",
+      "do": "Open reading mode",
+      "say": [
+        "(open|turn on|start|use|enter) [the] (reading mode|reader mode|reader view|reading view)",
+        "(remove|hide|get rid of) the clutter [on this page|from this page]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["More tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Reading mode"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots, More tools, then Reading mode. It opens at the side.",
+      "source": "panel",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.reading-list",
+      "do": "Open the reading list",
+      "say": [
+        "+open((reading list|read later list))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Bookmarks and lists"], "role": "MenuItem"},
+        {"do": "press", "name": ["Reading list"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show reading list"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots, Bookmarks and lists, Reading list, then Show reading list.",
+      "source": "panel",
+      "checked": "page"
+    },
+    {
+      "id": "chrome.reading-list-add",
+      "do": "Add this page to the reading list",
+      "say": [
+        "(add|save|put|stick) (this|the) [page|tab|article|site] (to|in|on) [the|my] reading list",
+        "(save|keep) (this|the) (page|article|tab) (for later|to read later)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Bookmarks and lists"], "role": "MenuItem"},
+        {"do": "press", "name": ["Reading list"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add tab to reading list"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots, Bookmarks and lists, Reading list, then Add tab to reading list.",
+      "source": "strings",
+      "checked": "part"
+    },
+    {
+      "id": "chrome.side-bookmarks",
+      "do": "Show the bookmarks at the side",
+      "say": [
+        "(show|open|put) [me] [the|my] bookmarks (at the side|on the side|in the side panel|in a side panel)",
+        "+open((side panel|bookmarks side panel))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Bookmarks and lists"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show all bookmarks", "Show bookmarks in side panel"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots, Bookmarks and lists, then Show all bookmarks. In some versions it is called Show bookmarks in side panel.",
+      "source": "panel",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.cast",
+      "do": "Show this tab on a TV",
+      "say": [
+        "(cast|throw|put|stream) (this|the|my) [chrome] (tab|page|screen) [on|to] [my|the|a] [tv|television|chromecast]",
+        "+open((cast menu|cast window))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Cast, save, and share", "Save and share"], "role": "MenuItem"},
+        {"do": "press", "name": ["Cast"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots, Cast, save, and share, then Cast. Then you choose the TV.",
+      "source": "strings",
+      "checked": "part",
+      "wrong": "The TV has to be on the same network."
+    },
+    {
+      "id": "chrome.install-app",
+      "do": "Install this page as an app",
+      "say": [
+        "(install|turn|make|save) (this|the) (page|site|website) (as|into) an app"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Cast, save, and share", "Save and share"], "role": "MenuItem", "then": {"see": ["Create shortcut"]}},
+        {"do": "yours", "text": "Choose Install page as app, or Install with the name of the site. Then confirm."}
+      ],
+      "how": "Choose the three dots, Cast, save, and share, then Install page as app.",
+      "source": "strings",
+      "checked": "part"
+    },
+    {
+      "id": "chrome.pip",
+      "do": "Play the video in a small window on top",
+      "say": [
+        "(open|start|use|turn on|enter) picture in picture [mode]",
+        "(put|play|watch|show) [me] (this|the) video in (picture in picture|a small window|a floating window|a little window)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Control your music, videos, and more", "Media control"], "role": "Button", "then": {"see": ["Enter picture-in-picture"]}},
+        {"do": "press", "name": ["Enter picture-in-picture"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose the Media control button at the top right, then Enter picture-in-picture.",
+      "source": "media",
+      "checked": "page",
+      "needs": "a video that is playing"
+    },
+    {
+      "id": "chrome.qr-code",
+      "do": "Make a QR code for this page",
+      "say": [
+        "(make|create|show|generate|get|give) [me] [a|the] qr code [for this page|of this page|for this site|for this link]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Cast, save, and share", "Save and share"], "role": "MenuItem"},
+        {"do": "press", "name": ["Create QR code"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose the three dots, Cast, save, and share, then Create QR code.",
+      "source": "strings",
+      "checked": "part"
+    },
+    {
+      "id": "chrome.settings",
+      "do": "Open Chrome’s settings",
+      "say": [
+        "+open((chrome settings|browser settings|chrome preferences))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["Settings"], "role": "MenuItem", "then": {"title": ["Settings"]}}
+      ],
+      "how": "Choose the three dots, then Settings.",
+      "source": "strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.performance",
+      "do": "Open the memory and energy saver settings",
+      "say": [
+        "+open((memory saver|energy saver|performance settings|chrome performance|browser performance))",
+        "make (chrome|the browser) use less (memory|ram|battery)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "press", "name": ["More tools"], "role": "MenuItem"},
+        {"do": "press", "name": ["Performance"], "role": "MenuItem", "then": {"title": ["Settings"]}}
+      ],
+      "how": "Choose the three dots, More tools, then Performance.",
+      "source": "strings",
+      "checked": "part",
+      "tested": "github"
+    },
+    {
+      "id": "chrome.site-settings",
+      "do": "Open the settings of this site",
+      "say": [
+        "+open((site settings|settings for this site|settings of this site|permissions for this site|site permissions|permissions of this site))",
+        "what is this site allowed to do"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View site information"], "role": "Button", "then": {"see": ["Site settings"]}},
+        {"do": "press", "name": ["Site settings"], "role": "Button", "then": {"title": ["Settings"]}}
+      ],
+      "how": "Choose the icon at the left of the address, then Site settings.",
+      "source": "strings",
+      "checked": "part"
+    },
+    {
+      "id": "chrome.clear-data",
+      "do": "Go to where browsing data is deleted",
+      "say": [
+        "+open((clear browsing data page|delete browsing data page|clear browsing data window|delete browsing data window|clear browsing data options|delete browsing data options))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Chrome"], "role": "Button", "then": {"see": ["More tools"]}},
+        {"do": "yours", "text": "Choose Delete browsing data. Then choose what to delete and from what time."}
+      ],
+      "how": "Choose the three dots, then Delete browsing data.",
+      "source": "strings",
+      "checked": "part",
+      "asks": "What is deleted is your own choice and click."
+    }
+  ]
+}

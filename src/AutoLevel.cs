@@ -103,11 +103,13 @@ internal sealed class AutoLevel
         float now=usual.Order().ElementAt(usual.Count*3/4);
         Usual=Usual==0 || usual.Count<3?now:Usual+(now-Usual)*.3f;
     }
-    static string FileFor(string device)=>Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","microphones",
+    static string FileFor(string device)=>Path.Combine(AppPaths.Data("microphones"),
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(device)))[..16]+".txt");
     internal static AutoLevel For(string device)=>new(Load(FileFor(device)),device);
     // A level heard over another app is used, but not kept for the next start.
     internal bool Keep=>confirmed>=3;
+    /// <summary>One clear request with no other app playing. It may have been a shout, so it only says roughly how loud the person is.</summary>
+    internal bool Rough=>Usual>0 && confirmed>0;
     internal void Save(){if(Keep)Save(FileFor(Device));}
     static float Load(string file){try{return File.Exists(file) && float.TryParse(File.ReadAllText(file),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v)?v:0;}catch(Exception e)when(e is IOException or UnauthorizedAccessException){return 0;}}
     void Save(string file){try{if(Usual>0){Directory.CreateDirectory(Path.GetDirectoryName(file)!);File.WriteAllText(file,Usual.ToString("R",System.Globalization.CultureInfo.InvariantCulture));}}catch(Exception e)when(e is IOException or UnauthorizedAccessException){}}

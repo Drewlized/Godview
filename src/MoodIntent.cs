@@ -89,7 +89,7 @@ public partial class Popup{
         if(!check && !fieldMode)UpdateEdgeWindows();
     }
     void UpdateEdgeWindows(){
-        listeningGlow.Sync(IsVisible && ListenEdges.IsChecked==true && !standby && (Live || mode==1),ReducedMotion || AnimateEdges.IsChecked!=true,serious);
+        listeningGlow.Sync(IsVisible && ListenEdges.IsChecked==true && !standby && (Live || mode==1),ReducedMotion || OnBattery || AnimateEdges.IsChecked!=true,serious,quietDisplays);
     }
 }
 
