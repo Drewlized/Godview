@@ -31,7 +31,10 @@ public static partial class Desktop
         if(ask.Point==null && ask.Near=="" && ClosedMenu(h,pid,ask,agreed,ct,guard) is {} quick)return quick;
         if(ask.Point==null && ask.Near=="" && !Browser(h) && !PageApp(h) && OlderMenu(h,pid,ask,agreed,ct,guard) is {} older)return older;
         using var walk=new MenuTrip(h,pid,ask,agreed,ct,guard);
-        return walk.Run();
+        var answer=walk.Run();
+        // LibreOffice keeps back some entries, such as the ones with a dot, but tells them to the older reader once the menu was open.
+        if(walk.Missed && ask.Point==null && !walk.OnPage && OlderMenu(h,pid,ask,agreed,ct,guard) is {} late)return late;
+        return answer;
     }
     /// <summary>Whether this window shows the first menu of the request. A quick look for a sentence that could also be two requests.</summary>
     internal static bool ShowsMenu(nint h,MenuRequest ask,CancellationToken ct)
@@ -120,6 +123,8 @@ public static partial class Desktop
         HashSet<string> known=new();Part[] first=[];
         Part[]? came; // What the last menu showed, so a slow program isn't asked twice.
         Part? root;bool opened,missing;
+        internal bool Missed{get;private set;}
+        internal bool OnPage=>page;
         readonly HashSet<string> tried=new();
 
         internal MenuTrip(nint h,uint pid,MenuRequest ask,string agreed,CancellationToken ct,Action guard)
@@ -301,8 +306,15 @@ public static partial class Desktop
         // The button is on another tab of the ribbon. The tab that was open comes back when it isn't.
         Part? InRibbon()
         {
-            var tabs=first.Where(p=>p.Kind=="TabItem" && Regex.IsMatch(ParentName(p.Element),"(?i)ribbon")).ToArray();
-            var was=tabs.FirstOrDefault(p=>IsOn(p.Element,"RadioButton")==true);
+            var tabs=first.Where(p=>p.Kind=="TabItem").ToArray();
+            if(tabs.Length<2)return null;
+            // Tabs that hold documents stay as they are. Paint and Office call the part with the buttons "Ribbon".
+            if(!tabs.Any(p=>Regex.IsMatch(ParentName(p.Element),"(?i)ribbon"))){
+                try{if(AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Ribbon"))==null)return null;}
+                catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return null;}
+            }
+            var was=tabs.FirstOrDefault(p=>IsOn(p.Element,"RadioButton")==true || IsOn(p.Element,"TabItem")==true);
+            Trace?.Invoke($"menu tabs {tabs.Length} · open: {was?.Name}");
             if(was==null)return null;
             foreach(var tab in tabs.Where(p=>p!=was).Append(was)){
                 Ready();
@@ -329,7 +341,7 @@ public static partial class Desktop
                 if(part==null && !several && Deeper(said,seen) is {} hidden)part=hidden;
                 if(part==null && !several && !page && seen.All(p=>p.Name=="") && Popups().Length>0 && step<=1)return DrawnFollow(step,older.ToArray());
                 if(part==null){
-                    Close();missing=step<=1;
+                    Close();missing=step<=1;Missed=!several;
                     string has=string.Join(", ",seen.Where(p=>p.Name!="").Select(Shown).Distinct().Take(6));
                     return new(several?$"I see more than one “{said}” in that menu, so I chose nothing.":
                         seen.Length==0?(ask.Point!=null?"I right-clicked, but no menu that I can read came up.":$"I tried to open the {inside}, but couldn’t read it."):
@@ -444,7 +456,7 @@ public static partial class Desktop
             }
             // Windows 11 opens the menus inside its short menu under the mouse.
             bool hovered=p.Window!=h && Regex.IsMatch(AutomationClass(p.Window),"PopupWindowSiteBridge|Xaml_WindowedPopup") && Opens(p)!=null;
-            if(hovered){Hover(p);if(Came(1200))return;}
+            if(hovered){Hover(p);if(Came(2500))return;}
             if(Opens(p) is {} fold){
                 bool closed=true;
                 try{closed=fold.Current.ExpandCollapseState!=ExpandCollapseState.Expanded;}catch(Exception e)when(e is ElementNotAvailableException or COMException){}
@@ -487,7 +499,8 @@ public static partial class Desktop
             var to=place??Middle(p);Ready();Listen();
             nint top=TopAt(to);
             if(!Ours(top))throw Error(Covering(h,to));
-            if(place==null && !Settled(()=>ReceivesNow(p.Element,to),ct))throw Error(Covering(h,to));
+            // The File button of Paint's ribbon answers for another part than itself, though nothing lies over it.
+            if(place==null && !Settled(()=>ReceivesNow(p.Element,to),ct) && !(p==root && !page && top==h && p.Kind is "Button" or "SplitButton" && p.Rect.Height<60 && p.Rect.Width<200))throw Error(Covering(h,to));
             if(!wire.Send(to,null,false))throw Error("Windows blocked that action.");
             hand=to;wire.Wait(30);Ready();
             if(!wire.Send(null,true,right))throw Error("Windows blocked that action.");
@@ -544,6 +557,7 @@ public static partial class Desktop
             var bar=first.Where(p=>p.Kind=="MenuItem" && p.Name is not ("" or "System")).GroupBy(p=>Math.Round(p.Rect.Top/4)).OrderByDescending(g=>g.Count()).FirstOrDefault()?.OrderBy(p=>p.Rect.Left).Take(16).ToArray()??[];
             if(bar.Length<2)bar=[];
             if(bar.Length==0)return null;
+            if(AutomationClass(h).StartsWith("SAL",StringComparison.Ordinal))return new($"I couldn’t find one “{ask.Steps[0]}” in the menus that can be chosen now. Say which menu it is in.");
             long limit=Environment.TickCount64+20000;
             foreach(var menu in bar){
                 if(Environment.TickCount64>limit)return new($"I looked in the menus for “{ask.Steps[0]}”, but this program answers too slowly. Say which menu it is in.");
