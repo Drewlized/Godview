@@ -559,6 +559,7 @@ internal static class ModelInstaller
                 return;
             }
             response.EnsureSuccessStatusCode();
+            long pass=0;
             // A sign-in or error page must not overwrite a partial download.
             if(response.Content.Headers.ContentType?.MediaType=="text/html")
                 throw new IOException("The server returned a web page instead of "+asset.File+". Check your network and retry.");
@@ -571,12 +572,12 @@ internal static class ModelInstaller
             }
             else if(response.StatusCode==HttpStatusCode.OK)
             {
-                if(asset.Start>0)throw new IOException("The server sent another part of "+asset.File+" than I asked for. Check your network and retry.");
-                offset=0;
+                // Some networks take the wish for a part out of the request. Then the whole file comes, and only its end is kept.
+                offset=0;pass=asset.Start;
             }
             else throw new IOException("Unexpected model response: "+response.StatusCode);
             long total=asset.Bytes>0?asset.Bytes:(response.Content.Headers.ContentLength is long length?checked(offset+length):0);
-            if(asset.Bytes>0&&response.Content.Headers.ContentLength is long size&&size!=total-offset)
+            if(asset.Bytes>0&&response.Content.Headers.ContentLength is long size&&size!=total-offset+pass)
                 throw new IOException($"Server returned {size} bytes for {asset.File}; expected {total-offset}. Check your network and retry.");
             // Restarting overwrites an existing partial file and reuses its space.
             RequireSpace(part,total-offset-(offset==0&&File.Exists(part)?new FileInfo(part).Length:0));
@@ -584,6 +585,13 @@ internal static class ModelInstaller
             long completed=offset;
             report?.Invoke(new(asset.Id,completed,total));
             byte[] buffer=new byte[256*1024];
+            while(pass>0)
+            {
+                timeout.CancelAfter(TimeSpan.FromSeconds(90));
+                int n=await source.ReadAsync(buffer.AsMemory(0,(int)Math.Min(pass,buffer.Length)),timeout.Token).ConfigureAwait(false);
+                if(n==0)throw new IOException("Incomplete "+asset.File+" download. Retry to resume.");
+                pass-=n;
+            }
             using var target=new FileStream(part,offset>0?FileMode.Append:FileMode.Create,FileAccess.Write,FileShare.None,65536,FileOptions.Asynchronous|FileOptions.SequentialScan);
             if(target.Length!=offset)throw new IOException("The partial model changed before the download resumed.");
             long last=Environment.TickCount64;
