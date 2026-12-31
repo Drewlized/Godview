@@ -1668,7 +1668,7 @@ public partial class Popup : Window
                 if(replied){await HandOver(h,token);idle=Desktop.Measure();}
             }
             // The person said green, and the model goes on to black. It gets one more look, and after that the person is asked.
-            if(whole && act=="click" && await Task.Run(()=>{var step=Desktop.Facts(h,act,value);var all=Desktop.Offered(h);return (step.Target,Named:WholeJob.OtherOption(goal,step.Kind,step.Target,all),Left:WholeJob.Missing(WholeJob.StillNamed(goal,all,pressed)));},token) is {Named:{} meant} other){
+            if(whole && act=="click" && await Task.Run(()=>{var step=Desktop.Facts(h,act,value);var all=Desktop.Offered(h);return (step.Target,Named:WholeJob.OtherOption(goal,step.Kind,step.Target,all),Left:WholeJob.Missing(WholeJob.StillNamed(goal,all.Select(o=>(o.Kind,o.Label)),pressed)));},token) is {Named:{} meant} other){
                 Flow(traceId,"another choice was named");
                 if(job.Once("choice "+other.Target)){job.Tell($"Not pressed: “{other.Target}”. The request says “{meant}”, and this would replace it.{other.Left} Go on with what is still missing.");continue;}
                 long asked=job.Now;
@@ -1679,7 +1679,7 @@ public partial class Popup : Window
             if(whole && act=="click" && await Task.Run(()=>SecondCheck.Examine(goal,Desktop.Facts(h,act,value),pressed,LastFor(goal),askedOverSound),token) is {Why:"repeat"}){
                 Flow(traceId,"second press left out");
                 if(++again>1){HistoryComplete(traceId);return $"I pressed each of these once: {job.Pressed}. I didn’t press anything a second time. Please check that everything is there.";}
-                job.Tell($"Not done again, because it was done already: {desc}.{await Task.Run(()=>WholeJob.Missing(WholeJob.StillNamed(goal,Desktop.Offered(h),pressed)),token)} If every part of the job is done, choose done. Otherwise choose what is still missing.");
+                job.Tell($"Not done again, because it was done already: {desc}.{await Task.Run(()=>WholeJob.Missing(WholeJob.StillNamed(goal,Desktop.Offered(h).Select(o=>(o.Kind,o.Label)),pressed)),token)} If every part of the job is done, choose done. Otherwise choose what is still missing.");
                 continue;
             }
             // A number that no window showed is made up. The model gets one more look at what was read before the person is asked.

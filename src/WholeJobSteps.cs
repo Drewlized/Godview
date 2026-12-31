@@ -157,8 +157,19 @@ public static partial class Desktop
         }catch(Exception e)when(TextGone(e)){return false;}
     }
     /// <summary>The buttons and choices of the view that was read last.</summary>
-    internal static (string Kind,string Label)[] Offered(IntPtr h){
-        try{return RequireView(h).Items.Where(i=>i.Kind is "Button" or "CheckBox" or "RadioButton").Select(i=>(i.Kind,Shown(i))).ToArray();}
+    internal static (string Kind,string Label,string Group)[] Offered(IntPtr h){
+        try{
+            var items=RequireView(h).Items.Where(i=>i.Kind is "Button" or "CheckBox" or "RadioButton").ToArray();
+            // Choices belong together when they lie in the same part of the window. A page often wraps each one by itself, so it looks up to three levels higher.
+            string[] Above(AutomationElement e){
+                var ids=new List<string>();
+                try{for(var up=TreeWalker.ControlViewWalker.GetParent(e);up!=null && ids.Count<3;up=TreeWalker.ControlViewWalker.GetParent(up))ids.Add(string.Join(".",up.GetRuntimeId()));}catch(Exception x)when(TextGone(x)){}
+                return [..ids];
+            }
+            var above=items.Select(i=>i.Kind=="RadioButton"?Above(i.Element):[]).ToArray();
+            string Group(int n)=>above[n].FirstOrDefault(id=>above.Where((a,m)=>m!=n && a.Contains(id)).Any())??"";
+            return [..items.Select((i,n)=>(i.Kind,Shown(i),Group(n)))];
+        }
         catch(Exception e)when(TextGone(e)){return [];}
     }
     /// <summary>The window in front stays the same for a moment. While a menu closes or a program ends, Windows changes it by itself.</summary>

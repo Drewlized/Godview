@@ -195,7 +195,10 @@ Check(Left(mug,["More options","Green","Gift wrap","Add note"],page).Length==0,"
 Check(Left("Tick gift wrap, but don't press add note",[],page).SequenceEqual(["Gift wrap"]),"what the person said not to do is never called missing");
 Check(!Left("Tick gift wrap and don't press add note, then choose green",[],page).Contains("Add note"),"nor when the not stands in the middle");
 Check(Left("Open Notepad and add a line",[],("Button","Open"),("Button","Add")).Length==0,"a verb is not a button");
-string? Other(string goal,string label)=>(string?)Call("WholeJob","OtherOption",goal,"RadioButton",label,page);
+string? Other(string goal,string label)=>(string?)Call("WholeJob","OtherOption",goal,"RadioButton",label,new[]{("RadioButton","Green","colors"),("RadioButton","Black","colors"),("RadioButton","Medium","sizes"),("RadioButton","Large","sizes"),("CheckBox","Gift wrap",""),("Button","Add note","")});
+Check(Other("choose the green shirt and add to cart","Medium")==null && Other("choose the green shirt in large","Medium")=="Large","a size is no other color");
+Check(Other("choose green, not black","Black")=="Green" && Other("choose green instead of the black one","Black")=="Green" && Other("green rather than black","Black")=="Green" && Other("black but not green","Black")==null,"a color after not is not asked for");
+foreach(string or in new[]{"anything but black, green is fine","choose green or black","choose green rather than black","tick gift wrap, no black"})Check(Left(or,[],page).Length==0,"nothing is called missing: "+or);
 Check(Other(mug,"Black")=="Green" && Other(mug,"Green")==null && Other("Choose a color and tick gift wrap","Black")==null,"black does not replace the green that was asked for");
 Check(Is("Write a reply that says I can come on Friday at 6, but don't send it"),"a reply for the box in front is a job");
 string Lines(params string[] l)=>string.Join("\n",l.Select(x=>"Text: "+x));
