@@ -355,7 +355,9 @@ public static partial class Desktop{
         static FastMay MayFill(View view,Item item,string words){
             var c=item.Element.Current;
             if(c.IsPassword || !c.IsEnabled || c.IsOffscreen)return FastMay.Person;
-            return OrdinaryField(ProcessName(view.Pid),item.Label,item.Label+" "+c.HelpText+" "+c.AutomationId,words)?FastMay.Go:FastMay.Person;
+            // Windows calls the search box of its Settings "CommandSearchTextBox". It finds settings and runs nothing.
+            string process=ProcessName(view.Pid),id=process=="systemsettings" && c.AutomationId=="CommandSearchTextBox"?"":c.AutomationId;
+            return OrdinaryField(process,item.Label,item.Label+" "+c.HelpText+" "+id,words)?FastMay.Go:FastMay.Person;
         }
         static bool Switchable(AutomationElement a)=>a.TryGetCurrentPattern(TogglePattern.Pattern,out _);
         static string Number(KnownStep step,FastSeen at){
