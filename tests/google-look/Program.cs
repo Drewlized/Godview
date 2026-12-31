@@ -32,6 +32,8 @@ static class Look
         if(h==0){h=Process.GetProcessesByName("chrome").Select(p=>p.MainWindowHandle).FirstOrDefault(w=>w!=0);Say("NOT the expected title: "+Title(h));}
         SetForegroundWindow(h);Thread.Sleep(6000);Say("window: "+Title(h)+" front="+(GetForegroundWindow()==h));return h;
     }
+    [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+    static AutomationElement? FindPage(nint h)=>AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"RootWebArea")).Cast<AutomationElement>().FirstOrDefault(e=>Val(e).Contains("docs.google.com"));
     static AutomationElement? NameBox(nint h)=>AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,"t-name-box"));
     internal static void Run(string[] args)
     {
@@ -39,20 +41,21 @@ static class Look
         string profile=Path.Combine(Path.GetTempPath(),"google-look");
         // The sample of Google's own guide "Sheets API quickstart".
         nint h=Open(chrome,"https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit",profile,"Google Sheets");
-        Say("== Sheets");Dump(AutomationElement.FromHandle(h),170);Focus("opening");
-        var box=NameBox(h);Say("   name box: "+(box==null?"not found by id":Tell(box)));
-        Keys("^j");Focus("Ctrl+J");Say("   titles: "+Title(h));
-        if(box!=null){try{box.SetFocus();Thread.Sleep(400);Focus("SetFocus on the name box");}catch(Exception e){Say("   SetFocus: "+e.Message);}}
-        Keys("^a",300);Keys("A1:F5{ENTER}",1000);Focus("A1:F5");Say("   name box now: "+(NameBox(h) is {} b?Tell(b):"none"));
-        Keys("^c",1200);Clip("copy of A1:F5");
-        Keys("^{END}",900);Say("   name box after Ctrl+End: "+(NameBox(h) is {} c?Tell(c):"none"));Keys("^{HOME}",700);Say("   name box after Ctrl+Home: "+(NameBox(h) is {} d?Tell(d):"none"));
-        Keys("^a",700);Say("   name box after Ctrl+A: "+(NameBox(h) is {} f?Tell(f):"none"));Keys("^c",1500);Clip("copy of everything",700);
-        Keys("^{HOME}",500);Keys("{DOWN}{RIGHT}",700);Focus("moving");Say("   name box: "+(NameBox(h) is {} g?Tell(g):"none"));
-        Keys("x",900);Focus("typing x in a read-only sheet");Keys("{ESC}",400);
+        Say("== Sheets");FindPage(h);Thread.Sleep(5000);var page=FindPage(h);Say("   page: "+(page==null?"none":Tell(page)));if(page!=null)Dump(page,260);
+        // How quickly it follows, and what the formula bar tells.
+        AutomationElement? By(string id)=>AutomationElement.FromHandle(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,id));
+        void Bar(string at){Go(at,300);foreach(string id in new[]{"t-formula-bar-input","t-formula-bar-input-container","waffle-rich-text-editor","formula-bar"})if(By(id) is {} e){Say($"   {at} {id}: "+Tell(e));foreach(AutomationElement c in e.FindAll(TreeScope.Descendants,Condition.TrueCondition))Say("      in it: "+Tell(c));}}
+        void Go(string at,int wait){Keys("^j",60);Keys(at+"{ENTER}",wait);}
+        Bar("A2");Bar("C5");Bar("H9");
+        foreach(int wait in new[]{40,100,200,400}){Go("A3",wait);uint n=GetClipboardSequenceNumber();var w=Stopwatch.StartNew();Keys("^c",0);while(GetClipboardSequenceNumber()==n && w.ElapsedMilliseconds<3000)Thread.Sleep(5);long t=w.ElapsedMilliseconds;Thread.Sleep(100);string got="";try{got=System.Windows.Forms.Clipboard.GetText();}catch{}Say($"   wait {wait}: copied after {t} ms: {Cut(got,40)}");}
+        Go("A1:V101",300);Keys("^c",1500);string all=System.Windows.Forms.Clipboard.GetText();Say($"   the whole grid: {all.Length} letters, {all.Split('\n').Length} lines, name box {(NameBox(h) is {} q?Val(q):"-")}, last: {Cut(all[Math.Max(0,all.Length-80)..],90)}");
+        Go("ZZ900",500);Say("   a cell that isn't there: "+(NameBox(h) is {} q2?Tell(q2):"-"));Go("Class Data!B2:C3",500);Say("   with the sheet's name: "+(NameBox(h) is {} q3?Tell(q3):"-"));Go("B2:C3",300);
+        Keys("{TAB}",300);Say("   Tab inside a selection: "+(NameBox(h) is {} q4?Val(q4):"-"));Keys("^+{END}",400);Say("   Ctrl+Shift+End: "+(NameBox(h) is {} q5?Val(q5):"-"));Go("H9",300);Keys("^a",400);Say("   Ctrl+A in an empty place: "+(NameBox(h) is {} q6?Val(q6):"-"));
+        Keys("^h",1500);Focus("Ctrl+H");Keys("{ESC}",400);Keys("%/",1200);Focus("Alt+/");Keys("{ESC}{ESC}",400);
         // The sample of "Docs API quickstart".
         h=Open(chrome,"https://docs.google.com/document/d/195j9eDD3ccgjQRttHhJPymLJUCOUjs-jmwTrekvdjFE/edit",profile,"Google Docs");
-        Say("== Docs");Dump(AutomationElement.FromHandle(h),120);Focus("opening");Keys("^a",700);Keys("^c",1500);Clip("copy of the document");
-        Keys("{LEFT}",400);Keys("^%z",2500);Say("-- after Ctrl+Alt+Z, for screen readers");Focus("Ctrl+Alt+Z");Dump(AutomationElement.FromHandle(h),60);
-        Keys("^f",1200);Focus("Ctrl+F");
+        Say("== Docs");Keys("^{HOME}",300);Keys("^+{END}",500);Keys("^c",1200);Clip("copy",500);Focus("selecting all");FindPage(h);
+        AutomationElement? docs=FindPage(h);if(docs!=null)foreach(AutomationElement e in docs.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsTextPatternAvailableProperty,true)))try{var t=(TextPattern)e.GetCurrentPattern(TextPattern.Pattern);Say("   text pattern: "+Tell(e)+" text “"+Cut(t.DocumentRange.GetText(300),300)+"” chosen “"+string.Join("|",t.GetSelection().Select(r=>Cut(r.GetText(80),80)))+"”");}catch(Exception x){Say("   "+x.GetType().Name);}
+        Say("name: "+string.Join(" · ",docs==null?[]:docs.FindAll(TreeScope.Children,Condition.TrueCondition).Cast<AutomationElement>().Select(Tell)));
     }
 }
