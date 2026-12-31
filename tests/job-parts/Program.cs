@@ -54,5 +54,29 @@ foreach (string line in File.ReadAllLines(Path.Combine(AppContext.BaseDirectory,
     var x = line.Split(" => ");
     if (x.Length == 1) Whole(x[0]); else Steps(x[0], x[1].Split(" ;; ")[0], x[1].Contains(" ;; ") ? x[1].Split(" ;; ")[1] : "");
 }
+// ---- What a step does without the model. Names from a page never get into the request. ----
+var words = T("StepWords"); var desktop = T("Desktop");
+object? Call(string name, params object?[] a) => words.GetMethod(name, Any)!.Invoke(null, a);
+var knows = (Func<string, bool>)Delegate.CreateDelegate(typeof(Func<string, bool>), desktop.GetMethod("SearchField", Any, [typeof(string)])!);
+int Box(params string[] names) => (int)Call("SearchBox", names, knows)!;
+Check((string?)Call("Search", "search for whales on this page") == "search for whales in the search box and press Enter", "the search is said without the page's words");
+Check(Call("Search", "sort by price") == null, "another step is no search");
+bool Into(string goal, string kind, bool searches) => (bool)Call("IntoSearch", goal, kind, searches)!;
+Check(Into("search for whales in the search box and press Enter", "Edit", true) && !Into("search for whales in the search box and press Enter", "Button", true) && !Into("search for whales in the search box and press Enter", "Edit", false) && !Into("send whales", "Edit", true), "only the click into a search box needs no second question");
+Check(Box("Search") == 0 && Box("Address and search bar", "Search Wikipedia") == 1 && Box("Message", "What do you want to play?") == 1, "the page's own search box");
+Check(Box("Search and open Next offer") == -1 && Box("Search or enter web address") == -1 && Box("Address and search bar") == -1 && Box("Search", "Search mail") == -1 && Box() == -1, "no box, a made-up name, the address bar or two boxes");
+bool Undone(string left, string name) => (bool)Call("StaysUndone", left, name)!;
+foreach (var (left, name) in new[] { ("paying", "Pay now"), ("pay", "Place your order"), ("pay", "Buy Now"), ("paying", "Complete purchase"), ("the checkout", "Proceed to checkout"), ("send it", "Send"), ("submit", "Submit form"), ("save it", "Save"), ("delete it", "Remove") })
+    Check(Undone(left, name), $"“{left}” keeps “{name}” undone");
+foreach (var (left, name) in new[] { ("", "Pay now"), ("paying", "Check out"), ("paying", "Add to cart"), ("paying", "Order history"), ("send it", "Attach"), ("save it", "Buy now") })
+    Check(!Undone(left, name), $"“{left}” says nothing about “{name}”");
+object P(string text, string kind) => Activator.CreateInstance(T("SentencePart"), Any, null, [text, Enum.Parse(T("PartKind"), kind), ""], null)!;
+bool Place(string text, string kind, bool browser, string program, string before, string title) => (bool)T("JobParts").GetMethod("SamePlace", Any)!.Invoke(null, [P(text, kind), browser, program, before, title])!;
+Check(Place("search for a lamp on Amazon", "Search", true, "chrome", "discord", "lamp"), "a search ends in a browser");
+Check(!Place("search for a lamp on Amazon", "Search", false, "discord", "chrome", "general - Discord"), "Discord is not the page that was searched");
+Check(Place("sort by price", "Step", true, "chrome", "chrome", "lamp") && !Place("sort by price", "Step", false, "discord", "chrome", "general - Discord") && !Place("sort by price", "Step", false, "", "", ""), "a press stays in its program");
+Check(Place("start Portal", "Step", false, "portal", "steam", "Portal") && !Place("start Portal", "Step", false, "discord", "steam", "general - Discord"), "what a step opened by name may be another program");
+Check(!Place("open the top one", "Step", false, "discord", "chrome", "the top one"), "a vague name proves nothing");
+Check(Place("go to the shop page", "Start", true, "chrome", "", "Clay") && !Place("go to the shop page", "Start", false, "discord", "", "general"), "a place that was opened");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

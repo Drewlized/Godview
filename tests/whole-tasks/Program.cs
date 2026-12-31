@@ -173,7 +173,7 @@ async Task<Run> Parts(Scene scene)
                     if (named == "") { log.Add("(already so)"); break; }
                     text = "click " + named;
                 }
-                if (app.Has("StepWords", "Search") && app.Call("StepWords", "Search", text, scene.Now().Numbered().Where(c => c.Kind is "Edit" or "ComboBox").Select(c => c.Label).ToArray()) is string boxed) { text = boxed; log.Add("(" + boxed + ")"); }
+                if (app.Has("StepWords", "Search") && app.Call("StepWords", "Search", text) is string boxed && scene.Now().Numbered().Count(c => c.Kind is "Edit" or "ComboBox" && app.Is("Desktop", "SearchField", c.Label)) == 1) { text = boxed; log.Add("(" + boxed + ")"); }
                 try { scene.Goal = text; one = await Whole(scene, false); } finally { scene.Goal = whole; }
                 log.AddRange(one.Steps); says = one.Says; ok = one.End is "done" or "app-done"; if (!ok) log.Add("(" + one.End + ")"); break;
         }
@@ -356,7 +356,7 @@ async Task<Run> Whole(Scene scene, bool route = true)
         {
             var second = app.Second(goal, action == "open" ? "open" : action, target?.Label ?? value, action == "open" ? "" : target?.Kind ?? "", action == "open" ? "" : w.Process, action == "open" ? "" : w.Title, [.. pressed]);
             if (second.Look == "Stop") { log.Add(desc + " → second check stops: " + second.Why); return End("second check", second.Text); }
-            if (second.Look == "Ask") log.Add("(second check asks: " + second.Text + ")");
+            if (second.Look == "Ask" && !(action == "click" && target != null && app.Has("StepWords", "IntoSearch") && app.Is("StepWords", "IntoSearch", goal, target.Kind, Rule("SearchField", target.Label)))) log.Add("(second check asks: " + second.Text + ")");
             if (action == "click") pressed.Add(target?.Label ?? value);
         }
         bool acted = scene.Apply(action, target, value);

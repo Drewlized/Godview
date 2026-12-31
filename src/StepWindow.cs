@@ -10,10 +10,15 @@ namespace DrewOrbit;
 // What a step of a job reads from the window in front. It presses nothing.
 static partial class Desktop
 {
-    internal static List<string> Boxes(IntPtr h)
+    /// <summary>The page's own search box as the first press, or null.</summary>
+    internal static Proposal? SearchBoxPress(IntPtr h)
     {
-        try{JobLook(h);return RequireView(h).Items.Where(i=>i.Kind is "Edit" or "ComboBox").Select(Shown).ToList();}
-        catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return [];}
+        try{
+            JobLook(h);var view=RequireView(h);
+            var boxes=view.Items.Select((item,n)=>(Item:item,Id:n+1)).Where(b=>b.Item.Kind is "Edit" or "ComboBox").ToArray();
+            int at=StepWords.SearchBox(boxes.Select(b=>Shown(b.Item)).ToArray(),SearchField);
+            return at<0?null:new Proposal("click",boxes[at].Id.ToString(),0,0){View=view};
+        }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return null;}
     }
     /// <summary>The buttons and boxes of the window, each with whether it is on. Null when the window can't be read.</summary>
     internal static List<(string Label,bool? On)>? Switches(IntPtr h)

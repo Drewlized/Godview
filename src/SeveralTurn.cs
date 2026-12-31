@@ -36,6 +36,9 @@ internal sealed class PartList(SentencePart[] parts,bool fromMic,int turn,bool c
     internal long? Since;
     /// <summary>The last part may still be changing what is in front: "page" for one that opens by itself, "step" for a press.</summary>
     internal string Changing="";
+    /// <summary>The part that changed it, and the window and program it began in.</summary>
+    internal SentencePart? Changed;
+    internal (nint Window,string Program) Began;
     /// <summary>What the person wants to keep undone: "stop before paying".</summary>
     internal string Left="";
     int end=parts.Length;
@@ -179,7 +182,7 @@ public partial class Popup
                 case "":return "That was already done.";
                 case {} name:return await Operate("click "+name,target,token,traceId);
             }
-        if(step.EndsWith(" on this page",StringComparison.Ordinal))step=StepWords.Search(step,await Task.Run(()=>Desktop.Boxes(target),token))??step;
+        if(StepWords.Search(step) is {} search && await Task.Run(()=>Desktop.SearchBoxPress(target),token) is {} box)return await Operate(search,target,token,traceId,done:[],first:box);
         return await Operate(step,target,token,traceId);
     }
     static string? PartApp(string cmd)=>Apps.AppRequest(cmd) is {} name && name!="G-Helper" && (!Apps.NeedsReview(name) || Apps.NamedLaunch(name,cmd) || name=="Adobe Photoshop")?name:null;
@@ -213,22 +216,25 @@ public partial class Popup
     }
     // These open a page or a window by themselves, and only its title tells when it is there.
     static bool Pages(SentencePart part)=>part.Kind is PartKind.Search or PartKind.Start || part is {Kind:PartKind.Video,Name:"title"} or {Kind:PartKind.Quick,Name:"page" or "title"};
-    /// <summary>After a search or a press the window in front is still changing. The next part waits until its title stays, and never acts on the old page.</summary>
+    /// <summary>After a search or a press the window in front is still changing. The next part waits until its title stays, and never acts on the old page or in another program.</summary>
     async Task Settled(PartList list,CancellationToken token)
     {
         bool page=list.Changing=="page";list.Changing="";
         State(2,"Waiting for the page");
         long began=Now,since=Now;var seen=Desktop.FrontTitle();
+        var last=list.Changed;bool? right=null;
         while(true){
             await TaskCheckpoint(token);
             await Task.Delay(120,token);
             var front=Desktop.FrontTitle();
-            if(front!=seen){seen=front;since=Now;}
+            if(front!=seen){seen=front;since=Now;right=null;}
+            // The person may have gone to another program, or a message popped up. The next part never works there.
+            right??=seen.Window!=0 && last!=null && (!page && seen.Window==list.Began.Window || await Task.Run(()=>JobParts.SamePlace(last,Desktop.Browser(seen.Window),Desktop.JobApp(seen.Window),list.Began.Program,seen.Title),token));
             bool changed=!page || seen!=list.Before;
-            if(changed && seen.Window!=0 && Now-since>=(page?900:450))break;
+            if(changed && right==true && Now-since>=(page?900:450))break;
             if(Now-began>(page?9000:3000)){
                 // The same search again leaves the same title. Another program in front is not the page that was asked for.
-                if(page && !(seen.Window!=0 && await Task.Run(()=>Desktop.Browser(seen.Window),token)))throw new InvalidOperationException($"The page for “{list.Now.Text}” didn’t come to the front, so I didn’t do that.");
+                if(right!=true)throw new InvalidOperationException(page?$"The page for “{list.Now.Text}” didn’t come to the front, so I didn’t do that.":$"Another window came to the front, so I didn’t do “{list.Now.Text}”.");
                 break;
             }
         }
@@ -254,7 +260,7 @@ public partial class Popup
         string text=list.After(answer,question,stopped || other || partly,out bool say);
         if(list.Waiting)list.Asked=PickOpen?pick:windowsOpen with{Click=false};
         if(list.Ready && part.Opens)list.Opener=part;
-        else if(list.Ready && (Pages(part) || part.Kind==PartKind.Step)){list.Opener=null;list.Changing=Pages(part)?"page":"step";}
+        else if(list.Ready && (Pages(part) || part.Kind==PartKind.Step)){list.Opener=null;list.Changing=Pages(part)?"page":"step";list.Changed=part;}
         // These leave the same window in front. After any other part it can rightly be another one.
         if(part.Kind is not (PartKind.Scroll or PartKind.Browse or PartKind.Video or PartKind.Copy or PartKind.Type or PartKind.Sound or PartKind.Control or PartKind.Pointer or PartKind.Picture or PartKind.Wait))list.Window=0;
         if(!list.Ready && !list.Waiting)parts=null;

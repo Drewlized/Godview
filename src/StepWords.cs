@@ -35,13 +35,33 @@ internal static class StepWords
         bool? now=state ?? (label.Match(Plain(name)).Groups["on"].Value is {Length:>0} does && does!="toggle"?!On(does):null);
         return now==on?"":now==null?null:name;
     }
-    /// <summary>"Search for whales on this page" with the page's own search box named, or null. The browser's address bar is never that box: it would leave the site.</summary>
-    internal static string? Search(string step,IEnumerable<string> boxes)
+    /// <summary>"Search for whales on this page" as a search in the page's own box, or null. The box's name comes from the page, so it never gets into the request.</summary>
+    internal static string? Search(string step)=>Regex.Match(step,"^search for (?<what>.+) on this page$",Loose) is {Success:true} m?$"search for {m.Groups["what"].Value} in the search box and press Enter":null;
+    /// <summary>A click into the search box that such a step is about. It changes nothing, so its other name ("What do you want to play?") needs no question.</summary>
+    internal static bool IntoSearch(string goal,string kind,bool searches)=>searches && (kind is "Edit" or "ComboBox") && goal.EndsWith(" in the search box and press Enter",StringComparison.Ordinal);
+    /// <summary>The place in the list of the one box that searches this page, or -1. Only a name that is known as a whole counts, and the address bar is none: it would leave the site.</summary>
+    internal static int SearchBox(IReadOnlyList<string> boxes,Func<string,bool> known)
     {
-        if(Regex.Match(step,"^search for (?<what>.+) on this page$",Loose) is not {Success:true} m)return null;
-        var fits=boxes.Where(b=>Regex.IsMatch(b,@"(?:search|find|what do you want to (?:play|listen|watch))",Loose) && !Regex.IsMatch(b,@"address|url|search with",Loose)).Distinct().ToArray();
-        return fits.Length==1?$"search for {m.Groups["what"].Value} in the {fits[0].Trim()} box and press Enter":null;
+        var fits=Enumerable.Range(0,boxes.Count).Where(n=>known(boxes[n])).ToArray();
+        return fits.Length==1?fits[0]:-1;
     }
+
+    /// <summary>"Stop before paying": is this press the one that has to stay undone? Then the job ends in front of it, without a question.</summary>
+    internal static bool StaysUndone(string left,string name)
+    {
+        if(left=="" || name=="")return false;
+        string l=Plain(left),n=Plain(name);
+        const string pays=@"\b(?:pay|pays|payment|buy|purchase|order|donate|subscribe|complete|confirm|book|reserve|continue with paypal|paypal|google pay|apple pay|shop pay)\b";
+        foreach(var (said,press) in new[]{
+            (@"^(?:pay|buy|order|purchas|confirm|book|the payment)",pays),
+            (@"^(?:check(?:ing)? ?out|the checkout)",pays+@"|\bcheck ?out\b"),
+            (@"^(?:send|submit|post|shar|confirm)",@"\b(?:send|submit|post|publish|share|tweet|reply|confirm)\b"),
+            (@"^sav",@"\bsave\b"),(@"^delet",@"\b(?:delete|remove|trash|erase)\b"),(@"^clos",@"\bclose\b"),(@"^play",@"\bplay\b")})
+            // "My orders" and "Order history" only show something.
+            if(Regex.IsMatch(l,said) && Regex.IsMatch(n,press) && !Regex.IsMatch(n,@"^(?:my |your )?(?:orders?|purchase|payment) (?:history|details|options|methods?)$"))return true;
+        return false;
+    }
+
     static bool? On(string word)=>Regex.IsMatch(word,"^(?:enable|activate)$|on$",Loose)?true:Regex.IsMatch(word,"^(?:disable|deactivate)$|off$",Loose)?false:null;
     static string Plain(string text)=>Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
 

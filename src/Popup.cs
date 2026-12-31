@@ -744,6 +744,7 @@ public partial class Popup : Window
                 await OpenedInFront(partList!,token);
                 target=previous=Desktop.Target(previous);
                 SameWindow(partList!,target);
+                partList!.Began=(target,await Task.Run(()=>Desktop.JobApp(target),token));
             }
             BeginCallTurn(q);
             if(!check && !fieldMode && !conversationOnly && request!=1 && NewsRequest(q) is string newsReply){
@@ -1842,6 +1843,8 @@ public partial class Popup : Window
             }
             if(act=="save")return "Stopped · I can’t save this window for you. Please save it yourself.";
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
+            // "Stop before paying": the job ends in front of that press. It isn't even asked about.
+            if(act=="click" && parts is {Left:{Length:>0} undone} && StepWords.StaysUndone(undone,Regex.Match(desc,"“(.*)” in ",RegexOptions.Singleline).Groups[1].Value))return "Stopped · The next press would be the one you didn’t want, so I left it alone.";
             if(job.Refuse(act,desc) is {} limit){
                 if(whole && evidence==null && !WholeJob.Lasts(act,desc) && job.TryAnother($"Not done: {desc}. The last steps didn’t get further.")){Flow(traceId,"stuck, looking again");await Task.Delay(400,token);idle.RequireUnchanged();continue;}
                 return limit;
@@ -2003,6 +2006,8 @@ public partial class Popup : Window
             if(press!=null)pressed.Add(press.Name); // The person was asked. The second check still knows it.
             else if(auto && !answered){
                 long looked=job.Now;
+                // A click into the search box of a search step has its reason, whatever the page calls the box.
+                meant|=act=="click" && Regex.Match(desc,@"^Click (\w+) “(.*)” in ",RegexOptions.Singleline) is {Success:true} box && StepWords.IntoSearch(goal,box.Groups[1].Value,Desktop.SearchField(box.Groups[2].Value));
                 var (objection,asked)=await SecondLook(goal,h,act,value,pressed,token,traceId,meant,whole?job:null);
                 if(objection!=null)return objection;
                 if(asked){job.Waited(looked);await HandOver(h,token);idle=Desktop.Measure();}

@@ -184,6 +184,17 @@ internal static class JobParts
     /// <summary>"Open YouTube and search for lo-fi" as the one search that it is, which needs no look for the right box.</summary>
     internal static SentencePart Direct(SentencePart part)=>part.Kind==PartKind.Search && Regex.Match(part.Text,@"^(?:open(?: up)?|go to|launch|start) (?<place>[\w ]+?),? and (?:then )?(?:search|look)(?: for| up) (?<what>.+)$",Loose) is {Success:true} m &&
         Site(m.Groups["place"].Value,m.Groups["what"].Value) is {} there?part with{Text=there}:part;
+    static string Bare(string text)=>Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+    /// <summary>May the next part go on in this window? A page is in a browser. A press stays in its program. Only what was opened by name may be another one, and then its title says so.</summary>
+    internal static bool SamePlace(SentencePart last,bool browser,string program,string before,string title)
+    {
+        if(last.Kind==PartKind.Step && program!="" && program==before)return true;
+        if(last.Kind is PartKind.Step or PartKind.Start)
+            return browser && last.Kind==PartKind.Start || Regex.Match(last.Text,@"^(?:open(?: up)?|launch|start|run|go to|visit|bring up|pull up|switch to) (?:the |my |a )?(?<what>\S.*)$",Loose) is {Success:true} m &&
+                Bare(m.Groups["what"].Value).Split(' ').Where(w=>w.Length>2 && w is not ("app" or "page" or "site" or "website" or "one" or "the" or "from" or "with" or "called" or "first" or "last" or "top")).ToArray() is {Length:>0} words &&
+                words.All(w=>(" "+Bare(title)+" ").Contains(" "+w+" "));
+        return browser;
+    }
     static bool Name(string what)=>what.Count(c=>c==' ')<4 && !Regex.IsMatch(what,@"\b(?:and|then|like|uh|um|what|i|you|go|refresh|scroll|open|close|get|tell|read)\b",Loose);
     static string Lower(string words)=>char.ToLowerInvariant(words[0])+words[1..];
     static bool Same(SentencePart part,string place)=>part.Kind is PartKind.App or PartKind.Site or PartKind.Start && (part.Name.Equals(place,StringComparison.OrdinalIgnoreCase) || part.Text.EndsWith(" "+place,StringComparison.OrdinalIgnoreCase));
