@@ -77,10 +77,10 @@ internal static class CardDrift
             throw new System.ComponentModel.Win32Exception();
         if(!SpinWait.SpinUntil(()=>OnDisplay(h,screen),3000))
             throw new Exception("Fixture did not enter requested display");
-        Thread.Sleep(300);
     }
     static readonly ConcurrentQueue<string> clicks = new();
     static volatile bool mutate, applied;
+    static volatile string placed = "", painted = "";
     static async Task Serve(HttpListener server)
     {
         while (server.IsListening)
@@ -89,7 +89,9 @@ internal static class CardDrift
             var path = context.Request.Url!.AbsolutePath;
             if (path.StartsWith("/hit/")) clicks.Enqueue(path);
             string html;
-            if (path == "/change") html = mutate ? "yes" : "no";
+            if (path == "/placed") html = placed;
+            else if (path == "/painted") { painted = context.Request.QueryString["id"] ?? ""; html = "ok"; }
+            else if (path == "/change") html = mutate ? "yes" : "no";
             else if (path == "/applied") { applied = true; html = "ok"; }
             else if(path=="/obstruction")html="""
                 <title>Fixture /obstruction</title>
@@ -219,6 +221,20 @@ internal static class CardDrift
                 """.Replace("PATH",path);
             }
             else html="";
+            if (context.Request.QueryString["fixture"] != null)
+                html += """
+                    <script>
+                    addEventListener('load', async () => {
+                      const id = new URLSearchParams(location.search).get('fixture');
+                      while (await (await fetch('/placed', {cache:'no-store'})).text() !== id)
+                        await new Promise(resolve => setTimeout(resolve, 40));
+                      await document.fonts.ready;
+                      await new Promise(requestAnimationFrame);
+                      await new Promise(requestAnimationFrame);
+                      await fetch('/painted?id=' + id, {cache:'no-store'});
+                    });
+                    </script>
+                    """;
             var bytes = Encoding.UTF8.GetBytes(html);
             context.Response.ContentType = path is "/change" or "/applied" ? "text/plain" : "text/html";
             context.Response.Headers["Cache-Control"] = "no-store";
@@ -273,6 +289,7 @@ internal static class CardDrift
             // Retain the whole-window safety check. Measure actual UIA pixels.
             int browserScale=area.Width<1280 && scalePercent>100?125:scalePercent;
             string pageScale=(scalePercent/(double)browserScale).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string fixture = "";
             void Cleanup(Process chrome, string profile){
                 if (!chrome.HasExited) chrome.Kill(true);
                 if(!chrome.WaitForExit(10000))throw new Exception("Fixture Chrome did not exit");
@@ -284,10 +301,11 @@ internal static class CardDrift
                 for(int attempt=1;attempt<=2;attempt++){
                     Isolated();
                     var profile = Path.Combine(@"C:\Users", user, "AppData", "Local",Guid.NewGuid().ToString("N"));
+                    fixture = Guid.NewGuid().ToString("N");
                     var start = new ProcessStartInfo(args[0]) { UseShellExecute=false, UserName=user, Domain=Environment.MachineName, PasswordInClearText=password, LoadUserProfile=true, WorkingDirectory=Path.GetDirectoryName(args[0])! };
                     foreach (var arg in new[]{"--user-data-dir="+profile,"--no-first-run","--no-default-browser-check",
                         "--disable-background-networking","--site-per-process","--force-renderer-accessibility","--disable-features=Translate",
-                        $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode+"?pageScale="+pageScale})
+                        $"--window-position={area.X+10},{area.Y+10}","--window-size=740,530",root+mode+"?pageScale="+pageScale+"&fixture="+fixture})
                         start.ArgumentList.Add(arg);
                     if(browserScale!=100)
                         start.ArgumentList.Insert(0,"--force-device-scale-factor="+(browserScale/100.0).ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -324,7 +342,12 @@ internal static class CardDrift
                 Place(h,screen);
                 Console.WriteLine($"START mode={mode} scale={scalePercent}");
                 Console.WriteLine($"Display {screen.DeviceName} bounds={screen.Bounds} work={area} dpi={GetDpiForWindow(h)} primary={screen.Primary}");
-                Thread.Sleep(1200);
+                // A previous browser or startup attempt must not release this wait.
+                placed = fixture;
+                if(!SpinWait.SpinUntil(()=>painted == fixture,8000))
+                    throw new Exception($"Fixture did not render after placement: {mode}");
+                Isolated();
+                Desktop.VerifyFixtureWindow(h);
                 // A new Chrome profile can show transient startup UI. Wait before
                 // observation only. Never retry a dispatch or dismiss an overlay.
                 if(!SpinWait.SpinUntil(()=>GetWindowRect(h,out var r) &&
