@@ -30,6 +30,8 @@ public partial class Popup{
 
     async Task<int> WorkRun(){
         using var window=await DayPrepare();
+        // GitHub's Windows has animations off. The orb then stands still on purpose, and nothing could be told from it.
+        FollowWindowsMotion.IsChecked=false;Motion.IsChecked=false;SetLook();
         OnlineReference.IsChecked=true;Day.Net.Start();
         var real=EngineRest.AsleepMs;EngineRest.AsleepMs=()=>real()+Interlocked.Read(ref workSlept);
         voice.ResolveDevice=(input,n)=>input?Day.MicNumber:n;
