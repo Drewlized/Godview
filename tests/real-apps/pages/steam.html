@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Dota 2 on Steam</title>
+<!-- Made up for a test: only the names of the controls follow the real page. Nothing is sent anywhere. -->
+<style>body{font:14px Arial;margin:8px;background:#fff}button,a,input,[role]{margin:3px}section[hidden]{display:none}</style>
+<p id="did" role="status">did: nothing</p>
+<nav aria-label="Global Menu"><button aria-label="STORE" data-show="home">STORE</button><button aria-label="COMMUNITY" >COMMUNITY</button><button aria-label="CHAT" >CHAT</button><button aria-label="SUPPORT" >SUPPORT</button><button aria-label="Install Steam" >Install Steam</button><button aria-label="Account name: player" >Account name: player</button><button aria-label="Account details" >Account details</button><button aria-label="Notifications" >Notifications</button></nav><nav aria-label="Store Menu"><button aria-label="Your Store" >Your Store</button><button aria-label="New &amp; Noteworthy" >New &amp; Noteworthy</button><button aria-label="Categories" >Categories</button><button aria-label="Points Shop" >Points Shop</button><button aria-label="News" >News</button><input id="search" data-word="* game page" type="search" aria-label="search the store" placeholder="search"><button aria-label="Wishlist" >Wishlist</button><button aria-label="Cart" >Cart</button></nav><main><section id="home" data-page><h1>Dota 2</h1><button aria-label="Play Game" >Play Game</button><button aria-label="Add to your wishlist" data-other="On Wishlist" >Add to your wishlist</button><button aria-label="Follow" data-other="Following" >Follow</button><button aria-label="Ignore" data-other="Ignored" >Ignore</button><h2>Buy The Dota 2 Official Soundtrack</h2><p>$9.99</p><button aria-label="Add to Cart" >Add to Cart</button><h2>System requirements</h2><button aria-label="View all reviews" >View all reviews</button><button aria-label="Browse screenshots" >Browse screenshots</button><button aria-label="Find Community Groups" >Find Community Groups</button><button aria-label="View update history" >View update history</button></section><section id="found" data-page hidden></section></main>
+<script>
+let log=[];const $=s=>document.querySelector(s),did=t=>{log.unshift(t);$('#did').textContent='did: '+log.slice(0,6).join(' ; ')};
+document.addEventListener('click',e=>{const b=e.target.closest('button,a,[role=treeitem],[role=tab],[role=switch],[role=menuitem],[role=link]');if(!b)return;e.preventDefault();
+ const n=b.getAttribute('aria-label')||b.textContent.trim();did(n);
+ if(b.dataset.other){const o=n;b.setAttribute('aria-label',b.dataset.other);if(!b.getAttribute('data-icon'))b.textContent=b.dataset.other;b.dataset.other=o}
+ if(b.getAttribute('role')=='switch'||b.hasAttribute('aria-checked'))b.setAttribute('aria-checked',b.getAttribute('aria-checked')!='true');
+ if(b.dataset.show){document.querySelectorAll('section[data-page]').forEach(s=>s.hidden=s.id!=b.dataset.show)}
+ if(b.dataset.title)document.title=b.dataset.title});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key=='Enter'&&t.matches('input,[contenteditable]')){const v=(t.value??t.textContent).trim();did('entered in '+(t.getAttribute('aria-label')||t.placeholder)+': '+v);
+ if(t.id=='search'){document.querySelectorAll('section[data-page]').forEach(s=>s.hidden=s.id!='found');$('#found').innerHTML='<h2>Top result</h2>';for(const x of [v,v+' (Live)']){const b=document.createElement('button');b.setAttribute('aria-label',t.dataset.word.replace('*',x));b.textContent=x;$('#found').append(b)}}
+ else{t.value!==undefined?t.value='':t.textContent=''}e.preventDefault()}});
+document.addEventListener('input',e=>{if(e.target.type=='range')did(e.target.getAttribute('aria-label')+' '+e.target.value)});
+document.addEventListener('contextmenu',e=>did('right click on '+(e.target.getAttribute('aria-label')||e.target.textContent.trim())));
+</script>

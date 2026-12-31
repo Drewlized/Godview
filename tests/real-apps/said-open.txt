@@ -1,0 +1,72 @@
+# Everyday requests in other people's words. Sources: OSWorld and WindowsAgentArena (tasks), MASSIVE (spoken requests),
+# question titles from superuser.com and gaming.stackexchange.com, made into requests. Judged by reading the record.
+app | vlc | vlc | %ProgramFiles%\VideoLAN\VLC\vlc.exe :: "$FILES\song.wav"
+Can you enable fullscreen mode in VLC so that the video fill up the whole screen? | look
+Could you help me open the folder containing the current video I am playing? | look | esc;
+Can you disable the cone icon in the splash screen? I am tired of its skeuomorphic design. | look | esc;
+Snap a photo of the current video scene, save it as 'interstellar.png', and put it on the Desktop, please. | look | esc;
+repeat the current song | look | esc;
+My VLC Media Player has been auto-closing once the video ends. It is very annoying. Could you help me prevent the VLC Media Player from auto-closing once the video ends? | look | esc;
+please turn the music volume up | look | esc;
+mute the audio | look | esc;
+
+app | obs | obs64 | %ProgramFiles%\obs-studio\bin\64bit\obs64.exe :: --disable-updater --multi
+record specific window on OBS | look
+help me to mute my speaker | look | esc;
+make OBS' virtual cameras available to BlueJeans | look | esc;
+start streaming | look | esc;
+stop recording | look | esc;
+switch to scene 2 | look | esc;
+mute mic | look | esc;
+connect multiple sound devices to OBS | look | esc;
+
+app | chrome | chrome | chrome.exe :: --no-first-run --no-default-browser-check http://127.0.0.1:8123/
+Can you make my computer bring back the last tab I shut down? | look | shut chrome;wait
+Can you save this webpage I'm looking at to bookmarks bar so I can come back to it later? | look | esc;
+Can you enable the 'Do Not Track' feature in Chrome to enhance my online privacy? | look | esc;
+Computer, please navigate to the area in my browser settings where my passwords are stored. I want to check my login information for Etsy without revealing it just yet. | look | esc;
+Can you make Bing the main search thingy when I look stuff up on the internet? | look | esc;
+My grandmother has been using the Chrome lately and told me that the font size is way too small for her poor eyesight. Could you set the default font size to the largest for her? | look | esc;
+Computer, can you turn the webpage I'm looking at into a PDF file and put it on my main screen, you know, the Desktop? | look | esc;
+Show side effects of Tamiflu. | look | esc;
+
+app | edge | msedge | msedge.exe :: http://127.0.0.1:8123/
+Can you save this webpage I'm looking at to bookmarks bar so I can come back to it later? | look
+Can you make DuckDuckGo the main search thingy when I look stuff up on the internet? | look | esc;
+I want Edge to warn me whenever I visit a potentially harmful or unsafe website. Can you enable this safety feature? | look | esc;
+Hey, I need a quick way back to this site. Could you whip up a shortcut on my desktop for me? | look | esc;
+Can you help me clean up my computer by getting rid of all the tracking things that Amazon might have saved? | look | esc;
+Help me set "www.wikipedia.org" as home page in "msedge" browser | look | esc;
+Find the Monthly forecast for Manchester, GB for this month | look | esc;
+What are the similar names to the name carl | look | esc;
+
+app | spotify | chrome:Spotify | chrome.exe :: --user-data-dir=C:\pages-profile --no-first-run --no-default-browser-check --lang=en-US --ignore-certificate-errors --host-resolver-rules="MAP open.spotify.com 127.0.0.1:8443,MAP discord.com 127.0.0.1:8443,MAP store.steampowered.com 127.0.0.1:8443" --new-window https://open.spotify.com/
+please put this playlist on shuffle | look | shut chrome;wait
+put the current song on repeat | look | esc;
+save this song in my favorites | look | esc;
+play imagine dragons | look | esc;
+olly skip two songs | look | esc;
+i want to hear snow by red hot chili peppers | look | esc;
+play song from my trance list | look | esc;
+mute the music | look | esc;
+
+app | discord | chrome:Discord | chrome.exe :: --user-data-dir=C:\pages-profile --no-first-run --no-default-browser-check --lang=en-US --ignore-certificate-errors --host-resolver-rules="MAP open.spotify.com 127.0.0.1:8443,MAP discord.com 127.0.0.1:8443,MAP store.steampowered.com 127.0.0.1:8443" --new-window https://discord.com/channels/1/2
+Where are the Discord notification settings located? | look
+make discord not show what game I'm playing | look | esc;
+completely mute a channel in Discord | look | esc;
+leave a voice channel | look | esc;
+deafen me | look | esc;
+set Discord to always show a custom status message | look | esc;
+upload a file to Discord | look | esc;
+stop discord starting up with Windows | look | esc;
+
+app | steam | chrome:Steam | chrome.exe :: --user-data-dir=C:\pages-profile --no-first-run --no-default-browser-check --lang=en-US --ignore-certificate-errors --host-resolver-rules="MAP open.spotify.com 127.0.0.1:8443,MAP discord.com 127.0.0.1:8443,MAP store.steampowered.com 127.0.0.1:8443" --new-window https://store.steampowered.com/app/570/
+Find the Dota 2 official soundtrack and add it to my cart on Steam. | look
+search games by its publisher in Steam | look | esc;
+view steam purchase history | look | esc;
+change my Steam username | look | esc;
+find how large a download is for a Steam Game | look | esc;
+know what Steam is downloading | look | esc;
+go to the community | look | esc;
+add this to my wishlist | look | esc;
+
