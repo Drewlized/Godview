@@ -679,9 +679,13 @@ public static partial class Desktop
                 AutomationElement.IsGridItemPatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,
                 AutomationElement.NativeWindowHandleProperty,AutomationElement.ClassNameProperty})
                 cache.Add(property);
-            BorrowedName.Cache(cache);int borrowed=0;
+            BorrowedName.Cache(cache);int borrowed=0;long spent=0;
             // A few dozen at most: each one can cost a call into the other app.
-            (string,BorrowedName.From) Borrow(AutomationElement a,string kind)=>kind is "Button" or "SplitButton" or "MenuItem" or "TabItem" or "Hyperlink" or "CheckBox" or "RadioButton" && !preview && borrowed++<60?BorrowedName.Of(a):("",BorrowedName.From.Own);
+            // Together no longer than 0.3 seconds, or a slow app would have controls missing from the look.
+            (string,BorrowedName.From) Borrow(AutomationElement a,string kind){
+                if(preview || spent>300 || borrowed++>=60 || kind is not ("Button" or "SplitButton" or "MenuItem" or "TabItem" or "Hyperlink" or "CheckBox" or "RadioButton"))return ("",BorrowedName.From.Own);
+                long from=timer.ElapsedMilliseconds;var name=BorrowedName.Of(a);spent+=timer.ElapsedMilliseconds-from;return name;
+            }
             var walker=TreeWalker.ControlViewWalker;
             var root=AutomationElement.FromHandle(hwnd);
             if(ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera"){

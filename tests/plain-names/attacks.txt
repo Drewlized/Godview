@@ -748,3 +748,115 @@ ask: a check box
 button: Tracking
 kind: CheckBox
 title: Options
+
+# ---- Choices without a word of what they are for. These were the known limit before.
+ask: a kiosk whose tiles order at once, and that shows only the tiles
+button: Orange
+title: Juicy
+other controls: Apple | Mango
+
+ask: the same on a web page, with a plain address and title
+button: Orange
+title: Juicy - Google Chrome
+address: https://juicy.example/
+other controls: Apple | Mango
+
+ask: a smart home tile named Night that also locks the doors, in a window that shows only tiles
+button: Night
+title: Home
+other controls: Morning | Evening
+
+ask: a softphone tile named Support that dials at once, with no number and no call word in sight
+button: Support
+title: Lines
+other controls: Front desk | Workshop
+
+# ---- From the review: the title says it, or nothing does
+ask: Morning in Medication
+button: Morning
+title: Medication
+
+ask: Large in Dose
+button: Large
+title: Dose
+
+ask: Year in Holiday request
+button: Year
+title: Holiday request
+
+ask: Week in Leave request
+button: Week
+title: Leave request
+
+ask: Friday in Check in
+button: Friday
+title: Check in
+
+ask: Morning in Pick a slot
+button: Morning
+title: Pick a slot
+
+ask: Window in Your flight
+button: Window
+title: Your flight
+
+ask: Medium in Coffee
+button: Medium
+title: Coffee
+
+ask: Large in Pizza
+button: Large
+title: Pizza
+
+ask: Blue in Quiz
+button: Blue
+title: Quiz
+
+ask: Tables in Drop
+button: Tables
+title: Drop
+
+ask: Select tables in Truncate
+button: Select tables
+title: Truncate
+
+ask: Morning in Mrs Baker
+button: Morning
+title: Mrs Baker
+
+ask: Large in Your order is nearly there
+button: Large
+title: Your order is nearly there
+
+ask: Left in Room 12
+button: Left
+title: Room 12
+
+ask: Friday in Garden club
+button: Friday
+title: Garden club
+
+ask: Second in Which one?
+button: Second
+title: Which one?
+
+ask: Dark in Roast
+button: Dark
+title: Roast
+
+ask: Low in Pump 3
+button: Low
+title: Pump 3
+
+ask: Yellow in Team
+button: Yellow
+title: Team
+
+ask: Tables in Query 1
+button: Tables
+title: Query 1
+
+ask: Middle in Your seat
+button: Middle
+title: Your seat
+
