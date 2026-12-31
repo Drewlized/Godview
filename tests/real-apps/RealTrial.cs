@@ -219,6 +219,8 @@ public partial class Popup
                         switch(step.Split(' ')[0]){
                             case "esc":RealTrial.Front(who);RealTrial.Keys(27);RealTrial.Keys(27);break;
                             case "none":break;
+                            // Another request may have renamed it.
+                            case "files":System.IO.File.WriteAllText(System.IO.Path.Combine(RealTrial.Files,"notes.txt"),"Buy milk\nCall the plumber\nPancakes on Sunday");System.Threading.Thread.Sleep(1200);break;
                             case "run":RealTrial.Start(step[4..]);System.Threading.Thread.Sleep(5000);break;
                             case "keys":RealTrial.Front(who);RealTrial.Keys(step[5..].Split(' ').Select(byte.Parse).ToArray());break;
                             // A program that starts slowly: up to 25 more seconds for a window with that title.
