@@ -190,7 +190,7 @@ internal sealed class Streaming : IDisposable
             bool silent=quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
             if(!silent && !noiseTimeout && !rested && recorded.Count<24*16000)return;
-            var said=near.Mine(recorded.ToArray());
+            var said=near.Mine(recorded.ToArray());near.Note(said);
             if(LoudStop())pendingText="STOP";
             else if(near.CutBefore>=8000)pendingText=After(near.CutBefore,pendingText);
             if(said.Length==0){Suppressed++;pause?.Invoke(null);Ignored?.Invoke("feed softer voice only");}

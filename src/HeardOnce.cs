@@ -74,6 +74,8 @@ public partial class Popup
     // With a video playing, or a voice from across the room, only words that make sense for an assistant count.
     bool ForMe(string words,float[] samples){
         bool playing=OtherSoundDuring(samples),far=FarVoice(samples),soft=far || Softer(samples),own=KnowsVoice && !soft;
+        // The video was taken out of the microphone, and this is the person's own loudness. Nothing is left to doubt.
+        if(playing && own && NearVoice.Freed(samples))playing=false;
         bool answers=AnswerExpected,named=AssistantAddress.SaysName(words);
         if(MeantForMe.Decide(words,answers,named,playing,soft,session!=null,ownLoudness:own)){meantAt=Now;return true;}
         // "The other one" counts for a while after a request or GODVIEW's own answer. Only words like that: a video
