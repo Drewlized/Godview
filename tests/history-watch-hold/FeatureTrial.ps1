@@ -60,6 +60,7 @@ try{
     Set-Stub 'Preferences.cs' 'bool MissingSpeech()' 'return false;'
     # One ordinary window, and input owned by the trial.
     Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return 4242;'
+    if(Test-Path "$work/WindowInMind.cs"){Set-Stub 'WindowInMind.cs' 'internal static nint TargetOrSeen(nint before)' 'return 4242;'}
     Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return Feature.Title;'
     Set-Stub 'Desktop.cs' 'public static bool Viewable(IntPtr h)' 'return true;'
     Set-Stub 'Desktop.cs' 'public static IntPtr RequestedTarget(string q,IntPtr fallback)' 'return fallback;'

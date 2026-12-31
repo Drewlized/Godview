@@ -8,8 +8,10 @@ public static partial class Desktop{
     [DllImport("user32.dll",EntryPoint="PostMessageW")]static extern bool RequestClose(IntPtr hwnd,uint msg,IntPtr wp,IntPtr lp);
     internal static string? CloseGoal(string cmd){
         if(CloseRequest.Unclear(cmd))return null;
-        var m=Regex.Match(Words(cmd),@"^(?:(?:please|just|now|okay|ok|so|can you|could you|would you|go ahead and|orbit) )*(?:close|exit|shut) (?:out of )?(?:(?:the|this|that|my|current|active|windows) )*(settings(?: app| window)?|it|window|app|this|that|tab|browser tab|folder tab|calculator|paint|notepad|file explorer)(?: down| please| for me| now)?$");
-        return !m.Success?null:m.Groups[1].Value;
+        var m=Regex.Match(Words(cmd),@"^(?:(?:please|just|now|okay|ok|so|can you|could you|would you|go ahead and|orbit) )*(?:close|exit|shut) (?:out of )?(?:(?:the|this|that|my|current|active|windows) )*((?:(?:window|pc|computer|system) )*settings?(?: app| window)?|it|window|app|this|that|tab|browser tab|folder tab|calculator|paint|notepad|file explorer)(?: down| please| for me| now)?$");
+        if(!m.Success)return null;
+        // "Close window settings" and "close the setting" are the same window. "Close the window tab" stays a tab.
+        return m.Groups[1].Value.Contains("setting")?"settings":m.Groups[1].Value;
     }
     // In a tabbed app "close it" means the tab in view, not every other open tab.
     internal static bool ClosesTab(string goal,bool tabbed)=>goal.EndsWith("tab") || tabbed && goal is "it" or "this" or "that";

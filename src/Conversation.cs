@@ -55,7 +55,7 @@ internal sealed partial class Conversation
     internal static bool Part(string part)=>Regex.IsMatch(part,@"(?i)^(?:(?:put|move|send|bring|get|throw|drag) (?:it|that|that one|this)(?: over)? (?:to|on|onto) (?:the |my )?(?:\w+ ){0,2}(?:screen|monitor|display)(?: (?:one|two|three|four|\d))?|(?:put|move|bring|send) (?:it|that) back|make (?:it|that)(?: (?:a (?:bit|little)|much))? (?:bigger|larger|smaller|full ?screen)|(?:hide|enlarge|expand) (?:it|that))$");
     /// <summary>After "stop" no question is open.</summary>
     internal void DropChoice(){lock(gate)choosing="";}
-    internal void Clear(){lock(gate){things.Clear();steps.Clear();past.Clear();kept.Clear();told=null;question="";missed="";recalled=0;frontBefore=frontAfter=page=0;choosing="";}}
+    internal void Clear(){lock(gate){things.Clear();steps.Clear();past.Clear();kept.Clear();told=null;working=null;question="";missed="";recalled=0;frontBefore=frontAfter=page=0;choosing="";}}
     /// <summary>How much a name was part of the last two minutes: 1 for the last thing, 0 for something not mentioned.</summary>
     internal double Weight(string name)=>Weight(name,Environment.TickCount64);
     internal double Weight(string name,long now)
@@ -99,6 +99,10 @@ internal sealed partial class Conversation
         if(!(next?Same(f.App,t.Name):t.Is(f)))return;
         lock(gate)if(things.Count>0 && ReferenceEquals(things[0],t) && t.Window==was){if(next)t.Bind(f);frontAfter=front;}
     }
+    // The window in front that was scrolled, clicked or typed in last.
+    (Desktop.WindowFact Window,long Time)? working;
+    internal void Worked(Desktop.WindowFact window,long now){lock(gate)working=(window,now);}
+    bool WorkedIn(Desktop.WindowFact f,Pc pc)=>working is {} w && w.Window.Handle==f.Handle && w.Window.Process==f.Process && pc.Now-w.Time is >=0 and <Lasts && (things.Count==0 || things[0].Is(f)); // Scrolling in another window doesn't make it the one that was just opened.
     /// <summary>The open question got its answer.</summary>
     internal void Answered(bool done,long now,nint before,nint after)
     {
@@ -260,6 +264,7 @@ internal sealed partial class Conversation
     {
         var front=pc.Front;
         if(things.Count==0)return front==null?null:(front,null);
+        if(front!=null && WorkedIn(front,pc))return (front,Known(front));
         var t=things[0];
         if(t.Window==0 && Seek(t,pc) is not {})return front!=null && front.Handle!=frontBefore && front.Handle!=frontAfter?(front,null):null;
         var fact=pc.Read(t.Window);
@@ -281,7 +286,7 @@ internal sealed partial class Conversation
 
     // Closing asks nothing when the window is from the last requests, is in front right now, and nothing can be lost.
     Desktop.NamedWindow Aim(string kind,Desktop.WindowFact f,Pc pc,string? display=null)=>new(kind,f.App,display,f.Handle,
-        kind=="close" && pc.Front?.Handle==f.Handle && !f.Min && CloseRequest.Safe(f.Program) && things.Any(t=>t.Is(f)));
+        kind=="close" && pc.Front?.Handle==f.Handle && !f.Min && CloseRequest.Safe(f.Program) && (things.Any(t=>t.Is(f)) || WorkedIn(f,pc)));
     internal static string Place(string display)=>display.StartsWith("display ")?display:"the "+display;
     static string Say(Desktop.NamedWindow w)=>w.Kind=="move"?"move "+w.App+" to "+Place(w.Display!):w.Kind=="show"?"bring "+w.App+" to the front":w.Kind+" "+w.App;
     Follow Change(string kind,Desktop.WindowFact f,Pc pc,string? display=null){var w=Aim(kind,f,pc,display);return new(Say(w),[w]);}
@@ -487,6 +492,8 @@ internal sealed partial class Conversation
         bool plain=word is "it" or "that" or "this" or "that one" or "this one" || (word.EndsWith("window") || word.EndsWith("app")) && !Regex.IsMatch(word,"^the (?:other|first|last)");
         if(plain){
             // Just after a close, "close it" is most likely the same request heard twice.
+            // "This window" a moment later is the next one the person looks at.
+            if(things.Count==0 && word.StartsWith("this ") && pc.Front!=null && last is {Kind:"close"} && pc.Now-last.Time>3000)return null;
             if(things.Count==0 && last is {Kind:"close",Done:true})return new(s,Reply:kind=="close"?last.Thing!.Name+" is already closed.":last.Thing!.Name+" is closed now.");
             if(things.Count==0)return null;
             if(Subject(pc) is not {} it){

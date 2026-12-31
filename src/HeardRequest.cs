@@ -40,6 +40,12 @@ internal static class HeardRequest
         string[] a=EachWord(all),o=EachWord(own);
         return o.Length>1 && a.Length-o.Length is >0 and <=3 && a.AsSpan(0,o.Length).SequenceEqual(o);
     }
+    // "Close window settings" and "close windows settings": both readings name the same window, so nothing is open.
+    internal static bool SameClose(string words,string streaming,string decoded){
+        static string Plain(string t)=>Actions.CommandText(t).TrimEnd('.','!','?',' ').ToLowerInvariant();
+        static string? Window(string t)=>Negative(t) || Refuses(t)?null:Desktop.CloseGoal(Plain(t))??(Desktop.NamedWindowGoal(t) is {Kind:"close"} n?n.App:null);
+        return Window(streaming) is {} one && one!="tab" && !one.EndsWith(" tab") && one==Window(decoded) && one==Window(words) && !LosesNo(streaming,decoded) && !LosesNo(decoded,streaming);
+    }
     internal static bool SameEnd(string sure,string live)=>EachWord(sure) is {Length:>0} a && EachWord(live) is {Length:>0} b && a[^1]==b[^1];
     /// <summary>"Turn the volume on" is nearly always a misheard "up". It stays when the live reader heard "on" too.</summary>
     internal static string VolumeUp(string careful,string live)=>
@@ -277,7 +283,7 @@ public partial class Popup
     // Said by the live reading alone, these still end the work. A refusal needs no second reading.
     bool EndsWork(string live)=>StopWords(live) || Steering.EndsTask(live) || HeardRequest.Refuses(live) ||
         SpokenRepair.Resolve(live,priorSpeech,true).Kind==SpokenRepair.Kind.Withdrawn;
-    sealed record HeardOpen(string Words,Desktop.Pointing? Point,long Asked,int Turn);
+    sealed record HeardOpen(string Words,Desktop.Pointing? Point,long Asked,int Turn){internal long Asked{get;set;}=Asked;} // A half heard answer starts the time again.
     const int HeardMs=45000;
     HeardOpen? heardOpen;
     void AskHeard(string words,Desktop.Pointing? point,int id){
@@ -288,7 +294,9 @@ public partial class Popup
         words=AppKnowledge.SpeechName(words);
         var open=new HeardOpen(words,point,Now,id);
         string question=HeardRequest.Question(words);
-        Notice(question,"I wasn’t sure I heard that right. Say yes or no.","Yes",()=>{
+        // Never ask for a word that isn't accepted. Over another app's sound a risky request needs the button.
+        bool click=clickTurns.Contains(id) || NeedsButton;
+        Notice(question,click && !SpokenYes.Harmless(words)?ClickYes:"I wasn’t sure I heard that right."+(ClosesTabs(words)?AllTabs:"")+" Say yes or no.","Yes",()=>{
             if(ReferenceEquals(heardOpen,open) && Now-open.Asked<=HeardMs)AcceptHeard();
         });
         heardOpen=open; // After the card, because a new card ends the question of the old one.
@@ -297,7 +305,7 @@ public partial class Popup
     }
     void AcceptHeard(){
         if(heardOpen is not {} open)return;
-        heardOpen=null;negativeUntil=0;ClearCard();
+        heardOpen=null;negativeUntil=0;ClearCard();agreedTo=(open.Words,Now);
         SubmitSpeech(open.Words,open.Point,open.Turn);
     }
     static bool Approves(HeardOpen question,string words)=>
@@ -315,10 +323,11 @@ public partial class Popup
         if(current && WindowsControl.Heard(Actions.CommandText(words)) && WindowsControl.YesNo(words)==null){Caption(HeardRequest.Question(open.Words));return true;}
         // Over another app's sound a spoken yes can't close anything. The question stays, and its button works.
         // The whole request said again is a new request. It is checked like any other below.
+        // A harmless question, such as closing a window, was settled before this, in SettleYes.
         if(current && clickTurns.Contains(id) && WindowsControl.YesNo(words)==true){
-            Caption(ClickHint);Flow(id,"heard request needs a click");return true;
+            KeepAsking();AskOnCard(ClickYes);Flow(id,"heard request needs a click");return true;
         }
-        if(current && Approves(open,words) && !clickTurns.Contains(id)){
+        if(current && (Approves(open,words) || SpokenYes.Harmless(open.Words) && SameWish(open.Words,words)) && !clickTurns.Contains(id)){
             Flow(id,"heard request confirmed");AcceptHeard();return true;
         }
         heardOpen=null;ClearCard();

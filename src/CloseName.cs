@@ -118,6 +118,14 @@ internal static class CloseName
         }
         return best!=null && most>=.7 && most-second>=.12?char.ToUpperInvariant(best[0])+best[1..]:full;
     }
+    /// <summary>The one open window that these words name, although a letter or two were heard wrong. Null when none or two fit.</summary>
+    internal static string? Heard(string said,IReadOnlyCollection<string> open){
+        static string Plain(string s)=>Regex.Replace(Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim(),@"^(?:(?:the|my|this|that|window|windows|pc|computer|google|microsoft) )+(?=\S)|(?<=\S)(?: (?:window|windows|app|application|program|page))+$","");
+        string word=Plain(said);
+        if(word.Length<4)return null; // Too short to tell apart.
+        var near=open.Select(n=>(Name:n,Fit:Plain(n)==word?1:Alike(word,Plain(n)))).OrderByDescending(x=>x.Fit).ToArray();
+        return near.Length>0 && near[0].Fit>=.75 && (near.Length==1 || near[0].Fit-near[1].Fit>=.15)?near[0].Name:null;
+    }
     internal static double Near(string a,string b)=>Math.Max(Share(a,b),Share(Sound(a),Sound(b))*.93);
     /// <summary>How much two readings sound alike, from 0 to 1.</summary>
     internal static double Alike(string first,string second)=>Near(Letters(first),Letters(second));

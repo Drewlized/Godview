@@ -15,7 +15,7 @@ namespace DrewOrbit;
 public static partial class Desktop
 {
     /// <summary>The control a question is about. Held is the element itself, so an equal one can't take its place.</summary>
-    internal sealed record RiskyPress(IntPtr Window,string Name,Rectangle Box,bool Several,string Title,PageMark? Page,string? Url,string Row,object Held,string Chosen="");
+    internal sealed record RiskyPress(IntPtr Window,string Name,Rectangle Box,bool Several,string Title,PageMark? Page,string? Url,string Row,object Held,string Chosen=""){internal bool Pick;} // Pick: the yes only said which one. Nothing about it lasts.
 
     // A sign-in, a code, a key, or what is stored about a card or an account. Buying asks. Changing how it is paid doesn't.
     static readonly Regex StaysClosed=new(@"\b(?:pass ?(?:words?|codes?|phrases?|keys?)|pin(?: codes?)?|cv[vc]|(?:security|verification|recovery|backup|one time|sms|access|auth\w*) codes?|(?:send|resend|get|verify|enter|confirm|submit)(?: the| your| my| a| new)* codes?|otps?|(?:sign|log)(?:ing)? ?in|(?:sign|log) on|login|continue with (?:google|apple|facebook|microsoft|github|sso|email)|authenticat\w+|(?:two|2) (?:factor|step)|2fa|mfa|credentials?|secrets?|(?:private|api|secret|recovery|encryption|ssh|license) keys?|(?:regenerate|generate|create|delete|rotate|show|copy)(?: \w+)? keys?|(?:seed|recovery|secret) phrase|vaults?|tokens?|"+
@@ -93,7 +93,7 @@ public static partial class Desktop
             // Unchanged reads the name, the kind and whether it can be used.
             var state=SamePress(asked.Name,Shown(item),asked.Box,PixelBox(now.Rect),Unchanged(now) && (asked.Url==null || Val(item.Element)==asked.Url),
                 SameView(asked.Title,Name(asked.Window),asked.Page,()=>CurrentPage(asked.Window)),RowOf(item.Element)==asked.Row,asked.Several);
-            if(state==PressState.Changed || ChosenIn(asked.Window)!=asked.Chosen)return null;
+            if(state==PressState.Changed || !asked.Pick && ChosenIn(asked.Window)!=asked.Chosen)return null;
             InspectPointer(asked.Window);
             var view=RequireView(asked.Window);
             view.Page=asked.Page;view.Items.Add(now);

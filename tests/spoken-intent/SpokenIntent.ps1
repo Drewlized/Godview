@@ -102,6 +102,7 @@ try{
     }
     # One ordinary browser window, with no page, pointer or video.
     Set-Stub 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'return SpokenProbe.Window;'
+    if(Test-Path "$work/WindowInMind.cs"){Set-Stub 'WindowInMind.cs' 'internal static nint TargetOrSeen(nint before)' 'return SpokenProbe.Window;'}
     Set-Stub 'Desktop.cs' 'public static string Name(IntPtr hwnd)' 'return SpokenProbe.Browsing?"Example Domain - Google Chrome":"Notes - Notepad";'
     Set-Stub 'Desktop.cs' 'public static bool Viewable(IntPtr h)' 'return true;'
     Set-Stub 'Desktop.cs' 'public static IntPtr RequestedTarget(string q,IntPtr fallback)' 'return fallback;'

@@ -10,7 +10,7 @@ public partial class Popup
     /// <summary>One step that waits for a clear yes on the next turn.</summary>
     /// <param name="No">What a plain "no" leads to when the question itself was a guess. Null: it is left alone.</param>
     /// <param name="Back">A change on trial: every "no" takes it back at once, and "keep it" is a yes.</param>
-    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,bool Once=false,string Name="",Func<string>? Back=null);
+    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,bool Once=false,string Name="",Func<string>? Back=null,bool Harmless=false); // Harmless: a near voice may say yes while another app plays.
     // A page change this app made a moment ago. "Undo that" still means that page first.
     Desktop.PageStep? undoPage;
 
@@ -70,7 +70,7 @@ public partial class Popup
                 var now=await Task.Run(()=>Desktop.ReadKeyTarget(target),ct).WaitAsync(TimeSpan.FromSeconds(4),ct);
                 return now.Process==seen.Process && now.Element==seen.Element && await TypeTurn(q,typing with{Unclear=false},target,ct) is string typed?typed:
                     "The cursor is no longer in that text box, so I typed nothing.";
-            })),45);
+            },Harmless:true)),45);
             return typing.Question;
         }
         await TaskCheckpoint(token);RequireReadyToDispatch();

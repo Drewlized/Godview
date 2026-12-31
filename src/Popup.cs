@@ -502,7 +502,8 @@ public partial class Popup : Window
         Thread(question,text);
         reviewCode=Live && !click?++nextReview:0;
         expires=Now+45000;
-        CodeHint.Text=click?ClickHint:Live?"Say “approve this step”":"";
+        plainReview=reviewCode!=0 && !Desktop.LastingClick(text) && !Sensitive(question) && !PhraseGuard.Lasting(question);
+        CodeHint.Text=click?ClickHint:Live?plainReview?YesHint():StepHint():"";
         Approve.Content=button;
         ConfirmRow.Visibility=Visibility.Visible;
         consent=new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -598,7 +599,7 @@ public partial class Popup : Window
         if(partStart)windowsAsked=windowsAsked with{Click=parts!.Click};
         bool mine=text!=null && ContinuesParts(text,windowsAsked);
         // The sentence came over another app's sound, so a spoken yes to any of its parts needs the click too.
-        if(mine && fromMic && parts!.Click)windowsAsked=windowsAsked with{Click=true};
+        if(mine && fromMic && parts!.Click && settledYes!=turn)windowsAsked=windowsAsked with{Click=true};
         OpenPick? guess=null;
         if(fromMic && text!=null && !conversationOnly && attach!=1){
             var single=SingleBrowserTurn(text,pendingChoice is {Expired:false});
@@ -633,7 +634,9 @@ public partial class Popup : Window
             return;
         }
         if(text==null && Follow.IsChecked==true && !hold.Active){BeginLive();return;}
-        var target=previous=Desktop.Target(previous);
+        var target=previous=Desktop.TargetOrSeen(previous);
+        bool guessedWindow=Desktop.IsGuess(target);
+        if(fromMic || guessedWindow)GiveBackFront(target);
         Desktop.DisplayTarget.Value=null; // A queued request must not inherit the last one's window.
         int request=attach;asSaid.Begin(turn,text);
         EndTurn();Attach(request);ClearCard();
@@ -742,7 +745,8 @@ public partial class Popup : Window
             }
             if(mine && partStart){
                 await OpenedInFront(partList!,token);
-                target=previous=Desktop.Target(previous);
+                target=previous=Desktop.TargetOrSeen(previous);guessedWindow=Desktop.IsGuess(target);
+                if(guessedWindow)GiveBackFront(target);
                 SameWindow(partList!,target);
             }
             BeginCallTurn(q);
@@ -855,6 +859,14 @@ public partial class Popup : Window
             }
             reworded=follow!=null;
             if(follow!=null){TraceStep("follow-up");q=originalRequest=asSaid.Form(follow.Request);}
+            // "It" may be a window from before, but nobody chose it now.
+            if(guessedWindow && follow?.Windows is {} meant)follow=follow with{Windows=[..meant.Select(w=>w with{Sure=false})]};
+            if(guessedWindow && follow?.Windows==null && follow?.File==null && !check && !conversationOnly && !discussingName && request!=1 && picked==null && due==null && continued==null &&
+                windowsAsked with{Click=false}==nothingOpen && windowsFix==null && WhichWindowFirst(q,target) is string which){
+                predictions.Reset();TraceStep("no window selected");
+                if(mine){bool ignored=true;which=PartAnswered(which,false,ref ignored);}
+                Thread(q,which);if(Live)Caption(which);OfferClick(which);return;
+            }
             if(discussingName)predictions.Reset();
             // "Submit" after a typed search and "unpause it" carry on with what is there. No model, no question. With any question open, "send it" and "do it" are its answer.
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && picked==null && windowsAsked with{Click=false}==nothingOpen && pendingChoice is not {Expired:false} && await CarryOnTurn(q,target,token,traceId) is string carried){
@@ -1507,6 +1519,7 @@ public partial class Popup : Window
             else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
             TraceStep("response");if(answer.StartsWith("Stopped · ",StringComparison.Ordinal))TraceStep("answer · stopped");else if(answer.EndsWith('?'))TraceStep("answer · question");bool proven=false;BarProof(answer,ref proven);answer=AnswerLeak.Without(answer,q,true);if(brain.PlainAnswer!=answer)answer=PlainAnswer.Of(answer,q);Thread(q,ForCall(WithDelay(answer),read));EndWhy(done.StartsWith("Stopped · ",StringComparison.Ordinal));HistoryEnded(traceId);BarAnswers(answer,proven);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
+            OfferClick(answer);
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate){recent=PictureClaims.Kept(q,answer);recentPlain=brain.PlainAnswer==answer;}
             Attach(0);
             if(speechTurn.Active)
@@ -1766,15 +1779,17 @@ public partial class Popup : Window
                 token.ThrowIfCancellationRequested();
                 return next;
             }
-            Proposal plan;
+            Proposal plan=null!;
             // The yes was for one control. It is looked at again, and nothing else is ever pressed for it.
             var press=risk;risk=null;
             if(press!=null){
                 var same=await Task.Run(()=>Desktop.Again(press),token);
-                if(same==null)return "“"+BestChoice.Short(press.Name,44)+"” or its window changed, so I left it alone.";
-                plan=new("click",same,0,0);
+                // It was only the answer to "which one?". It is looked for again, as before.
+                if(same==null && press.Pick){Flow(traceId,"asked control changed, looking again");press=null;}
+                else if(same==null)return "“"+BestChoice.Short(press.Name,44)+"” or its window changed, so I left it alone.";
+                else{plan=new("click",same,0,0);if(press.Pick)Flow(traceId,"asked control is the same");}
             }
-            else try{
+            if(press==null)try{
                 plan=await Plan();
                 if(plan.Action==Operator.Unlisted){Flow(traceId,"control not in the list");plan=await Plan();}
                 if(plan.Action==Operator.Unlisted)plan=plan with{Action="stop"};
@@ -1898,9 +1913,9 @@ public partial class Popup : Window
             string? destination=act=="click" && !Operator.Sequence(goal)?await Task.Run(()=>Desktop.LinkDestination(h,value),token):null;
             var mouse=press==null && plan.Mouse?await Task.Run(()=>Desktop.JudgeMouse(h,act,value,plan.To,goal,gesture),token):null;
             if(mouse?.Refuse!=null)return mouse.Refuse;
-            bool auto=press!=null || (mouse!=null?Navigate.IsChecked==true && (mouse.Auto || mouse.Place!="" && mouse.Place==dropsAllowed):(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose,goal) || act=="open" && Apps.NamedLaunch(value,goal),token));
+            bool auto=press is {Pick:false} || press==null && (mouse!=null?Navigate.IsChecked==true && (mouse.Auto || mouse.Place!="" && mouse.Place==dropsAllowed):(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose,goal) || act=="open" && Apps.NamedLaunch(value,goal),token));
             // A yes to "The “Save” in the toolbar?" says which one. What can send, buy, delete or close is still reviewed below.
-            bool said=press==null && mouse==null && act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
+            bool said=press!=null?press.Pick:mouse==null && act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);
             if(!auto && said && Navigate.IsChecked==true && !Desktop.LastingClick(desc) && !Desktop.LastingEffect(Desktop.DirectLabel(goal)))auto=true;
             if(said && Desktop.LastingClick(desc))auto=false;
             // Picked by its meaning: what only shows, opens or goes somewhere is pressed. The rest gets the one short question below.

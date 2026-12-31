@@ -14,7 +14,8 @@ public partial class Popup
     static string HeardWords(string text)=>Regex.Replace(text.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+"," ").Trim();
 
     void SubmitOnce(string text,Desktop.Pointing? point,int id){
-        if(TakenBack(text,"","",id) || AnswerHeard(text,id))return;
+        if(AnswerExpected)text=SpokenYes.Answer(text);
+        if(TakenBack(text,"","",id) || SettleYes(ref text,id) || AnswerHeard(text,id))return;
         if(HeardRequest.Refuses(text)){HoldNegatedSpeech(text,true);Flow(id,"negative instruction held");Caption("Okay, I did nothing.");return;}
         if(NeedsCompleteSpeech(text) || Regex.IsMatch(HeardWords(text),@"^(?:please )?(?:quit|exit|shut|end)\b")){
             if(HeardRequest.Negative(text)){HoldNegatedSpeech(text,true);Flow(id,"negative instruction held");Caption("Okay, I did nothing.");return;}
@@ -64,7 +65,7 @@ public partial class Popup
     }
     // Words that GODVIEW just said are its own echo only if the sound began while it was still speaking.
     // Somebody who answers "Chrome or Edge?" with "Chrome" starts after it.
-    bool IsMine(string words,float[]? samples)=>IsEcho(words) && !StartedAfterSpeech(samples);
+    bool IsMine(string words,float[]? samples)=>IsEcho(words) && !StartedAfterSpeech(samples) && !OverOwnVoice(words,samples);
     bool StartedAfterSpeech(float[]? samples){
         if(samples==null || samples.Length<4800 || mode==3 || voice.RecentOutput)return false;
         long end=voice.OutputReference.LastSound;

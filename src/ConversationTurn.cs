@@ -16,7 +16,7 @@ public static partial class Desktop
         try{
             if(h==0 || !Candidate(h))return null;
             GetWindowThreadProcessId(h,out uint pid);
-            string program=ProcessName(pid);
+            string program=StoreApp(ProcessName(pid),Name(h));
             var screens=Monitors();
             // Windows remembers the screen of a minimized window.
             string device=System.Windows.Forms.Screen.FromHandle(h).DeviceName;
@@ -24,6 +24,10 @@ public static partial class Desktop
                 screens.FirstOrDefault(m=>m.Device==device)?.Number??0,screens.Length,Bounds(h));
         }catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return null;}
     }
+    // Settings and Calculator are shown by one host program of Windows. Without this they looked like an unknown app, and
+    // "close it" asked first.
+    internal static string StoreApp(string program,string title)=>program!="applicationframehost"?program:
+        title.Equals("Settings",StringComparison.OrdinalIgnoreCase)?"systemsettings":title.Equals("Calculator",StringComparison.OrdinalIgnoreCase)?"calculatorapp":program;
     internal static bool NamesScreen(string words)=>RequestedMonitor(words)!=null;
     internal static int ScreenCount()=>Monitors().Length;
     internal static string? TabDirection(string q)
@@ -76,7 +80,7 @@ public partial class Popup
         if(follow?.Find is {} find)Ask(new(null,0,null,false,Each:new(follow.Reply!,async ct=>{
             await TaskCheckpoint(ct);RequireReadyToDispatch();
             return new Intent(find.Where=="YouTube"?"youtube":"search",find.Term).Launch();
-        })),45);
+        },Harmless:true)),45);
         return follow;
     }
     // "Not Notepad, the second monitor" may be all that a correction says. It is clear when the last request is known.
@@ -134,6 +138,8 @@ public partial class Popup
         // After a long answer to a question, "make it bigger" is about that answer.
         replyTold=step==null && !replyActed && answer.Length>=80 && !Failed(answer) && Regex.IsMatch(q,@"(?i)^\W*(?:(?:okay|ok|so|and|hey|now|well)\W+)*(?:what|why|how|who|when|where|which|is|are|does|do|did|explain|tell me|describe|summari[sz]e|read)\b");
         // Opening an app is a step too, also when the word "Acting" was never shown.
+        // Scrolling, clicking or typing in a window makes it the one the person works in, so "it" is that window next.
+        if(!waits && !Failed(answer) && target!=0 && target==after && (step==null?replyActed && !Wonders(q):step.All(s=>s.Kind is "scroll" or "zoom" or "tab" or "key" or "type" or "back")) && Desktop.ReadWindow(target) is {} worked)conversation.Worked(worked,now);
         if(step!=null){replyActed=true;foreach(var s in step)conversation.Add(s,target,after);}
         else if(Wonders(q) && (understood?.Kind is not ("system" or "navigation") || !replyActed)){KeepQuestion(q,now);return;}
         else if(understood?.Kind is "chat" or "see" || understood==null && (Intent.IsDiscussion(q) || Regex.IsMatch(answer,@"^(?:It’s|Today is) "))){conversation.Answer();return;}
@@ -189,7 +195,8 @@ public partial class Popup
         if(parts.Success){
             string x=parts.Groups["x"].Value.Trim();
             string? site=Intent.Sites.Keys.FirstOrDefault(s=>s.Equals(x,StringComparison.OrdinalIgnoreCase));
-            // Pages of Settings and results in a page are not things to come back to by name.
+            // A page of Settings is not a thing to come back to by name, but "it" is that window from now on.
+            if(x.EndsWith(" in Settings",StringComparison.Ordinal) || x.EndsWith("Settings",StringComparison.Ordinal) && WindowsSettings.Parse(cmd,false)!=null)return [new("open",q,now,new(){Name="Settings"})];
             if(site!=null)return [new("site","go to "+site,now,new(){Name=site,Site=site,Browser=true},Where:site)];
             return Apps.CanonicalName(x)!=null || Intent.CanonicalApp(x)!=null?[new("open","open "+x,now,new(){Name=x})]:null;
         }

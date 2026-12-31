@@ -54,8 +54,20 @@ public static partial class Desktop
         if(hits.Count>0)return (new(hits[0].H,hits[0].Pid,hits[0].Type,label,hits.Count,hits[0].Browser),null);
         return AppWindows.Programs.ContainsKey(request.App) || Apps.Has(request.App)?(null,label+" isn’t open."):null;
     }
+    /// <summary>The open window whose name sounds like the one that was said, and a plain answer when it said "window" or "app"
+    /// and none does. Null for something inside a program, such as "close the sidebar".</summary>
+    internal static (FoundWindow? Window,string? Missing)? CloseByEar(NamedWindow request,string q)
+    {
+        var open=AppWindowList(out _).Select(w=>w.Fact).ToArray();
+        if(CloseName.Heard(request.App,open.Select(o=>o.App).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()) is {} name){
+            var same=open.Where(o=>o.App.Equals(name,StringComparison.OrdinalIgnoreCase)).ToArray();var f=same[0];
+            return (new(f.Handle,f.Process,f.Class,f.App,same.Length,f.Browser),null);
+        }
+        return Regex.IsMatch(Words(Actions.CommandText(q)),@"\b(?:window|app|application|program)\b")?(null,"I don’t see an open window called “"+request.App+"”."):null;
+    }
     internal static string CloseQuestion(string name,int count,bool browser)=>
-        (count>1?$"Close the front {name} window? {count} are open.":$"Close {name}?")+(browser?" All tabs in that window will close.":"");
+        (count>1?$"Close the front {name} window? {count} are open.":$"Close {name}?")+(browser?AllTabs:"");
+    internal const string AllTabs=" All tabs in that window will close.";
     static void SameWindow(FoundWindow w,bool closes)
     {
         if(!Candidate(w.Handle) || (closes?CheckToClose(w.Handle):Check(w.Handle))!=w.Process || AutomationClass(w.Handle)!=w.Class)throw Error("That window changed. I left it alone.");
@@ -124,6 +136,9 @@ internal static class AppWindows
 }
 public partial class Popup
 {
+    const string AllTabs=Desktop.AllTabs;
+    // Said on the first card already, so the close needs no second question about it.
+    static bool ClosesTabs(string q)=>Desktop.NamedWindowGoal(q) is {Kind:"close",App:"chrome" or "google chrome" or "edge" or "microsoft edge" or "firefox" or "brave" or "opera" or "vivaldi"};
     sealed record NamedAsk(Desktop.NamedWindow Request,Desktop.FoundWindow Window,string Question);
     async Task<string?> NamedWindowTurn(string q,IntPtr target,CancellationToken token,bool click=false)
     {
@@ -141,12 +156,19 @@ public partial class Popup
     async Task<string?> NamedWindowStep(string q,Desktop.NamedWindow request,IntPtr target,CancellationToken token,bool click=false,bool named=false)
     {
         var found=await Task.Run(()=>Desktop.FindNamed(request),token).WaitAsync(TimeSpan.FromSeconds(4),token);
+        // A close never goes to the AI model as a click. A window whose name was heard slightly wrong is found by its sound.
+        if(found==null && request.Kind=="close"){
+            found=await Task.Run(()=>Desktop.CloseByEar(request,q),token).WaitAsync(TimeSpan.FromSeconds(4),token);
+            named=named && found?.Window is {} heardAs && heardAs.Name.Equals(request.App,StringComparison.OrdinalIgnoreCase); // Not quite the name: it is asked.
+        }
         if(found is not {} result)return null;
         if(result.Window is not {} window)return result.Missing;
         // The app in front already has its own close route.
         if(request.Kind=="close" && window.Handle==target && Desktop.CloseGoal(Actions.CommandText(q).ToLowerInvariant())!=null)return null;
         // It is clear which window is meant, and its app asks about unsaved work itself. "Close Spotify" with one Spotify open is as clear.
         if(named && request.Kind=="close" && !request.Sure && window.Count==1 && !window.Browser && ClearlyNamed(q,request.App) && await Task.Run(()=>Desktop.ReadWindow(window.Handle),token) is {} known && CloseRequest.Safe(known.Program))request=request with{Sure=true};
+        // One window, asked about once already: "Close Discord?" and a yes.
+        if(request.Kind=="close" && !request.Sure && window.Count==1 && (!window.Browser || ClosesTabs(q)) && AgreedTo(q))request=request with{Sure=true};
         string question=request.Kind=="close" && !request.Sure?Desktop.CloseQuestion(window.Name,window.Count,window.Browser):request.Ask??"";
         if(Navigate.IsChecked!=true)
             await Review(q,question!=""?question:char.ToUpperInvariant(request.Kind[0])+request.Kind[1..]+" "+window.Name+(request.Display==null?"":" to "+Conversation.Place(request.Display))+"?","Continue",token);
