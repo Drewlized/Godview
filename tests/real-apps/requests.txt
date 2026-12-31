@@ -196,7 +196,7 @@ make a fresh note | title:(?i)^\*?Untitled | keys 72 73
 bump the font up a notch | see:^\s*1[1-9]0% | none | held
 wrap the lines so I can see everything | answer:^Word wrap is | esc
 replace milk with bread | see:(?i)Replace | esc | held
-save this on my desktop as groceries | title:groceries | esc
+save this on my desktop as groceries | answer:^Saved as .*Desktop | esc
 undo that last bit | answer:Ctrl\+Z | esc | held
 
 app | new-paint | mspaint | mspaint.exe
