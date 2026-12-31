@@ -313,6 +313,10 @@ foreach(var at in new[]{(0,0),(1000,1000),(500,500),(12,980)}){
 }
 foreach(var t in new[]{"trash can icon","Delete note","paper plane","Paper airplane icon","Shopping cart icon","X","Close button","Check mark icon","Tick"})Is(SmallIcon.Costly(t),"asks first: "+t);
 foreach(var t in new[]{"moon icon","Night mode icon","gear","Text Tool","Camera Icon","box","index","Checklist"})Is(!SmallIcon.Costly(t),"may click: "+t);
+// Looked for and shown with a question. Whatever deletes, sends, buys, records or opens something private keeps its own way.
+foreach(var t in new[]{"camera icon","the microphone icon","undo arrow icon","Cut","stop button","mute symbol"})Is(SmallIcon.ByLook(t),"looked for, then asked: "+t);
+foreach(var t in new[]{"trash can icon","delete icon","send icon","shopping cart icon","buy button","password icon","record button","start payment","camera access","undo and send","call icon","submit","microphone permission icon"})Is(!SmallIcon.ByLook(t),"not looked for: "+t);
+Is(SmallIcon.Better("the ruler icon","Bread Loaf Icon")=="This is one small icon from a program. Which name fits it better? 1: ruler. 2: Bread Loaf. Answer 1 or 2.","the second check compares the bare names");
 foreach(var (what,shows,same) in new[]{("left arrow","Arrow icon",false),("left arrow","Right arrow",false),("left arrow","Left Arrow Icon",true),("red flag","Flag",false),("zoom in icon","Magnifying glass",false),("second star","Star",false),("2 icon","Number 2",true),("moon icon","Night mode icon",true),("inbox icon","Tray",true)})
     Is(SmallIcon.SameDetail(what,shows)==same,$"{what} seen as {shows}: {(same?"may click":"asks")}");
 foreach(var (t,rings) in new[]{("ooo",true),("OO",true),("o O o",true),("",false),("O",false),("OK",false),("Go",false),("100",false),("Room",false)})Is(SmallIcon.Rings(t)==rings,"round icons read as letters: "+t);

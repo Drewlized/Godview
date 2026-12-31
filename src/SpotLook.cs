@@ -14,12 +14,13 @@ internal static partial class SmallIcon{
     // Only a plain request to click one thing. Everything that changes something for good keeps its own way.
     internal static string Named(string goal){
         // What stands beside the words is asked for, not the words.
-        if(Placed(goal) is {} place)return Desktop.Sensitive(place.What) || Desktop.LastingEffect(place.What)?"":place.What;
+        if(Placed(goal) is {} place)return Lasting(place.What)?"":place.What;
         string named=Desktop.DirectLabel(goal);
-        if(named.Length is <2 or >60 || Desktop.Sensitive(named) || Desktop.LastingEffect(named))return "";
+        if(named.Length is <2 or >60 || Lasting(named))return "";
         var said=Regex.Match(goal,@"(?i)\b(?:click|press|tap|hit|select|choose|pick)(?: on)?(?: the| that| this)? (.{2,70}?)(?: please| for me)?[.!?]*$");
         return said.Success && said.Groups[1].Value.Contains(named,StringComparison.OrdinalIgnoreCase)?said.Groups[1].Value:named;
     }
+    static bool Lasting(string named)=>(Desktop.Sensitive(named) || Desktop.LastingEffect(named)) && !ByLook(named);
     static readonly Size Part=new(320,180),Icon=new(32,32);
     // Steps that don't need each other run at the same time. A test switches it off to compare.
     internal static bool Together=true;
@@ -57,6 +58,12 @@ internal static partial class SmallIcon{
                 }
                 // What it looks like is easily taken for what was asked, such as a monitor for a TV. That is worth one question.
                 if(search.Tried.Where(t=>t.Maybe).Cast<Seen?>().FirstOrDefault() is {} like)return new Proposal("click","",like.At.X,like.At.Y){Image=full,Seen=named};
+                // The model pointed at it and then called it something else, such as a ruler it took for a loaf of bread. When a second
+                // check agrees with the first look, that is worth a question too. It is never pressed without one.
+                if(search.First is {} first && await Agrees(brain,full,first,named,search.Twice,limit.Token)){
+                    Took.Note("second check agreed");
+                    return new Proposal("click","",first.At.X,first.At.Y){Image=full,Seen=named};
+                }
                 var near=search.Tried.FirstOrDefault(t=>t.Shows!="");
                 return new("stop",near.Shows is {Length:>0} shows?Unsure(named,shows):$"I can’t see the {named} {(search.Tried.Count>0?"clearly ":"")}in this window.",0,0);
             }
@@ -75,9 +82,18 @@ internal static partial class SmallIcon{
     }
     readonly record struct Seen((int X,int Y) At,string Shows,bool Fits,bool Maybe);
     // Best is what was asked for, when it was found. Tried are the spots that didn't convince.
-    sealed record Searched(Seen? Best,List<Seen> Tried,List<Rectangle> Icons,string Control="");
+    // First is the first guess on the sheet when its name didn't fit, and Twice says that the look at the whole window led to it again.
+    sealed record Searched(Seen? Best,List<Seen> Tried,List<Rectangle> Icons,string Control="",Seen? First=null,bool Twice=false);
+    static async Task<bool> Agrees(Brain brain,string full,Seen first,string named,bool twice,CancellationToken token){
+        if(first.Shows=="")return false;
+        string icon=(await Task.Run(()=>Alone(full,first.At),token)).Picture;
+        // On 78 wrong spots "yes" alone was wrong 15 times. With one more sign it was wrong 6 times, and it kept 27 of 41 right ones.
+        if(await AskOnce(brain,IsIt(named),icon,YesNo,2,token)!="yes")return false;
+        return twice || await AskOnce(brain,Better(named,first.Shows),icon,FirstOrSecond,2,token)=="1" ||
+            await AskOnce(brain,Better(first.Shows,named),icon,FirstOrSecond,2,token)=="2";
+    }
     static async Task<Searched> Search(Brain brain,IntPtr h,string goal,string named,string full,string shown,CancellationToken token,(List<Rectangle>,Size,string)? made=null){
-        var tried=new List<Seen>();var no=new HashSet<int>();
+        var tried=new List<Seen>();var no=new HashSet<int>();Seen? first=null;int guess=-1;bool twice=false;
         // All small icons side by side and enlarged. That is a much smaller picture than the window, and the model finds more in it.
         var (icons,window,sheet)=made??await Task.Run(()=>Sheet(full),token);
         // When the closer look says that it is something else, the sheet is shown once more without that icon. The right one
@@ -90,6 +106,7 @@ internal static partial class SmallIcon{
             var seen=new Seen(middle,shows,fits,maybe);tried.Add(seen);
             if(fits)return new(seen,tried,icons);
             no.Add(number);
+            if(turn==0){first=seen;guess=number;}
             // Something like it is worth a question, and with nothing else on the sheet there is no second guess.
             if(maybe || shows=="" || icons.Count<2)break;
             if(turn==0)sheet=(await Task.Run(()=>Sheet(full,number,icons),token)).Picture;
@@ -98,6 +115,7 @@ internal static partial class SmallIcon{
         foreach(var (part,picture) in views){
             if(await Look(brain,picture,named,token) is not {} far)continue;
             var at=SpotFinder.Whole(window,part,far);
+            if(guess>=0 && Rectangle.Inflate(icons[guess],3,3).Contains(Middle(window,at)))twice=true;
             // The same icon again. It has already been named and wasn't it. Looking closer never changed that in the tests.
             if(Together && no.Any(n=>Rectangle.Inflate(icons[n],2,2).Contains(Middle(window,at))))continue;
             // A control under that spot that has the name after all needs no second look and no question.
@@ -110,7 +128,7 @@ internal static partial class SmallIcon{
             if(fits)return new(here,tried,icons);
             if(!tried.Any(t=>!Apart(window,t.At,middle)))tried.Add(here);
         }
-        return new(null,tried,icons);
+        return new(null,tried,icons,"",first,twice);
     }
     static async Task<bool> Another(Brain brain,string full,string shown,List<Rectangle> icons,Seen found,string named,CancellationToken token){
         var window=await Task.Run(()=>{using var bytes=new MemoryStream(Convert.FromBase64String(full));using var all=new Bitmap(bytes);return all.Size;},token);
@@ -145,7 +163,7 @@ internal static partial class SmallIcon{
         return (icons,all.Size,Convert.ToBase64String(stream.GetBuffer(),0,checked((int)stream.Length)));
     }
     static bool Harmless(string named,string shows)=>
-        !Costly(named) && !Risky(shows) && SameDetail(named,shows);
+        !Costly(named) && !Desktop.Sensitive(named) && !Risky(shows) && SameDetail(named,shows);
     static bool Risky(string shows)=>Costly(shows) || Desktop.LastingEffect(shows) || Desktop.LastingEffect(Bare(shows));
     // Other places with the same drawing. One that is only nearly the same counts when the model gives it the name too.
     static async Task<List<Rectangle>> Twins(Brain brain,string full,(int X,int Y) at,string named,CancellationToken token,Rectangle within=default){

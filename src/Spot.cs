@@ -19,6 +19,14 @@ internal static partial class SmallIcon{
     internal const string Shows="This is one small icon from a program. What does it show? Answer with its name in one to four words.";
     internal const string YesNo="root ::= \"yes\" | \"no\"";
     internal static string Same(string shows,string what)=>$"An icon looks like: {shows}. Could someone call it the {what}? Answer yes or no.";
+    // These are also names of pictures, and nothing they do is lost for good. So an icon that is asked for by one of them is looked for
+    // and shown, but never pressed without a question. The whole name has to be that: "start payment" and "camera access" are not.
+    internal static bool ByLook(string named)=>Regex.IsMatch(named.Trim(),@"(?i)^(?:(?:the|an?) )?(?:camera|microphone|undo|cut|mute|unmute|stop|start)(?: (?:icon|symbol|button|sign|arrow|tool|picture))*$");
+    // The second check of a spot whose drawing got another name. Asked with the icon alone in the picture: is it this, and does this
+    // name fit better than the one the model gave it, once in each order because it likes the first.
+    internal const string FirstOrSecond="root ::= \"1\" | \"2\"";
+    internal static string IsIt(string what)=>$"This is one small icon from a program. Is it the {what}? Answer yes or no.";
+    internal static string Better(string one,string two)=>$"This is one small icon from a program. Which name fits it better? 1: {Bare(one)}. 2: {Bare(two)}. Answer 1 or 2.";
     // A wrong or early click on one of these costs more than a question.
     internal static bool Costly(string text)=>Regex.IsMatch(text,@"(?i)\b(?:trash|bin|delet\w*|remov\w*|eras(?!er\b)\w*|clear|send|sent|paper ?(?:air)?plane|envelope|cart|basket|buy|pay\w*|card|power|shut\w*|record\w*|call|phone|close|cross|x|exit|log ?out|sign ?out|reset|publish|post|share|submit|save|floppy|check(?: ?mark)?|tick)\b");
     // "Arrow" fits a left arrow and a right one. What was asked for in one word like these must be seen in the same word.

@@ -72,7 +72,7 @@ public static partial class Desktop
         var before=WordsOfWindow;WordsOfWindow=null;
         var view=RequireView(h);
         var point=ImagePoint(view.Bounds,x,y);
-        if(Risky(goal) || Risky(DirectLabel(goal)))return Refused(RiskySpot);
+        if((Risky(goal) || Risky(DirectLabel(goal))) && !SmallIcon.ByLook(DirectLabel(goal)))return Refused(RiskySpot);
         if(TopAt(point)!=h)return Refused(Covering(h,point,"That spot"));
         if(UnderSpot(point) is string problem)return Refused(problem);
         string image=Operator.Capture(h,true);long at=Environment.TickCount64;
