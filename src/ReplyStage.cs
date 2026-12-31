@@ -225,6 +225,8 @@ internal sealed class ReplyStage:IDisposable{
         for(int i=Array.IndexOf(ReplyStyle.Sizes,size);i>=0 && fit==null;i--){TextSize=ReplyStyle.Sizes[i];fit=Fit(text,where);}
         if(fit is not {} f){TextSize=had;Style=hadStyle;return null;}
         var before=paint.Frame(motion,motion.Quiet);var corner=at;bool moved=where.Work!=scene!.Work;
+        // The X is as big as its display wants it.
+        if(where.Scale!=scene.Scale){HideCross();crossImage?.Dispose();crossImage=null;}
         double old=textSize;string kind=carry?"carry":Math.Abs(old-TextSize)>.01?"size":"look";
         scene=where;pages=f.Pages;page=Math.Min(page,pages.Length-1);textSize=TextSize;look=Style.At(Speed);
         if(carry)DropMarks();
@@ -328,6 +330,13 @@ internal sealed class ReplyStage:IDisposable{
         double left=gone>0?1-gone:1-now.Wiped;
         if(left<1 && marks.Visible && !DrawMarks(double.MaxValue/4,left))return;
         circle=now.Radius>1?new(at.X+paint.Soft+now.Circle.X,at.Y+paint.Soft+now.Circle.Y):null;
+    }
+    // The displays changed. Windows may have moved what is up, and what rests is not drawn again by itself.
+    internal void Again(){
+        if(stage==Stage.Off)return;
+        shown=null;drawn=null;HideCross();
+        if(marks.Visible && trip!=null && marksDone && !DrawMarks(double.MaxValue/4,1))return;
+        Run();
     }
     Rectangle Body=>new(at.X+paint!.Soft,at.Y+paint.Soft,(int)motion!.Size.Width,(int)motion.Size.Height);
     // A pointer that was left lying there does not keep the words up for good.

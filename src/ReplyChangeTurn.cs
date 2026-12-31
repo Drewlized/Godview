@@ -113,7 +113,7 @@ public partial class Popup{
         double? size=change.Kind is ReplyChange.Kind.Faster or ReplyChange.Kind.Slower or ReplyChange.Kind.NormalSpeed?null:floating.Change(replyChoice.Style,replyChoice.Size,scene,move);
         if(size==null){floating.TextSize=replyChoice.Size;if(!floating.Show(again,scene,true))return note!=""?note:"That doesn’t fit on this screen.";}
         else if(size<replyChoice.Size){SaveReply(replyChoice with{Size=size.Value});note="That’s the biggest that fits here.";}
-        Remember(again,scene.Work);
+        replyScene=scene;Remember(again,scene.Work);
         return note;
     }
 }

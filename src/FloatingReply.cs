@@ -57,6 +57,8 @@ internal sealed class FloatingReply:IDisposable{
     internal void Stop()=>Tell(s=>s.Stop());
     internal void Clear()=>Tell(s=>s.Clear());
     internal void HideCross()=>Tell(s=>s.HideCross());
+    // Windows moved things about. The same picture goes to its place once more.
+    internal void Again()=>Tell(s=>s.Again());
     internal void DropMarks()=>Tell(s=>s.DropMarks());
     internal void Measure(Action<double,double> drew)=>Tell(s=>s.Drew=drew);
     internal void Drop()=>Tell(s=>s.Drop());

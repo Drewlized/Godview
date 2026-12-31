@@ -13,18 +13,23 @@ internal sealed class GuideOverlay:LabelSurface{
     readonly string title;
     readonly double scale;
     readonly Rectangle place;
+    Rectangle display;double displayScale;
+    // False when its display is gone, or has another size now.
+    internal bool Stands=>Forms.Screen.AllScreens.Any(s=>s.Bounds==display) && ScaleAt(display)==displayScale;
     readonly Forms.Timer timer=new(){Interval=9500};
     // Left out while Godview copies the screen, so the arrow is never read back as part of the page.
     protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);OwnOverlay.Add(Handle);}
     protected override void OnHandleDestroyed(EventArgs e){OwnOverlay.Remove(Handle);base.OnHandleDestroyed(e);}
     internal static GuideOverlay? Create(Rectangle r,string label){
-        var p=new Point(r.Left+r.Width/2,r.Top+r.Height/2);
-        var screen=Forms.Screen.FromPoint(p);
+        var screens=Forms.Screen.AllScreens;
+        var (p,on)=GuideLayout.Aim(r,screens.Select(s=>s.Bounds).ToArray());
+        if(on<0)return null;
+        var screen=screens[on];
         // A display with too little room for the larger arrow gets the small one.
-        double scale=LabelSurface.ScaleAt(screen.Bounds);
+        double scale=LabelSurface.ScaleAt(screen.Bounds),real=scale;
         var frame=GuideLayout.Frame(p,screen.WorkingArea,screen.Bounds,scale);
         if(frame.IsEmpty && scale>1)frame=GuideLayout.Frame(p,screen.WorkingArea,screen.Bounds,scale=1);
-        return frame.IsEmpty?null:new GuideOverlay(frame,p,label,scale);
+        return frame.IsEmpty?null:new GuideOverlay(frame,p,label,scale){display=screen.Bounds,displayScale=real};
     }
     GuideOverlay(Rectangle frame,Point p,string label,double scale){
         this.scale=scale;

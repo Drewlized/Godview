@@ -46,7 +46,8 @@ public partial class Popup{
     void SetupDock(){
         dockPoll.Tick+=(_,_)=>{PollDock();PaceDock();};
         IsVisibleChanged+=(_,_)=>{if(IsVisible){dockLast=null;PollDock();DockSoon();}else dockPoll.Stop();};
-        DpiChanged+=(_,_)=>{dockLast=null;DockSoon();};
+        DpiChanged+=(_,_)=>{dockLast=null;PlacesChanged(false);};
+        SetupPlaces();
         Closed+=(_,_)=>dockPoll.Stop();
         if(IsVisible){PollDock();DockSoon();}
         WatchFilms();

@@ -44,7 +44,8 @@ public partial class Popup{
         switch(message){
             case 0x2B1 when w is 7 or 8:SetLight(w==7,screenOff);break;       // WM_WTSSESSION_CHANGE: locked, unlocked.
             case 0x218 when w==0x8013 && l!=0 && Marshal.PtrToStructure<Guid>(l)==screenNews:SetLight(lockedNow,Marshal.ReadInt32(l,20)==0);break;
-            case 0x7E or 0x1A:DockSoon();break;                               // The displays or the room beside the taskbar changed.
+            case 0x7E:PlacesChanged(true);break;                              // The displays changed.
+            case 0x1A:PlacesChanged(false);break;                             // Perhaps the room beside the taskbar.
         }
         return 0;
     }
@@ -61,7 +62,8 @@ public partial class Popup{
         lightCheck.Stop();lights?.TrySetResult();lights=null;
         // A hidden window that already gave the AI's memory back has nothing left to do.
         if(IsVisible || brain.Ready){QuickClock();clock.Start();}
-        DockSoon();
+        // Displays often go and come back with the light.
+        PlacesChanged(false);
     }
     bool CanSleep=>IsVisible && !Live && session==null && mode==0;
 

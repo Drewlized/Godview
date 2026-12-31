@@ -17,12 +17,11 @@ public static partial class Desktop{
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll",EntryPoint="GetWindowRect")] static extern bool ReplyRect(IntPtr h,out ReplyBox r);
     [StructLayout(LayoutKind.Sequential)] struct ReplyBox{public int L,T,R,B;}
-    static ReplyScreen On(Monitor m){
-        var screen=F.Screen.AllScreens.First(s=>s.DeviceName==m.Device);
-        return new(m.Number,m.Device,m.Bounds,screen.WorkingArea,LabelSurface.ScaleAt(screen.Bounds));
-    }
+    // Asked for each time. Null when the display went away meanwhile.
+    static ReplyScreen? On(Monitor m)=>DockArea.At(new(m.Bounds.Left+m.Bounds.Width/2,m.Bounds.Top+m.Bounds.Height/2)) is {} now && now.Bounds==m.Bounds?
+        new(m.Number,m.Device,m.Bounds,now.Work,now.Scale):null;
     internal static Rectangle? ReplyBoxOf(IntPtr h)=>ReplyRect(h,out var r) && r.R>r.L && r.B>r.T?Rectangle.FromLTRB(r.L,r.T,r.R,r.B):null;
-    internal static ReplyScreen[] ReplyScreens()=>Monitors().Select(On).ToArray();
+    internal static ReplyScreen[] ReplyScreens()=>Monitors().Select(On).OfType<ReplyScreen>().ToArray();
     internal static ReplyScreen? ReplyScreenOf(IntPtr h){
         try{return h==0 || IsIconic(h)?null:Dominant(Monitors(),Bounds(h)) is {} m?On(m):null;}catch(InvalidOperationException){return null;}
     }
@@ -105,6 +104,7 @@ public partial class Popup{
             if(scene.Ring!=null && replyPoint is {} point && ringWatch!=point)_=WatchRing(point);
             floatingWords?.Hide();stepWords?.Clear();
             if(!guarding)_=KeepOffPrivate();
+            replyScene=scene;
             if(!sample)Remember(words,scene.Work);
             return true;
         }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){
@@ -152,7 +152,7 @@ public partial class Popup{
         if(replyPoint is {} p && !Desktop.StillThere(p)){replyPoint=null;replyAbout=null;}
         Rectangle? about=replyAbout;
         var asked=Named(on)??Named(replyHome.Once)??Named(replyHome.Home);
-        var place=asked??(about is {} a?screens.FirstOrDefault(s=>s.Bounds.Contains(Middle(a))):null)??
+        var place=asked??(about is {} a && GuideLayout.Aim(a,screens.Select(s=>s.Bounds).ToArray()).Display is >=0 and var seenOn?screens[seenOn]:null)??
             Named(Desktop.ReplyScreenOf(Desktop.Target(previous))?.Device)??screens.FirstOrDefault(s=>s.Bounds==F.Screen.PrimaryScreen?.Bounds);
         if(place==null)return null;
         ReplyPlace.Cover[] covers=[..quietDisplays.Select(q=>new ReplyPlace.Cover(q,true)),..Desktop.ReplyCovers(TalksToGodview)];

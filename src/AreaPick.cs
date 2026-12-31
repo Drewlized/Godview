@@ -32,6 +32,8 @@ internal sealed class AreaPick:F.Form
         if(m.Msg==0x21){m.Result=3;return;}
         // It covers screens with different scaling, and must not change its size for one of them.
         if(m.Msg==0x2E0)return;
+        // The picture shows screens that are no longer like that.
+        if(m.Msg==0x7E)done.TrySetResult(null);
         base.WndProc(ref m);
     }
     AreaPick(Bitmap screens,Rectangle place)

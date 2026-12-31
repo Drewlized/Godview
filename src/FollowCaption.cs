@@ -14,11 +14,18 @@ internal sealed class FollowCaption:LabelSurface{
         return words[..(i>=48?i:82)]+"…";
     }
     readonly CaptionPlace place=new();
+    (string Words,int State,nint Window)? last;
+    // The displays or the taskbar changed: the same words, where they belong now.
+    internal void Again(Rectangle? keepClear){
+        if(!Visible || last is not {} l)return;
+        Hide();Present(l.Words,l.State,l.Window,keepClear);
+    }
     internal void Present(string words,int state,nint window,Rectangle? keepClear=null){
+        last=(words,state,window);
         var screens=Forms.Screen.AllScreens;
         string name=place.Choose(window==0?null:Forms.Screen.FromHandle(window).DeviceName,
             Forms.Screen.PrimaryScreen?.DeviceName??"",screens.Select(s=>s.DeviceName).ToArray(),Visible,state);
-        var area=screens.FirstOrDefault(s=>s.DeviceName==name)?.WorkingArea??Rectangle.Empty;
+        var area=screens.FirstOrDefault(s=>s.DeviceName==name) is {} on?DockArea.At(new(on.Bounds.Left+on.Bounds.Width/2,on.Bounds.Top+on.Bounds.Height/2))?.Work??on.WorkingArea:Rectangle.Empty;
         if(area.Width<150 || area.Height<110)throw new InvalidOperationException();
         if(FullScreen.Hidden(area,Quiet)){Hide();return;}
         string text=Short(words,state);

@@ -27,6 +27,8 @@ internal unsafe class LabelSurface:F.Form {
     protected override void WndProc(ref F.Message m){
         if(m.Msg==0x46 && m.LParam!=0){int at=nint.Size*2+16;Marshal.WriteInt32(m.LParam,at,Marshal.ReadInt32(m.LParam,at)|0x10);}
         if(m.Msg==0x21){m.Result=3;return;}
+        // Each picture is made for the display it is on. The size Windows suggests for another one would move it.
+        if(m.Msg==0x02E0){m.Result=0;return;}
         base.WndProc(ref m);
     }
     internal static bool Reduced;

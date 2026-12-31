@@ -3,6 +3,19 @@ using System.Drawing;
 namespace DrewOrbit;
 
 internal static class GuideLayout{
+    // The spot to point at, and the display it is on (-1: on none). The middle of a thing can lie beyond the edge of a
+    // display, or in the gap between two. Then it is the middle of the biggest part that can be seen.
+    internal static (Point Tip,int Display) Aim(Rectangle thing,Rectangle[] displays){
+        var middle=new Point(thing.Left+thing.Width/2,thing.Top+thing.Height/2);
+        int on=Array.FindIndex(displays,d=>d.Contains(middle));
+        if(on>=0)return (middle,on);
+        long most=0;var part=Rectangle.Empty;
+        for(int i=0;i<displays.Length;i++){
+            var seen=Rectangle.Intersect(displays[i],thing);long size=(long)seen.Width*seen.Height;
+            if(size>most)(most,part,on)=(size,seen,i);
+        }
+        return on<0?(middle,-1):(new(part.Left+part.Width/2,part.Top+part.Height/2),on);
+    }
     // Sizes are for 100% scaling and grow with the display's scale.
     internal static int At(double scale,int size)=>(int)Math.Round(size*scale);
     internal static Rectangle Frame(Point target,Rectangle work,Rectangle display,double scale=1){

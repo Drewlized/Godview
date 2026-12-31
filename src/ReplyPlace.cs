@@ -18,6 +18,8 @@ internal static class ReplyPlace{
         }
         return false;
     }
+    // Is there still a display with this room and this scaling?
+    internal static bool Stands(Rectangle work,double scale,IEnumerable<(Rectangle Work,double Scale)> displays)=>displays.Any(d=>d.Work==work && d.Scale==scale);
     static long Overlap(Rectangle a,Rectangle b){var r=Rectangle.Intersect(a,b);return (long)r.Width*r.Height;}
 
     // Null means that there is no good place on this display. busy tells how much is

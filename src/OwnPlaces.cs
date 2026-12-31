@@ -14,6 +14,9 @@ internal static class OwnPlaces
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint h,out Box r);
     [DllImport("user32.dll")] static extern nint MonitorFromWindow(nint h,uint flags);
     [DllImport("user32.dll")] static extern bool SetWindowPos(nint h,nint after,int x,int y,int w,int height,uint flags);
+    static event Action? changed;
+    /// <summary>The displays or the taskbar changed: every open dialog looks at its place again.</summary>
+    internal static void Again()=>changed?.Invoke();
     internal static nint Handle(Window w)=>new WindowInteropHelper(w).Handle;
     internal static Rectangle? Read(Window? w){
         if(w is not {IsVisible:true} || Handle(w) is var h && h==0 || !GetWindowRect(h,out var r) || r.R<=r.L || r.B<=r.T)return null;
@@ -55,5 +58,7 @@ internal static class OwnPlaces
         dialog.Loaded+=(_,_)=>Fit();
         dialog.SizeChanged+=(_,_)=>Later();
         dialog.DpiChanged+=(_,_)=>Later();
+        void Again()=>Later();
+        changed+=Again;dialog.Closed+=(_,_)=>changed-=Again;
     }
 }
