@@ -9,6 +9,8 @@ namespace DrewOrbit;
 /// <summary>Words of one line of a menu that stand close together, such as "Scale Image...". The key behind an entry is a part of its own.</summary>
 internal readonly record struct DrawnLabel(string Text,RectangleF Box)
 {
+    /// <summary>The picture reader takes the small ring of "Rotate 90°" for a zero or an o.</summary>
+    internal static string Degrees(string text)=>System.Text.RegularExpressions.Regex.Replace(text,@"(?i)(?<=\b(?:rotate|rotation|turn)\b.*)\b(45|90|180|270)[0oº](?![\p{L}\p{N}])","$1°");
     internal static DrawnLabel[] Join(IEnumerable<DrawnLabel> words)
     {
         var rows=new List<List<DrawnLabel>>();
