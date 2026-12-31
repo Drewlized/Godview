@@ -176,12 +176,20 @@ public partial class Popup
         string? picture=null;
         if(intent.Kind=="see" || Live && intent.Kind=="chat" && ChatNeedsWindow(q) && (brain.Online==null || brain.OnlineVision) && Desktop.Viewable(target))
         {
-            if(!Live && request!=1 && Navigate.IsChecked!=true)await Review(q,"Use a local snapshot of “"+Desktop.Name(target)+"”?","Read window",token);
-            if(intent.Kind=="see")Thread(q,"Reading the window…");
+            var viewChoice=brain.Selection;
+            var recipient=viewChoice.Provider;
+            if(recipient!=null && !brain.OnlineVision)return "Window sharing is off for this provider.";
+            if(!Live && request!=1 && Navigate.IsChecked!=true){
+                string review=recipient==null?"Use a local snapshot of “"+Desktop.Name(target)+"”?":
+                    "Share a snapshot of “"+Desktop.Name(target)+"” with "+recipient.Model+"?";
+                await Review(q,review,"Read window",token);
+                brain.RequireSelection(viewChoice);
+            }
+            if(intent.Kind=="see")Thread(q,recipient==null?"Reading the window…":"Sharing the window with "+recipient.Model+"…");
             var anchor=Live && point!=null && VisualMemory.AskAboutPoint(q) && brain.Online==null ? point : null;
+            long viewGeneration=liveCapture.Generation;
             long observedAt=Now;
             if(anchor!=null){
-                long generation=liveCapture.Generation;
                 var frame=moments.PointFrame(anchor,observedAt,false,false);
                 if(anchor.Window!=target || frame==null || !Desktop.Current(frame))
                     return "I missed the view at your pointer. Please point again and ask.";
@@ -189,7 +197,7 @@ public partial class Popup
                 picture=pointView.Image;
                 q+="\n"+Desktop.PointerHint(anchor)+pointView.Label;
                 token.ThrowIfCancellationRequested();
-                if(!Live || standby || generation!=liveCapture.Generation || brain.Online!=null ||
+                if(!Live || standby || viewGeneration!=liveCapture.Generation || brain.Online!=null ||
                     !VisualMemory.PointCurrent(anchor,Now) || !Desktop.Current(frame))
                     return "The view or provider changed. Please point again.";
             }
@@ -200,6 +208,10 @@ public partial class Popup
                 try{picture=await Task.Run(()=>Operator.Capture(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
                 catch(Exception)when(intent.Kind=="chat" && !token.IsCancellationRequested){}
             }
+            token.ThrowIfCancellationRequested();
+            brain.RequireSelection(viewChoice);
+            if(picture!=null && viewGeneration!=liveCapture.Generation)
+                return "The view changed while I was reading it. Please ask again.";
         }
         return await brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);spoken.Push(s);}},token);
     }

@@ -1457,6 +1457,35 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 using(var switching=new Brain()){
                     switching.Use(oa);switching.Use(claude);Assert(switching.Online==claude,"Provider switch");
                     switching.Use(null);Assert(switching.Online==null,"Return to local");
+                    switching.SetProfile("Balanced","4B");
+                    // Occupy the real model gate without loading a model or making a network request.
+                    var modelGate=(SemaphoreSlim)typeof(Brain).GetField("switching",
+                        System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(switching)!;
+                    foreach(bool returnToLocal in new[]{false,true}){
+                        await modelGate.WaitAsync();
+                        int streamed=0;
+                        Task<string> pendingView;
+                        try{
+                            pendingView=switching.Ask("What is this?","AA==",_=>streamed++,default);
+                            Assert(!pendingView.IsCompleted,"Screen question is waiting for model selection");
+                            switching.Use(free); // Window sharing disabled even if the guard regresses.
+                            if(returnToLocal)switching.Use(null);
+                        }finally{modelGate.Release();}
+                        bool discarded=false;
+                        try{await pendingView.WaitAsync(TimeSpan.FromSeconds(3));}
+                        catch(OperationCanceledException ex)when(ex.Message=="Provider changed."){discarded=true;}
+                        Assert(discarded && streamed==0 && modelGate.CurrentCount==1 && switching.CloudNotice==null,
+                            returnToLocal?"Provider round trip retires queued pixels":"Queued local pixels cannot follow a provider switch");
+                        switching.Use(null);
+                    }
+                    var freshChoice=switching.Selection;
+                    switching.RequireSelection(freshChoice);
+                    switching.Use(oa);
+                    var firstChoice=switching.Selection;
+                    switching.Use(claude);switching.Use(oa);
+                    bool expiredChoice=false;
+                    try{switching.RequireSelection(firstChoice);}catch(OperationCanceledException){expiredChoice=true;}
+                    Assert(expiredChoice && switching.Online==oa,"Returning to the identical provider instance cannot revive a capture");
                 }
                 var data=System.Text.Encoding.UTF8.GetBytes("test secret");
                 var secured=System.Security.Cryptography.ProtectedData.Protect(data,null,System.Security.Cryptography.DataProtectionScope.CurrentUser);

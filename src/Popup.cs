@@ -963,7 +963,8 @@ public partial class Popup : Window
                 pageRequest=new("open","link","",0,true);
             if(numberBoard!=null && ChoiceIndex(cmd)==null && cmd is not ("more numbers" or "next numbers" or "previous numbers" or "previous page" or "next page" or "hide numbers" or "clear numbers" or "remove numbers" or "dismiss numbers"))ClearNumbers();
             if(Live && fromMic && !conversationOnly && !check && request==0 && VisualMemory.AskAboutPoint(q) && !Desktop.DisplayQuestion(q) && !Desktop.AllViews(q)){
-                var provider=brain.Online;
+                var pointChoice=brain.Selection;
+                var provider=pointChoice.Provider;
                 long pointGeneration=liveCapture.Generation;
                 var frame=point==null?null:moments.PointFrame(point,Now,provider!=null,brain.OnlineVision);
                 if(provider!=null && !brain.OnlineVision)answer="Window sharing is off for this provider.";
@@ -973,7 +974,7 @@ public partial class Popup : Window
                     var pointView=await Symbols.PreparePoint(frame,point,provider==null,token);
                     token.ThrowIfCancellationRequested();
                     if(!Live || standby || pointGeneration!=liveCapture.Generation || !VisualMemory.PointCurrent(point,Now) ||
-                        !ReferenceEquals(provider,brain.Online) || (provider!=null && !brain.OnlineVision) || !Desktop.Current(frame))
+                        !ReferenceEquals(pointChoice,brain.Selection) || (provider!=null && !brain.OnlineVision) || !Desktop.Current(frame))
                         throw new InvalidOperationException("The view or provider changed. Please point again.");
                     Thread(q,provider==null?"Reading the marked window locally…":"Sharing the marked window with "+provider.Model+"…");
                     answer=await brain.Ask(q+"\n"+Desktop.PointerHint(point)+pointView.Label,pointView.Image,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);
@@ -1213,10 +1214,11 @@ public partial class Popup : Window
             }
             else if(fullView){
                 if(brain.Online!=null && !brain.OnlineVision)throw new InvalidOperationException("Screen sharing is off for this provider.");
-                var displayProvider=brain.Online;
+                var displayChoice=brain.Selection;
+                var displayProvider=displayChoice.Provider;
                 Thread(q,displayProvider==null?"Reading the requested display context locally…":"Sharing the requested display context with "+displayProvider.Model+"…");
                 var view=await Task.Run(()=>Desktop.FullView(q,target,token),token);
-                if(!ReferenceEquals(displayProvider,brain.Online))throw new OperationCanceledException("Provider changed.");
+                brain.RequireSelection(displayChoice);
                 answer=await brain.InspectDisplays(view.info+"\nUser question: "+q,view.image,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);
             }
             else if(TextRequest(cmd)){

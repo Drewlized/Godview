@@ -174,10 +174,19 @@ internal sealed class Brain : IDisposable
         }catch(InvalidOperationException){}
         return "Local inference · No API credits. Model sizes show disk usage."+measurements;
     }
-    public Remote? Online {get;private set;}
+    // Even switching away and back to the same model retires pending requests.
+    internal sealed class ProviderChoice(Remote? provider){
+        internal Remote? Provider {get;}=provider;
+    }
+    volatile ProviderChoice selection=new(null);
+    internal ProviderChoice Selection=>selection;
+    public Remote? Online=>selection.Provider;
+    internal void RequireSelection(ProviderChoice expected){
+        if(!ReferenceEquals(expected,selection))throw new OperationCanceledException("Provider changed.");
+    }
     public bool OnlineVision=>Online is {Vision:true,AllowWindow:true};
     public string? CloudNotice;
-    public void Use(Remote? next){Online=next;CloudNotice=null;history.Clear();cloudHistory.Clear();}
+    public void Use(Remote? next){selection=new(next);CloudNotice=null;history.Clear();cloudHistory.Clear();}
     readonly List<(string q,string a)> cloudHistory=new();
     public string ResponseStyle {get;set;}="";
     internal ReplyMemory? Preferences {get;set;}
@@ -493,17 +502,21 @@ internal sealed class Brain : IDisposable
 
     async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,string? screen=null,bool pick=false)
     {
-        bool adaptive=Online==null && Profile=="Balanced";
+        var destination=Selection;
+        bool local=destination.Provider==null;
+        bool adaptive=local && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
         try{
             token.ThrowIfCancellationRequested();
             string request=planner==null && !localFrame?prompt:goal;
-            if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
+            RequireSelection(destination);
+            if(local)await GraphicsGuard.Started.WaitAsync(token);
+            RequireSelection(destination);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
-            if(Online==null)wanted=Suited(wanted);
+            if(local)wanted=Suited(wanted);
             // Tried on 2026-12-30: 4B says yes to any name that shares a word.
             if(pick && wanted is ("2B" or "4B"))throw new IOException("This choice needs the 8B model or a larger one.");
-            return await GenerateCore(prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,windows,screen);
+            return await GenerateCore(destination,prompt,picture,stream,token,planner,route,localFrame,wanted,offlineOnly,windows,screen);
         }finally{if(adaptive)switching.Release();}
     }
 
@@ -563,20 +576,22 @@ internal sealed class Brain : IDisposable
             writer.WriteStringValueSegment(remaining,true);
         }
     }
-    async Task<string> GenerateCore(string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,bool windows=false,string? screen=null)
+    async Task<string> GenerateCore(ProviderChoice destination,string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,bool windows=false,string? screen=null)
     {
-        var remote=Online;
+        RequireSelection(destination);
+        var remote=destination.Provider;
         if(offlineOnly && remote!=null)throw new OperationCanceledException("Local vision is no longer selected.");
         var context=SynchronizationContext.Current;
         bool send=remote!=null;
         string preferences=Preferences==null?"":await Preferences.Read(send,planner!=null,localFrame||picture!=null,token);
         token.ThrowIfCancellationRequested();
-        if(!ReferenceEquals(remote,Online))throw new OperationCanceledException("Provider changed.");
+        RequireSelection(destination);
         if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
             throw new IOException("Use a local model or enable vision and desktop context for this provider.");
         int requestGeneration=0;
         if(!send){
             await Replace(token);
+            RequireSelection(destination);
             Task ready;
             lock(lifecycle){
                 ready=AwaitStartup(Ensure(wanted),token);
@@ -586,7 +601,7 @@ internal sealed class Brain : IDisposable
             catch(OperationCanceledException)when(!token.IsCancellationRequested && GraphicsStopped(requestGeneration)){throw new IOException(GraphicsGuard.AskAgain);}
         }
         token.ThrowIfCancellationRequested();
-        bool CurrentRequest()=>ReferenceEquals(remote,Online) && (send || Volatile.Read(ref generation)==requestGeneration);
+        bool CurrentRequest()=>ReferenceEquals(destination,Selection) && (send || Volatile.Read(ref generation)==requestGeneration);
         if(!CurrentRequest())throw new OperationCanceledException("Provider changed.");
         using var progress=new BrainProgress(context,stream,token,CurrentRequest);
         string identity=send?remote!.Model:ModelSafety.IsQwen4(wanted)?"Qwen4-35B-A3B":wanted=="27B"?"Qwen3.8-27B":$"Qwen3-VL-{wanted}";
@@ -608,6 +623,7 @@ internal sealed class Brain : IDisposable
             messages.Add(BuildUserMessage(prompt,preferences,picture));
             bool started=false;
             try{
+                RequireSelection(destination);
                 var output=await remote!.Send(messages,planner!=null,planner!=null?null:s=>{started=true;Report(s);},token);
                 progress.Dispose();
                 token.ThrowIfCancellationRequested();
@@ -620,7 +636,8 @@ internal sealed class Brain : IDisposable
                 }
                 return output;
             }catch(Exception e)when(!token.IsCancellationRequested){
-                CloudNotice=started || e is IncompleteReplyException?"Interrupted":"Unavailable";throw;
+                if(CurrentRequest())CloudNotice=started || e is IncompleteReplyException?"Interrupted":"Unavailable";
+                throw;
             }
         }
         HttpClient http;
@@ -643,6 +660,8 @@ internal sealed class Brain : IDisposable
         }
         var payloadBuild=Stopwatch.StartNew();
         var payload=picture==null?Serialize():await Task.Run(Serialize,token);
+        token.ThrowIfCancellationRequested();
+        if(!CurrentRequest())throw new OperationCanceledException("The model changed before dispatch.");
         double payloadBuildMs=payloadBuild.Elapsed.TotalMilliseconds;
         TimeSpan? cpuBefore=ReadCpu(measured);
         long? workingSetBefore=ReadWorkingSet(measured);
