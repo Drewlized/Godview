@@ -32,12 +32,12 @@ Use `python tests/p0-02/english.py /path/to/ggml-tiny.en.bin --controls` with Fl
 
 ## Integrated physical endpoint and contention run
 
-The production executable now has an owner-operated acceptance mode. It calls the actual saved endpoint resolver, `Voice.ListenAsync`, `Voice.SpeakAsync`, `Streaming.Listen`, and local `Voice.Decode` methods. It refuses Windows-default routes and a missing saved voice so the test cannot silently switch devices or voices. It requires the production `voice/` models beside `DrewOrbit.exe`; model assets are provisioned separately and are never fetched by this command.
+The production executable now has an owner-operated acceptance mode. It calls the actual saved endpoint resolver, `Voice.ListenAsync`, `Voice.SpeakAsync`, `Streaming.Listen`, and local `Voice.Decode` methods. It refuses Windows-default routes and a missing saved voice so the test cannot silently switch devices or voices. It requires the production `voice/` models beside `Godview.exe`; model assets are provisioned separately and are never fetched by this command.
 
 Use a disposable Windows account with the GODVIEW app closed, a named microphone and speakers selected and saved in GODVIEW Audio settings, a saved installed voice, English recognition, and the same approved local model assets used by the app. Prefer headphones. Do not run against a live personal profile. From the published app directory, run:
 
 ~~~powershell
-& .\DrewOrbit.exe --audio-hardware-acceptance
+& .\Godview.exe --audio-hardware-acceptance
 if ($LASTEXITCODE -ne 0) { throw "Physical audio acceptance failed: $LASTEXITCODE" }
 ~~~
 

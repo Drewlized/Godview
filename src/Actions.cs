@@ -60,6 +60,10 @@ public static class Actions
         return RequestForm.Normalize(cmd.Trim());
     }
 
+    /// <summary>A question or advice, not a word that a page has. "Where is my order" is about the page.</summary>
+    internal static bool AsksWeb(string term) => Regex.IsMatch(term, @"^(?:how (?:to|do|does|did|can|many|much|long|old|far|tall|big)|what|why|when|who|where|(?:the )?(?:best |good |easy |quick )?(?:steps|ways?|tips|instructions|directions|recipes?|ideas) (?:for|to|on|of))\b(?: \S+){2,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+        && !Regex.IsMatch(term, @"^(?:what|when|who|where)\b.*\bmy\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     // Building the plan is side-effect free, so tests can exercise the grammar without launching apps.
     internal static Reply? Plan(string text, IntPtr previousWindow, out Action? run)
     {
@@ -179,10 +183,15 @@ public static class Actions
             return new(adjustment switch { "+" => "Volume up.", "-" => "Volume down.", "mute" => "Audio muted.", _ => "Audio unmuted." });
         }
 
+        // "Search how to …" leaves out the "for".
+        if (Regex.Match(raw, @"^search (?:up )?(?!for\b)(.+)$", RegexOptions.IgnoreCase) is { Success: true } question && AsksWeb(question.Groups[1].Value)) raw = "search for " + question.Groups[1].Value;
         var payload = Regex.Match(raw, @"^(search the web for|search for|search google for|google|copy to clipboard|copy to the clipboard|copy|type|insert|dictate)[: ,]+(.+)$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        if (!payload.Success) return null;
+        if (!payload.Success || Desktop.InsertsThing(text)) return null;
         string value = payload.Groups[2].Value.Trim();
+        if (payload.Groups[1].Value.Contains("google", StringComparison.OrdinalIgnoreCase) && PlainSpeech.Private(value)) return null;
+        // "Search for emails from Anna" is about mail, not the web.
+        if (payload.Groups[1].Value.Equals("search for", StringComparison.OrdinalIgnoreCase) && !AsksWeb(value) && PlainSpeech.Own(value)) return null;
         if (Regex.IsMatch(payload.Groups[1].Value, "(?i)^(?:search|google)")) value = WithoutPlease(value);
         if (string.IsNullOrWhiteSpace(value)) return null;
         if (value.Length > 800) return new("Please use 800 characters or fewer so you can review the full text.");
@@ -353,11 +362,16 @@ public static class Actions
                 throw new InvalidOperationException("I couldn’t confirm the new volume. Check the speaker level.");
         }
 
+        /// <summary>How often Godview has muted or unmuted. The end of "mute for an hour" gives way to a later one.</summary>
+        internal static int Switches;
         public static void Apply(string? mode, int percent) => WithEndpoint(endpoint =>
         {
             if (mode is "mute" or "unmute")
+            {
                 ApplyMute(mode == "mute", value => endpoint.SetMute(value ? 1 : 0, IntPtr.Zero),
                     () => { endpoint.GetMute(out int muted); return muted != 0; });
+                System.Threading.Interlocked.Increment(ref Switches);
+            }
             else
             {
                 endpoint.GetMasterVolumeLevelScalar(out float level);
@@ -375,7 +389,10 @@ public static class Actions
             try
             {
                 devices = (IDevices)Activator.CreateInstance(Type.GetTypeFromCLSID(new("BCDE0395-E52F-467C-8E3D-C4579291692E"))!)!;
-                devices.GetDefaultAudioEndpoint(0, 1, out device);
+                // Windows answers "element not found" when nothing can play sound.
+                try { devices.GetDefaultAudioEndpoint(0, 1, out device); }
+                catch (COMException e) when (e.HResult == unchecked((int)0x80070490))
+                { throw new InvalidOperationException("Windows has no speaker or headphones connected right now, so there’s no volume to change."); }
                 var iid = typeof(IEndpoint).GUID;
                 device.Activate(ref iid, 23, IntPtr.Zero, out endpoint);
                 use(endpoint);

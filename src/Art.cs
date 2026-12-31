@@ -106,6 +106,7 @@ internal static class Art
         {
             await GraphicsGuard.Started.WaitAsync(token).ConfigureAwait(false);
             if (GraphicsGuard.Paused) throw new IOException(CardResting);
+            if (CardWatch.Aside) throw new IOException("Another program needs the graphics card, and making images needs it too. I can make them when that program is closed.");
             await Task.Run(() => Verify(token), token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             var (w,h) = Regex.IsMatch(prompt, @"(?i)\b(?:phone wallpaper|vertical|portrait orientation|9[: ]16)\b") ? (720,1280) :

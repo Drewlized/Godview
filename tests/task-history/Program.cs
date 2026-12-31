@@ -34,7 +34,8 @@ foreach(var (description,text,repeatable) in new[]{
     ("Press PageDown in Chrome","Pressed PageDown",false),("Scroll down in Secret plan","Scrolled",true),
     ("Switch to Secret plan - Word","Switched windows",true),("Open Paint","Opened Paint",true),
     ("Open G-Helper (may apply saved hardware settings)","Opened G-Helper",true),
-    ("Drag “a” to “b” in Files","Did another step",false)}){
+    ("Drag ListItem “a” onto ListItem “b” in Files","Dragged an item",false),("Double-click ListItem “diary.docx” in Files","Double-clicked an item",false),
+    ("Right-click ListItem “Sam” in Files","Right-clicked an item",false),("Pinch “a” in Files","Did another step",false)}){
     var step=TaskHistoryRules.Step(description,Private);
     Check(step.Text==text && step.Repeatable==repeatable,"step: "+description+" → "+step);
 }
@@ -147,6 +148,15 @@ try{
     }
     store.Clear();
     Check(store.List().Count==0,"clearing recovers from damage");
+    foreach(var (own,seen) in new (string?,string)[]{(null,"open Calculator"),("Hey, can you please open the calculator for me?","Hey, can you please open the calculator for me?"),
+        ("I was reading about my rash, so open the calculator","open Calculator (shortened)"),("","open Calculator (shortened)"),
+        ("My chest hurts, so open the calculator","open Calculator (shortened)"),("My PIN is 4321, open the calculator","open Calculator (shortened)"),("Um, open the, open the calculator, please.","Um, open the, open the calculator, please.")}){
+        store.Clear();store.Begin("open Calculator",own);var kept=store.List()[0];
+        Check(kept.Request=="open Calculator" && kept.Whole && kept.Shown==seen,"shown as said: "+kept.Shown);
+        Check(TaskHistoryRules.Describe(store.List(),kept.Updated).Contains(seen),"listed as said");
+        store.Trace(kept.Id);Check(TaskHistoryRules.Resume(store.List()[0],kept.Updated).Request=="open Calculator","the short form runs again");
+    }
+    store.Clear();
     using(new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
         bool busy=false;
         try{store.Begin("open paint");}catch(IOException){busy=true;}

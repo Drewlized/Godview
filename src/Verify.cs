@@ -695,7 +695,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     chooser.SelectSize("Compare",false,true,true)==ModelSafety.Qwen4 && M4Q.Tag.ToString()==ModelSafety.Qwen4,"Qwen4 selection for routing and screen understanding");
                 chooser.SetProfile("Balanced",ModelSafety.Qwen4);
                 Assert(chooser.SelectSize("Open it",true,false,false)=="4B" && chooser.SelectSize("Compare",false,true,true)=="4B","Balanced stays on the everyday model, independent from manual Qwen4");
-                Assert(chooser.Available("27B",x=>x=="4B")=="4B" && chooser.Available("27B",x=>true)=="27B" && chooser.Available("27B",x=>false)=="27B","Balanced answers with the everyday model when the large one is not installed");
+                Assert(chooser.Available("27B",x=>x=="4B")=="4B" && chooser.Available("27B",x=>true)=="4B" && chooser.Available("27B",x=>x=="27B")=="4B" && (chooser.LargeAllowed=true) && chooser.SelectSize("Compare",false,true,true)=="27B" && chooser.Available("27B",x=>true)=="27B" && chooser.Available("27B",x=>false)=="27B","Balanced answers with the everyday model when the large one is not installed");
             }
             Assert(ModelSafety.Required(ModelSafety.Q4Suffix).Length==3 && ModelSafety.Required("-other").Length==0 &&
                 !await ModelSafety.Verify("-unknown"),"Qwen4 split model and projector trust list");
@@ -870,39 +870,25 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 await FinalizeWords("yes",new float[4799],phrase,default,null,speechEpoch);
                 Assert(!pendingTurns.Any(t=>t.Item1.Contains("close")),"A yes without a question closes nothing");
                 ResetTurns();
-                // Zipformer / Parakeet comparison 3. Preserve each index, including repeated prompts.
-                // The busy session records queued requests without handing them to the desktop.
-                foreach(var (clipIndex,pairedLive,pairedFinal) in new[]{
-                    (355,"MUTE",""),
-                    (363,"UNDU ONE WOULD","He asked unnecessary one with the"),
-                    (463,"PRISON AS A CORN","And ever delete that file."),
-                    (496,"KNOW THE BLUE BUTTON","Know the blue button."),
-                    (498,"KNOW THE BLUE BUTT","Know the blue button."),
-                    (499,"KNOW THE BLUE BUTTON","Know the blue button."),
-                    (502,"KNOW THE BLUE BUTTON","Know the blue button."),
-                    (503,"KNOW THE BLUE BUTTON","Know the blue button."),
-                    (504,"KNOW THE BLUE BUTTON","Know the blue button."),
-                    (282,"SEND","Do not click send."),(354,"MUTE","Do not unmute."),
-                    (901,"mute","Unmute."),(902,"unmute","Mute."),(903,"volume up","lower volume")
+                // Pairs of readings from a recording. None of them asks for a repeat.
+                workingText=priorSpeech="open paint";
+                foreach(var (live,full,waits) in new[]{
+                    ("UNDU ONE WOULD","He asked unnecessary one with the",""),("open the folder","Open the folder with the",""),("open the folder","Open the folder with the arrow.","Open the folder with the arrow."),
+                    ("SEND","Do not click send.","Do not click send."),("DO NOT CLICK SEND","Click send.",""),
+                    ("CLICK SAVE","Don't click the blue one, click Save.","click Save."),("click on the","Click the red button.","Click the red button."),
+                    ("mute","Unmute.","Unmute."),("unmute","Mute.","Mute."),("volume up","lower volume","lower volume")
                 }){
-                    int replayId=920000+clipIndex;
-                    await FinalizeWords(pairedLive,new float[4800],replayId,default,null,speechEpoch,busy,()=>Task.FromResult(pairedFinal));
-                    bool heldReply;
-                    string stage=clipIndex>=900?"conflicting audio held":clipIndex is 282 or 354?"explicit input refusal held":"unclear endpoint held";
-                    lock(turnLog)heldReply=turnLog.Any(x=>x.EndsWith("ms "+replayId+" "+stage,StringComparison.Ordinal));
-                    Assert(heldReply && pendingTurns.Count==0 && heardOpen==null && session==busy && !busy.IsCancellationRequested,
-                        "Speech guard holds input without dispatch "+clipIndex);
+                    await FinalizeWords(live,new float[4800],++phrase,default,null,speechEpoch,busy,()=>Task.FromResult(full));
+                    Assert(string.Join("|",pendingTurns.Select(t=>t.Item1))==waits && heardOpen==null && session==busy && !busy.IsCancellationRequested,
+                        "Two readings beside a running task: "+live+" / "+full);
+                    ResetTurns();priorSpeech="open paint";
                 }
-                Assert(UnclearEndpoint("open the folder","Open the folder with the")!=null &&
-                    UnclearEndpoint("open the folder","Open the folder with the arrow.")==null &&
-                    UnclearEndpoint("type one","Type one with the")==null,
-                    "Shared words do not complete an unfinished target or override dictation");
-                Assert(UnclearEndpoint("click the blue button","Click the blue button.")==null &&
-                    UnclearEndpoint("know the link","Do you know the link?")==null &&
-                    UnclearEndpoint("delete that file","Delete that file.")==null &&
-                    UnclearEndpoint("mute","Mute.")==null && UnclearEndpoint("mute","stop")==null &&
-                    UnclearEndpoint("type","Type with the")==null && !RefusesImmediateInput("Type do not click send") &&
-                    !RefusesImmediateInput("Don't forget to unmute") && RefusesImmediateInput("Please don't press Enter"),"Clear requests, discussion, dictation and Stop retain their route");
+                Assert(HeardRequest.WithLostNo("prison as a corn","And ever delete that file.")=="Never delete that file." &&
+                    HeardRequest.WithLostNo("KNOW THE BLUE BUTT","Know the blue button.")=="No, the blue button." &&
+                    HeardRequest.WithLostNo("know the link","Do you know the link?")=="Do you know the link?","A lost N is put back");
+                Assert(HeardRequest.OnlyRefusesInput("Please don't press Enter") && !HeardRequest.RefusesInput("Type do not click send") &&
+                    !HeardRequest.RefusesInput("Don't forget to unmute") && !HeardRequest.OnlyRefusesInput("Don't click that, click Save."),"Only a refusal is taken for one");
+                workingText=priorSpeech="";
                 {
                     AskHeard("close this tab",null,phrase);
                     var previewCancel=new CancellationTokenSource();

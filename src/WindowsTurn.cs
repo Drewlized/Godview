@@ -19,7 +19,7 @@ public partial class Popup
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,OwnQuestion? Own=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -40,8 +40,13 @@ public partial class Popup
         if(spokenAt<=heardOpen?.Asked)heardOpen=null;
         DropPick(spokenAt);
     }
-    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();}
+    partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();DropOwn(true);}
+    // The question about one of the settings, in OwnSettingsTurn.cs. Its card goes too, unless the answer is being read.
+    partial void DropOwn(bool card);
     partial void DropWaitingParts();
+    /// <summary>"Yes, and close Chrome": keeps the second request until the first is through. False when nothing can keep it.</summary>
+    bool KeepRest(string first,string more){bool kept=false;KeepForAfter(first,more,ref kept);return kept;}
+    partial void KeepForAfter(string first,string more,ref bool kept);
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     // The request behind the open question, so "yeah, close it" can be told apart from a new request.
     string windowsRequest="",askedAbout="";
@@ -49,7 +54,7 @@ public partial class Popup
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
-        windowsOpen=nothingOpen;windowsPrivate=false;
+        DropOwn(open.Own==null);windowsOpen=nothingOpen;windowsPrivate=false;
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
@@ -60,20 +65,39 @@ public partial class Popup
     string ReplyTo(WindowsOpen open,string cmd)=>
         open.Named is {} n?HeardRequest.Agrees(cmd,n.Question)?"yes":cmd:
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
+        // Stricter, because one of the files can be named in the reply. The question itself holds other people's words.
+        open.Direct is {YesNo:true} direct?DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,direct.Asked,direct.Button,direct.Sends)?"yes":cmd:
+        // "Press “Send”?" is also answered with "press it" and "send it". "Leave it" is a no, also when the button is "Leave".
+        open.Each is {Once:true} once?HeardRequest.OnlyDeclines(cmd)?"no":WindowsControl.YesNo(cmd)!=false && HeardRequest.Agrees(cmd,askedAbout,once.Question,once.Name)?"yes":cmd:
+        // "Undo it" is a yes too, because that is all that may be left of "yeah, undo it".
+        open.Window==undoQuestion.Window?UndoRequest.Reply(cmd):
         open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
+    partial void HideAsked(); // The arrow of an answered question, in PressAsk.cs.
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
+        // "Yes, and close Chrome" is a yes and a request of its own.
+        if(open.Direct is {YesNo:true,Sends:false} && DirectYes.AndThen(q) is {} more){
+            var before=DirectTurns.Log.Last;
+            string asked=askedAbout;
+            string? first=await WindowsTurn("yes",target,open,token);
+            if(first==null)return first;
+            if(WindowsQuestionOpen)return KeepRest(asked,more)?first:$"{first} I left “{more}” alone for now.";
+            if(DirectTurns.Log.Last is {Complete:false} tried && !ReferenceEquals(tried,before))return $"{first} I left “{more}” alone, because that didn’t all work.";
+            if(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token) is {} rest)return first+" "+rest;
+            return KeepRest(asked,more)?first:$"{first} I left “{more}” alone for now.";
+        }
         string cmd=ReplyTo(open,Actions.CommandText(q));
         // "Okay" only repeats the question. It is still about the same request.
         windowsRequest=open!=nothingOpen && WindowsControl.Unclear(cmd)?askedAbout:q;
         // "That's enough" ends an open question. It is no remark for the AI model.
         if(open!=nothingOpen && StopRequest.Enough(cmd)){windowsFix=null;return "Okay. Nothing was changed.";}
+        long after=Now-windowsAskedAt;bool clicked=false;
         // The one click rule. It runs before any question reads its answer, so a new
         // kind of question is covered without doing anything.
         if(open.Click && ClickFirst(open,cmd) is var (what,button)){
             await Review(q,what,button,token,true);
-            open=open with{Click=false};
+            open=open with{Click=false};clicked=true;
         }
         if(open.Ask is {} pending){
             // "Okay" or "sure" may only mean that the question was heard. Ask it again.
@@ -91,10 +115,18 @@ public partial class Popup
                 return await RunNamedWindow(named,token);
             }
         }
-        if(open.Each is {} each){
+        // Asked once and never again: a yes, or it is left alone.
+        if(open.Each is {Once:true} once){
+            HideAsked();
+            var answer=clicked?WindowsControl.OneReply.Yes:WindowsControl.ReadOnce(cmd,after,open.Click);
+            if(answer==WindowsControl.OneReply.Yes)return await once.Run(token);
+            if(answer!=WindowsControl.OneReply.Other)return answer==WindowsControl.OneReply.No?"Okay. I left it alone.":"I wasn’t sure, so I left it alone.";
+        }
+        else if(open.Each is {} each){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
-                if(!agreed)return "Okay. I left it alone.";
+                // "No" means the wrong task was guessed. "Not now", "skip it" and "no thanks" mean that nothing should happen.
+                if(!agreed)return each.No!=null && WindowsSettings.Words(cmd) is "no" or "nope" or "nah"?await each.No(token):"Okay. I left it alone.";
                 return await each.Run(token);
             }
         }
@@ -102,6 +134,8 @@ public partial class Popup
         if(open.Files is {} list && await FileReply(q,cmd,list,token,open.Click) is string reply)return reply;
         // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
         if(open.Files!=null)DropParts();
+        if(await UndoReply(q,cmd,open,token) is string undone)return undone;
+        if(await DirectTurn(q,cmd,target,open,token) is string direct)return direct;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
         if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted)return await FilesTurn(q,wanted,token);
         if(open.Pages is {} pages && WindowsSettings.Choose(cmd,pages) is {} chosen){
@@ -145,7 +179,7 @@ public partial class Popup
             // "Bluetooth on?" asks about the state. "Can you turn it on?" is a request.
             if(control.Action!="read" && WindowsControl.OnlyAsks(q))return null;
             // The YouTube route knows its own player. Use Windows media controls elsewhere.
-            if(control.Kind=="media" && control.Scope=="" && VideoContext(target))return null;
+            if(control.Kind=="media" && control.Scope=="" && control.Action!="replay" && VideoContext(target))return null;
             return await OfferWindowsPlan(q,WindowsPlan.Of([control],null),target,token);
         }
         if(WindowsPlan.Parse(cmd,browser,Actions.SpokenNumber) is not {} plan)return await NamedWindowTurn(q,target,token);
@@ -158,8 +192,9 @@ public partial class Popup
     static (string What,string Button)? ClickFirst(WindowsOpen open,string cmd)
     {
         if(open==nothingOpen with{Click=true} || WindowsControl.YesNo(cmd)==false)return null;
+        if(open.Direct is {} files)return DirectClick(files,cmd);
         if(open.Files!=null || open.CloseWhat || open.Fix || open.Pages!=null || open.Each is {OnlyWords:true})return null;
-        (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):null;
+        (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):open.Window==undoQuestion.Window?("Undo my last job?","Undo"):null;
         if(known==null)return ("Is this your answer? “"+cmd+"”","Continue");
         return WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?known:null;
     }

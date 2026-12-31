@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
@@ -7,12 +8,12 @@ namespace DrewOrbit;
 /// Reads a request for Wi-Fi, Bluetooth, screen brightness or music. Pure code: it changes nothing.
 /// The whole request must match, so a longer or conditional sentence keeps its existing route.
 /// </summary>
-internal sealed record WindowsControl(string Kind,string Action,int Amount=0,string Scope="")
+internal sealed record WindowsControl(string Kind,string Action,int Amount=0,string Scope="",string Title="")
 {
     // Kind        Action                         Amount        Scope
     // wifi/bluetooth  on, off, restart, read
     // brightness  set, change, read              percent       "", laptop, external, all
-    // media       play, pause, next, previous, read            "" or an app name
+    // media       play, pause, next, previous, replay, read    "" or an app name. "Resume Born to Run" has a Title
 
     const string Radio=@"(?:(?:the|my) )?(?<radio>wifi|bluetooth)";
     const string Screen=@"(?:the |my |this )?(?:(?<scope>all|every|both|laptop|external|screen|display|monitor|computer|pc)(?: (?:the |my |of my )?(?:screens?|displays?|monitors?))? )?(?:screen )?brightness";
@@ -65,7 +66,7 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     }
     static int? Level(string words,Func<string,int?> number)=>words switch{
         "max" or "maximum" or "full" or "the max" or "the maximum" or "all the way up"=>100,
-        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest"=>0,
+        "half" or "halfway"=>50,"minimum" or "the minimum" or "the lowest" or "all the way down"=>0,
         _=>number(words) is >=0 and <=100 and int n?n:null};
     static string Where(Match m)=>m.Groups["scope"].Value switch{"all" or "every" or "both"=>"all","laptop"=>"laptop","external"=>"external",_=>""};
 
@@ -76,17 +77,32 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         if(!m.Success)m=Regex.Match(q,"^pause "+Player+"$");
         if(m.Success)return new("media","pause",0,app(m)!);
         m=Regex.Match(q,@"^(?:play|resume|unpause|continue|continue playing|keep playing|start) "+Song+"(?: (?:on|in) "+Player+")?$");
-        if(!m.Success)m=Regex.Match(q,"^(?:resume|unpause) "+Player+"$");
+        if(!m.Success)m=Regex.Match(q,"^(?:resume|unpause) "+Player+"$|^(?:turn|put|switch) (?:back )?on "+Song+"$|^(?:turn|put|switch) "+Song+" (?:back )?on$");
         if(m.Success)return new("media","play",0,app(m)!);
+        // Back to the start of what plays. A bare "restart" or "start over" can mean the PC or the conversation.
+        const string whole=@"(?:"+Song+@"|(?:(?:the|my|this|that|current) )?(?:video|movie|clip|episode|audio ?book|chapter)|it|this|that)";
+        m=Regex.Match(q,@"^replay(?: "+whole+@")?(?: from the (?:start|beginning))?$|^(?:start|play) "+whole+@" (?:over|(?:over |again )?from the (?:start|beginning|top))$|^restart (?!(?:it|this|that)$)"+whole+"$|^start over (?!(?:it|this|that)$)"+whole+"$|^(?:go|skip|jump|rewind)(?: back)? to the (?:start|beginning) of (?!(?:it|this|that)$)"+whole+"$");
+        if(m.Success)return new("media","replay");
         const string piece=@"(?:song|track)";
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|skip to|skip) )?(?:the )?next "+piece+"|skip (?:this |the |that )?"+piece+")(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","next",0,app(m)!);
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|go back to) )?(?:the )?previous|(?:play|go back to) the last) "+piece+"(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","previous",0,app(m)!);
         m=Regex.Match(q,@"^(?:(?:what|which) (?:song|track|music) is (?:this|that|playing|on)|(?:whats|what is) (?:this|that|the current) (?:song|track)|(?:whats|what is) playing|who sings this(?: song)?|(?:whos|who is) singing(?: this| that)?(?: song)?(?: right now)?|(?:whats|what is) (?:this|that) (?:song|track) called|(?:whats|what is) (?:the )?name of (?:this|that) (?:song|track))(?: on "+Player+")?$");
-        return m.Success?new("media","read",0,app(m)!):null;
+        if(m.Success)return new("media","read",0,app(m)!);
+        // "Resume the two towers". Nothing happens unless a player shows that title, so other things to resume keep their route.
+        m=Regex.Match(q,@"^(?:resume|unpause|continue playing|keep playing)(?: playing)? (?<title>\w.{2,60})$");
+        return m.Success && !Regex.IsMatch(m.Groups["title"].Value,@"^(?:the |my |this |that |all )*(?:it|this|that|them|what|where|from|when|if|\w+ing|downloads?|uploads?|updates?|tasks?|work|session|meeting|call|timer|recorder|video|movie|music)$|^(?:what|where|from|when|if)\b")?new("media","play",0,"",m.Groups["title"].Value):null;
     }
 
+    /// <summary>"Harry potter book 5" fits "Harry Potter and the Order of the Phoenix": more than half of the words, and never only small ones.</summary>
+    internal static bool Fits(string said,string title)
+    {
+        static string[] Words(string s)=>Regex.Replace(s.ToLowerInvariant().Replace("'","").Replace("’",""),@"[^\p{L}\p{N}]+"," ").Split(' ',StringSplitOptions.RemoveEmptyEntries)
+            .Where(w=>w is not ("the" or "a" or "an" or "of" or "and" or "to" or "in" or "my" or "by" or "song" or "book" or "audiobook" or "podcast" or "album" or "playlist" or "episode" or "chapter")).Distinct().ToArray();
+        string[] asked=Words(said),shown=Words(title);
+        return asked.Length>0 && asked.Count(shown.Contains)*2>asked.Length;
+    }
     /// <summary>The question to ask before a change that can cut the person off, or null when none is needed.</summary>
     internal string? Warning=>(Kind,Action) switch{
         ("wifi","off")=>"Turning Wi-Fi off can disconnect this PC from the internet, and online AI stops until it is back. Do you want that?",
@@ -99,18 +115,37 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
     internal string Summary=>Kind switch{
         "wifi" or "bluetooth"=>(Action=="restart"?"Restart ":"Turn ")+(Kind=="wifi"?"Wi-Fi":"Bluetooth")+(Action=="restart"?"":" "+Action)+"?",
         "brightness"=>Action=="set"?$"Set brightness to {Amount}%?":$"Change brightness by {Amount:+0;-0}%?",
-        _=>Action switch{"next"=>"Skip to the next track?","previous"=>"Go to the previous track?","play"=>"Resume the music?",_=>"Pause the music?"}};
+        _=>Action switch{"next"=>"Skip to the next track?","previous"=>"Go to the previous track?","replay"=>"Start it again from the beginning?","play"=>"Resume the music?",_=>"Pause the music?"}};
 
     /// <summary>"Okay" is not clear enough to cut someone off.</summary>
     internal static bool Heard(string cmd)=>WindowsSettings.Words(cmd) is "ok" or "okay" or "alright" or "all right";
     /// <summary>Too easily said to someone else to approve anything that disconnects or changes this PC.</summary>
-    internal static bool Unclear(string cmd)=>Heard(cmd) || WindowsSettings.Words(cmd) is "sure" or "yeah" or "yep" or "yup";
+    internal static bool Unclear(string cmd)=>Heard(cmd) || YesNo(cmd)==true && !clear.IsMatch(WindowsSettings.Words(cmd));
+    internal enum OneReply{Yes,No,Unclear,Other}
+    internal const int SoonMs=8000;
+    /// <summary>The answer to a question that is asked only once. "Okay" or "do it" on its own is a yes right after it, with no
+    /// other sound playing. Later it may be meant for somebody else. Other: a request of its own.</summary>
+    internal static OneReply ReadOnce(string cmd,long after,bool sound){
+        string said=WindowsSettings.Words(cmd);
+        if(YesNo(cmd)==false || said is "absolutely not" or "definitely not" or "of course not" or "please no" or "please don t" or "please dont")return OneReply.No;
+        // The same words with a sound in front, or said twice. Alone, "correct" and the like may answer somebody else as well.
+        if(Regex.IsMatch(said,@"^(?:(?:oh|uh|um|well|so) (?:yes|yeah|yep|sure|okay|ok)|yeah yeah|absolutely|definitely|of course|correct)$"))said="do it";
+        if(said=="do it" || Heard(cmd) || YesNo(cmd)==true && !Regex.IsMatch(said,@"\b(?:yes|confirm|approve)\b"))return !sound && after is >=0 and <=SoonMs?OneReply.Yes:OneReply.Unclear;
+        if(YesNo(cmd)==true)return OneReply.Yes;
+        return Regex.IsMatch(said,@"^(?:h?u?m+|uh+|er+|ah+|oh|well|maybe|perhaps|possibly|i guess(?: so)?|i think(?: so)?|not sure|i ?m not sure|i don ?t know|dunno|whatever|wait|hold on|hang on|one moment|one second|right|fine|cool|good|great|nice|what|huh|yes (?:and|or) no|yes no|no yes)$")?OneReply.Unclear:OneReply.Other;
+    }
     /// <summary>A question mark without "can you" or "please" asks about the state.</summary>
     internal static bool OnlyAsks(string q)=>q.Contains('?') && !Regex.IsMatch(q,@"(?i)\b(?:(?:can|could|would|will) (?:you|we)|please|mind)\b");
+    // The whole reply has to be the answer. "Yes, but not now" and "of course, but mute it first" are requests of
+    // their own, and "okay" alone only says that the question was heard.
+    const string Filler=@"(?:(?:oh|well|um+|uh+|ok|okay) )*",Polite=@"(?: (?:please|thanks|thank you|ok|okay))*$";
+    // Said to GODVIEW, and what people say to each other all day.
+    const string Clear=@"yes|please do|(?:please )?(?:do it|do that|go ahead|confirm|approve)|go for it|i do";
+    const string Casual=@"yeah|yep|yup|sure|sure thing|for sure|of course|absolutely|definitely|certainly|correct|exactly|that(?:s| is) (?:right|correct)";
+    static readonly Regex yes=new("^"+Filler+"(?:"+Clear+"|"+Casual+")(?: (?:"+Clear+"|"+Casual+"))*"+Polite,RegexOptions.CultureInvariant);
+    static readonly Regex clear=new(@"\b(?:"+Clear+@")\b",RegexOptions.CultureInvariant);
+    static readonly Regex no=new("^"+Filler+@"(?:(?:no|nope|nah) )*(?:no|nope|nah|no way|not (?:now|yet|right now|really)|(?:absolutely|definitely|certainly|of course) not|"+
+        @"(?:leave|keep) (?:it|that|them|this)(?: alone| open| on| running| there| as it is)?|forget it|skip(?: it| this| that)?|i (?:dont|do not))"+Polite,RegexOptions.CultureInvariant);
     /// <summary>Reads the reply to a question. A null answer means the person moved on.</summary>
-    internal static bool? YesNo(string cmd)=>WindowsSettings.Words(cmd) switch{
-        "yes" or "yeah" or "yep" or "yup" or "sure" or "yes please" or "yes do it" or "yes do that" or "do it" or "do that" or "go ahead" or "yes go ahead" or
-        "ok do it" or "okay do it" or "confirm" or "approve" or "i do" or "yes i do"=>true,
-        "no" or "nope" or "nah" or "no thanks" or "no thank you" or "not now" or "leave it" or "skip" or "skip it" or "skip this" or "skip that"=>false,
-        _=>null};
+    internal static bool? YesNo(string cmd){string q=WindowsSettings.Words(cmd);return yes.IsMatch(q)?true:no.IsMatch(q)?false:null;}
 }

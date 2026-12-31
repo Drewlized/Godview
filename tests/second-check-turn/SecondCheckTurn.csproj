@@ -13,8 +13,9 @@
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(Src)/SecondCheck.cs"/>
     <Compile Include="$(Src)/SecondCheckTurn.cs"/>
+    <Compile Include="$(Src)/LastExchange.cs"/>
     <Compile Include="$(Src)/WindowsControls.cs"/>
-    <Compile Include="$(Src)/SpokenRepair.cs"/>
+    <Compile Include="$(Src)/PlainSpeech.cs" /><Compile Include="$(Src)/SpokenRepair.cs"/>
     <Compile Include="$(Src)/SpokenDictation.cs"/>
     <Compile Include="$(Src)/StopRequest.cs" Condition="Exists('$(Src)/StopRequest.cs')"/>
   </ItemGroup>
@@ -45,7 +46,7 @@
       Before(popup,"Desktop.TextSelected(target)","local.Confirm();");
       int hint=popup.IndexOf("const string ClickHint",StringComparison.Ordinal);
       File.WriteAllText(Target,"using System.Text.RegularExpressions;\nnamespace DrewOrbit;\npublic partial class Popup{\n"+(popup.Contains("bool clickOnly;")?"bool clickOnly;\n":"")+
-        (hint<0?"const string ClickHint=\"\";\n":popup.Substring(hint,popup.IndexOf('\n',hint)-hint+1))+Cut("Popup.cs","async Task Review(")+Cut("HandsFree.cs","bool ReviewWords(")+
+        (hint<0?"const string ClickHint=\"\";\n":popup.Substring(hint,popup.IndexOf('\n',hint)-hint+1))+Cut("Popup.cs","async Task Review(")+Cut("Popup.cs","async Task Ask(")+Cut("HandsFree.cs","bool ReviewWords(")+
         Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","bool MatchesReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+
         "}\n");
     ]]></Code></Task>

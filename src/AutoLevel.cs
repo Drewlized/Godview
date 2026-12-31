@@ -103,7 +103,7 @@ internal sealed class AutoLevel
         float now=usual.Order().ElementAt(usual.Count*3/4);
         Usual=Usual==0 || usual.Count<3?now:Usual+(now-Usual)*.3f;
     }
-    static string FileFor(string device)=>Path.Combine(AppPaths.LocalDataRoot,"Drew Orbit","microphones",
+    static string FileFor(string device)=>Path.Combine(AppPaths.Data("microphones"),
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(device)))[..16]+".txt");
     internal static AutoLevel For(string device)=>new(Load(FileFor(device)),device);
     // A level heard over another app is used, but not kept for the next start.

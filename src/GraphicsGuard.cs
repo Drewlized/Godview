@@ -19,7 +19,7 @@ internal static class GraphicsGuard{
     internal static Task Started=>started.Value;
     internal static bool Paused=>pause.Paused;
     internal static string Notice=>$"{pause.Reason}, so I'm leaving the card alone until {pause.Until.ToLocalTime():t}.";
-    internal static string AskAgain=>Notice+" Please ask again. I'll answer on the processor, which is slower.";
+    internal static string Stopped=>Notice+" Until then I answer on the processor, which is slower.";
     internal static void EngineLost()=>pause.Report(GraphicsSign.EngineLost);
     // An error that means the driver was reset or removed under a drawing.
     internal static bool Lost(Exception error){

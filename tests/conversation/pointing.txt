@@ -1,0 +1,30 @@
+[pointing]
+# "!mouse Word 3000,500" says the next sentence with the mouse on Word first, then on that spot.
+!mouse Word 3000,500 | move this over there > move:Word:2
+!mouse Spotify 700,700 | put this over there > move:Spotify:1
+!mouse Notepad 1500,800 | put this window over there > put:Notepad:1500,800
+!mouse Word 3000,500 | okay can you move this over there please > move:Word:2
+!mouse Word 3000,500 | move this window to that screen > move:Word:2
+!mouse Word 3000,500 | move this over there > move:Word:2 | make it bigger > maximize:Word | undo that > restore:Word
+!mouse Word 3000,500 | move this over there > move:Word:2 | move it back > put:Word:*/move:Word:1
+!mouse Notepad 1500,800 | put this window over there > put:Notepad:1500,800 | undo that > *
+!mouse Notepad 1500,800 | put this window over there > put:Notepad:1500,800 | what did you just do > ?moved Notepad
+!mouse Word | move this over there > ?only one place
+!mouse Word | move this over there > ?only one place | !mouse Word 3000,500 | move this over there > move:Word:2
+minimize Spotify > minimize:Spotify | bring it back > restore:Spotify | !mouse 300,900 700,800 | put it over there > move:Spotify:1
+!mouse 300,900 2900,800 | put Word over there > move:Word:2
+!mouse 300,900 700,800 | put Spotify over there > move:Spotify:1
+move Word to the second monitor > move:Word:2 | put Notepad there too > move:Notepad:2
+!mouse 60,60 3000,500 | move this over there > ?don’t see a window
+!mouse Word 3000,500 | move this file over there > ?can’t move files
+!mouse Word 3000,500 | copy this over there > ?can’t copy
+!mouse Word 3000,500 | don't move this over there > -
+!mouse Word 3000,500 | what is that over there > -
+!mouse Word 3000,500 Notepad | open Calculator > app:Calculator
+maximize Notepad > maximize:Notepad | !mouse Notepad 1500,800 | move this over there > ?make it smaller
+maximize Notepad > maximize:Notepad | !mouse Notepad 3000,500 | move this over there > move:Notepad:2
+move this over there > -
+!mouse Word 3000,500 | !automatic off | move this over there > ?Move Word
+# In a longer sentence, and after one.
+!mouse Word 3000,500 | move this over there and open Calculator > *
+open Notepad and open Calculator > app:Notepad+app:Calculator | !mouse Word 3000,500 | move this over there > move:Word:2

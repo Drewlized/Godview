@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace DrewOrbit;
+
+/// <summary>
+/// One change that Godview made and checked. Kinds: "move", "copy", "folder", "cells", "setting", "text",
+/// and "none" for what can't be put back. Add one for each file, range or setting, right after the change.
+/// </summary>
+internal sealed record UndoStep(string Kind,string Say,string? From=null,string? To=null,string? Before=null,string? After=null,string? Why=null)
+{
+    // Null when it was put back, otherwise a short plain reason. Used instead of the shared way for its kind.
+    internal Func<CancellationToken,Task<string?>>? Back{get;init;}
+    // Putting it back removes something or could cut the person off, so it asks first.
+    internal bool Asks{get;init;}
+    internal bool CanGoBack=>Kind!="none" && (Back!=null || UndoLog.Ways.ContainsKey(Kind));
+    // Paths and text never reach a log by accident.
+    public override string ToString()=>Kind;
+}
+
+internal sealed class UndoJob(string title,DateTimeOffset at)
+{
+    readonly List<UndoStep> steps=new();
+    internal string Title=>title;
+    internal DateTimeOffset At{get;private set;}=at;
+    internal UndoStep[] Steps{get{lock(steps)return steps.ToArray();}}
+    internal void Add(UndoStep step,DateTimeOffset now){lock(steps)steps.Add(step);At=now;}
+    internal void Remove(UndoStep step){lock(steps){int i=steps.FindLastIndex(s=>ReferenceEquals(s,step));if(i>=0)steps.RemoveAt(i);}}
+}
+
+/// <summary>What Godview changed, kept only in memory. Closing Godview forgets it.</summary>
+internal static class UndoLog
+{
+    internal const int Capacity=10;
+    internal static readonly TimeSpan Kept=TimeSpan.FromHours(12);
+    internal static Func<DateTimeOffset> Clock=()=>DateTimeOffset.UtcNow;
+    internal static readonly ConcurrentDictionary<string,Func<UndoStep,CancellationToken,Task<string?>>> Ways=new(StringComparer.Ordinal){
+        ["move"]=UndoFiles.MoveBack,["copy"]=UndoFiles.RemoveCopy,["folder"]=UndoFiles.RemoveFolder};
+    static readonly object gate=new();
+    static readonly List<UndoJob> jobs=new();
+    static readonly UndoJob ignored=new("",default);
+    // Follows a request into its background work, so a late step still joins its own job.
+    static readonly AsyncLocal<UndoJob?> current=new();
+    static UndoJob? latest;
+
+    /// <summary>Call at the start of every request. A request that changes nothing leaves no job.</summary>
+    internal static void Begin(string title){
+        var job=new UndoJob(title,Clock());
+        current.Value=job;lock(gate)latest=job;
+    }
+    internal static void Add(UndoStep step){
+        var job=current.Value;
+        if(ReferenceEquals(job,ignored))return;
+        lock(gate){
+            if(job==null)current.Value=latest=job=new("",Clock());
+            job.Add(step,Clock());
+            if(!jobs.Contains(job))jobs.Add(job);
+            if(jobs.Count>Capacity)jobs.RemoveAt(0);
+        }
+    }
+    /// <summary>Changes made while putting a job back are not a new job.</summary>
+    internal static void Undoing(UndoJob job){current.Value=ignored;lock(gate)latest=job;}
+    internal static string? Stamp(string path)=>UndoFiles.Stamp(path);
+    internal static void Clear(){lock(gate){jobs.Clear();latest=null;}}
+
+    /// <summary>The newest job that has something to put back, and whether nothing was asked after it.</summary>
+    internal static (UndoJob? Job,bool Last) Newest(){
+        lock(gate){
+            jobs.RemoveAll(j=>Clock()-j.At>Kept || j.Steps.Length==0);
+            var job=jobs.LastOrDefault(j=>j.Steps.Any(s=>s.CanGoBack));
+            return (job,job!=null && ReferenceEquals(job,latest));
+        }
+    }
+    /// <summary>Nothing was asked after this job.</summary>
+    internal static bool IsLatest(UndoJob job){lock(gate)return ReferenceEquals(job,latest);}
+    /// <summary>The last job that changed something, also when none of it can be put back.</summary>
+    internal static UndoJob? LastChange(){lock(gate)return jobs.LastOrDefault(j=>j.Steps.Length>0);}
+}

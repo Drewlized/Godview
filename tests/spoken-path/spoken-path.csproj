@@ -23,7 +23,7 @@
     <Compile Include="$(Src)/SpeechCompletion.cs"/>
     <Compile Include="$(Src)/NoiseRecovery.cs"/>
     <Compile Include="$(Src)/SpeechDraft.cs"/>
-    <Reference Include="$(App)/DrewOrbit.dll"/>
+    <Reference Include="$(App)/Godview.dll"/>
     <Reference Include="$(App)/NAudio.Core.dll"/><Reference Include="$(App)/NAudio.WinMM.dll"/>
     <Reference Include="$(App)/SharpCompress.dll"/>
     <Reference Include="$(App)/System.Speech.dll"/>

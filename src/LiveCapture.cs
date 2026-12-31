@@ -48,6 +48,19 @@ internal sealed class LiveCapture(TaskScheduler? scheduler=null){
         return true;
     }
     internal bool Busy=>awaiting || worker is { IsCompleted:false };
+    const long StuckMs=10_000;
+    const int MostLost=3;
+    readonly System.Collections.Generic.List<Task> lost=new();
+    long began;
+    // A capture that Windows never finishes would block every later one. It can't be ended, so it is
+    // left behind, but only a few times: each one keeps a thread.
+    internal bool Restart(long now){
+        if(awaiting || worker is not {IsCompleted:false} stuck || now-began<StuckMs)return false;
+        lost.RemoveAll(t=>t.IsCompleted);
+        if(lost.Count>=MostLost)return false;
+        lost.Add(stuck);worker=null;
+        return true;
+    }
     internal void Invalidate(){
         generation++;
         pending?.Cancel();
@@ -60,7 +73,7 @@ internal sealed class LiveCapture(TaskScheduler? scheduler=null){
         long started=generation;
         using var admission=CancellationTokenSource.CreateLinkedTokenSource(token);
         pending=admission;
-        awaiting=true;
+        awaiting=true;began=Environment.TickCount64;
         try{
             // Cancel queued work without pretending an in-flight native call stopped.
             var operation=Task.Factory.StartNew(capture,admission.Token,
