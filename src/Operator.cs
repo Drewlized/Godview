@@ -76,7 +76,7 @@ internal static class Operator
         var covers=new List<Rectangle>();
         for(var p=GetWindow(h,3);p!=IntPtr.Zero;p=GetWindow(p,3)){
             if(seen.Count>1024 || !seen.Add(p))return null;
-            if(!IsWindowVisible(p) || IsIconic(p))continue;
+            if(!IsWindowVisible(p) || IsIconic(p) || TeachOverlay.Owns(p))continue;
             if(DwmGetWindowAttribute(p,14,out int cloaked,4)==0 && cloaked!=0)continue; // Visible by flag, but not drawn.
             if(!GetWindowRect(p,out var r))return null;
             var part=Rectangle.Intersect(region,Rectangle.FromLTRB(r.L,r.T,r.R,r.B));

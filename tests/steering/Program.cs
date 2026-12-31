@@ -343,9 +343,25 @@ public partial class Popup{
             using var stop=new CancellationTokenSource();var waiting=h.Wait(stop.Token);stop.Cancel();
             bool ended=false;try{await waiting;}catch(OperationCanceledException){ended=true;}
             Check(ended,"stop ends a held task");
+            h=Asked();Look(h,2000,2050);h.Begin(100,100,2000);
+            Check(h.Watch(9000,100,100,false,false,false,true,false,9000,true)==null && h.Watch(9000,100,100,false,false,false,true,false,9300,true)==null,"a key that still waits at the box is not input elsewhere");
+            Look(h,9000,9310);Check(Look(h,9000,9440)!=null,"without one it is");
+            h=Asked();Look(h,2090,2100,keys:true);
+            Check(h.Watch(2300,140,100,false,false,false,true,true,2310)==null && h.Release(2300,140,100) && Ready(h),"a shortcut without the box lets the task go on when its keys are up");
+            Check(h.Cover(2300,140,100)==(1000u,140,100) && h.Cover(2400,140,100).At==2400,"its keys are not a takeover, a moved pointer and later input are");
+            h=Asked();Look(h,2090,2100);Check(!h.Release(2300,100,100) && h.Holding,"input after the shortcut stops it");
             Check(!new TypingHold().Request(5,10),"without a known last input, typing stays a takeover");
             var held=new TypingHold();held.Quiet(1000,false);held.Quiet(1900,true);held.Request(5,2000);
             Check(held.Cover(2000,100,100).At==1000,"the shortcut's own keys are not the last input");
+            // The microphone's shortcut: M is 77. Ctrl is 17 and 162, Alt 18 and 164.
+            string Release(params (int[] Keys,uint At,int X)[] looks){var r=new ShortcutRelease(77);for(int i=0;i<looks.Length;i++)if(r.Foreign(looks[i].Keys,looks[i].At,looks[i].X,0))return "stop "+i;return "goes on";}
+            int[] all=[17,18,77,162,164],mods=[17,18,162,164],ctrl=[17,162];
+            Check(Release((all,1,0),(all,1,0),(mods,2,0),(mods,2,0),(ctrl,3,0),(ctrl,3,0))=="goes on","the shortcut's own keys come up one after the other");
+            Check(Release((all,1,0),(all,40,0),(all,80,0),(all,120,0),(mods,130,0),(ctrl,140,0))=="goes on","held down, its letter repeats");
+            Check(Release((all,1,0),(mods,2,0),(ctrl,3,0),([17,83,162],50,0))=="stop 3","Ctrl stays down and S is pressed");
+            Check(Release((all,1,0),(ctrl,3,0),(ctrl,3,0),(ctrl,50,0),(ctrl,50,0))=="stop 4","S was gone before anyone looked, or it was the wheel");
+            Check(Release((all,1,0),(mods,2,0),(mods,30,0),(ctrl,30,0),(ctrl,30,0))=="goes on","a key that came up between two looks");
+            Check(Release((all,1,0),(ctrl,3,0),(ctrl,50,9),(ctrl,50,9))=="goes on","a moved pointer has its own check");
             uint near=uint.MaxValue-100;var wrap=new TypingHold();wrap.Quiet(near,false);wrap.Request(5,near+50);wrap.Begin(1,1,near+50);wrap.Key(unchecked(near+300));
             Check(wrap.Release(unchecked(near+300),100,100) && wrap.Cover(unchecked(near+300),100,100).At==near,"the Windows clock may wrap");
         }

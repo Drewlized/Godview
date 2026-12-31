@@ -70,6 +70,7 @@ public partial class Popup
             case Part.WindowsMotion:return await Switch("Follow the Windows animation setting",c.On);
             case Part.OnTop:return await Switch("Keep the bar on top",c.On);
             case Part.KeepTimers:return await Switch("Keep timers after a restart",c.On);
+            case Part.Memory:return await Switch("Remember what I ask you to",c.On);
             case Part.AskFirst:return await Switch("Act without asking each time",!c.On);
             case Part.Answers:{
                 string was=ReplyStyle.Text,next=c.Name switch{"short"=>"Keep answers short.","long"=>"Answer in more detail.",_=>""};
