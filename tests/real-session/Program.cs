@@ -30,6 +30,7 @@ static partial class Program{
         var keys=codes.Select(c=>new Key{Type=1,Code=c}).Concat(codes.Reverse().Select(c=>new Key{Type=1,Code=c,Flags=2})).ToArray();
         if(SendInput((uint)keys.Length,keys,Marshal.SizeOf<Key>())!=keys.Length)Say("  Windows refused the keys");
     }
+    static void Hold(ushort code,bool down){if(SendInput(1,[new Key{Type=1,Code=code,Flags=down?0u:2u}],Marshal.SizeOf<Key>())!=1)Say("  Windows refused the key");}
     static bool Until(Func<bool> done,int ms){var c=Stopwatch.StartNew();while(!done()){if(c.ElapsedMilliseconds>ms)return false;Thread.Sleep(10);}return true;}
 
     // ---- the app, seen from outside
