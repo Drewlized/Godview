@@ -278,6 +278,7 @@ partial class Popup{
         }
     }
     static async Task Main(){
+        await EndedSooner();if(Environment.GetEnvironmentVariable("ONLY")=="sooner"){Console.WriteLine($"{passed} passed, {failed} failed");return;}
         await DontDoThat();await TaskEndsMeanwhile();
         await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.
@@ -588,6 +589,25 @@ partial class Popup{
         foreach(var risky in new[]{"close it","delete the file","quit word","exit chrome"}){Hear(Room.Quiet);var p=Open();await Once(p,risky,risky);Is(p.ran.Count==0 && p.caption.EndsWith('?'),"asks first: "+risky);}
     }
     // What was said while the speech model was still loading.
+    // A whole request may end before the live reader has written its last word. The careful reading is carried out as it is.
+    static async Task EndedSooner(){
+        Strays=true;
+        foreach(var whole in new[]{"Scroll down.","Scroll down a little bit.","Scroll up a little.","Go back.","Mute the sound.","Turn the volume up.","Turn the volume up a bit.","Minimize this window.","Go to the next tab.","Next tab.","Open a new tab.","Pause the video.","Skip this song.","What time is it?","Open Spotify.","Open YouTube.","Open Paint.","Open settings.","Open my downloads.","Open File Explorer.","Refresh the page."}){
+            string all=whole.TrimEnd('.','?').ToUpperInvariant();
+            async Task<string> Ran(string live){
+                var p=Open();p.voice.Third=whole;p.decoded=whole;p.OnWords(live,true,new float[16000],p.live!.Token);
+                for(int i=0;i<40 && p.ran.Count==0;i++)await p.Settle(1);
+                return string.Join(" | ",p.ran);
+            }
+            string usual=await Ran(all);
+            Is(usual!="","runs: "+whole);
+            foreach(int n in Enumerable.Range(2,all.Length-2).Where(n=>all[n]==' ' || n%3==0)){
+                string live=all[..n].Trim(),got=await Ran(live);
+                Is(got==usual,$"live \"{live}\", careful \"{whole}\": \"{got}\"");
+            }
+        }
+        Strays=false;
+    }
     static async Task WhileLoading(){
         // "Click this" means the place where the pointer was when it was said.
         static void Point(int x)=>Desktop.Pointer=new((IntPtr)7,new(x,50),new(0,0,4000,900),0,9,"Page");

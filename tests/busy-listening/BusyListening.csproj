@@ -11,6 +11,7 @@
     <Compile Include="$(App)/src/SpeechBacklog.cs;$(App)/src/PacketOrder.cs" Condition="Exists('$(App)/src/SpeechBacklog.cs')"/>
     <Compile Include="$(App)/src/StepLog.cs" Condition="Exists('$(App)/src/StepLog.cs')"/>
     <Compile Include="$(App)/src/NearVoice.cs" Condition="Exists('$(App)/src/NearVoice.cs')"/>
+    <Compile Include="$(App)/src/SoonDone.cs" Condition="Exists('$(App)/src/SoonDone.cs')"/>
     <Compile Include="$(App)/src/MicLevel.cs" Condition="Exists('$(App)/src/MicLevel.cs')"/>
     <Compile Include="$(App)/src/Hush.cs" Condition="Exists('$(App)/src/Hush.cs')"/>
     <Compile Include="$(App)/src/ReaderKind.cs" Condition="Exists('$(App)/src/ReaderKind.cs')"/>

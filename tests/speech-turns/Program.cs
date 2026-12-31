@@ -30,5 +30,9 @@ Says("Use 40% volume.","Use 40 percent volume.");
 // A sentence that names the music is a request. Everything else that starts with stop ends the task.
 foreach(string s in new[]{"stop the music","cancel my alarm","stop the timer please","stop this song"})Check(Echoes.StopsSound(s),$"\"{s}\" is about sound or time, not the task");
 foreach(string s in new[]{"stop","cancel","stop it","stop that","stop now","stop the task","stop the music task","stop the music and stop","stop the video","stop typing","cancel everything","stop the download"})Check(!Echoes.StopsSound(s),$"\"{s}\" still ends the task");
+// A whole request that harms nothing may end after a short rest. Everything that may go on, or can't be taken back, may not.
+bool One(string app)=>app.ToLowerInvariant() is "spotify" or "youtube" or "chrome" or "paint.net";
+foreach(string s in new[]{"Scroll down.","Okay, can you please scroll up a little bit?","Go back.","Mute the sound.","Turn the volume up.","Turn up the music a bit","Minimize this window.","Go to the next tab.","Open a new tab.","Pause the video.","What time is it?","What’s the time?","Open my downloads.","Open Spotify.","Please open up Chrome","Open paint.net"})Check(SoonDone.Is(s,One),$"\"{s}\" is whole");
+foreach(string s in new[]{"","Open.","Open...","Open Spotify…","Open Spotify...","Open Google.","Open the file.","Open Spotify and","Open Chrome and go to Reddit.","Scroll down until","Scroll down to the","Turn the volume up to","Turn the volume","Set a timer.","Add this song.","Play the new song.","Play","Close this tab.","Close Spotify.","Delete it.","Send it.","Don't open Spotify.","Do not scroll down.","Open Spotify, no, YouTube.","Open Spotify tomorrow.","Scroll down. Go back.","Type hello.","Buy it now.","Stop.","I said scroll down.","Open Spotify. Don't."})Check(!SoonDone.Is(s,One),$"\"{s}\" ends as before");
 Console.WriteLine(failed==0?"ALL PASSED":failed+" FAILED");
 return failed;

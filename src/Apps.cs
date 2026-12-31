@@ -196,6 +196,9 @@ public static class Apps
         var found=same.Length==1?InstalledIcon(same[0].Name):null;
         return found!=null && (Known.Any(a=>a.Name.Equals(found,StringComparison.OrdinalIgnoreCase)) || NamedLaunch(found,found))?found:null;
     }
+    // Exactly one installed app or known website has this name, and no longer name begins with it.
+    internal static bool OneName(string name)=>!Intent.Sites.Keys.Any(k=>k.StartsWith(name+" ",StringComparison.OrdinalIgnoreCase)) &&
+        !(CatalogReady && LongerName(name)) && (Intent.Sites.ContainsKey(name) || CatalogReady && EarlyName(name)!=null);
     internal static bool LongerName(string name)=>EarlyLaunch.Letters(name) is var said &&
         Installed.Any(a=>a.Names.Any(n=>EarlyLaunch.Letters(n) is var full && full.Length>said.Length && full.StartsWith(said,StringComparison.Ordinal)) &&
             !a.Names.Any(n=>EarlyLaunch.Letters(n)==said));

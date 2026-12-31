@@ -61,7 +61,7 @@ internal sealed class Streaming : IDisposable
         readonly Action<float[]?>? pause;
         /// <summary>Reading is catching up. The early second reading waits, because it needs the same processor.</summary>
         internal bool Behind;
-        int quiet, endpoint=-1, voiced;bool pending;
+        int quiet, endpoint=-1, voiced;bool pending;float[]? asked;
         readonly Func<float[],Task<float>>? completion;
         Task<float>? probability;
         double floor=.00055;
@@ -90,13 +90,13 @@ internal sealed class Streaming : IDisposable
             if(mine && rms>Math.Max(.0015,floor*2.25)){
                 voiced+=block.Length;
                 quiet=0;
-                if(pending){pending=false;probability=null;pause?.Invoke(null);}
+                if(pending){pending=false;asked=null;probability=null;pause?.Invoke(null);}
             }else{
                 quiet+=block.Length;
                 if(!half && (pause!=null || completion!=null) && !pending && !Behind && quiet>=2240 && last!="" && recorded.Count>=6400){
                     pending=true;
                     var buffer=near.Mine(recorded.ToArray());
-                    if(buffer.Length>=6400){probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
+                    if(buffer.Length>=6400){asked=buffer;probability=completion?.Invoke(buffer);pause?.Invoke(buffer);}
                 }
             }
             Watched?.Invoke(voiced,quiet);
@@ -142,6 +142,13 @@ internal sealed class Streaming : IDisposable
             return at>=0 && !heard.Skip(at+1).Any(h=>h.At<=near.CutAfter &&
                 System.Text.RegularExpressions.Regex.IsMatch(h.Words,stop+@" (?!(?:it|now|please|that|this)\b)"));
         }
+        // Asked once for each pause, as soon as the careful reader has read it.
+        float[]? weighed;bool whole;
+        bool WholeRequest(float[] sound){
+            if(Careful is not {} read || !ReferenceEquals(read.Sound,sound))return false;
+            if(!ReferenceEquals(weighed,sound)){weighed=sound;whole=SoonDone.Is(read.Text,owner.OneApp);}
+            return whole;
+        }
         public void Push(float[] buffer)
         {
             recorded.AddRange(buffer);
@@ -170,6 +177,9 @@ internal sealed class Streaming : IDisposable
             // The half sentence is over, and what comes next is whole again.
             bool rested=half && calm>=Rest;
             if(rested && endpoint<0)endpoint=recorded.Count;
+            // The careful reader and Smart Turn have a whole, harmless request, and it has been quiet since.
+            bool soon=!half && !near.Behind && pending && asked!=null && quiet>=SoonDone.Rest && probability is {IsCompletedSuccessfully:true} sure && sure.Result>=SoonDone.Sure && WholeRequest(asked);
+            if(soon && endpoint<0)endpoint=recorded.Count;
             if(endpoint<0)return;
             // The live reader also calls an end after a stretch without words. One that comes just before or inside
             // a short word must not close it early: without live words, wait as long as the careful reader needs.
@@ -182,7 +192,7 @@ internal sealed class Streaming : IDisposable
             if(near.Behind)gap+=2400;
             bool silent=quiet>=gap;
             bool noiseTimeout=recorded.Count-endpoint>=(unread?32000:16000);
-            if(!silent && !noiseTimeout && !rested && recorded.Count<24*16000)return;
+            if(!silent && !noiseTimeout && !rested && !soon && recorded.Count<24*16000)return;
             var said=near.Mine(recorded.ToArray());
             // The end may be cut off, because it was another voice.
             if(near.CutAfter>0)Interlocked.Add(ref soundEnd,-(recorded.Count-near.CutAfter)/16);
@@ -212,7 +222,9 @@ internal sealed class Streaming : IDisposable
             int keep=quiet<3200 && pendingText=="" && voiced>0?Math.Min(16000,recorded.Count):voiced==0 || !speech && pendingText=="" && quiet==0?Math.Min(4800,recorded.Count):0;
             recorded.RemoveRange(0,recorded.Count-keep);
             if(keep<=4800)near.End(speech && said.Length>0);
-            speech=false;checkedAt=0;heard.Clear();pendingText="";probability=null;decoder.Reset(stream);last="";pending=false;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
+            // The live reader may still have the last word before it. It must not begin the next sentence.
+            if(soon){stream.Dispose();stream=decoder.CreateStream();}else decoder.Reset(stream);
+            speech=false;checkedAt=0;heard.Clear();pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=keep>4800?Math.Min(voiced,keep):0;
 
         }
         // Sound was left out, so what comes now may be the end of a sentence whose "don't" is gone. Until somebody
@@ -229,7 +241,7 @@ internal sealed class Streaming : IDisposable
             pause?.Invoke(null);owner.Exact.End();recorded.Clear();
             // A new stream, because the old one still holds sound from before the gap.
             stream.Dispose();stream=decoder.CreateStream();half=true;calm=0;
-            speech=false;checkedAt=0;heard.Clear();pendingText="";probability=null;last="";pending=false;quiet=0;endpoint=-1;voiced=0;near.End(false);
+            speech=false;checkedAt=0;heard.Clear();pendingText="";probability=null;last="";pending=false;asked=null;quiet=0;endpoint=-1;voiced=0;near.End(false);
         }
         public void Dispose(){stream.Dispose();gate.Dispose();}
     }
@@ -237,6 +249,10 @@ internal sealed class Streaming : IDisposable
         Listen(Task.FromResult(this),voice,callback,meter,token,pause);
     // The microphone opens while the speech model is still loading. What is said meanwhile waits
     // in the queue and is read as soon as the model is ready.
+    // What the careful reader made of the sound before the current pause.
+    internal static volatile Reading? Careful;internal sealed record Reading(float[] Sound,string Text);
+    // Says whether exactly one app or website has this name.
+    internal Func<string,bool> OneApp=_=>false;
     // How long the sound now being read has waited, in milliseconds.
     internal static volatile int Late;
     /// <summary>When the last sound of the sentence came from the microphone. For use inside the callbacks of Listen.</summary>
