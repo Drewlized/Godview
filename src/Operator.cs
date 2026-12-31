@@ -447,7 +447,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
             using var verify=JsonDocument.Parse(check);
             if(verify.RootElement.TryGetProperty("complete",out var ok) && ok.ValueKind==JsonValueKind.True)
                 return new Proposal("done",verify.RootElement.GetProperty("evidence").ToString(),0,0);
-            return new Proposal("stop","The next click looks like a repeat. Check the app before continuing.",0,0);
+            return new Proposal("stop","The next click looks like a repeat. Check the app before continuing.",0,0){Chosen=true};
         }
         // A small model writes a list on one line. In an editor every thing gets its own.
         if(action=="type" && LongerJobs.On && WholeJob.Several(goal) && Desktop.PageWords(h)!=null)value=WholeJob.ListLines(goal,value);

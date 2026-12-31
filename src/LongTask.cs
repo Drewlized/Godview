@@ -86,11 +86,12 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
         if(now()-started-waited>=LongestMs)return "This job took ten minutes, so I paused it. Tell me what is left and I’ll go on from here.";
         // Typing is often not visible to this check. The app's own checks cover it.
         var judged=steps.Where(s=>s.Act!="type" && s.Changed!=null).ToArray();
-        if(judged.Length>=Still && judged[^Still..].All(s=>s.Changed==false))
+        bool relooked=lookedAt==steps.Count; // One step more after a second look, or no other way could ever be tried.
+        if(!relooked && judged.Length>=Still && judged[^Still..].All(s=>s.Changed==false))
             return $"The last {Still} steps changed nothing I could see. Please check the window.";
         if(act!="scroll" && steps.Any(s=>s.Text==text && s.Before==view && view is not ("" or Unread)))
             return "I was back at the same screen, about to do the same thing again.";
-        if(steps.Count>=Short && judged.TakeLast(Short).Count(s=>s.Changed==true)<Short/2)
+        if(!relooked && steps.Count>=Short && judged.TakeLast(Short).Count(s=>s.Changed==true)<Short/2)
             return "Too few of those steps changed anything, so I didn’t go on.";
         return null;
     }
@@ -108,6 +109,24 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
         return act=="click" && Regex.IsMatch(text,@"^Click (?:Button|Hyperlink|MenuItem) “(?:next|next page|next month|next day|next week|next item|next photo|next slide|previous|previous page|previous month|older|newer|show more|load more|see more|zoom in|zoom out)” in ",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     }
 
+    int looks,lookedAt=-1;
+    /// <summary>A step failed. The job may look again and try one other way, three times in all and never twice at the same point.</summary>
+    internal bool CanTry=>on && looks<3 && lookedAt!=steps.Count && steps.Count<Most && now()-started-waited<LongestMs;
+    internal bool TryAnother(string why){
+        if(!CanTry)return false;
+        looks++;lookedAt=steps.Count;told=why+" Look at the window again. If another control, a menu, a tab, a scroll or a key gets to the same result, choose that. Never go around a question, a warning or a sign-in. If there is no other way, choose stop and say in one sentence what is missing.";
+        return true;
+    }
+    /// <summary>A question to the person, or a place where GODVIEW has to stop, is no failed step.</summary>
+    internal static bool MayLookAgain(string why)=>!Regex.IsMatch(why,@"\?|\b(?:password|passcode|pin|code|sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|captcha|robot|pay(?:ment)?|card|buy|purchase|order|check ?out|send|submit|delete|permission|approv\w*|allow\w*|confirm\w*|admin\w*|private|secure|security|warning|ambiguous|which)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>The end of a job that did not work out, in plain words: what is missing, that it looked twice, and how far it got.</summary>
+    internal string Plainly(string why){
+        why=why.Trim();
+        if(!on)return why;
+        string text=why.Length==0?"I couldn’t finish this.":Regex.IsMatch(why,"[.!?…]$")?why:why+".";
+        if(lookedAt==steps.Count)text+=" I looked again for another way and found none.";
+        return text+(steps.Count==0?" Nothing was changed.":$" {char.ToUpper(Steps(steps.Count)[0])+Steps(steps.Count)[1..]} {(steps.Count==1?"was":"were")} done before that. The last one: {steps[^1].Text}");
+    }
     string told="";
     /// <summary>Something the planner has to know about a step that was not taken.</summary>
     internal void Tell(string text)=>told=text;

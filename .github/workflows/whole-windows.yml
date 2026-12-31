@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        jobs: ['everest,settings,sum,sorting,best,replace','thanks,cheapest,order,reply,dayout,animation']
+        jobs: ['everest,settings,sum,sorting,best,replace','thanks,cheapest,order,reply,dayout,animation,another,impossible']
     steps:
       - uses: actions/checkout@v4
         with:

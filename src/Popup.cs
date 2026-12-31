@@ -1490,7 +1490,13 @@ public partial class Popup : Window
                 token.ThrowIfCancellationRequested();
                 return next;
             }
-            var plan=await Plan();
+            Proposal plan;
+            try{plan=await Plan();}
+            // An answer that is no step, or an app that was slow to read. One more look.
+            catch(Exception e)when(whole && evidence==null && job.CanTry && !token.IsCancellationRequested && (e is TimeoutException or System.Text.Json.JsonException || e is InvalidOperationException && e.Message.StartsWith("No valid next step",StringComparison.Ordinal))){
+                Flow(traceId,"no step, looking again");job.TryAnother("The last answer was no valid step.");
+                await Task.Delay(600,token);idle.RequireUnchanged();continue;
+            }
             // A first step that the code chose just now has nothing to look at twice.
             if(LookTwice.On && !(i==from && first!=null)){
                 // In an app it doesn't know, look again before the press. See docs/look-twice.md.
@@ -1513,6 +1519,13 @@ public partial class Popup : Window
             // Two or more fit equally well. Ask about the best one instead of showing numbers.
             if(act=="stop" && Navigate.IsChecked==true && Desktop.TakeDoubt(h,purpose) is {} unsure)
                 return evidence!=null?"Stopped · More than one field fits. Click into the one you want, then ask again.":await AskDoubt(unsure,steps,pressed,job,token,traceId);
+            // The planner sees no way. It gets one more look, and then the end is said plainly.
+            if(whole && act=="stop" && plan.Chosen && evidence==null){
+                if(LongTask.MayLookAgain(value)){
+                    if(job.TryAnother($"This was given up: {value}")){Flow(traceId,"gave up, looking again");await Task.Delay(600,token);idle.RequireUnchanged();continue;}
+                    return "Stopped · "+job.Plainly(value);
+                }
+            }
             // What was tried before the model looked too.
             if(act=="stop" && lookedFor.Length>0)return "Stopped · "+lookedFor;
             if(whole && act=="done" && saving!=null && !job.Saved && !(Desktop.Saves(h) && steps.Count>0))return "Stopped · "+value+" It isn’t saved yet.";
@@ -1530,7 +1543,11 @@ public partial class Popup : Window
             }
             if(act=="save")return "Stopped · I can’t save this window for you. Please save it yourself.";
             string desc=plan.Mouse?Desktop.DescribeMouse(h,act,value,plan.To):act=="open"?"Open "+value+(value=="G-Helper"?" (may apply saved hardware settings)":""):Desktop.Describe(h,act,value,x,y);
-            if(job.Refuse(act,desc) is {} limit)return limit;
+            if(job.Refuse(act,desc) is {} limit){
+                if(whole && evidence==null && job.TryAnother($"Not done: {desc}. The last steps didn’t get further.")){Flow(traceId,"stuck, looking again");await Task.Delay(400,token);idle.RequireUnchanged();continue;}
+                return limit;
+            }
+            if(whole && evidence==null && !job.MayRepeat(act,value,desc) && job.TryAnother($"Not done again: {desc}. It was the last step already.")){Flow(traceId,"repeat, looking again");continue;}
             if(!job.MayRepeat(act,value,desc) || !LongerJobs.On && act!="scroll" && steps.LastOrDefault()==desc)return "I stopped before repeating the last action.";
             if(evidence!=null){
                 if(!DraftEvidence.AllowedDraftStep(act,value,desc))
@@ -1656,6 +1673,14 @@ public partial class Popup : Window
                     idle.RequireUnchanged();
                     continue;
                 }
+                // It could not be done there, and nothing was sent. One other way, and then the plain truth.
+                catch(InvalidOperationException e) when(whole && evidence==null && act is "click" or "type" or "key" or "scroll" && !sent && !plan.Mouse && !token.IsCancellationRequested){
+                    if(act=="click" && pressed.Count>0)pressed.RemoveAt(pressed.Count-1);
+                    if(!LongTask.MayLookAgain(e.Message) || !job.TryAnother($"This didn’t work: {desc}. {e.Message}"))return "Stopped · "+job.Plainly(e.Message);
+                    Flow(traceId,"step failed, looking again");
+                    exposed?.Dispose();exposed=null;
+                    await Task.Delay(500,token);idle.RequireUnchanged();continue;
+                }
                 finally {exposed?.Dispose();}
             }
             var afterDispatch=Desktop.Measure();
@@ -1699,12 +1724,12 @@ public partial class Popup : Window
                 idle.RequireInput(Desktop.Measure(),true);
                 idle=Desktop.Measure();
             }
-            if(finished!=null && i==0){string end=await finished();HistoryComplete(traceId);return end;}
+            if(finished!=null && i==from){string end=await finished();HistoryComplete(traceId);return end;}
             if(act is "open" or "switch")
             {
                 var next=Desktop.Target(0);
                 bool Matches(IntPtr w)=>w!=0 && !string.IsNullOrWhiteSpace(value) && Desktop.Name(w).Contains(value.Replace("Google ",""),StringComparison.OrdinalIgnoreCase);
-                for(int retry=0;retry<20 && !Matches(next) && (next==0 || next==h || retry<4);retry++){
+                for(int retry=0;retry<(whole?80:20) && !Matches(next) && (next==0 || next==h || retry<4);retry++){
                     await Task.Delay(100,token);
                     next=Desktop.Target(0);
                 }

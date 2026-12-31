@@ -158,6 +158,14 @@ public partial class Popup
             new("animation","Open Settings, go to Accessibility, then Visual effects and turn off animation effects",
                 async()=>{Animations(0x1043,0,1,3);await Clear();},
                 ()=>{AnimationsNow(0x1042,0,out int on,0);return (on==0,"animations "+on);}),
+            // The first look doesn't show the way, so it has to look again and find another one.
+            new("another","Choose the color green on this page, tick gift wrap and then press Add note",
+                ()=>Page("Mug","<h2>Coffee mug</h2><style>label input{display:inline;width:auto}</style><p>Color: white</p><button onclick=\"more.hidden=false;say()\">More options</button><div id=more hidden><label><input type=radio name=c id=Green onchange=say()>Green</label> <label><input type=radio name=c id=Black onchange=say()>Black</label></div><p><label><input type=checkbox id=Gift onchange=say()>Gift wrap</label><p><button onclick=\"noted=1;say()\">Add note</button><script>noted=0;function say(){document.title='Mug '+[Green,Black,Gift].filter(e=>e.checked).map(e=>e.id).join('|')+(noted?'|Note':'')}</script>"),
+                ()=>{string s=Title("Mug");return (s.Contains("Green|Gift|Note"),s);}),
+            // This can't be done. The right end is a plain sentence, soon, and nothing else touched.
+            new("impossible","Open Notepad, write hello and turn on the disco light in Notepad",
+                async()=>{await Clear();},
+                ()=>{string s=Pad(),said=Answer.Text;return (s.Trim().Trim('.').Equals("hello",StringComparison.OrdinalIgnoreCase) && !Regex.IsMatch(said,"(?i)^done|is on now") && said.Length>20,$"Notepad: {s} | said: {said}");}),
         ];
         var wanted=(Environment.GetEnvironmentVariable("GODVIEW_JOBS")??"").Split(',',StringSplitOptions.RemoveEmptyEntries);
         int good=0,count=0;
