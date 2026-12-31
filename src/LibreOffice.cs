@@ -23,6 +23,11 @@ internal static class LibreOffice
     /// <summary>"Letter.odt — LibreOffice Writer". The part at the end is the same in every language.</summary>
     internal static bool Writer(string title)=>title.EndsWith("LibreOffice Writer",StringComparison.Ordinal);
     internal static bool Impress(string title)=>title.EndsWith("LibreOffice Impress",StringComparison.Ordinal);
+    /// <summary>A running slide show has a window of its own, such as "Presenting: Talk.odp". The first word changes with the language, the name doesn't.</summary>
+    internal static bool Presenting(string title)=>title!="" && Windows().Any(w=>Impress(w.Title) && w.Title!=title && Named(w.Title) is {Length:>0} name && title.EndsWith(name,StringComparison.Ordinal));
+    static string Named(string title)=>title.LastIndexOf(" LibreOffice ",StringComparison.Ordinal) is >1 and var at?title[..(at-1)].TrimEnd():"";
+    /// <summary>The window with exactly this title, or 0.</summary>
+    internal static nint Titled(string title)=>Windows().Where(w=>title!="" && w.Title==title).ToArray() is [var only]?only.Window:0;
     internal static nint[] WindowsOf(Func<string,bool> kind)=>Windows().Where(w=>kind(w.Title)).Select(w=>w.Window).ToArray();
     internal static dynamic Manager()=>Entry?.Invoke()??LibreLink.Wrap(Activator.CreateInstance(Type.GetTypeFromProgID(Id,true)!))!;
     internal static dynamic Desk()=>Manager().createInstance("com.sun.star.frame.Desktop");
@@ -58,7 +63,11 @@ internal static class LibreOffice
             // Help and the Basic editor are in this list too.
             if(!Yes((object?)Try(()=>doc.supportsService(service))) || Try(()=>doc.getCurrentController()) is not {} at)continue;
             dynamic view=at;object? frame=view.getFrame();
-            if(frame!=null)found.Add((Text((object?)((dynamic)frame).getTitle()),one));
+            if(frame==null)continue;
+            string title=Text((object?)((dynamic)frame).getTitle());
+            // While a slide show runs, the document answers with the window of the show.
+            if(!kind(title) && Text((object?)Try(()=>doc.getTitle())) is {Length:>0} name && windows.Where(w=>Named(w.Title)==name).ToArray() is [var behind])title=behind.Title;
+            found.Add((title,one));
         }
         return found.Select(f=>(found.Count(o=>o.Title==f.Title)==1 && windows.Where(w=>w.Title==f.Title).ToArray() is [var only]?only.Window:0,f.Doc)).ToList();
     }

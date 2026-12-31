@@ -106,7 +106,7 @@ public partial class Popup
     static bool OfficeTakes(string q,IntPtr target)=>AcrossTakes(q,target) || DirectFront(target) is FrontApp.Word or FrontApp.PowerPoint && DirectRequest.Read(Actions.CommandText(q),DirectFront(target),DateTime.Now) is {Office.Length:>0};
     static FrontApp DirectFront(IntPtr target)=>Desktop.Browser(target)?FrontApp.Browser:Desktop.AppOf(target) switch{
         "explorer" when Desktop.FolderWindow(target)=>FrontApp.Explorer,"excel"=>FrontApp.Excel,"winword"=>FrontApp.Word,"powerpnt"=>FrontApp.PowerPoint,
-        "soffice.bin" or "soffice"=>Desktop.Name(target) is var title && LibreOffice.Writer(title)?FrontApp.Word:LibreOffice.Impress(title)?FrontApp.PowerPoint:FrontApp.Other,_=>FrontApp.Other};
+        "soffice.bin" or "soffice"=>Desktop.Name(target) is var title && LibreOffice.Writer(title)?FrontApp.Word:LibreOffice.Impress(title) || LibreOffice.Presenting(title)?FrontApp.PowerPoint:FrontApp.Other,_=>FrontApp.Other};
     /// <summary>
     /// What a click must confirm before this reply counts, when another app was playing sound. Null when the reply
     /// answers nothing. The click rule asks for it once that rule is part of the app.

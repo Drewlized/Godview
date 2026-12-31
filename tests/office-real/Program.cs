@@ -5,7 +5,7 @@ using DrewOrbit;
 
 // A short, silent try of the real Word, Excel and PowerPoint, with new empty files only.
 // It does nothing at all while one of the three is open. It closes only the copies that it started, without saving,
-// and works in one new temporary folder that it removes. No sound, no questions, no internet, no other program.
+// and works in one new folder in the user folder, godview-office-..., that it removes. No sound, no questions, no internet, no other program.
 // The windows are made small at once, so they are seen in the taskbar and for a moment on the screen.
 // --stand-ins runs the same sentences against the stand-ins of the other tests, on any computer.
 Office.On=true;bool fake=args.Contains("--stand-ins");
@@ -18,7 +18,8 @@ if(!fake){
 var results=new List<string>();int failed=0,passed=0,skipped=0;var clock=Stopwatch.StartNew();
 void Say(string line){lock(results)results.Add(line);Console.WriteLine(line);}
 void Check(bool ok,string name){if(ok){passed++;Say("PASS "+name.Split('\n')[0]);}else{failed++;Say("FAIL "+name);}}
-string root=Path.Combine(Path.GetTempPath(),"godview-office-"+Guid.NewGuid().ToString("N")[..8]);Directory.CreateDirectory(root);
+// Not in the folder for temporary files: that one belongs to the programs, and GODVIEW saves nothing there.
+string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"godview-office-"+Guid.NewGuid().ToString("N")[..8]);Directory.CreateDirectory(root);
 foreach(string d in new[]{"Desktop","Downloads"})Directory.CreateDirectory(Path.Combine(root,d));
 var kit=fake?Kit.StandIns(root):Kit.Real(root);
 var work=new Thread(()=>{
