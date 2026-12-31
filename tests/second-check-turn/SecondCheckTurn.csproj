@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
+    <Compile Include="$(Src)/LateRequest.cs"/>
     <Compile Include="$(Src)/SecondCheck.cs"/>
     <Compile Include="$(Src)/MoveWords.cs"/>
     <Compile Include="$(Src)/SecondCheckTurn.cs"/>

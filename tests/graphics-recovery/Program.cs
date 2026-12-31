@@ -333,12 +333,29 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
 
     // What decides an action is not carried out in another situation.
     await Card();Engine.Behave("slow");asked=Engine.Asked;var plan=Do(()=>brain.Plan("Rules","Close this",null,default));await Task.Delay(300);Interlocked.Add(ref asleep,3_600_000);
-    Check(await plan=="late, begun" && Engine.Asked==asked+1,"a step planned before the PC slept isn't done afterwards, "+plan.Result);
+    Check(await plan=="late" && Engine.Asked==asked+1,"a step planned before the PC slept isn't done afterwards, "+plan.Result);
     Brain.Patience=TimeSpan.FromMilliseconds(400);Engine.Behave("hang");asked=Engine.Asked;plan=Do(()=>brain.Route("Rules","Close this",default));await Task.Delay(150);Interlocked.Add(ref asleep,3_600_000);Engine.Behave("ok");
     Check(await plan=="late" && Engine.Asked==asked+1 && !GraphicsGuard.Paused,"a request sorted before the PC slept is asked about, never tried again, "+plan.Result);
     Engine.Behave("hang");plan=Do(()=>brain.Route("Rules","Close this",default));await Task.Delay(150);Interlocked.Add(ref asleep,20_000);Engine.Behave("ok");
     Check(await plan=="Hello.","after a few seconds of sleep it simply goes on, "+plan.Result);Brain.Patience=null;
-    async Task<string> Do(Func<Task<string>> what){try{return await what();}catch(LateRequestException e){return e.Begun?"late, begun":"late";}catch(Exception e){return e.GetType().Name;}}
+    async Task<string> Do(Func<Task<string>> what){try{return await what();}catch(LateRequestException e){return e.Why.StartsWith("The PC slept")?"late":"late, another window";}catch(Exception e){return e.GetType().Name;}}
+
+    // A second call for the same request knows its age, also when the first one's error was swallowed.
+    var moment=new RequestMoment(()=>Interlocked.Read(ref asleep));brain.AskedAt=()=>moment.At(true,false);
+    moment.Begin(1,false);Interlocked.Add(ref asleep,3_600_000);asked=Engine.Asked;
+    Check(await Do(()=>brain.Route("Rules","Close this",default))=="late" && Engine.Asked==asked && await Ask()=="Hello.","a new call for an old request asks no model, and a question is still answered");
+    moment.Begin(2,false);Check(await Do(()=>brain.Route("Rules","Close this",default))=="Hello.","the next request is fresh");brain.AskedAt=null;
+
+    // Words from before the sleep, and everything that makes them fresh again.
+    bool Late(){try{moment.Require();return false;}catch(LateRequestException){return true;}}
+    void Sleep(long ms)=>Interlocked.Add(ref asleep,ms);
+    moment.Hear(5,true);Sleep(600_000);moment.Hear(5,false);Check(moment.At(false,true)<asleep,"a forecast knows when its words were said");
+    moment.Begin(5,true);Check(Late(),"words said before the sleep and read after it are late");
+    moment.Renew();Check(!Late(),"after a yes they are not");Sleep(30_000);Check(!Late(),"a short sleep changes nothing");Sleep(40_000);Check(Late() && !moment.Stepped,"sleeps add up");
+    moment.Step();Check(moment.Stepped,"a step was done");moment.Begin(6,true);Check(!Late() && !moment.Stepped,"a new request starts clean");
+    moment.Hear(7,true);Sleep(600_000);moment.Hear(7,true);moment.Begin(7,true);Check(!Late(),"new first words after a sleep are new");
+    Sleep(600_000);moment.End();Check(!Late() && moment.At(true,true)==null,"without a request nothing is late");
+    moment.Renew();Check(moment.At(true,true)==null,"and a late resume makes none");
 
     // An engine that can't read ahead isn't asked all day.
     brain.Rules=()=>[(EngineSlots.Router,"r")];await Card();await Task.Delay(300);brain.Release();Engine.Behave("refuse");asked=Engine.Asked;await brain.Prepare();await Task.Delay(300);
@@ -358,9 +375,9 @@ foreach(string how in new[]{"compute error","late compute error","die"}){
         front=1;restFor=0;Wait(3600);GraphicsGuard.Pause.Report(Bad);Engine.Behave("ok");await Ask();Engine.Behave("die");
         for(int i=0;i<4 && restFor==0;i++){plan=Do(()=>brain.Route("Rules","Close this",default));for(int k=0;k<60 && restFor==0 && !plan.IsCompleted;k++)await Task.Delay(50);}
         front=now;Engine.Behave("ok");Wait(restFor+1);
-        Check(await plan==(now==1?"Hello.":"late"),now==1?"an action waits for a short rest too":"but not when another window is in front by then, "+plan.Result);
+        Check(await plan==(now==1?"Hello.":"late, another window"),now==1?"an action waits for a short rest too":"but not when another window is in front by then, "+plan.Result);
     }
 }
-brain.Dispose();await Task.Delay(300);Directory.Delete(dir,true);
+brain.Dispose();await Task.Delay(300);await CheckedModels.Forget();Directory.Delete(dir,true);
 Console.WriteLine(passed+" checks passed.");
 return 0;

@@ -55,14 +55,6 @@ internal sealed class BrainTimingWindow
 
 // Store one pending partial response per request. A stalled dispatcher
 // must not retain a queue of successively larger copies of the answer.
-/// <summary>The model's decision comes too late to be carried out without asking.</summary>
-/// <param name="begun">Steps of the same request may already be done.</param>
-internal sealed class LateRequestException(string why,bool begun):Exception(why+", so I stopped before the next step.")
-{
-    internal string Why=>why;
-    internal bool Begun=>begun;
-}
-
 internal sealed class BrainProgress(SynchronizationContext? context,Action<string> sink,
     CancellationToken token,Func<bool> current) : IDisposable
 {
@@ -197,8 +189,8 @@ internal sealed class Brain : IDisposable
     /// <summary>The request waits until the engine may start again. The number of seconds, for one line on screen.</summary>
     internal event Action<int>? Kept;
     internal static TimeSpan LongestRest=TimeSpan.FromSeconds(65);
-    // What was asked before the PC slept fits another moment. An answer in words may come late, an action may not.
-    internal static TimeSpan StillFresh=TimeSpan.FromMinutes(1);
+    /// <summary>The sleep of this PC when the request was asked, so that a second call of the model for it knows its age.</summary>
+    internal Func<long?>? AskedAt;
     /// <summary>The window in front. 0 when nobody knows, or when it is Godview's own.</summary>
     internal Func<nint>? Front;
     // A short rest is no reason to lose a request. It is answered afterwards.
@@ -729,13 +721,15 @@ internal sealed class Brain : IDisposable
             if(Online==null)await GraphicsGuard.Started.WaitAsync(token);
             string wanted=Available(SelectSize(request,route,picture!=null,localFrame),size=>ModelSafety.Required(ModelSafety.Suffix(size)).All(ModelSafety.Present));
             // The router, the planner and a pick decide what Godview does. The others only say something.
-            bool acts=planner!=null && (screen==null || pick);
+            bool acts=planner!=null && (shape==null || pick);
             long asleep=EngineRest.AsleepMs();nint front=acts?Front?.Invoke()??0:0;
+            long since=acts?AskedAt?.Invoke()??asleep:asleep;
             void StillWanted(bool rested=false){
                 if(!acts)return;
-                if(EngineRest.AsleepMs()-asleep>StillFresh.TotalMilliseconds)throw new LateRequestException("The PC slept in between",!route);
-                if(rested && front!=0 && Front?.Invoke() is {} now && now!=0 && now!=front)throw new LateRequestException("Another window is in front now",!route);
+                if(EngineRest.AsleepMs()-since>RequestMoment.StillFresh)throw new LateRequestException(RequestMoment.Slept);
+                if(rested && front!=0 && Front?.Invoke() is {} now && now!=0 && now!=front)throw new LateRequestException("Another window is in front now");
             }
+            StillWanted();
             if(Online==null && Health.Resting){
                 if(!await RestOver(token))throw new IOException(Rest);
                 StillWanted(true);
