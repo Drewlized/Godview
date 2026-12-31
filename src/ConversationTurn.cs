@@ -154,6 +154,9 @@ public partial class Popup
         }
         if(ReadSearch(cmd,answer) is var (engine,words) && words!=""){
             if(PrivateText.Private(q))return null;
+            // A search in a folder is shown in File Explorer, often in a window that wasn't there before. It is no page of a browser.
+            if(answer.StartsWith("Searched “",StringComparison.Ordinal) && Desktop.ReadWindow(Desktop.Target(previous)) is {Browser:false} results)
+                return [new("find",q,now,conversation.Known(results),Term:words)];
             var page=new Conversation.Thing{Name=engine==""?"the page":engine,Site=engine==""?"page":engine,Browser=true};
             return [new(engine==""?"find":"search",q,now,page,Term:words,Where:engine)];
         }
