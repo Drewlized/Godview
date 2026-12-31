@@ -670,6 +670,9 @@ public partial class Popup
     }
     volatile Task? checkingEndpoint;
     void RequireReadyToDispatch(){
+        // A cough or the sound of the video itself is being checked for words. That takes a moment. A stop or a pause still ends it below.
+        if(!Dispatcher.CheckAccess() && checkingEndpoint is { IsCompleted:false } listening)
+            try{listening.Wait(1500);}catch(AggregateException){}
         if(checkingEndpoint is { IsCompleted:false } || Volatile.Read(ref possibleStop)!=null || Volatile.Read(ref pausedTask)!=null)
             throw new InvalidOperationException("I stopped before sending input while checking your interruption.");
         moment.Require();

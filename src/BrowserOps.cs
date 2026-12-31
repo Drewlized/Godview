@@ -110,9 +110,10 @@ public static partial class Desktop{
             .Where(x=>System.Net.WebUtility.UrlDecode(x[0]) is "q" or "query" or "search" or "search_query" or "s" or "term").ToArray();
         return queries.Length==1 && queries[0].Length==2 && System.Net.WebUtility.UrlDecode(queries[0][1])==text;
     }
-    internal static string InPage(IntPtr h,string? text,CancellationToken ct,bool submit=true,Action? guard=null){
+    internal static string InPage(IntPtr h,string? text,CancellationToken ct,bool submit=true,Action? guard=null,bool opened=false){
         var doc=FirstPage(h,ct,WebPage);string original=Val(doc);
         string tab=CurrentTabKey(h,doc);
+        LastTyped=null;
         if(tab.Length==0)throw Error("I couldn't verify the search tab.");
         var document=doc.GetRuntimeId();
         AutomationElement[] Fields(){
@@ -128,7 +129,25 @@ public static partial class Desktop{
             if(fields.Length>0){box=BestField(fields);break;}
             if(attempt<5)ct.WaitHandle.WaitOne(160);
         }
-        if(box==null)return "I found no accessible search field on this page. I left the tab unchanged.";
+        if(box==null){
+            // Many pages keep the field behind a magnifying glass, above all in a narrow window. Opening it changes nothing.
+            var glass=opened?null:Controls(doc,ControlType.Button,ControlType.Hyperlink).FirstOrDefault(b=>!b.Current.IsOffscreen && b.Current.IsEnabled &&
+                (SearchName(b.Current.Name) || Regex.IsMatch(b.Current.Name??"",@"(?i)^(?:open|show|toggle|expand|display) (?:the )?search(?: (?:box|bar|field|form|menu|panel|overlay))?$")) &&
+                b.TryGetCurrentPattern(InvokePattern.Pattern,out _));
+            if(glass==null)return opened?"I opened the search on this page but found no field to type in.":"I found no accessible search field on this page. I left the tab unchanged.";
+            guard?.Invoke();ct.ThrowIfCancellationRequested();Focus(h);
+            var spot=ActionPoint(glass);
+            if(TopAt(spot)!=h || !Receives(glass,spot))throw Error(Covering(h,spot,"The search button"));
+            AnnounceIndependent(spot,ct,area:glass.Current.BoundingRectangle);guard?.Invoke();
+            RequireFocus(h);if(CurrentTabKey(h,WebPage(h))!=tab || Val(WebPage(h))!=original)throw Error("The page changed before I opened its search.");
+            Press(glass);
+            if(ct.WaitHandle.WaitOne(350))ct.ThrowIfCancellationRequested();
+            // The page may have opened its search page instead. It has to be the same tab and the same site.
+            var after=FirstPage(h,ct,WebPage);
+            if(CurrentTabKey(h,after)!=tab || !Uri.TryCreate(Val(after),UriKind.Absolute,out var now) || now.Host!=new Uri(original).Host)
+                throw Error("The page changed after I opened its search. I typed nothing.");
+            return InPage(h,text,ct,submit,guard,true);
+        }
         var field=box.GetRuntimeId();
         var rect=box.Current.BoundingRectangle;
         var initial=Val(box);
@@ -142,9 +161,11 @@ public static partial class Desktop{
                 throw Error("The search tab or document changed.");
             var current=Fields();
             if(!current.Any(f=>f.GetRuntimeId().SequenceEqual(field)) ||
-               box.Current.BoundingRectangle!=rect || Val(box)!=expected || (focused && !box.Current.HasKeyboardFocus))
+               Val(box)!=expected || (focused?!ExactFocus(box):box.Current.BoundingRectangle!=rect))
                 throw Error("The search field changed.");
-            if(TopAt(point)!=h || !Receives(box,point))throw Error(Covering(h,point,"The search field"));
+            // Nothing is clicked here: the text and Enter go to the focus. Many fields grow or open a list over themselves
+            // once they have it, so their place counts only before that.
+            if(!focused && TopAt(point)!=h)throw Error(Covering(h,point,"The search field"));
             RequireFocus(h);ct.ThrowIfCancellationRequested();
         }
         ValidateField(initial,false);
@@ -154,7 +175,7 @@ public static partial class Desktop{
         for(int retry=0;retry<16 && !box.Current.HasKeyboardFocus;retry++){
             if(ct.WaitHandle.WaitOne(40))ct.ThrowIfCancellationRequested();
             RequireFocus(h);
-            if(Val(doc)!=original||box.Current.BoundingRectangle!=rect)throw Error("The search field moved.");
+            if(Val(doc)!=original)throw Error("The page changed before I typed.");
         }
         if(text==null && box.Current.HasKeyboardFocus)ValidateField(initial,true);
         if(text==null)return box.Current.HasKeyboardFocus?"Search field focused.":"The page didn’t focus the search field.";
@@ -172,24 +193,36 @@ public static partial class Desktop{
         if(Val(doc)!=original || Val(box)!=text || !box.Current.HasKeyboardFocus)throw Error("I couldn’t verify the search field after typing.");
         guard?.Invoke();
         ValidateField(text,true);
-        if(!submit)return "Typed and verified the search text.";
+        NoteTyped(h,box,text);
+        if(!submit)return "Typed “"+text+"” in the search field. Say “search” to send it.";
         AutomationElement? SearchButton(){
             var buttons=Controls(doc,ControlType.Button).Where(b=>!b.Current.IsOffscreen && b.Current.IsEnabled && SearchName(b.Current.Name)).Take(2).ToArray();
             var near=SubmitNear(doc,box);
             if(buttons.Length>1 || buttons.Length==1 && (near==null || !Automation.Compare(near,buttons[0])))
-                throw Error("I couldn't verify a unique search button.");
+                return null; // More than one could be meant. Enter in the field is never the wrong one.
             return near;
         }
         guard?.Invoke();
         ValidateField(text,true);
         var fresh=SearchButton();
-        if((buttonId==null)!=(fresh==null) || buttonId!=null && !buttonId.SequenceEqual(fresh!.GetRuntimeId()))
-            throw Error("The search button changed.");
+        // Typing often brings a button up or replaces it. Then Enter in the field sends the search.
+        if(buttonId==null || fresh==null || !buttonId.SequenceEqual(fresh.GetRuntimeId()))fresh=null;
         RequireFocus(h);ct.ThrowIfCancellationRequested();
         if(!box.Current.HasKeyboardFocus || Val(box)!=text || Val(doc)!=original)throw Error("Search focus changed.");
         ct.ThrowIfCancellationRequested();
+        string shown=SearchView(h);
         if(fresh!=null)Press(fresh);else Send(Key(13,0),Key(13,2));
+        LastTyped=null;
         for(int i=0;i<20;i++){
+            // A button that did nothing: the same words still stand in the same field of the same page. Enter sends them, once.
+            if(i==12 && fresh!=null && SearchView(h)==shown){
+                try{
+                    if(Val(doc)==original && Val(box)==text && UsableText(box)){
+                        if(!ExactFocus(box))box.SetFocus();
+                        guard?.Invoke();ValidateField(text,true);fresh=null;Send(Key(13,0),Key(13,2));
+                    }
+                }catch(ElementNotAvailableException){}
+            }
             if(ct.WaitHandle.WaitOne(125))ct.ThrowIfCancellationRequested();
             try{
                 RequireFocus(h);
@@ -207,7 +240,8 @@ public static partial class Desktop{
             }
             catch(Exception ex)when(ex is InvalidOperationException or ElementNotAvailableException){}
         }
-        return "I submitted once but could not verify the results.";
+        // Some pages show the results without a new address.
+        return SearchView(h) is {Length:>0} seen && seen!=shown?"Searched.":"I sent the search once, but I see no change on the page.";
     }
     internal static string PickLink(IntPtr h,int position,string q,CancellationToken ct,bool test=false,Action<PageStep>? record=null,PageStep? restored=null){
         var doc=FirstPage(h,ct,WebPage);string original=Val(doc);var area=doc.Current.BoundingRectangle;

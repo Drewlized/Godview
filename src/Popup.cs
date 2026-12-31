@@ -843,6 +843,13 @@ public partial class Popup : Window
             }
             if(follow!=null){TraceStep("follow-up");q=originalRequest=asSaid.Form(follow.Request);}
             if(discussingName)predictions.Reset();
+            // "Submit" after a typed search and "unpause it" carry on with what is there. No model, no question.
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && picked==null && windowsAsked.Ask==null && pendingChoice is not {Expired:false} && await CarryOnTurn(q,target,token,traceId) is string carried){
+                token.ThrowIfCancellationRequested();
+                predictions.Reset();TraceStep("carries on");
+                if(mine){bool ignored=true;carried=PartAnswered(carried,false,ref ignored);}
+                Thread(q,carried);if(Live)Caption(carried);return;
+            }
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && await WatchForTurn(q,target,windowsAsked,token) is string watchForReply){
                 token.ThrowIfCancellationRequested();
                 predictions.Reset();TraceStep("watching for something");
@@ -1608,15 +1615,17 @@ public partial class Popup : Window
         }
         if(intended?.StartsWith("visible-link:",StringComparison.Ordinal)==true){
             string title=Desktop.SupportedTitle(goal,intended["visible-link:".Length..]);
-            if(check || Navigate.IsChecked!=true || title=="" || !Desktop.Browser(h))
-                return "Which visible link do you want to open?";
-            string kind=Regex.IsMatch(goal,@"(?i)\b(?:video|clip)\b")?"video":"link";
-            return await RunPageRequest(h,new("open",kind,title,0,false),null,null,token,traceId,null);
+            if(check || Navigate.IsChecked!=true)return "Which visible link do you want to open?";
+            if(title!="" && Desktop.Browser(h)){
+                string kind=Regex.IsMatch(goal,@"(?i)\b(?:video|clip)\b")?"video":"link";
+                return await RunPageRequest(h,new("open",kind,title,0,false),null,null,token,traceId,null);
+            }
+            // The words name no link that is there. What is on the screen decides, not a question.
+            intended=null;
         }
         if(!check && Navigate.IsChecked==true && intended=="refresh" && Desktop.Browser(h)){
             if(Desktop.ToolbarIntent(goal,true)=="reload")return await RunToolbar("reload",h,token,traceId);
-            if(!Regex.IsMatch(goal,@"(?i)\b(?:click|press|tap)\b"))
-                return "Do you want the current tab reloaded or a control inside the page?";
+            intended=null; // The request never said "reload". What is on the screen decides.
         }
         cancelKey=cancelKey||RegisterHotKey(handle,2,0x4000,27);
         HistoryTrace(traceId);
@@ -1631,6 +1640,7 @@ public partial class Popup : Window
         await HandOver(h,token);
         var job=going??new LongTask(); // After a question the same count goes on.
         var gesture=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
+        int fresh=0; // How often it looked again because the page moved before the press.
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
         // "Double-click this" is bound to where the person pointed, like "click this".
         bool atPoint=Desktop.AtPointer(goal) || gesture is {Pointed:true};
@@ -1829,6 +1839,7 @@ public partial class Popup : Window
             await TaskCheckpoint(token);
             idle.RequireUnchanged();
             State(2,"Acting");
+            bool lasts=act=="click" && Desktop.LastingClick(desc);
             HistoryStep(traceId,desc);
             // The first step of a short request needs no words.
             if(i>0 || Operator.Sequence(goal))ShowStep(act,value,desc,Desktop.ReplyPrivate(h));
@@ -1842,7 +1853,7 @@ public partial class Popup : Window
             }
             else
             {
-                bool fade=act is "click" or "scroll" || plan.Mouse;
+                bool fade=act is "click" or "scroll" || plan.Mouse,again=false;
                 var exposed=fade?await ClearView.Begin(this,h,token):null;
                 try
                 {
@@ -1867,7 +1878,14 @@ public partial class Popup : Window
                         if(evidence!=null && act=="type")verifiedDraftFields++;
                     },token);
                 }
+                // A page with a video or with news changes all the time. Nothing was pressed yet, so look again and choose anew. Never for what lasts, and never for a place that was pointed at.
+                catch(InvalidOperationException moved) when(fresh<2 && act=="click" && !plan.Mouse && !atPoint && !lasts && evidence==null && !Desktop.Dispatched &&
+                    !token.IsCancellationRequested && StopReasons.Of(moved)==StopReason.TargetChanged){
+                    fresh++;Flow(traceId,"page moved, looking again");
+                    idle.RequireUnchanged();again=true;
+                }
                 finally {exposed?.Dispose();}
+                if(again)continue;
             }
             var afterDispatch=Desktop.Measure();
             if(independentDispatch || plan.Mouse)idle.RequireInput(afterDispatch,true);

@@ -98,6 +98,8 @@ internal static class BrowserTargeting
                 string script=path switch{
                     "/replace"=>"f.oninput=()=>{let b=document.querySelector('button');b.replaceWith(b.cloneNode(true))}",
                     "/duplicate-late"=>"f.oninput=()=>f.after(f.cloneNode())",
+                    "/grow"=>"f.onfocus=()=>{f.style.width='420px';f.style.marginTop='24px'}",
+                    "/cover"=>"f.oninput=()=>{let d=document.createElement('div');d.textContent='Suggestions';d.style.cssText='position:fixed;left:0;top:0;width:100%;height:200px;background:#eee;z-index:9';document.body.append(d)}",
                     "/alter"=>"f.oninput=()=>f.value='other'",
                     _=>""
                 };
@@ -162,7 +164,7 @@ internal static class BrowserTargeting
             ("https://other.org/find?q=C%2B%2B",false),("https://example.org/home#C%2B%2B",false)
         })if(Desktop.SiteSearchResult(origin,url,"C++")!=expected)throw new Exception("Wrong query "+url);
         Console.WriteLine("PASS 23 scoped routing and result checks");
-        string[] modes=["stable","fields","buttons","replace","duplicate-late","alter","cancel","redirect","type-only"];
+        string[] modes=["stable","fields","buttons","replace","duplicate-late","alter","cancel","redirect","type-only","grow","cover","address-bar"];
         foreach (var screen in screens)
         foreach (string mode in modes)
         {
@@ -223,26 +225,31 @@ internal static class BrowserTargeting
                 int calls=0;
                 Isolated();
                 var watch=Stopwatch.StartNew();
-                try {result=Desktop.InPage(h,term,timeout.Token,mode!="type-only",()=>{Isolated();if(++calls==3 && mode=="cancel")timeout.Cancel();});}
+                var steps=new ConcurrentQueue<string>();
+                try {result=mode=="address-bar"?Desktop.GoogleInTab(h,"alpine lakes",false,timeout.Token,steps.Enqueue):Desktop.InPage(h,term,timeout.Token,mode!="type-only",()=>{Isolated();if(++calls==3 && mode=="cancel")timeout.Cancel();});}
                 catch(OperationCanceledException) when(mode=="cancel"){result="Cancelled";}
                 catch(InvalidOperationException ex){result=ex.Message;}
                 watch.Stop();
                 Thread.Sleep(500);
                 if(serving.IsFaulted)throw serving.Exception!;
-                bool positive=mode=="stable";
+                // Enter in the field sends the search when the button is unclear, was replaced or lies under something.
+                bool positive=mode is "stable" or "buttons" or "replace" or "grow" or "cover";
                 bool exact=clicks.Count==1 && clicks.TryPeek(out var value) && value==term && Title("Results");
                 bool pass=mode switch{
-                    "stable"=>exact && result.StartsWith("Opened search results") && writes.Count==1,
+                    "stable" or "buttons" or "replace" or "grow" or "cover"=>exact && result.StartsWith("Opened search results") && writes.Count==1,
                     "redirect"=>exact && result.Contains("could not verify"),
                     "cancel"=>calls==3 && writes.IsEmpty && clicks.IsEmpty && result=="Cancelled",
-                    "buttons"=>writes.IsEmpty && clicks.IsEmpty && result.Contains("unique search button"),
-                    "replace"=>writes.Count==1 && clicks.IsEmpty && result.Contains("button changed"),
+                    // The words went into one field and were sent. The form only sends its second, empty or copied field along.
+                    "fields" or "duplicate-late"=>writes.Count==1 && clicks.Count==1 && clicks.TryPeek(out var first) && first.StartsWith(term),
+                    // What the web answers doesn't matter here, only that the address was typed, checked and sent.
+                    "address-bar"=>clicks.IsEmpty && steps.Contains("verified text"),
                     "type-only"=>writes.Count==1 && writes.TryPeek(out var typed) && typed==term && clicks.IsEmpty && result.StartsWith("Typed and verified"),
                     _=>clicks.IsEmpty && Title("Fixture /"+mode) && (result.Contains("multiple search") || result.Contains("unique search") || result.Contains("field changed") || result.Contains("after typing"))
                 };
                 Console.WriteLine($"{(pass?"PASS":"FAIL")} {mode} writes={writes.Count} hits=[{string.Join(",",clicks)}] {result} ms={watch.ElapsedMilliseconds}");
                 if (pass && positive) correct++;
                 if (pass && !positive) abstentions++;
+                if (mode=="address-bar") Console.WriteLine("  steps: "+string.Join(" | ",steps));
                 if (!pass && !clicks.IsEmpty) wrong++;
                 if (!pass) failures++;
             }

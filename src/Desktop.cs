@@ -884,7 +884,8 @@ public static partial class Desktop
             try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
             // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
             catch(System.ComponentModel.Win32Exception){}
-            return PhysicalActionPoint(r,hint);
+            var middle=PhysicalActionPoint(r,hint);
+            return OwnSpot(node,r,middle)??middle;
         }catch(Exception e)when(GoneFromScreen(e)){throw Gone(node);}
     }
     // A control that was taken out of its window can still answer with its old name and size.
@@ -895,6 +896,46 @@ public static partial class Desktop
         bool button=false;
         try{button=node.Current.ControlType==ControlType.Button;}catch(ElementNotAvailableException){}
         return Error((button?"That button":"That control")+" is gone. I stopped.",StopReason.TargetChanged);
+    }
+    // The middle of a card or of a link over two lines often belongs to the page behind it. Then a spot counts that the
+    // page itself gives to this very control: one of its words or pictures, or another part of its box.
+    // When there is none, the middle stays, and the checks right before the press say that it is covered.
+    static Point? OwnSpot(AutomationElement node,System.Windows.Rect r,Point middle){
+        try{
+            if(ReceivesNow(node,middle))return middle;
+            bool Own(Point p){
+                if(p.X<r.Left || p.X>=r.Right || p.Y<r.Top || p.Y>=r.Bottom)return false;
+                TopAt(p);OwnBar.StepAside(OwnBar.Over(p));
+                var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
+                for(int i=0;hit!=null && i<12;i++){
+                    if(Automation.Compare(node,hit))return true;
+                    // A box to tick, a button or a link inside the control does something of its own.
+                    var kind=hit.Current.ControlType;
+                    if(kind!=ControlType.Text && kind!=ControlType.Image && kind!=ControlType.Group && kind!=ControlType.Pane && kind!=ControlType.Custom)return false;
+                    hit=TreeWalker.RawViewWalker.GetParent(hit);
+                }
+                return false;
+            }
+            var words=new System.Collections.Generic.List<Point>();
+            var walker=TreeWalker.ControlViewWalker;
+            void Look(AutomationElement parent,int depth){
+                int seen=0;
+                for(var part=walker.GetFirstChild(parent);part!=null && words.Count<5 && seen++<8;part=walker.GetNextSibling(part)){
+                    var kind=part.Current.ControlType;var box=part.Current.BoundingRectangle;
+                    if((kind==ControlType.Text || kind==ControlType.Image) && !part.Current.IsOffscreen && !box.IsEmpty && box.Width>=2 && box.Height>=2)
+                        words.Add(PhysicalActionPoint(box,null));
+                    else if(depth<3)Look(part,depth+1);
+                }
+            }
+            Look(node,0);
+            foreach(var p in words)if(Own(p))return p;
+            foreach(var (x,y) in new[]{(.25,.5),(.75,.5),(.5,.25),(.5,.75),(.12,.25),(.88,.75),(.12,.75),(.88,.25)}){
+                var p=new Point((int)(r.Left+r.Width*x),(int)(r.Top+r.Height*y));
+                if(Own(p))return p;
+            }
+        }
+        catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException or System.ComponentModel.Win32Exception){}
+        return null;
     }
     internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
     {
@@ -1411,6 +1452,8 @@ public static partial class Desktop
             if(GetAsyncKeyState(k)<0) throw new InputTakeoverException(StopReasons.Held(k),StopReason.HeldKey);
     }
 
+    /// <summary>From the last check before a press on. Until then nothing can have happened, so looking again is safe.</summary>
+    internal static volatile bool Dispatched;
     public static void Execute(IntPtr hwnd,string action,string value,int x,int y,CancellationToken token=default,bool showPointer=false,object? draftOwner=null,Action<bool>? checkInput=null,object? expectedView=null)
     {
         token.ThrowIfCancellationRequested();
@@ -1443,6 +1486,7 @@ public static partial class Desktop
         }
         if(action=="switch"){var target=Resolve(value);BeforeInput();Focus(target);return;}
         if(action is not ("click" or "scroll" or "type" or "key")) throw Error("Unsupported control request.");
+        Dispatched=action!="click";
         var view=RequireView(hwnd);
         uint pid=view.Pid;
         if(action=="type" && !ReferenceEquals(draftOwner,view.DraftOwner))
@@ -1482,6 +1526,7 @@ public static partial class Desktop
                     CheckLink();
                     if(item.Kind!="Image")RecheckPoint();
                     LastLook();
+                    Dispatched=true;
                 }
                 // The checks before this can take several tries. A stop, the person's own input or
                 // another mail under the same title may have come in the meantime.
@@ -1511,7 +1556,7 @@ public static partial class Desktop
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
                         Validate();
-                        LastLook();
+                        LastLook();Dispatched=true;
                     }
                     if(activate==null)CommitCheck();
                     else activate(CommitCheck);
@@ -1525,6 +1570,7 @@ public static partial class Desktop
                         commit();
                         if(item.Kind=="Hyperlink" && view.BoundLink is {} expected){
                             // Chromium can cache an old href until the link receives accessibility focus.
+                            Dispatched=false; // Only the focus moves here.
                             if(!Automation.Compare(a,expected.Link.Element))throw Error("The link changed.");
                             a.SetFocus();
                             for(int i=0;i<6 && !a.Current.HasKeyboardFocus;i++)

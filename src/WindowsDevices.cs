@@ -168,6 +168,18 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         }
         return await Send(choices.FirstOrDefault(p=>p.Can(action))??choices[0],action,token);
     }
+    /// <summary>Plays or pauses what this one app has loaded. Null when it has nothing, so the page's own button can be tried.</summary>
+    internal async Task<string?> Loaded(string app,string action,CancellationToken token)
+    {
+        IWindowsPlayer[] players;
+        try{players=(await hardware.Players(token)).Where(p=>p.App==app).ToArray();}catch(Exception)when(!token.IsCancellationRequested){return null;}
+        if(players.Length==0)return null;
+        bool playing=players.Any(p=>p.State==PlayerState.Playing);
+        if(action=="play" && playing)return "It’s already playing.";
+        if(action=="pause" && !playing)return null; // Another app can be the one that is heard.
+        var one=players.FirstOrDefault(p=>(p.State==PlayerState.Playing)==(action=="pause") && p.Can(action));
+        return one==null?null:await Send(one,action,token);
+    }
     async Task<string> Send(IWindowsPlayer player,string action,CancellationToken token)
     {
         string app=player.App;

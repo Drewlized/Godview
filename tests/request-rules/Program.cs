@@ -35,6 +35,23 @@ else
     Check(SameView("Notes", "Notes", null, null), "An unchanged title needs no page read");
 }
 
+// Carrying on with a typed search or a loaded video: any wording made only of words that mean that, and nothing else.
+string Carried(string name, string q) => Call("CarryOn", name, q) switch { null => "", var v => v.ToString()! };
+foreach (var q in new[] { "submit", "submit it", "enter", "press enter", "hit enter", "click enter", "hit the enter key", "search", "search it", "click search", "click the search button", "click on the search icon", "ok now search for it", "go ahead and search", "can you search that please", "click it to search", "click to search it", "press the magnifying glass", "tap the magnifier", "just press enter for me", "and hit return", "okay submit that" })
+    Check(Carried("Send", q) == "(True, True)", $"“{q}” sends a typed search");
+foreach (var q in new[] { "go", "ok go", "do it", "send it", "find it", "look it up" })
+    Check(Carried("Send", q) == "(True, False)", $"“{q}” sends it only right after GODVIEW typed it");
+foreach (var q in new[] { "search for shoes", "click the search bar", "go to the search box", "don't search", "submit the order", "send it to Sam", "enter my name", "go back", "click on that", "show me", "press the button", "submit the form", "search my email", "i want to go home", "go back up" })
+    Check(Carried("Send", q) == "(False, False)", $"“{q}” is not about sending a typed search");
+foreach (var q in new[] { "unpause the video", "unpause video", "unpause my video", "unpause the youtube video", "un-pause it", "resume", "resume the movie", "play", "play the video", "keep playing", "continue the video please", "can you start the video again", "keep the video going", "hit the play button", "press play", "play the video again", "put the video back on" })
+    Check(Carried("Player", q).StartsWith("(play"), $"“{q}” plays what is loaded");
+foreach (var q in new[] { "pause", "pause it", "pause the video", "pause this for a second", "stop the video", "stop playing", "stop playing the video", "freeze the video", "can you pause that please", "hold the video for a minute", "put the video on pause" })
+    Check(Carried("Player", q).StartsWith("(pause"), $"“{q}” pauses it");
+foreach (var q in new[] { "play a song", "play music", "play despacito", "stop", "hold on", "continue", "start", "don't play the video", "play the next video", "play the second video", "pause my subscription", "stop listening", "resume my task", "play a game", "go back", "start the timer", "stop it", "play videos of cats", "share the video", "delete the video", "why is the video paused" })
+    Check(Carried("Player", q) == "", $"“{q}” is something else");
+Check(Carried("TypedIn", "type lofi beats in the search bar") == "(lofi beats, False)" && Carried("TypedIn", "put running shoes into the search box and hit enter") == "(running shoes, True)" && Carried("TypedIn", "write cats in the YouTube search bar, then search") == "(cats, True)", "words for a search field");
+Check(Carried("TypedIn", "type hello in the document") == "" && Carried("TypedIn", "type it in the search bar") == "" && Carried("TypedIn", "type shoes in the search bar and buy them") == "", "other places and longer jobs stay out");
+
 foreach (var (q, browser, app2) in new[] { ("close it", true, false), ("close this", true, false), ("close that please", true, false), ("close this tab", true, true), ("close the window", false, false), ("close this window", false, false) })
 {
     var goal = Call("Desktop", "CloseGoal", Command(q));
