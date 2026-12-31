@@ -52,8 +52,29 @@ static class WordSpeed{
         Console.WriteLine($"{rows.Length} recordings, {words} words. A word: {Of(delays)}. The first word: {Of(firsts)}. Not before the end: {never}. Shown words {shownWords}, not in the last reading {wrong}, replaced on screen {edits}. Reading takes {Of(reads)} for a second of speech.");
     }
 }
+// How long the careful reader takes for the last 1, 2 and 4 seconds, by processor threads.
+static class ThreadTable{
+    internal static void Run(string folder){
+        string name=File.ReadAllLines(Path.Combine(folder,"words.tsv")).Skip(1).Select(r=>r.Split('\t')[0]).First();
+        var raw=File.ReadAllBytes(Path.Combine(folder,"clips",name));var sound=new float[64000];for(int i=0;i<sound.Length;i++)sound[i]=BitConverter.ToInt16(raw,44+i%((raw.Length-44)/2)*2)/32768f;
+        string F(string file)=>ModelStore.VoiceAsset(Path.Combine("parakeet",file));int most=Environment.ProcessorCount;
+        foreach(int threads in new[]{1,2,3,4,5,6,8,10,12,16}.Where(n=>n<=most)){
+            var cfg=new SherpaOnnx.OfflineRecognizerConfig();
+            cfg.ModelConfig.Transducer.Encoder=F("encoder.int8.onnx");cfg.ModelConfig.Transducer.Decoder=F("decoder.int8.onnx");cfg.ModelConfig.Transducer.Joiner=F("joiner.int8.onnx");
+            cfg.ModelConfig.ModelType="nemo_transducer";cfg.ModelConfig.Tokens=F("tokens.txt");cfg.ModelConfig.NumThreads=threads;cfg.ModelConfig.Provider="cpu";
+            using var reader=new SherpaOnnx.OfflineRecognizer(cfg);var line=$"{threads} threads:";
+            foreach(int seconds in new[]{1,1,2,4}){
+                var times=new List<double>();
+                for(int n=0;n<6;n++){var w=Stopwatch.StartNew();using var stream=reader.CreateStream();stream.AcceptWaveform(16000,sound[..(16000*seconds)]);reader.Decode(stream);_=stream.Result.Text;times.Add(w.Elapsed.TotalMilliseconds);}
+                times.Sort();line+=$" {seconds} s in {times[2]:0} ms,";
+            }
+            Console.WriteLine(line.TrimEnd(',').Replace(": 1 s in "+line.Split(" 1 s in ")[1].Split(' ')[0]+" ms,",":"));
+        }
+    }
+}
 static class Program{
-    // word-speed <folder with words.tsv and clips> <result file>. The folder "voice" with the app's speech models
-    // stands beside the program. PART and PARTS split the recordings.
-    static void Main(string[] args){WordSpeed.Run(new Streaming(),args[0],args[1]);Environment.Exit(0);}
+    // word-speed <folder with words.tsv and clips> <result file>, or word-speed <folder> threads. The app's speech models
+    // are found where the app keeps them, or in the folder "voice" beside the program. PART and PARTS split the recordings.
+    // GODVIEW_DATA names another data folder, such as LocalProfile beside a test copy. Nothing is written there.
+    static void Main(string[] args){if(Environment.GetEnvironmentVariable("GODVIEW_DATA") is {Length:>0} data)AppPaths.UseIsolatedLocalDataRoot(data);if(args[1]=="threads")ThreadTable.Run(args[0]);else WordSpeed.Run(new Streaming(),args[0],args[1]);Environment.Exit(0);}
 }
