@@ -36,7 +36,7 @@ static partial class Program{
         string part=Path.Combine(downloads,"seed list.pdf.crdownload"),whole=Path.Combine(downloads,"seed list.pdf");
         File.WriteAllBytes(part,new byte[2000]);Thread.Sleep(5000);Check(Browser()==0,"while it runs, nothing happens: “"+Words("Answer")+"”");
         string from=DateTime.Now.ToString("HH:mm:ss.fff");File.WriteAllBytes(part,new byte[9000]);File.Move(part,whole);bool done=Until(()=>Browser()>0,25000);
-        Check(done,"the download is done, and Chrome opens: “"+Words("Answer")+"”");Photo("every-download");if(!done)Story(from);CloseChrome();
+        Check(done,"the download is done, and Chrome opens: “"+Words("Answer")+"”");Said("Opening Chrome",15000);Thread.Sleep(3000);Photo("every-download");if(!done)Story(from);CloseChrome();Thread.Sleep(3000);
         // The folder itself. Only told, because File Explorer may be refused to this user.
         Ask("whenever a download finishes, open the folder");Said("open the folder",9000);from=DateTime.Now.ToString("HH:mm:ss.fff");string next=Path.Combine(downloads,"seed plan.pdf");
         File.WriteAllBytes(next+".crdownload",new byte[2000]);Thread.Sleep(5000);File.Move(next+".crdownload",next);Thread.Sleep(20000);Say("  the folder: “"+Words("Answer")+"”");Story(from);
