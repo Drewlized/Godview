@@ -79,10 +79,15 @@ public static partial class Desktop
             (SearchName(c.Name) || SearchField(c.Name??"") || Regex.IsMatch((c.Name??"")+" "+c.AutomationId+" "+c.HelpText+" "+c.LocalizedControlType,
                 @"(?i)\b(?:search|find|query|buscar|rechercher|suchen)\b|searchbox|searchinput|search[-_]?(?:field|query|text|input)"));
     }
-    /// <summary>The search field with words in it: the one with the cursor, or the only one on the page that is in front.</summary>
+    /// <summary>The search field with words in it: the one with the cursor, or the only one, when GODVIEW just typed a search there.</summary>
     static AutomationElement? WaitingSearch(nint h){
         try{
-            if(AutomationElement.FocusedElement is {} focused && InWindow(h,focused) && SearchLike(focused) && Val(focused).Trim().Length>0)return focused;
+            if(AutomationElement.FocusedElement is {} focused && InWindow(h,focused)){
+                if(SearchLike(focused) && Val(focused).Trim().Length>0)return focused;
+                // "Submit" with the cursor in a form or a comment is about that. A search left at the top of the page must not take it.
+                if(focused.Current.ControlType==ControlType.Edit || focused.Current.ControlType==ControlType.ComboBox)return null;
+            }
+            if(LastTyped is not {} own || own.Window!=h || Environment.TickCount64-own.At>=120000)return null;
             var root=Browser(h)?(AutomationElement?)WebPage(h):AutomationElement.FromHandle(h);
             var fields=Controls(root!,ControlType.Edit,ControlType.ComboBox).Where(e=>SearchLike(e) && Val(e).Trim().Length>0).Take(4).ToArray();
             var edits=fields.Where(e=>e.Current.ControlType==ControlType.Edit).ToArray();

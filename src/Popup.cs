@@ -843,8 +843,8 @@ public partial class Popup : Window
             }
             if(follow!=null){TraceStep("follow-up");q=originalRequest=asSaid.Form(follow.Request);}
             if(discussingName)predictions.Reset();
-            // "Submit" after a typed search and "unpause it" carry on with what is there. No model, no question.
-            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && picked==null && windowsAsked.Ask==null && pendingChoice is not {Expired:false} && await CarryOnTurn(q,target,token,traceId) is string carried){
+            // "Submit" after a typed search and "unpause it" carry on with what is there. No model, no question. With any question open, "send it" and "do it" are its answer.
+            if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && picked==null && windowsAsked with{Click=false}==nothingOpen && pendingChoice is not {Expired:false} && await CarryOnTurn(q,target,token,traceId) is string carried){
                 token.ThrowIfCancellationRequested();
                 predictions.Reset();TraceStep("carries on");
                 if(mine){bool ignored=true;carried=PartAnswered(carried,false,ref ignored);}
@@ -1827,6 +1827,7 @@ public partial class Popup : Window
             }
             // Lets everything that came in first, such as a click on Stop or new words, be handled before the action.
             else {Thread(step,desc);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);}
+            int noted=pressed.Count;
             if(press!=null)pressed.Add(press.Name); // The person was asked. The second check still knows it.
             else if(auto && !answered){
                 long looked=job.Now;
@@ -1878,11 +1879,12 @@ public partial class Popup : Window
                         if(evidence!=null && act=="type")verifiedDraftFields++;
                     },token);
                 }
-                // A page with a video or with news changes all the time. Nothing was pressed yet, so look again and choose anew. Never for what lasts, and never for a place that was pointed at.
-                catch(InvalidOperationException moved) when(fresh<2 && act=="click" && !plan.Mouse && !atPoint && !lasts && evidence==null && !Desktop.Dispatched &&
+                // A page with a video or with news changes all the time. Nothing was pressed yet, so look again and choose anew. Never for what lasts, for a place that was pointed at, or after a yes: that was for one control.
+                catch(InvalidOperationException moved) when(fresh<2 && act=="click" && press==null && !answered && !said && !plan.Mouse && !atPoint && !lasts && evidence==null && !Desktop.Dispatched &&
                     !token.IsCancellationRequested && StopReasons.Of(moved)==StopReason.TargetChanged){
                     fresh++;Flow(traceId,"page moved, looking again");
                     idle.RequireUnchanged();again=true;
+                    if(pressed.Count>noted)pressed.RemoveRange(noted,pressed.Count-noted); // Noted before the press. It would now look like a second one.
                 }
                 finally {exposed?.Dispose();}
                 if(again)continue;
