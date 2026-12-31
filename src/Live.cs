@@ -479,6 +479,7 @@ public partial class Popup
         if(heardOpen!=null || NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
         draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,source.Token),source);
+        _=draft.Text.ContinueWith(t=>{if(t.IsCompletedSuccessfully && t.Result.Length>0)Streaming.Careful=new(samples,t.Result);},TaskScheduler.Default);
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }
     volatile bool decodeFailed;

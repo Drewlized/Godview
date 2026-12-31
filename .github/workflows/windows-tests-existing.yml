@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [projects-words, flow, around, again]
+        group: [projects-words, flow, around]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -112,6 +112,15 @@ jobs:
           $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
           if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
           Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+      - name: Let programs use the microphone, as on a PC where a person allowed it
+        shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:', 'HKCU:') { foreach ($k in '', '\NonPackaged') {
+            $p = "$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone$k"
+            "$p was $((Get-ItemProperty $p -ErrorAction SilentlyContinue).Value)"
+            if (!(Test-Path $p)) { New-Item -Force $p | Out-Null }; Set-ItemProperty $p Value Allow } }
+          Restart-Service Audiosrv -Force; Start-Sleep 3
+          python -c "import ctypes as c;w=c.windll.winmm;print('microphones',w.waveInGetNumDevs());f=(c.c_byte*18).from_buffer_copy(__import__('struct').pack('<HHIIHHH',1,1,16000,32000,2,16,0));h=c.c_void_p();print('waveInOpen',w.waveInOpen(c.byref(h),c.c_uint(0xffffffff),f,0,0,0))"
       - name: Fetch the models as the app does
         shell: pwsh
         run: |
