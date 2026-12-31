@@ -28,7 +28,7 @@ def ask(text,wait=3):
     hook("/type",text.encode());time.sleep(.4);end=time.time()+20
     while time.time()<end and hook("/state?since=999999999")["view"]["busy"]:time.sleep(.1)
     time.sleep(wait);v=hook("/state?since=999999999")["view"]
-    print(f'  "{text}" -> answer {v["answer"][:160]!r} pill {v["pill"][:100]!r} waiting card {v["review"]} | windows '+" / ".join(f"{n}: {t[:50]}" for n,t in windows().values() if n not in("explorer.exe","dreworbit.exe")),flush=True);return v
+    print(f'  "{text}" -> answer {v["answer"][:160]!r} pill {v["pill"][:100]!r} waiting card {v["review"]} | windows '+" / ".join(f"{n}: {t[:50]}" for n,t in windows().values() if n not in("explorer.exe","dreworbit.exe","godview.exe")),flush=True);return v
 def keys(*codes):
     for c in codes:win32api.keybd_event(c,0,0,0)
     for c in codes[::-1]:win32api.keybd_event(c,0,2,0)
@@ -39,12 +39,12 @@ def clean():
     for n in("notepad.exe","mspaint.exe","calc.exe","win32calc.exe","calculatorapp.exe"):
         for h in of(n):subprocess.run(["taskkill","/f","/im",n],capture_output=True)
     hook("/reset",b" ");time.sleep(1)
-folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Drew Orbit";folder.mkdir(exist_ok=True)
+folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Godview";folder.mkdir(exist_ok=True)
 (folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="2B",Profile="Gaming",Web=False)))
 for h in windows():
     try:win32gui.ShowWindow(h,win32con.SW_MINIMIZE)
     except Exception:pass
-app=subprocess.Popen([str(APP/"DrewOrbit.exe")],env=dict(os.environ,GODVIEW_TRIAL_PORT=str(PORT)),cwd=str(APP))
+app=subprocess.Popen([str(APP/"Godview.exe")],env=dict(os.environ,GODVIEW_TRIAL_PORT=str(PORT)),cwd=str(APP))
 def ready():
     try:return hook("/state?since=0")["ready"]
     except Exception:return False

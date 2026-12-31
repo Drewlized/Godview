@@ -6,7 +6,7 @@ $ErrorActionPreference='Continue'
 if($env:GITHUB_ACTIONS -ne 'true'){throw 'Only for a disposable GitHub runner.'}
 $root=(Resolve-Path "$PSScriptRoot/../..").Path;Set-Location $root
 New-Item -ItemType Directory -Force out/logs | Out-Null
-$appDir=(Resolve-Path $App).Path;$dll=Join-Path $appDir 'DrewOrbit.dll'
+$appDir=(Resolve-Path $App).Path;$dll=Join-Path $appDir 'Godview.dll'
 $scripts=@{
   Offline=@('tests/Offline.ps1');WindowsFlow=@('tests/windows-flow/WindowsFlow.ps1');SpokenIntent=@('tests/spoken-intent/SpokenIntent.ps1','-Set','All')
   FeatureTrial=@('tests/history-watch-hold/FeatureTrial.ps1');Takeover=@('tests/TakeoverTrial.ps1');Obstruction=@('tests/Obstruction.ps1')

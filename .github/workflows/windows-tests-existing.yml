@@ -86,7 +86,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Build failed' }
           "As the signed-in user, not the second one"
           $env:P010_RUNNER = 'github-hosted'
-          dotnet run -c Release --project tests/explorer-tabs -- (Resolve-Path artifacts/program/DrewOrbit.dll).Path 2>&1
+          dotnet run -c Release --project tests/explorer-tabs -- (Resolve-Path artifacts/program/Godview.dll).Path 2>&1
   screens:
     runs-on: windows-2025
     timeout-minutes: 35
@@ -213,7 +213,7 @@ jobs:
             dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "artifacts/$name"
             if ($LASTEXITCODE) { throw 'Build failed' }
             New-Item -ItemType Directory -Force "out/$name" | Out-Null
-            $p = Start-Process (Resolve-Path "artifacts/$name/DrewOrbit.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
+            $p = Start-Process (Resolve-Path "artifacts/$name/Godview.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
             if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
             $t = @(Get-Content "out/$name/verification.txt")
             "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
