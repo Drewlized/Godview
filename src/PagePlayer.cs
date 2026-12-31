@@ -20,6 +20,9 @@ internal static class PlayerNames
         "pausieren|anhalten|video pausieren|wiedergabe anhalten|pausa|pausar|pausar vídeo|pausar video|detener|suspendre|mettre en pause|metti in pausa|sospendi|"+
         "pauzeren|onderbreken|wstrzymaj|pauza|пауза|приостановить|duraklat|一時停止|일시중지|일시정지|일시 중지|暂停|暫停|暂停播放|paus|pausa video|sett på pause|sæt på pause|keskeytä|tauko|pozastavit|pozastaviť|szünet|întrerupe|παύση|призупинити|إيقاف مؤقت|השהיה|jeda|tạm dừng|หยุดชั่วคราว|रोकें");
     static readonly HashSet<string> both=Set("play pause|play or pause|toggle play|toggle playback|toggle play pause|pause play|wiedergabe pause|lecture pause|reproducir pausar");
+    // These also stand on a checkout, a subscription or a download: "Fortsetzen" is "Continue" there. They count only on a page that shows a video.
+    static readonly HashSet<string> general=Set("resume|fortsetzen|reanudar|reprendre|riprendi|retomar|hervatten|wznów|devam ettir|assistir|regarder|anhalten|pausieren|detener|suspendre|sospendi|onderbreken|wstrzymaj|приостановить|duraklat|suspender");
+    internal static bool General(string? label)=>general.Contains(Desktop.Words((label??"").Trim()));
     static HashSet<string> Set(string names)=>names.Split('|').Select(Desktop.Words).ToHashSet(StringComparer.Ordinal);
     /// <summary>"play", "pause", "both" for a button that turns over without saying how it stands, or "".</summary>
     internal static string Read(string? label)
@@ -78,9 +81,11 @@ public static partial class Desktop
         // A page can hold hundreds of buttons. Their names come in one answer.
         using(cache.Activate())all=Controls(page,ControlType.Button);
         var view=Whole(page.Current.BoundingRectangle);var list=new List<(AutomationElement,PlayerNames.Found)>();
+        bool? video=null;
         foreach(var b in all){
             string says=PlayerNames.Read(b.Cached.Name);var box=Whole(b.Cached.BoundingRectangle);
             if(says=="" || !b.Cached.IsEnabled || box.Width<2 || box.Height<2)continue;
+            if(PlayerNames.General(b.Cached.Name) && !(video??=Films(page).Any()))continue;
             try{list.Add((b,new(says,box,PlayerBox(b,box),!b.Cached.IsOffscreen && view.Contains(box.Left+box.Width/2,box.Top+box.Height/2))));}
             catch(ElementNotAvailableException){}
             if(list.Count==40)break;
@@ -123,11 +128,13 @@ public static partial class Desktop
             return seen.Says=="both"?"I pressed the play and pause button once.":"I pressed the "+action+" button once, but nothing changed.";
         }catch(Exception e)when(e is ElementNotAvailableException or COMException){return null;}
     }
+    static IEnumerable<AutomationElement> Films(AutomationElement page)=>Controls(page,ControlType.Group,ControlType.Pane,ControlType.Custom,ControlType.Image)
+        .Where(e=>Regex.IsMatch(e.Current.LocalizedControlType??"",@"(?i)^(?:html5 )?v[ií]d[eé]o"));
     // Moves the mouse onto the picture for a moment, never clicks, and puts it back.
     static bool UncoverPlayer(nint h,AutomationElement page,CancellationToken ct,Action guard,Action? ownInput,Func<bool> look){
         if(ownInput==null)return false;
         var view=Whole(page.Current.BoundingRectangle);
-        var film=Controls(page,ControlType.Group,ControlType.Pane,ControlType.Custom,ControlType.Image).Where(e=>Regex.IsMatch(e.Current.LocalizedControlType??"",@"(?i)^(?:html5 )?v[ií]d[eé]o"))
+        var film=Films(page)
             .Select(e=>Rectangle.Intersect(Whole(e.Current.BoundingRectangle),view)).Where(r=>r.Width>=120 && r.Height>=80).OrderByDescending(r=>(long)r.Width*r.Height).FirstOrDefault();
         if(film.IsEmpty)return false;
         var to=new Point(film.Left+film.Width/2,film.Top+film.Height/2);
