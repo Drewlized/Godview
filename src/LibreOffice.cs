@@ -26,8 +26,8 @@ internal static class LibreOffice
     /// <summary>A running slide show has a window of its own, such as "Presenting: Talk.odp". The first word changes with the language, the name doesn't.</summary>
     internal static bool Presenting(string title)=>title!="" && Windows().Any(w=>Impress(w.Title) && w.Title!=title && Named(w.Title) is {Length:>0} name && title.EndsWith(name,StringComparison.Ordinal));
     static string Named(string title)=>title.LastIndexOf(" LibreOffice ",StringComparison.Ordinal) is >1 and var at?title[..(at-1)].TrimEnd():"";
-    /// <summary>The window with exactly this title, or 0.</summary>
-    internal static nint Titled(string title)=>Windows().Where(w=>title!="" && w.Title==title).ToArray() is [var only]?only.Window:0;
+    /// <summary>The window of the running show of a document with this title, or 0 when that isn't clear.</summary>
+    internal static nint ShowOf(string name)=>Windows().Where(w=>name!="" && Named(w.Title)=="" && w.Title!=name && w.Title.EndsWith(name,StringComparison.Ordinal)).ToArray() is [var only]?only.Window:0;
     internal static nint[] WindowsOf(Func<string,bool> kind)=>Windows().Where(w=>kind(w.Title)).Select(w=>w.Window).ToArray();
     internal static dynamic Manager()=>Entry?.Invoke()??LibreLink.Wrap(Activator.CreateInstance(Type.GetTypeFromProgID(Id,true)!))!;
     internal static dynamic Desk()=>Manager().createInstance("com.sun.star.frame.Desktop");
@@ -61,13 +61,11 @@ internal static class LibreOffice
         foreach(object one in Each(Desk().getComponents())){
             dynamic doc=one;
             // Help and the Basic editor are in this list too.
-            if(!Yes((object?)Try(()=>doc.supportsService(service))) || Try(()=>doc.getCurrentController()) is not {} at)continue;
-            dynamic view=at;object? frame=view.getFrame();
-            if(frame==null)continue;
-            string title=Text((object?)((dynamic)frame).getTitle());
-            // While a slide show runs, the document answers with the window of the show.
-            if(!kind(title) && Text((object?)Try(()=>doc.getTitle())) is {Length:>0} name && windows.Where(w=>Named(w.Title)==name).ToArray() is [var behind])title=behind.Title;
-            found.Add((title,one));
+            if(!Yes((object?)Try(()=>doc.supportsService(service))))continue;
+            string title=Text(Try(()=>doc.getCurrentController().getFrame().getTitle()));
+            // While a slide show runs, the document answers with the show, with nothing, or with "Talk : 2", which no window has.
+            if(!windows.Any(w=>w.Title==title) && Text((object?)Try(()=>doc.getTitle())) is {Length:>0} name && windows.Where(w=>Named(w.Title)==name).ToArray() is [var behind])title=behind.Title;
+            if(title!="")found.Add((title,one));
         }
         return found.Select(f=>(found.Count(o=>o.Title==f.Title)==1 && windows.Where(w=>w.Title==f.Title).ToArray() is [var only]?only.Window:0,f.Doc)).ToList();
     }
