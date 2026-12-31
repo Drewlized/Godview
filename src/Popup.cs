@@ -1506,7 +1506,7 @@ public partial class Popup : Window
                         await Object(q,new(SecondCheck.Look.Ask,"Replace the selected text?","Replace","selection"),true,token,traceId);
                     token.ThrowIfCancellationRequested();
                     local.Confirm();
-                    answer=auto?(local.Button=="Copy"?"Copied.":local.Button=="Insert"?"Inserted.":local.Button=="Show running app"?"Showing G-Helper.":local.Button=="Search"?"Searching Google.":local.Text.TrimEnd('?').Replace("Open ","Opening ")+"."):"Done.";read=!auto;
+                    answer=await LocalDone(local,target,token);read=!auto;
                 }
             }
             // The last fixed route: the whole request is the name of something visible in this program.
@@ -1838,7 +1838,17 @@ public partial class Popup : Window
             var (act,value,x,y)=plan;
             if(act=="scroll" && steps.Count==0)value=MoveWords.Scroll(goal,value);
             if(act=="click")Flow(traceId,"click proposed");
-            if(act=="done" && (evidence==null || verifiedDraftFields>0))HistoryComplete(traceId);
+            // The model's "done" counts only for what the steps carry. When it still has to save, that is said after the saving.
+            if(act=="done" && evidence==null && !(whole && saving!=null && !job.Saved)){
+                var end=DoneClaim.Check(steps,value,DoneClaim.Wants(goal),plan.Chosen);
+                Flow(traceId,end.Done?"end carried by the steps":end.Acted?"end not confirmed":"end without a step");
+                // It gave up before it began. One more look often finds the control.
+                if(!end.Acted && job.TryAnother("Nothing was done yet, so the request is not done.")){await Task.Delay(300,token);idle.RequireUnchanged();continue;}
+                if(!end.Acted)return "Stopped · "+end.Text;
+                if(end.Done)HistoryComplete(traceId);
+                return end.Text;
+            }
+            if(act=="done" && evidence!=null && verifiedDraftFields>0)HistoryComplete(traceId);
             if(evidence!=null && act=="done")
                 return verifiedDraftFields==0?"I haven't verified any field changes. Which field should I fill?":
                     $"I verified {verifiedDraftFields} field {(verifiedDraftFields==1?"entry":"entries")}. Please review the draft. I didn't submit it.";
