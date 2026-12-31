@@ -481,7 +481,7 @@ public partial class Popup
         // A pause after "yes" cannot stand in for the complete answer.
         if(heardOpen!=null || NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
-        draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,source.Token),source);
+        draft=new SpeechDraft(LivePlanner.Key(heard),Refine(samples,source.Token),source){FromPause=true};
         if(session==null)_=PreviewTranscript(draft,phrase,source.Token);
     }
     volatile bool decodeFailed;
@@ -495,12 +495,12 @@ public partial class Popup
         }catch(OperationCanceledException)when(token.IsCancellationRequested){return "";}
         catch(Exception ex){decodeFailed=true;Flow(phrase,"local decode failed "+ex.GetType().Name);return "";}
     }
-    internal static async Task<string> ConfirmTranscript(Task<string>? preview,Func<Task<string>> full,CancellationToken token)
+    internal static async Task<string> ConfirmTranscript(Task<string>? preview,Func<Task<string>> full,CancellationToken token,Func<string,bool>? covers=null)
     {
         token.ThrowIfCancellationRequested();
         if(preview!=null){
             string text=await preview.WaitAsync(token);
-            if(!string.IsNullOrWhiteSpace(text))return text;
+            if(!string.IsNullOrWhiteSpace(text) && covers?.Invoke(text)!=false)return text;
         }
         token.ThrowIfCancellationRequested();
         return await full().WaitAsync(token);
@@ -669,7 +669,8 @@ public partial class Popup
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));else if(!final && words.Length!=0)BarReady(phrase);
-        if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
+        if(draft is {FromPause:true} && heardOpen==null && words.Length>0){}
+        else if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
             Flow(phrase,heardOpen!=null?"confirmation discarded provisional decode":"revised transcript discarded provisional decode");
         }
@@ -1095,7 +1096,8 @@ public partial class Popup
                 if(NeedsCompleteSpeech(streaming))DropDraft();
                 var precomputed=SpeechDraft.Take(ref draft);
                 string refined;
-                try{refined=await ConfirmTranscript(precomputed?.Text,()=>Refine(samples,token),token);}
+                try{refined=await ConfirmTranscript(precomputed?.Text,()=>Refine(samples,token),token,
+                    precomputed==null || precomputed.Matches(LivePlanner.Key(streaming))?null:early=>!NeedsCompleteSpeech(early) && SpeechDraft.Covers(early,streaming));}
                 finally{precomputed?.Release();}
                 if(!StillOwned(owner,epoch,token))return;
                 // Both readings get the same help with names, so a near miss in one doesn't look like a disagreement.

@@ -36,6 +36,14 @@ foreach(bool consumed in new[]{false,true}){
     SpeechDraft.Take(ref slot)?.Dispose();
     Check(nextToken.IsCancellationRequested && slot==null,"corrected decode retired "+mode);
 }
+// The quick reader's last words come late and are often misheard. The early careful reading then has everything.
+foreach(var (early,live) in new[]{("Open Notepad.","OPEN NOTE PET"),("Open my downloads.","OPEN MY DELLOWS"),("Mute the sound.","YOU'VE A SOUND"),
+    ("What time is it?","WHERE AM IS IT"),("Can you scroll up a little bit?","CAN YOU SCROLL A BIT"),("Open Chrome.","OPEN CRUMB"),("Open Chrome.","")})
+    Check(SpeechDraft.Covers(early,live),"early reading is enough: "+early);
+// Something came after it, or it may have. Then the whole sound is read.
+foreach(var (early,live) in new[]{("Scroll down.","SCROLL DOWN PLEASE NOT YET"),("Open Notepad.","OPEN NOTEPAD AND CHROME"),("Open note pad.","OPEN NOTEPAD INSTEAD"),
+    ("Please come on my social media","COME ON MY SOCIAL MEDIA AND TELL ME ALL"),("","OPEN CHROME"),("Turn it up.","TURN IT UP NO WAIT")})
+    Check(!SpeechDraft.Covers(early,live),"read again: "+live);
 var shared=Task.FromResult("open paint");
 var source=new CancellationTokenSource();
 using var forecast=CancellationTokenSource.CreateLinkedTokenSource(source.Token);
