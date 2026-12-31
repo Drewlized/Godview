@@ -1,0 +1,25 @@
+name: How Google Docs and Sheets answer Windows
+on:
+  push:
+    branches: [windows-tests/google-look]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-google-look
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          dotnet run -c Release --project tests/google-look 2>&1 | Out-File look.txt -Encoding utf8
+          Get-Content look.txt
