@@ -36,6 +36,13 @@ jobs:
           (New-Object -ComObject Shell.Application).MinimizeAll()
       - run: dotnet run -c Release --project tests/system-jobs-windows -- app
       - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: photos-${{ matrix.os }}
+          path: photos
+          retention-days: 3
+          if-no-files-found: ignore
+      - if: always()
         run: dotnet run -c Release --project tests/system-words -- app
   answers:
     name: answers in ${{ matrix.browser }}
