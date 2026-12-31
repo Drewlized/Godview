@@ -21,7 +21,7 @@ public partial class Popup
             voice.QuickSound=()=>Flow(phrase,"first sound of a quick answer");
             voice.QuickReply=Voice.PrepareSpeech(known);return known;
         }
-        if(CalendarAnswer.Read(cmd) is string day)return await CalendarTurn(day,target,token);
+        if(CalendarAnswer.Read(cmd) is string day)return await CalendarTurn(q,day,target,token);
         if(PageAnswer.Read(cmd) is {} wanted)return await PageAnswerTurn(q,wanted,token);
         if(await QuickDoTurn(q,cmd,target,token) is not string done)return null;
         voice.QuickReply=Voice.PrepareSpeech(done);return done;
@@ -48,10 +48,16 @@ public partial class Popup
             return drive.IsReady?QuickAnswer.Space(letter,drive.AvailableFreeSpace,drive.TotalSize):$"I can’t see a drive {letter}.";
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return $"Windows didn’t tell me the space on drive {letter}.";}
     }
-    async Task<string> CalendarTurn(string day,IntPtr target,CancellationToken token)
+    async Task<string> CalendarTurn(string q,string day,IntPtr target,CancellationToken token)
     {
         var h=await Task.Run(()=>Desktop.OpenCalendar(target),token).WaitAsync(TimeSpan.FromSeconds(3),token);
-        if(h==0)return "I can only read a calendar that is open on your screen, and I don’t see one.";
+        if(h==0){
+            // None is open. The person's own day opens then, as it does for other questions about the calendar.
+            if(Navigate.IsChecked!=true || Sensitive(q))return "I can only read a calendar that is open on your screen, and I don’t see one.";
+            var today=DateTime.Now.Date;
+            var on=day is "today" or "next"?today:QuickDates.Ahead(day,today)??today;
+            return await PageTurn(q,QuickPage.OneDay(on,day is "today" or "next"?"today":day=="tomorrow"?"tomorrow":on.ToString("dddd",CultureInfo.GetCultureInfo("en-US"))),token);
+        }
         State(2,"Reading the calendar");
         // The person's appointments stay out of what later requests are told.
         windowsPrivate=true;
