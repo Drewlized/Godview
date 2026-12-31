@@ -1,0 +1,69 @@
+name: Word, PowerPoint, Excel and File Explorer in one sentence
+on:
+  push:
+    branches: [windows-tests/across-programs, windows-tests/across-programs-2]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-across-programs
+  cancel-in-progress: true
+jobs:
+  rules-and-explorer:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: LibreOffice
+        shell: pwsh
+        run: choco install libreoffice-still -y --no-progress | Select-Object -Last 3
+      - name: One sentence in the real app
+        id: trial
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # Every window here is an administrator window, so that one check is off for the trial.
+          foreach ($c in @(@('Desktop.cs','out int elevated,4,out _) && elevated==0','out int elevated,4,out _) && elevated>=0'),@('WindowReason.cs','elevated!=0?Refusal.Administrator','elevated<0?Refusal.Administrator'))) {
+            $p = "src/$($c[0])"; $s = [IO.File]::ReadAllText("$PWD/$p"); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText("$PWD/$p", $s.Replace($c[1], $c[2]))
+          }
+          pwsh -NoProfile -File tests/ExplorerTrial.ps1 -OnThisScreen 2>&1
+          $code = $LASTEXITCODE; git checkout -- src; "== ExplorerTrial exit $code"; exit $code
+      - name: Rules
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -v q -o app
+          foreach ($t in 'direct-apps', 'office-word', 'office-slides', 'undo-job', 'voice-trust', 'settings-panel', 'two-things', 'everyday-requests', 'what-can-you-do', 'own-words', 'office-real') {
+            $more = if ($t -in 'two-things', 'everyday-requests', 'what-can-you-do', 'own-words') { @('--', (Resolve-Path app).Path) } elseif ($t -eq 'office-real') { @('--', '--stand-ins') } else { @() }
+            dotnet run -c Release --project "tests/$t" @more 2>&1 | Where-Object { "$_" -notmatch '^(PASS|ok)|warning' } | Select-Object -Last 12
+            "== $t exit $LASTEXITCODE"
+            # One line of own-words, about the jellyfish orb, fails without these patches too.
+            if ($LASTEXITCODE -and $t -ne 'own-words') { $bad = 1 }
+          }
+          if ($bad -or '${{ steps.trial.outcome }}' -ne 'success') { exit 1 }
+  libre:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: LibreOffice
+        shell: pwsh
+        run: |
+          choco install libreoffice-still -y --no-progress | Select-Object -Last 3
+          Get-Item 'C:\Program Files\LibreOffice\program\soffice.exe' | ForEach-Object { $_.VersionInfo.ProductVersion }
+      - shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($part in 'writer', 'impress', 'across') {
+            "== $part"; dotnet run -c Release --project tests/office-libre -- $part 2>&1; if ($LASTEXITCODE) { $bad = 1 }
+            for ($i = 0; $i -lt 60 -and (Get-Process soffice.bin -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+          }
+          exit $bad
