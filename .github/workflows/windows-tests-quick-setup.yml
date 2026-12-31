@@ -8,62 +8,6 @@ concurrency:
   group: windows-tests-quick-setup
   cancel-in-progress: true
 jobs:
-  setup:
-    runs-on: windows-2025
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - name: Build this version and the one before
-        shell: pwsh
-        run: |
-          pip install -q psutil uiautomation comtypes numpy sounddevice
-          dotnet publish src -c Release -p:GodviewLocal=true --self-contained -r win-x64 -o after
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          git worktree add ../old aa568ba8501d0aa37321b72833919794c62e770d
-          dotnet publish ../old/src -c Release -p:GodviewLocal=true --self-contained -r win-x64 -o before
-          if ($LASTEXITCODE) { throw 'Build failed' }
-      - name: Install a pretend sound card
-        shell: pwsh
-        run: |
-          # VB-CABLE (donationware) gives Windows a microphone with a level. Nothing is recorded.
-          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
-          Expand-Archive cable.zip cable
-          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
-          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
-          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
-          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
-          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
-          $at='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
-          "Microphones for apps before: $((Get-ItemProperty $at -ErrorAction SilentlyContinue).Value)"
-          New-Item -Force $at | Out-Null; Set-ItemProperty $at Value Allow
-          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
-      - name: The unpacker, with made-up files
-        shell: pwsh
-        run: dotnet run --project tests/quick-setup -c Release
-      - name: The real files, from their real addresses
-        if: always()
-        shell: pwsh
-        run: dotnet run --project tests/quick-setup/real -c Release -- "$env:RUNNER_TEMP/speech"
-      - name: Broken and stopped downloads
-        if: always()
-        shell: pwsh
-        run: ./tests/setup-reliability/Run.ps1
-      - name: Checks of the pinned files
-        if: always()
-        shell: pwsh
-        run: dotnet run --project tests/inference-load -c Release
-      - name: From the first start to the first spoken command
-        if: always()
-        shell: pwsh
-        env:
-          PYTHONUTF8: 1
-        run: ./tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Quick.ps1 -Minutes 20
   together:
     runs-on: windows-2025
     timeout-minutes: 60
