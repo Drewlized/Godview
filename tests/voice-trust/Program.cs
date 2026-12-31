@@ -40,7 +40,7 @@ partial class Popup{
     void CutReply(){}void DropReplyAsk(){}
     void Caption(string t)=>caption=t;
     void NotHeard(HearReason why,string? words=null)=>caption=BarStory.Text(why);
-    bool BarShowsWords=>false;static bool BarHides(string words)=>false;static bool ScreenHides(string words)=>false;void BarHears(string words,bool careful=false,bool whole=false){}
+    bool BarShowsWords=>false;static bool BarHides(string words)=>false;static bool ScreenHides(string words)=>false;void BarReady(int sentence){} void BarHears(string words,bool careful=false,bool whole=false){}
     static string Tidy(string quick)=>quick;
     static bool ExactOn=>false;
     void Home(string? a=null,string? b=null)=>caption=a??"";
