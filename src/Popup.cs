@@ -78,6 +78,7 @@ public partial class Popup : Window
         }
         if(args.Contains("--verify-model-routing")){CheckRecognitionRoutes().GetAwaiter().GetResult();return;}
         if(args.Contains("--benchmark-asr")){SpeechAudit.Benchmark().GetAwaiter().GetResult();return;}
+        if(StartCheck.File(args,StartCheck.Before) is {} report){Environment.ExitCode=StartCheck.Run(report);return;}
         if(args.Contains("--speech-audit")){SpeechAudit.Listen().GetAwaiter().GetResult();return;}
         if(args.Contains("--verify-displays") || args.Contains("--verify-grounding")){Desktop.Probe(args.Contains("--verify-grounding"));return;}
         check=args.Contains("--verify");
@@ -234,6 +235,7 @@ public partial class Popup : Window
         PrepareMenuLight();
         GetReadyToHear();
         PlayOpeningSoon();
+        ReportStart();
     }
     async Task Prepare(){
         // The first request would wait half a second for the list of skills.
