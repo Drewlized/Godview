@@ -76,7 +76,7 @@ internal static class Conditions
     /// Which is what the plan calls the files, around is what it calls new things and where they go, places is where the files lie.
     /// "Photos from Christmas" into a folder "Christmas": the new name says nothing about which photos, so around counts only for where they go.
     /// </summary>
-    internal static string? Unmet(string goal,string which,string around="",string places=""){
+    internal static string? Unmet(string goal,string which,string around="",string places="",bool read=false){
         // What stands in quotation marks or behind "called" is a name.
         string q=Canonical(Regex.Replace(goal,"[\"“][^\"“”]*[\"”]"," "));which=Canonical(which);
         string to=around+" "+places;
@@ -97,19 +97,21 @@ internal static class Conditions
         if(Regex.Match(q,@"\b(?:the|my|all|these|those) (?<w>open|same|new|separate|single) (?:"+kinds+@")\b",Loose) is {Success:true} state && !Words(which).Contains(state.Groups["w"].Value.ToLowerInvariant()))return state.Value;
         // "The good ones", "the duplicates": the only word for which ones.
         if(Regex.Match(q,@"(?<!\b(?:keep|leave|touch|lose) )\b(?:the|my|all|only|just) (?<w>[\p{L}'’-]+) ones?\b",Loose) is {Success:true} good && Lost(good.Groups["w"].Value,which,""))return good.Value;
-        if(Regex.Match(q,@"^\W*(?:(?:please|now|just|ok|okay|hey|so|can you|could you|will you|would you) )*(?:put|move|copy|stick|chuck|throw|drop|zip|pack|bundle|rename|gather|collect|get|grab|take|pull) (?:up |together )?(?:(?:all|every one) (?:of )?)?(?:the |my |our )(?<w>[^,.;!?]+?)(?= (?:in|into|onto|on|to|from|out|off|up|together|and|that|which|under|inside|so|with|for)\b|[,.;!?]|$)",Loose) is {Success:true} what && Lost(what.Groups["w"].Value,which,places))return what.Groups["w"].Value.Trim();
+        if(Regex.Match(q,@"^\W*(?:(?:please|now|just|ok|okay|hey|so|can you|could you|will you|would you) )*(?:put|move|copy|stick|chuck|throw|drop|zip|pack|bundle|rename|gather|collect|get|grab|take|pull) (?:up |together )?(?:(?:all|every one) (?:of )?)?(?:the |my |our )(?<w>[^,.;!?]+?)(?= (?:in|into|onto|on|to|from|out|off|up|together|and|that|which|under|inside|so|with|for)\b|[,.;!?]|$)",Loose) is {Success:true} what && !read && Lost(what.Groups["w"].Value,which,places))return what.Groups["w"].Value.Trim();
         bool leaves=Regex.IsMatch(which,@"\b(?:except|but not|other than|apart from|excluding|besides|without)\b",Loose);
         foreach(var r in said)foreach(Match m in r.Matches(q)){
             string part=m.Value.Trim();
             if(harmless.IsMatch(part) || purpose.IsMatch(part))continue;
             bool out1=Regex.IsMatch(part,@"^(?:except|but not|not the|apart|other than|excluding|besides|unless|leave|keep|don|do not|skip|ignore|without)",Loose);
             // "Leave the PDFs" while only pictures move: nothing of it is in the plan, and nothing of it goes.
+            // With the names and texts already read, what is left out is checked entry by entry instead. See Papers.
+            if(out1 && read)continue;
             if(out1 && !leaves && KindOnly(part) && !Regex.IsMatch(which,@"\b(?:files?|everything|all|stuff)\b(?! \p{L})",Loose) && !Overlap(part,which))continue;
             if(out1?!leaves || Lost(part.Split(' ',2)[^1],which,""):Lost(part,which,Regex.IsMatch(part,"^(?:with|only)",Loose)?to:places))return part;
         }
         // "All the blurry photos", "photos of Ben", "pictures that I don't like": every word right before and behind the files has to be known to the plan, whatever it is.
-        string own=string.Join("|",Words(which).Where(w=>!plain.Contains(w) || Regex.IsMatch(w,"^(?:"+kinds+")$",Loose)).Where(w=>w.Length>2 && w is not ("one" or "ones")).Select(w=>alike.FirstOrDefault(a=>Regex.IsMatch(w,"^(?:"+a+")$",Loose))??Regex.Escape(Stem(w))+@"(?:s|es)?").Distinct());
-        if(own!="")foreach(Match m in Regex.Matches(q,@"(?<![\p{L}\d])(?:"+own+@")(?![\p{L}\d])",Loose)){
+        string own=string.Join("|",Words(which).Where(w=>!read && !plain.Contains(w) || Regex.IsMatch(w,"^(?:"+kinds+")$",Loose)).Where(w=>w.Length>2 && w is not ("one" or "ones")).Select(w=>alike.FirstOrDefault(a=>Regex.IsMatch(w,"^(?:"+a+")$",Loose))??Regex.Escape(Stem(w))+@"(?:s|es)?").Distinct());
+        if(own!="")foreach(Match m in Regex.Matches(q,@"(?<![\p{L}\d])(?:"+own+@")(?![\p{L}\d]| folders?\b)",Loose)){
             string before=q[..m.Index],after=q[(m.Index+m.Length)..];
             var pre=new List<string>();
             // "These holiday pictures" are the ones in front. The word only says what they are.

@@ -155,6 +155,7 @@ public partial class Popup
         // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
         if(open.Files!=null)DropParts();
         if(await UndoReply(q,cmd,open,token) is string undone)return undone;
+        if(await PapersTurn(q,target,token) is string papers)return papers;
         if(JobPlan.Counts(q) && await PlanTurn(q,target,token,0) is string numbered)return numbered;
         if(await DirectTurn(q,cmd,target,open,token) is string direct)return direct;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;

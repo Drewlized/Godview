@@ -51,6 +51,11 @@ public static partial class Desktop
         try{return Regex.IsMatch(Name(h),@"^\*?"+Regex.Escape(stem)+@"(?![\p{L}\p{N}])",RegexOptions.IgnoreCase) && !Browser(h) && !ProcessNameOf(h).Equals("explorer",StringComparison.OrdinalIgnoreCase);}
         catch(Exception e)when(TextGone(e) || e is ArgumentException or System.ComponentModel.Win32Exception){return false;}
     });
+    /// <summary>A text window that shows this file with words that are not saved. Notepad puts a star before the name.</summary>
+    internal static bool Unsaved(string stem)=>Windows().Any(h=>{
+        try{return Regex.IsMatch(Name(h),@"^\*"+Regex.Escape(stem)+@"(?![\p{L}\p{N}])",RegexOptions.IgnoreCase);}
+        catch(Exception e)when(TextGone(e) || e is ArgumentException or System.ComponentModel.Win32Exception){return false;}
+    });
     static string ProcessNameOf(IntPtr h){GetWindowThreadProcessId(h,out uint pid);return ProcessName(pid);}
     internal static string[] EmptyBoxes(IntPtr h,string goal){
         try{InspectFor(h,goal,out _);return [..BlankFields(h).Select(b=>b.Label).Where(l=>l!="")];}catch(Exception e)when(TextGone(e)){return [];}

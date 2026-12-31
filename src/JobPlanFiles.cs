@@ -101,9 +101,9 @@ internal sealed class PlainFiles(IExplorer explorer,nint front,string goal,DateT
         return Desktop.GoodFileName(name)?name:otherwise;
     }
     /// <summary>A name of its own for the unfinished file. "Movie.mp4.part" can be a download of the person.</summary>
-    static string Half(string path)=>path+"."+Guid.NewGuid().ToString("N")[..8]+".part";
+    internal static string Half(string path)=>path+"."+Guid.NewGuid().ToString("N")[..8]+".part";
     /// <summary>Puts these bytes in the place of the file's. When Windows refuses, nothing is left lying beside it.</summary>
-    static void Swap(string file,byte[] now)
+    internal static void Swap(string file,byte[] now)
     {
         string half=Half(file);
         try{File.WriteAllBytes(half,now);File.Replace(half,file,null);}
