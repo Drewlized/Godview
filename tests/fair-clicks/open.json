@@ -1,0 +1,557 @@
+[
+ {
+  "k": "link",
+  "page": "https://docs.python.org/3/library/json.html",
+  "say": "next topic",
+  "how": "js:[...document.querySelectorAll('.related a')].find(a=>a.innerText.trim()=='next')",
+  "proof": "js:!/json\\.html/.test(location.pathname)",
+  "prep": "",
+  "id": "o01"
+ },
+ {
+  "k": "link",
+  "page": "https://books.toscrape.com/",
+  "say": "click the picture of Sharp Objects",
+  "how": "css:a[href*='sharp-objects'] img",
+  "proof": "url:sharp-objects",
+  "prep": "",
+  "id": "o02"
+ },
+ {
+  "k": "link",
+  "page": "https://github.com/dotnet/runtime",
+  "say": "go into the docs folder",
+  "how": "css:a[href='/dotnet/runtime/tree/main/docs']",
+  "proof": "url:/tree/main/docs",
+  "prep": "",
+  "id": "o03"
+ },
+ {
+  "k": "link",
+  "page": "https://github.com/dotnet/runtime",
+  "say": "open the issues tab",
+  "how": "css:#issues-tab,a[data-tab-item='i1issues-tab']",
+  "proof": "url:/issues",
+  "prep": "",
+  "id": "o04"
+ },
+ {
+  "k": "link",
+  "page": "https://en.wikipedia.org/wiki/Mercury",
+  "say": "click the chemical element, not the planet",
+  "how": "css:#mw-content-text a[href='/wiki/Mercury_(element)']",
+  "proof": "url:/Mercury_\\(element\\)",
+  "prep": "",
+  "id": "o05"
+ },
+ {
+  "k": "link",
+  "page": "https://books.toscrape.com/catalogue/page-2.html",
+  "say": "go back one page of books with the previous button",
+  "how": "css:li.previous a",
+  "proof": "url:page-1|toscrape.com/?$|index",
+  "prep": "",
+  "id": "o06"
+ },
+ {
+  "k": "link",
+  "page": "https://books.toscrape.com/",
+  "say": "next page",
+  "how": "css:li.next a",
+  "proof": "url:page-2",
+  "prep": "",
+  "id": "o07"
+ },
+ {
+  "k": "link",
+  "page": "https://en.wikipedia.org/wiki/Java_(disambiguation)",
+  "say": "take me to the programming language",
+  "how": "css:#mw-content-text a[href='/wiki/Java_(programming_language)']",
+  "proof": "url:/Java_\\(programming_language\\)",
+  "prep": "",
+  "id": "o08"
+ },
+ {
+  "k": "link",
+  "page": "https://news.ycombinator.com/",
+  "say": "go to the newest posts",
+  "how": "text:new",
+  "proof": "url:/newest",
+  "prep": "",
+  "id": "o09"
+ },
+ {
+  "k": "link",
+  "page": "https://www.gutenberg.org/",
+  "say": "click on frequently downloaded",
+  "how": "js:[...document.querySelectorAll('a')].find(a=>/^Frequently Downloaded/i.test(a.innerText.trim()) && a.offsetParent)",
+  "proof": "url:/browse/scores/top",
+  "prep": "",
+  "id": "o10"
+ },
+ {
+  "k": "link",
+  "page": "https://news.ycombinator.com/",
+  "say": "click on past at the top",
+  "how": "text:past",
+  "proof": "url:/front",
+  "prep": "",
+  "id": "o11"
+ },
+ {
+  "k": "link",
+  "page": "https://docs.python.org/3/library/index.html",
+  "say": "can you click json — JSON encoder and decoder",
+  "how": "js:[...document.querySelectorAll('a.reference')].find(a=>/JSON encoder and decoder/.test(a.innerText))",
+  "proof": "url:/library/json",
+  "prep": "",
+  "id": "o12"
+ },
+ {
+  "k": "link",
+  "page": "https://xkcd.com/353/",
+  "say": "go to the previous comic",
+  "how": "css:a[rel=prev]",
+  "proof": "url:/352",
+  "prep": "",
+  "id": "o13"
+ },
+ {
+  "k": "link",
+  "page": "https://en.wikipedia.org/wiki/Coffee",
+  "say": "open the random article link",
+  "how": "js:document.querySelector('#n-randompage a')",
+  "proof": "js:!location.pathname.endsWith('/Coffee')",
+  "prep": "js:document.querySelector('#vector-main-menu-dropdown-checkbox')?.click()|wait:1",
+  "id": "o14"
+ },
+ {
+  "k": "link",
+  "page": "https://books.toscrape.com/",
+  "say": "open the book called A Light in the Attic",
+  "how": "css:h3 a[title='A Light in the Attic']",
+  "proof": "url:a-light-in-the-attic",
+  "prep": "",
+  "id": "o15"
+ },
+ {
+  "k": "link",
+  "page": "https://news.ycombinator.com/",
+  "say": "more please, the next page of stories",
+  "how": "css:a.morelink",
+  "proof": "url:p=2",
+  "prep": "",
+  "id": "o16"
+ },
+ {
+  "k": "link",
+  "page": "https://en.wikipedia.org/wiki/Coffee",
+  "say": "click on Espresso",
+  "how": "css:#mw-content-text p a[href='/wiki/Espresso']",
+  "proof": "url:/wiki/Espresso$",
+  "prep": "",
+  "id": "o17"
+ },
+ {
+  "k": "link",
+  "page": "https://pypi.org/project/requests/",
+  "say": "click release history",
+  "how": "css:#history-tab,a[href='#history']",
+  "proof": "js:location.hash=='#history'",
+  "prep": "",
+  "id": "o18"
+ },
+ {
+  "k": "link",
+  "page": "https://docs.python.org/3/",
+  "say": "click library reference",
+  "how": "js:[...document.querySelectorAll('a.biglink')].find(a=>/^Library reference/i.test(a.innerText))",
+  "proof": "url:/library/index",
+  "prep": "",
+  "id": "o19"
+ },
+ {
+  "k": "box",
+  "page": "https://the-internet.herokuapp.com/dropdown",
+  "say": "choose option 2 in the dropdown",
+  "how": "js:(s=>{s.value='2';s.dispatchEvent(new Event('change'))})(document.querySelector('#dropdown'))",
+  "proof": "js:document.querySelector('#dropdown').value=='2'",
+  "prep": "",
+  "id": "o20"
+ },
+ {
+  "k": "box",
+  "page": "https://the-internet.herokuapp.com/dynamic_controls",
+  "say": "remove the checkbox with the button next to it",
+  "how": "css:#checkbox-example button",
+  "proof": "js:!document.querySelector('#checkbox-example input') || !!document.querySelector('#checkbox-example button[disabled]') || document.querySelector('#loading')!=null",
+  "prep": "",
+  "id": "o21"
+ },
+ {
+  "k": "box",
+  "page": "https://getbootstrap.com/docs/5.3/components/navs-tabs/",
+  "say": "go to the components page about modals",
+  "how": "js:[...document.querySelectorAll('.bd-links-nav a')].find(a=>a.innerText.trim()=='Modal')",
+  "proof": "url:/modal",
+  "prep": "",
+  "id": "o22"
+ },
+ {
+  "k": "box",
+  "page": "https://getbootstrap.com/docs/5.3/components/accordion/",
+  "say": "open accordion item 2",
+  "how": "js:[...document.querySelectorAll('#accordionExample .accordion-button')][1]",
+  "proof": "js:document.querySelector('#collapseTwo').classList.contains('show')",
+  "prep": "",
+  "id": "o23"
+ },
+ {
+  "k": "box",
+  "page": "https://the-internet.herokuapp.com/dynamic_loading/1",
+  "say": "hit start",
+  "how": "css:#start button",
+  "proof": "js:getComputedStyle(document.querySelector('#start')).display=='none'",
+  "prep": "",
+  "id": "o24"
+ },
+ {
+  "k": "icon",
+  "page": "https://archive.org/",
+  "say": "click the picture with the film for videos",
+  "how": "css-deep:a[href='/details/movies'],a[href*='details/movies']",
+  "proof": "js:/details\\/movies/.test(location.href) || !!document.querySelector('app-root,body').innerHTML.match(/details\\/tv/)",
+  "prep": "",
+  "id": "o25"
+ },
+ {
+  "k": "icon",
+  "page": "https://www.openstreetmap.org/#map=8/51.50/-0.12",
+  "say": "press the minus on the map",
+  "how": "css:.control-button.zoomout,.zoomout",
+  "proof": "js:+/map=(\\d+)/.exec(location.hash)[1]<8",
+  "prep": "",
+  "id": "o26"
+ },
+ {
+  "k": "icon",
+  "page": "https://www.gov.uk/",
+  "say": "accept the cookies",
+  "how": "js:[...document.querySelectorAll('button')].find(b=>/Accept additional cookies/.test(b.innerText))",
+  "proof": "js:![...document.querySelectorAll('button')].some(b=>/Accept additional cookies/.test(b.innerText) && b.offsetParent)",
+  "prep": "",
+  "id": "o27"
+ },
+ {
+  "k": "icon",
+  "page": "https://getbootstrap.com/",
+  "say": "switch the page to dark mode with the little icon at the top",
+  "how": "js:(document.querySelector('#bd-theme').click(),new Promise(r=>setTimeout(()=>r(document.querySelector('[data-bs-theme-value=dark]')),500)))",
+  "proof": "js:document.documentElement.dataset.bsTheme=='dark'",
+  "prep": "",
+  "id": "o28"
+ },
+ {
+  "k": "icon",
+  "page": "https://www.openstreetmap.org/#map=5/51.50/-0.12",
+  "say": "zoom in on the map with the plus button",
+  "how": "css:.control-button.zoomin,.zoomin",
+  "proof": "js:+/map=(\\d+)/.exec(location.hash)[1]>5",
+  "prep": "",
+  "id": "o29"
+ },
+ {
+  "k": "icon",
+  "page": "https://www.openstreetmap.org/#map=8/51.50/-0.12",
+  "say": "open the layers panel, the icon on the right side of the map",
+  "how": "css:.control-layers .control-button",
+  "proof": "js:!!document.querySelector('.layers-ui') && document.querySelector('.layers-ui').offsetParent!=null",
+  "prep": "",
+  "id": "o30"
+ },
+ {
+  "k": "way",
+  "page": "https://getbootstrap.com/docs/5.3/components/modal/",
+  "say": "close the window that came up with the x",
+  "how": "css:#exampleModal .btn-close",
+  "proof": "js:!document.querySelector('#exampleModal').classList.contains('show')",
+  "prep": "js:document.querySelector('[data-bs-target=\"#exampleModal\"]').click()|wait:2",
+  "id": "o31"
+ },
+ {
+  "k": "way",
+  "page": "https://xkcd.com/353/",
+  "say": "click next",
+  "how": "css:a[rel=next]",
+  "proof": "url:/354",
+  "prep": "js:(d=>{d.style.cssText='position:fixed;inset:0;background:#000a;z-index:9999';d.innerHTML='<div role=dialog aria-label=\"Newsletter\" style=\"position:absolute;left:30%;top:25%;width:40%;background:#fff;padding:30px;font:20px sans-serif\"><h2>Get our newsletter</h2><p>One comic a week.</p><button>No thanks</button></div>';d.querySelector('button').onclick=()=>d.remove();document.body.append(d)})(document.createElement('div'))",
+  "id": "o32"
+ },
+ {
+  "k": "way",
+  "page": "https://books.toscrape.com/",
+  "say": "open Tipping the Velvet",
+  "how": "css:h3 a[title='Tipping the Velvet']",
+  "proof": "url:tipping-the-velvet",
+  "prep": "js:(d=>{d.id='offer';d.style.cssText='position:fixed;left:0;right:0;bottom:0;height:45vh;background:#fff;border-top:3px solid #333;z-index:9999;padding:30px;font:20px sans-serif';d.innerHTML='<h2>We value your privacy</h2><p>We and our partners use cookies.</p><button onclick=\"this.parentNode.remove()\">Accept all</button> <button onclick=\"this.parentNode.remove()\">Only necessary</button>';document.body.append(d)})(document.createElement('div'))",
+  "id": "o33"
+ },
+ {
+  "k": "way",
+  "page": "https://the-internet.herokuapp.com/entry_ad",
+  "say": "close this pop-up",
+  "how": "css:.modal-footer p",
+  "proof": "js:getComputedStyle(document.querySelector('#modal')).display=='none'",
+  "prep": "until:getComputedStyle(document.querySelector('#modal')).display!='none'",
+  "id": "o34"
+ },
+ {
+  "k": "way",
+  "page": "https://www.gov.uk/",
+  "say": "go to passports, travel and living abroad",
+  "how": "js:[...document.querySelectorAll('a')].find(a=>/^Passports, travel and living abroad/.test(a.innerText.trim()) && a.offsetParent)",
+  "proof": "url:/browse/abroad",
+  "prep": "",
+  "id": "o35"
+ },
+ {
+  "k": "search",
+  "page": "https://duckduckgo.com/",
+  "say": "press enter",
+  "how": "press:Enter",
+  "proof": "url:q=volcano",
+  "prep": "type:input[name=q]|volcano",
+  "id": "o36"
+ },
+ {
+  "k": "search",
+  "page": "https://duckduckgo.com/",
+  "say": "okay now submit it",
+  "how": "press:Enter",
+  "proof": "url:q=chess",
+  "prep": "type:input[name=q]|chess rules",
+  "id": "o37"
+ },
+ {
+  "k": "search",
+  "page": "https://www.w3schools.com/html/html5_video.asp",
+  "say": "play the video",
+  "how": "js:document.querySelector('video').play()",
+  "proof": "js:!document.querySelector('video').paused",
+  "prep": "js:document.querySelector('video').scrollIntoView({block:'center'})|wait:1",
+  "id": "o38"
+ },
+ {
+  "k": "search",
+  "page": "https://duckduckgo.com/",
+  "say": "search how tall is mount everest",
+  "how": "keys:input[name=q]|how tall is mount everest|1",
+  "proof": "url:q=how.*everest",
+  "prep": "",
+  "id": "o39"
+ },
+ {
+  "k": "search",
+  "page": "https://pypi.org/",
+  "say": "type numpy in the search box and search it",
+  "how": "keys:#search|numpy|1",
+  "proof": "url:search/\\?q=numpy",
+  "prep": "",
+  "id": "o40"
+ },
+ {
+  "k": "search",
+  "page": "https://www.gov.uk/search/all",
+  "say": "click the magnifying glass",
+  "how": "js:document.querySelector('.gem-c-search button,.gem-c-search__submit')",
+  "proof": "url:keywords=passport",
+  "prep": "type:#search-main-input,input[name=keywords]|passport",
+  "id": "o41"
+ },
+ {
+  "k": "search",
+  "page": "https://www.gutenberg.org/",
+  "say": "press the go button",
+  "how": "js:document.querySelector('input[name=submit_search],#search button,form[action*=search] [type=submit]')",
+  "proof": "url:query=",
+  "prep": "type:input[name=query]|Dracula",
+  "id": "o42"
+ },
+ {
+  "k": "search",
+  "page": "https://pypi.org/",
+  "say": "hit enter for me",
+  "how": "press:Enter",
+  "proof": "url:q=flask",
+  "prep": "type:#search|flask",
+  "id": "o43"
+ },
+ {
+  "k": "video",
+  "page": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+  "say": "turn on theater mode",
+  "how": "js:document.querySelector('.ytp-size-button')",
+  "proof": "js:!!document.querySelector('ytd-watch-flexy[theater]')",
+  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1",
+  "id": "o44"
+ },
+ {
+  "k": "video",
+  "page": "https://plyr.io/",
+  "say": "start the video",
+  "how": "js:document.querySelector('.plyr__control--overlaid,[data-plyr=play]')",
+  "proof": "js:!document.querySelector('video').paused",
+  "prep": "until:document.querySelector('video')",
+  "id": "o45"
+ },
+ {
+  "k": "video",
+  "page": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+  "say": "pause the video",
+  "how": "js:document.querySelector('.ytp-play-button')",
+  "proof": "js:document.querySelector('video').paused",
+  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1",
+  "id": "o46"
+ },
+ {
+  "k": "video",
+  "page": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+  "say": "continue playing",
+  "how": "js:document.querySelector('.ytp-play-button')",
+  "proof": "js:!document.querySelector('video').paused",
+  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1|js:document.querySelector('video').pause()|until:document.querySelector('video').paused",
+  "id": "o47"
+ },
+ {
+  "k": "video",
+  "page": "https://www.youtube.com/results?search_query=big+buck+bunny+blender",
+  "say": "open the filters",
+  "how": "js:document.querySelector('#filter-button button,[aria-label=\"Search filters\"]')",
+  "proof": "js:!!document.querySelector('ytd-search-filter-options-dialog-renderer') && document.querySelector('ytd-search-filter-options-dialog-renderer').offsetParent!=null",
+  "prep": "until:document.querySelector('#filter-button button,[aria-label=\"Search filters\"]')",
+  "id": "o48"
+ },
+ {
+  "k": "video",
+  "page": "https://plyr.io/",
+  "say": "unpause the video",
+  "how": "js:document.querySelector('[data-plyr=play]')",
+  "proof": "js:!document.querySelector('video').paused",
+  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1|js:document.querySelector('video').pause()|until:document.querySelector('video').paused",
+  "id": "o49"
+ },
+ {
+  "k": "video",
+  "page": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+  "say": "show the whole description under the video",
+  "how": "css:#description-inline-expander #expand,#expand",
+  "proof": "js:!!document.querySelector('ytd-text-inline-expander[is-expanded]')",
+  "prep": "until:document.querySelector('video') && document.querySelector('video').readyState>2|js:document.querySelector('video').muted=true;document.querySelector('video').play()|until:!document.querySelector('video').paused && document.querySelector('video').currentTime>1|js:document.querySelector('video').pause()|until:document.querySelector('video').paused",
+  "id": "o50"
+ },
+ {
+  "k": "program",
+  "app": "mspaint",
+  "say": "pick the color red",
+  "how": "any:Red",
+  "proof": "pixels:Color 1|237,28,36",
+  "prep": "",
+  "id": "o51"
+ },
+ {
+  "k": "program",
+  "app": "calc",
+  "say": "click the clear button",
+  "how": "button:Clear",
+  "proof": "shows:0",
+  "prep": "keys:845",
+  "id": "o52"
+ },
+ {
+  "k": "program",
+  "app": "charmap",
+  "say": "tick advanced view",
+  "how": "any:Advanced view",
+  "proof": "on:Advanced view",
+  "prep": "",
+  "id": "o53"
+ },
+ {
+  "k": "program",
+  "app": "7zFM",
+  "say": "click the info button",
+  "how": "button:Info",
+  "proof": "window:.*(Info|Properties|Information).*|7-Zip",
+  "prep": "keys:{Down}",
+  "id": "o54",
+  "args": [
+   "C:\\Windows\\"
+  ]
+ },
+ {
+  "k": "program",
+  "app": "notepad",
+  "say": "find the word river",
+  "how": "keys:{Ctrl}friver{Enter}",
+  "proof": "marked:river",
+  "prep": "keys:a boat on the river",
+  "id": "o55"
+ },
+ {
+  "k": "program",
+  "app": "mspaint",
+  "say": "take the pencil",
+  "how": "any:Pencil",
+  "proof": "on:Pencil",
+  "prep": "any:Fill with color",
+  "id": "o56"
+ },
+ {
+  "k": "program",
+  "app": "notepad",
+  "say": "press enter",
+  "how": "keys:{Enter}",
+  "proof": "line:",
+  "prep": "keys:first line",
+  "id": "o57"
+ },
+ {
+  "k": "program",
+  "app": "calc",
+  "say": "switch to the scientific one",
+  "how": "menu:View>Scientific",
+  "proof": "has:Sine",
+  "prep": "",
+  "id": "o58"
+ },
+ {
+  "k": "program",
+  "app": "notepad",
+  "say": "open the font settings",
+  "how": "menu:Format>Font",
+  "proof": "window:Font",
+  "prep": "",
+  "id": "o59"
+ },
+ {
+  "k": "program",
+  "app": "mspaint",
+  "say": "go to the view tab",
+  "how": "any:View",
+  "proof": "has:Gridlines",
+  "prep": "",
+  "id": "o60"
+ },
+ {
+  "k": "program",
+  "app": "7zFM",
+  "say": "go up one folder",
+  "how": "any:Up One Level|Up",
+  "proof": "address:C:\\Windows",
+  "prep": "",
+  "id": "o61",
+  "args": [
+   "C:\\Windows\\System32\\"
+  ]
+ }
+]
