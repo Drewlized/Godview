@@ -1,0 +1,25 @@
+name: How it looks on real screens
+on:
+  push:
+    branches: [windows-tests/screens]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-screens
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: ./tests/screens/Displays.ps1
+        shell: pwsh
+      - run: ./tests/screens/Probe.ps1
+        shell: pwsh
