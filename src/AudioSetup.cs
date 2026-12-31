@@ -360,7 +360,7 @@ public sealed partial class AudioSetup : Window
             && RecognitionIds.Where(id=>id.EndsWith(".en")).All(id=>ModelStatus(id,"auto")!=""&&ModelStatus(id,"es")!="")
             && ModelStatus("unknown","en")!=""&&ModelStatus("default","auto")==""&&ModelInstaller.CheckManifest();
     }
-    readonly CheckBox pcSound=new(){Content="Take videos and music on this PC out of the microphone",Margin=new Thickness(0,5,0,5),Foreground=white};
+    readonly CheckBox pcSound=new(){Content=new TextBlock{Text="Take videos and music on this PC out of the microphone",TextWrapping=TextWrapping.Wrap},Margin=new Thickness(0,5,0,5),Foreground=white};
     readonly CheckBox cue=new(){Content="Play a soft sound when listening starts",Margin=new Thickness(0,10,0,5),Foreground=white};
     readonly ComboBox recognizer=new(){Height=36,FontSize=12,MaxDropDownHeight=315};
     readonly TextBlock modelHint=Text("",12,dim);

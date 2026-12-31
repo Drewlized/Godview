@@ -41,8 +41,12 @@ internal sealed class AreaPick:F.Form
         Bounds=place;DoubleBuffered=true;Cursor=F.Cursors.Cross;
         using var g=Graphics.FromImage(dim);
         using(var shade=new SolidBrush(Color.FromArgb(110,0,0,0)))g.FillRectangle(shade,0,0,dim.Width,dim.Height);
-        using var words=LabelSurface.Render("Drag over the part you want. Right-click to cancel.",20,Color.White,false,900);
-        foreach(var s in F.Screen.AllScreens)g.DrawImageUnscaled(words,s.Bounds.X-place.X+(s.Bounds.Width-words.Width)/2,s.Bounds.Y-place.Y+48);
+        foreach(var s in F.Screen.AllScreens){
+            // As large as other words on that screen, and never wider than it.
+            double scale=LabelSurface.ScaleAt(s.Bounds);
+            using var words=LabelSurface.Render("Drag over the part you want. Right-click to cancel.",(int)Math.Round(20*scale),Color.White,false,Math.Min((int)(900*scale),s.Bounds.Width-40));
+            g.DrawImageUnscaled(words,s.Bounds.X-place.X+(s.Bounds.Width-words.Width)/2,s.Bounds.Y-place.Y+(int)(48*scale));
+        }
     }
     protected override void OnShown(EventArgs e){base.OnShown(e);SetWindowPos(Handle,-1,place.X,place.Y,place.Width,place.Height,0x10);}
     protected override void OnPaintBackground(F.PaintEventArgs e){}
