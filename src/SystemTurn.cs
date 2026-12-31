@@ -300,6 +300,9 @@ public static partial class Desktop
     }
     static bool PanelWindow(params string[] owners)
     {
+        // Windows leaves some of its own windows out of the list, but not out of the front.
+        string Owner(nint h){GetWindowThreadProcessId(h,out uint pid);try{return ProcessName(pid).ToLowerInvariant();}catch(Exception e)when(Unreadable(e)){return "";}}
+        if(GetForegroundWindow() is var front && front!=0 && owners.Contains(Owner(front)))return true;
         bool found=false;
         EnumWindows((h,_)=>{
             if(!IsWindowVisible(h) || DwmGetWindowAttribute(h,14,out int cloaked,4)!=0 || cloaked!=0)return true;

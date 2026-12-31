@@ -244,7 +244,7 @@ static class SystemJobsWindows
             Escape();
 
             // ---- Panels ----
-            foreach (string words in new[] { "show my notifications", "open quick settings", "take a screenshot of part of the screen" })
+            foreach (string words in new[] { "take a screenshot of part of the screen", "show my notifications", "open quick settings" })
             {
                 SetForegroundWindow(a); Thread.Sleep(400);
                 object job = Job(words); string which = Text(job, "Kind") == "Shot" ? Text(job, "Action") : Text(job, "Action");
