@@ -8,7 +8,7 @@ public readonly record struct Rect(double Left,double Top,double Width,double He
 }
 namespace System.Windows.Automation{
 using DrewOrbit;
-public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane}
+public enum ControlType{Button,Hyperlink,Text,Image,Document,Group,Pane,MenuItem,MenuBar}
 public enum TreeScope{Descendants}
 public class ElementNotAvailableException:Exception{}
 public class Condition{} public class PropertyCondition(object id,object value):Condition{public object Id=id,Value=value;} public class AndCondition(params Condition[] all):Condition{public Condition[] All=all;}
@@ -17,7 +17,7 @@ public static class Automation{public static bool Compare(AutomationElement? a,A
 public class AutomationElement{
     public static object IsDialogProperty=new(),IsOffscreenProperty=new();
     public AutomationElement Current=>this;
-    public string Name="",HelpText="",Url="";public bool IsEnabled=true,IsOffscreen,IsPassword,IsKeyboardFocusable,Dialog,Solid,PassThrough,Hidden,NoInvoke;public int Z;
+    public string Name="",HelpText="",Url="",ClassName="";public int ProcessId;public bool IsEnabled=true,IsOffscreen,IsPassword,IsKeyboardFocusable,Dialog,Solid,PassThrough,Hidden,NoInvoke;public int Z;
     public ControlType ControlType=ControlType.Group;public Rect BoundingRectangle;
     public AutomationElement? Up;public List<AutomationElement> Kids=new();
     readonly int id=++count;static int count;
@@ -43,7 +43,7 @@ public class AutomationElement{
         return answer;
     }
 }
-public class TreeWalker{public static TreeWalker RawViewWalker=new();
+public class TreeWalker{public static TreeWalker RawViewWalker=new(),ControlViewWalker=RawViewWalker;
     public AutomationElement? GetParent(AutomationElement e)=>e.Up;
     public AutomationElement? GetFirstChild(AutomationElement e)=>e.Kids.FirstOrDefault(k=>!k.Hidden);
     public AutomationElement? GetNextSibling(AutomationElement e)=>e.Up?.Kids.SkipWhile(k=>k!=e).Skip(1).FirstOrDefault(k=>!k.Hidden);}
@@ -65,13 +65,18 @@ public sealed class Graphics:IDisposable{Bitmap b=null!;public static Graphics F
 namespace DrewOrbit{
 using System.Drawing;using System.Windows.Automation;
 public static partial class Desktop{
+    static void NoteInFront(System.Drawing.Point p){} // Only for the log.
     internal static AutomationElement Page=new();internal static string OnScreen="";internal static Rectangle Foreign;internal static Action<int>? OnAsk;internal static int Reads;
     internal static bool Browser(nint h)=>true;internal static bool InWindow(nint h,AutomationElement e)=>true;
     static bool Sensitive(string s)=>s.Contains("password");static bool LastingEffect(string s)=>s.StartsWith("Delete");static bool UnclearCommand(string k,string s)=>false;
     static string Val(AutomationElement e)=>e.Url;static AutomationElement WebPage(nint h)=>Page;
     static Rectangle Bounds(nint h)=>new(0,0,1000,800);
     static nint TopAt(Point p)=>Foreign.Contains(p)?2:1;
+    // Nothing on this page is a toolbar of File Explorer.
+    static string ProcessName(uint pid)=>"browser";static nint WindowFromPoint(Point p)=>TopAt(p);static void GetClassName(nint h,StringBuilder name,int most){}
 }
+// GODVIEW's own small bar never lies over this page.
+internal static class OwnBar{internal static nint Over(Point p)=>0;internal static bool StepAside(nint bar)=>false;}
 internal static class DetailReader{internal readonly record struct Result(string Text);
     internal static Task<Result> Read(Bitmap b,string label,CancellationToken t,bool detail){Desktop.Reads++;return Task.FromResult(new Result(b.Words));}}
 }

@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Automation;
 namespace DrewOrbit;
 public static partial class Desktop {
@@ -26,8 +29,37 @@ public static partial class Desktop {
             throw Error("The button changed. I stopped.");
         finalCheck();
         token.ThrowIfCancellationRequested();
-        if(ButtonMessage(child,0x00f5,0,0,0x22,1200,out _)==0)
+        // A button that opens a dialog doesn't answer until that dialog closes. The dialog is the answer.
+        uint thread=GetWindowThreadProcessId(host,out _);
+        var before=Dialogs(thread);
+        var press=Task.Run(()=>ButtonMessage(child,0x00f5,0,0,0x22,1200,out _)!=0);
+        bool Opened()=>!IsWindowEnabled(host) || Dialogs(thread).Except(before).Any();
+        while(!press.Wait(30))if(Opened())return true;
+        if(!press.Result && !Opened())
             throw Error("Windows did not acknowledge the button. It may have activated. I did not retry.");
         return true;
     }
+    // Some programs, such as OBS and LibreOffice, answer a press only when the window or menu it opened is closed again.
+    // What opened is the answer then.
+    static void PressThrough(IntPtr host,Action press,CancellationToken token){
+        GetWindowThreadProcessId(host,out var pid);
+        var before=WindowsOfProcess(pid);
+        // Said stop before it began: then nothing is pressed.
+        var work=Task.Run(press,token);
+        while(true){
+            bool opened=!IsWindowEnabled(host) || WindowsOfProcess(pid).Except(before).Any();
+            // A tooltip can come up too. A press that failed still gets a moment to say so.
+            try{if(work.Wait(opened?200:30))return;}catch(AggregateException e){System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e.InnerException??e);}
+            if(!opened && !token.IsCancellationRequested)continue;
+            _=work.ContinueWith(t=>_=t.Exception,TaskContinuationOptions.OnlyOnFaulted);
+            token.ThrowIfCancellationRequested();return;
+        }
+    }
+    // Titled windows of one thread. Tooltips and menus have no title bar.
+    static HashSet<IntPtr> Dialogs(uint thread){
+        var found=new HashSet<IntPtr>();
+        EnumThreadWindows(thread,(h,_)=>{if(IsWindowVisible(h) && (NativeStyle(h,-16)&0xC00000)==0xC00000)found.Add(h);return true;},IntPtr.Zero);
+        return found;
+    }
+    [DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread,Visit callback,IntPtr data);
 }

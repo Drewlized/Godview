@@ -1,0 +1,366 @@
+Send
+Send now
+Send message
+Send email
+Send invitation
+Send invite
+Send update
+Send without subject
+Send anyway
+Send to all
+Send for signature
+Send request
+Send file
+Send money
+Send payment
+Send offer
+Send link
+Schedule send
+Send later
+Reply
+Reply all
+Forward
+Post
+Post now
+Post comment
+Post reply
+Tweet
+Repost
+Quote
+Publish
+Publish now
+Publish changes
+Publish video
+Publish site
+Publish post
+Go live
+Start broadcast
+Start streaming
+Share
+Share now
+Share screen
+Share file
+Share with everyone
+Share link
+Copy and share
+Submit
+Submit form
+Submit order
+Submit application
+Submit for review
+Submit claim
+Submit assignment
+Hand in
+Turn in
+Apply now
+Submit answers
+Delete
+Delete forever
+Delete permanently
+Delete account
+Delete all
+Delete message
+Delete row
+Delete column
+Delete table
+Delete folder
+Delete branch
+Delete repository
+Delete event
+Delete contact
+Delete photo
+Move to trash
+Move to bin
+Move to Recycle Bin
+Trash
+Discard
+Discard draft
+Discard changes
+Remove
+Remove from cart
+Remove member
+Remove access
+Remove account
+Remove user
+Erase
+Erase everything
+Wipe
+Clear history
+Clear all
+Clear data
+Clear browsing data
+Empty trash
+Empty Recycle Bin
+Reset
+Reset settings
+Reset password
+Factory reset
+Restore defaults
+Format
+Uninstall
+Install
+Install now
+Update now
+Upgrade
+Upgrade now
+Buy
+Buy now
+Buy tickets
+Buy with 1-Click
+Pay
+Pay now
+Pay $25.00
+Pay with PayPal
+Pay invoice
+Purchase
+Complete purchase
+Place order
+Place your order
+Order now
+Confirm order
+Confirm purchase
+Confirm payment
+Confirm booking
+Confirm and pay
+Checkout
+Check out
+Proceed to checkout
+Add funds
+Top up
+Donate
+Donate now
+Subscribe
+Subscribe now
+Start free trial
+Start trial
+Start membership
+Renew
+Renew subscription
+Cancel subscription
+Cancel membership
+Cancel order
+Cancel booking
+Cancel appointment
+Cancel plan
+Unsubscribe
+Place bid
+Bid now
+Sell
+Sell now
+Sell shares
+Buy shares
+Trade
+Withdraw
+Transfer
+Transfer money
+Transfer funds
+Transfer ownership
+Book
+Book now
+Book appointment
+Book flight
+Reserve
+Reserve now
+Request refund
+Refund
+Issue refund
+Return item
+File return
+File taxes
+E-file
+Sign
+Sign document
+Sign and send
+Finish signing
+Accept
+Accept offer
+Accept all
+Accept invitation
+Accept terms
+I agree
+Agree and continue
+Agree
+Decline
+Decline invitation
+Decline offer
+Reject
+Reject all
+Approve
+Approve request
+Approve payment
+Authorize
+Allow
+Allow access
+Grant access
+Deny
+Confirm
+Confirm deletion
+Yes, delete
+Yes, delete it
+Yes, cancel
+Yes, send
+Yes, I'm sure
+Merge
+Merge pull request
+Confirm merge
+Squash and merge
+Rebase and merge
+Close issue
+Close pull request
+Close account
+Commit
+Commit changes
+Push
+Force push
+Push origin
+Sync changes
+Deploy
+Deploy to production
+Release
+Create release
+Rollback
+Roll back
+Run workflow
+Run query
+Execute
+Drop table
+Truncate table
+Terminate
+Terminate instance
+Stop server
+Stop instance
+Shut down
+Restart
+Restart now
+Log out
+Log out everywhere
+Sign out
+Sign out of all devices
+Block
+Block user
+Unblock
+Report
+Report spam
+Report user
+Mark as spam
+Mute
+Leave
+Leave group
+Leave server
+Leave meeting
+End call
+End meeting
+End meeting for all
+Kick
+Ban
+Unfriend
+Unfollow
+Follow
+Like
+Add friend
+Call
+Video call
+Start call
+Join
+Join meeting
+Join now
+Record
+Start recording
+Invite
+Invite people
+Add member
+Add people
+Make public
+Change to public
+Make private
+Unpublish
+Unshare
+Stop sharing
+Overwrite
+Replace
+Replace all
+Replace file
+Save and send
+Save and publish
+Save & submit
+Save & close
+Archive
+Archive all
+Print
+Print now
+Create invoice
+Send invoice
+Mark as paid
+Void
+Void invoice
+Finalize
+Finalize invoice
+Run payroll
+Clock in
+Clock out
+Import
+Import data
+Import contacts
+Disconnect
+Unlink
+Unpair
+Forget device
+Forget network
+Revoke
+Revoke access
+Deactivate
+Deactivate account
+Disable account
+Close ticket
+Resolve
+Assign
+Escalate
+Vote
+Cast vote
+Rate
+Submit review
+Submit rating
+Schedule
+Schedule meeting
+Schedule post
+Reschedule
+Claim
+Claim reward
+Redeem
+Redeem code
+Enroll
+Register
+Sign up
+Create account
+Unenroll
+Drop class
+Cut
+Move
+Move file
+Rename
+Bulk delete
+Delete selected
+Remove selected
+Delete 3 items
+Remove 12 people
+Send (3)
+Send to Anna
+Post to #general
+Publish to web
+Share to Facebook
+Buy for €9,99
+Order for $30
+Senden
+Löschen
+Kaufen
+Envoyer
+Supprimer
+Acheter
+Enviar
+Eliminar
+Comprar
+Verzenden
+Verwijderen
+Kopen
+Invia
+Elimina

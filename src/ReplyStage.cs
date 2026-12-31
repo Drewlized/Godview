@@ -135,20 +135,23 @@ internal sealed class ReplyStage:IDisposable{
         if(made.Length==0)return null;
         var sizes=made.Select(p=>ReplyPaint.Room(new ReplyMotion(p,s,Style,Style.Letters))).ToArray();
         var most=new Size(sizes.Max(x=>x.Width),sizes.Max(x=>x.Height));
+        room=(int)Math.Ceiling(new ReplyMotion(made[0],s,Style,Style.Letters).Room);
         return ReplyPlace.Choose(where.Work,most,where.Scale,where.Ring??where.About,where.KeepClear,where.Windows,
-            Style.Plate.A==0?where.Busy:null,where.Spot) is {} r?(made,r):null;
+            Style.Plate.A==0?where.Busy:null,where.Spot,room) is {} r?(made,r):null;
     }
     bool Start(string words,Scene where){
         if(Fit(words,where) is not {} fit)return false;
         text=words;scene=where;pages=fit.Pages;page=0;textSize=TextSize;look=Style.At(Speed);
         Load(0);
         at=new(fit.Place.X-paint!.Soft,fit.Place.Y-paint.Soft);
-        var first=motion!.Dot(0);Point to=new(fit.Place.X+(int)first.X,fit.Place.Y+(int)first.Y);
+        centered=Math.Abs(fit.Place.X-ReplyPlace.Center(where.Work,fit.Place.Width-room))<=1;
+        Center(false);
+        var first=motion!.Dot(0);Point to=new(at.X+paint.Soft+(int)first.X,at.Y+paint.Soft+(int)first.Y);
         bool shown=circle!=null;
         Point from=circle is {} c?Point.Round(c):where.From??to;
         (Point,Point)? arrow=null;
         if(where.Ring is {} ring){
-            var body=new Rectangle(fit.Place.Location,Size.Ceiling(motion.Size));
+            var body=new Rectangle(new(at.X+paint.Soft,at.Y+paint.Soft),Size.Ceiling(motion.Size));
             if(where.Work.Contains(new Point(ring.Left+ring.Width/2,ring.Top+ring.Height/2)))arrow=ReplyPlace.Arrow(body,ring,where.Scale);
         }
         trip=new(from,to,look,motion.Em,!shown,where.Ring,arrow);
@@ -182,10 +185,31 @@ internal sealed class ReplyStage:IDisposable{
         // On its way the circle needs the same first letter to go to.
         if(trips && place!=new Point(at.X+paint.Soft,at.Y+paint.Soft))return false;
         text=words;pages=made;Load(finished?shown:0);
-        if(!trips)began=clock.Elapsed.TotalMilliseconds-Math.Max(motion!.Still?0:look.Appear,motion.TimeOf(shown));
+        if(!trips)began=clock.Elapsed.TotalMilliseconds-Math.Max(motion!.Still?0:look.Appear,shown==0?Math.Min(t,motion.TimeOf(0)):motion.TimeOf(shown));
         at=new(place.X-paint.Soft,place.Y-paint.Soft);drawn=null;
+        // On its way the circle keeps its goal. The words are centered when it arrives.
+        if(!trips)Center(true);
         Run();
         return true;
+    }
+    // Words in the middle of the display stay in the middle while they grow.
+    const double Sliding=260;
+    bool centered;int room;(int From,int To,double Began)? slide;
+    void Center(bool smooth){
+        slide=null;
+        if(!centered || paint==null || motion==null || scene is not {} s)return;
+        var size=ReplyPaint.Room(motion);int margin=(int)Math.Round(ReplyStyle.Margin*s.Scale);
+        int x=Math.Max(s.Work.Left+margin,Math.Min(ReplyPlace.Center(s.Work,(int)motion.Size.Width),s.Work.Right-margin-size.Width));
+        var there=new Rectangle(new(x,at.Y+paint.Soft),size);
+        if(x-paint.Soft==at.X || (s.Ring??s.About) is {} about && about.IntersectsWith(there) || ReplyPlace.Blocked(there,s.Windows))return;
+        if(smooth && !motion.Still)slide=(at.X,x-paint.Soft,clock.Elapsed.TotalMilliseconds);
+        else at.X=x-paint.Soft;
+    }
+    void Slide(){
+        if(slide is not {} s)return;
+        double part=(clock.Elapsed.TotalMilliseconds-s.Began)/Sliding;
+        at.X=s.From+(int)Math.Round((s.To-s.From)*ReplyMotion.Ease(part));
+        if(part>=1)slide=null;
     }
     internal bool Writing=>stage==Stage.Trip || stage==Stage.Play && !leaving && (Now<motion!.Written || page+1<pages.Length);
     // Shows the finished text in another look, size or place. Null when the words
@@ -200,7 +224,7 @@ internal sealed class ReplyStage:IDisposable{
         double old=textSize;string kind=carry?"carry":Math.Abs(old-TextSize)>.01?"size":"look";
         scene=where;pages=f.Pages;page=Math.Min(page,pages.Length-1);textSize=TextSize;look=Style.At(Speed);
         if(carry)DropMarks();
-        Load(int.MaxValue);
+        Load(int.MaxValue);slide=null;centered=Math.Abs(f.Place.X-ReplyPlace.Center(where.Work,f.Place.Width-room))<=1;
         at=new(f.Place.X-paint.Soft,f.Place.Y-paint.Soft);
         var after=paint.Frame(motion!,motion!.Quiet);
         morph?.Dispose();
@@ -234,7 +258,7 @@ internal sealed class ReplyStage:IDisposable{
                     using(image)if(!dot.Frame(image,corner) || !OwnOverlay.SeeThrough(dot.Handle)){Drop();return;}
                     circle=trip.At(way).At;return;
                 }
-                stage=Stage.Play;began=clock.Elapsed.TotalMilliseconds-look.Appear;
+                stage=Stage.Play;began=clock.Elapsed.TotalMilliseconds-look.Appear;Center(true);
             }
             if(stage==Stage.Change){
                 double done=Now/morph!.Time;
@@ -250,6 +274,7 @@ internal sealed class ReplyStage:IDisposable{
                 // The time to read starts again.
                 began=clock.Elapsed.TotalMilliseconds-motion!.Quiet;
             }
+            Slide();
             double t=Now;
             if(frozen is {} cut){
                 if(t>=leaveTime){frozen=null;Finish();return;}
@@ -259,7 +284,7 @@ internal sealed class ReplyStage:IDisposable{
             // Someone who is reading it with the pointer on it is not finished.
             if(over && t>motion.Leaves-400 && t<motion.Leaves){began+=t-(motion.Leaves-400);t=Now;}
             if(t>=motion.Ends){
-                if(!leaving && page+1<pages.Length){page++;Load(0);began=clock.Elapsed.TotalMilliseconds;drawn=null;t=0;}
+                if(!leaving && page+1<pages.Length){page++;Load(0);Center(false);began=clock.Elapsed.TotalMilliseconds;drawn=null;t=0;}
                 else{Finish();return;}
             }
             Draw(t,0);
@@ -268,7 +293,7 @@ internal sealed class ReplyStage:IDisposable{
             // Awake often enough to see the pointer arrive.
             double rest=motion.NextChange(t)-t;
             // The last letters and the tail are drawn to their end first.
-            if(rest>20)Sleep(Math.Min(rest,over?60:120));else Run();
+            if(rest>20 && slide==null)Sleep(Math.Min(rest,over?60:120));else Run();
         }catch(Exception e){
             // This handler has no caller. An error leaving it would close Godview.
             Trace.WriteLine("Floating reply ended: "+e.GetType().Name);
@@ -286,7 +311,7 @@ internal sealed class ReplyStage:IDisposable{
     internal void DropMarks(){marks.Hide();marksDone=true;if(scene!=null)scene=scene with{Ring=null,About=null};}
     void Draw(double t,double gone){
         var now=motion!.At(t);
-        if(gone==0 && drawn==now && t-drawnAt>look.Fade+look.Tail*ReplyStyle.TailStep+20)return;
+        if(gone==0 && drawn==now && shownAt==at && t-drawnAt>look.Fade+look.Tail*ReplyStyle.TailStep+20)return;
         if(drawn!=now)drawnAt=t;
         drawn=now;
         var dirty=paint!.Paint(motion,t);double alpha=1;

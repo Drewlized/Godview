@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -67,12 +68,36 @@ public static partial class Desktop
             Next(now,InputHeld(),moved);
         }
     }
+    // To open or press an entry of a classic menu, Windows itself sends keys or a click on GODVIEW's
+    // behalf. That input is GODVIEW's own. Only input that ends within the call and a short moment
+    // after it counts, with the pointer where it was and no key or button held down.
+    internal static class MenuInput{
+        sealed record Call(uint From,uint To,Point At);
+        static volatile Call? last;
+        internal static bool Own(uint at,Point start,Activity next)=>
+            last is {} call && call.From==at && call.To==next.At && TripWatch.Near(call.At,start) && TripWatch.Near(start,next.Cursor);
+        internal static void Record(Activity before,Activity after,bool held)=>
+            last=!held && before.At!=after.At && TripWatch.Near(before.Cursor,after.Cursor)?new(before.At,after.At,before.Cursor):null;
+        internal static void Around(bool classic,Action open){
+            if(!classic){open();return;}
+            var before=Measure();last=null;
+            open();
+            // The keys can arrive a moment after the call returns.
+            var after=Measure();
+            for(int quiet=0,i=0;quiet<4 && i<16;i++){
+                Thread.Sleep(15);
+                var now=Measure();
+                quiet=now.At==after.At?quiet+1:0;after=now;
+            }
+            Record(before,after,InputHeld());
+        }
+    }
     const string OtherWindow="The active window changed, so I stopped. Click the window you want, then ask again.";
     const string TitleChanged="The title of that window changed while I was working. Please ask again.";
     internal readonly record struct Activity(uint At,Point Cursor,IntPtr Window)
     {
         internal bool SameInput(Activity next){
-            if(At!=next.At && !TripWatch.OnlyRested(At,Cursor,next))return false;
+            if(At!=next.At && !TripWatch.OnlyRested(At,Cursor,next) && !MenuInput.Own(At,Cursor,next))return false;
             if(Cursor==next.Cursor)return true;
             // Compare with the original anchor, never accumulate small moves.
             return Math.Abs((long)Cursor.X-next.Cursor.X)<=3 && Math.Abs((long)Cursor.Y-next.Cursor.Y)<=3
@@ -116,7 +141,7 @@ public static partial class Desktop
     }
     internal static bool RequiresQueuePoint(string words){
         string cmd=Actions.CommandText(words).TrimEnd('.','?','!').ToLowerInvariant();
-        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point")return true;
+        if(AtPointer(cmd) || PageIntent(words)?.Point==true || CopyText.ScreenSource(cmd)=="point" || LongerJobs.On && MouseWords.Read(cmd) is {} mouse && (mouse.Pointed || mouse.Drops.Any(d=>d.From=="")))return true;
         // Keep generic playback continuations such as "play it" context based.
         return Regex.IsMatch(cmd,@"\b(?:this|that|pointing|cursor|here|there)\b") &&
             VideoGoal.Read(words,true)?.Mode=="pointed";
@@ -128,6 +153,12 @@ public static partial class Desktop
         if((!Candidate(h) && !IconHost(h)) || !GetWindowRect(h,out var r))return null;
         if(GetWindowThreadProcessId(h,out uint pid)==0 || pid==0)return null;
         return new(h,p,Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom),Environment.TickCount64,pid,Name(h));
+    }
+    // A place in a window that an answer is about, as if the person had pointed at it.
+    internal static Pointing? PointAt(IntPtr h,Point p){
+        if(!Viewable(h) || !GetWindowRect(h,out var r) || !(Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom) is var area && area.Contains(p)))return null;
+        if(GetWindowThreadProcessId(h,out uint pid)==0 || pid==0)return null;
+        return new(h,p,area,Environment.TickCount64,pid,Name(h));
     }
     internal static Snapshot CaptureMoment(IntPtr window,bool native=false)
     {

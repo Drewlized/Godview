@@ -53,7 +53,7 @@ try{
     if($LASTEXITCODE){throw 'Build failed'}
     if($Person){
         $run=New-Item -ItemType Directory 'run-person'
-        $p=Start-Process (Resolve-Path app/DrewOrbit.exe) -ArgumentList '--verify-typed-paint' -WorkingDirectory $run -PassThru
+        $p=Start-Process (Resolve-Path app/Godview.exe) -ArgumentList '--verify-typed-paint' -WorkingDirectory $run -PassThru
         Write-Output "Trial process $($p.Id) in $run"
         if(!$p.WaitForExit(4500000)){$p.Kill($true);throw 'Trial timed out'}
         Get-Content "$run/verification.txt"

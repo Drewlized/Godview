@@ -24,6 +24,12 @@ class PlaybackFixture
             internal void Add(ReadOnlySpan<short> pcm){}
         }
     }
+    // How far a reply was heard has its own test, spoken-reply.
+    public class SpokenReply
+    {
+        internal void Format(int second){} internal void Part(string text){} internal void PartDone(){}
+        internal void Added(int bytes){} internal long Total()=>0; internal void Played(long bytes){}
+    }
     Action? beforeAppend;
     Action<byte[],int>? late;
     string backend="";
@@ -199,6 +205,30 @@ class PlaybackFixture
             stop.Cancel();
             try{await task.WaitAsync(TimeSpan.FromSeconds(4));check(false,"blocked producer returned success");}
             catch(OperationCanceledException){check(output.stops==1 && output.disposals==1,"cancellation releases full speech queue");}
+        }
+        // "Shhh": the voice falls silent at once, also a sentence that waits behind it, and the next one speaks again.
+        {
+            var talking=new PlaybackFixture();
+            var ready=new TaskCompletionSource<Drain>(TaskCreationOptions.RunContinuationsAsynchronously);
+            talking.TestPlayer=p=>{var sink=new Drain(p);ready.TrySetResult(sink);return sink;};
+            var first=talking.SpeakAsync("first",_=>{},default);
+            var sink=await ready.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            await sink.first.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            var second=talking.SpeakAsync("second",_=>{},default);
+            var at=System.Diagnostics.Stopwatch.GetTimestamp();
+            talking.Hush();
+            foreach(var (play,name) in new[]{(first,"the sentence being said"),(second,"the one waiting")})
+                try{await play.WaitAsync(TimeSpan.FromSeconds(4));check(false,"shhh missed "+name);}
+                catch(Hushed){check(true,"shhh ends "+name);}
+            check(sink.silent>=at && System.Diagnostics.Stopwatch.GetElapsedTime(at,sink.silent).TotalMilliseconds<250,"it is silent at once");
+            talking.Hush();
+            talking.TestPlayer=p=>new Sink(p);
+            await talking.SpeakAsync("next",_=>{},default).WaitAsync(TimeSpan.FromSeconds(3));
+            check(true,"the next answer is spoken again");
+            using var stop=new CancellationTokenSource();stop.Cancel();
+            try{await talking.SpeakAsync("stopped",_=>{},stop.Token);check(false,"stop ignored");}
+            catch(Hushed){check(false,"stop taken for shhh");}
+            catch(OperationCanceledException){check(true,"stop is still a stop");}
         }
         var v=new PlaybackFixture();
         List<double> durations=[];

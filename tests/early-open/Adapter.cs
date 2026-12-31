@@ -6,7 +6,7 @@ namespace DrewOrbit.EarlyOpenTests;
 // Every update counts as settled, which is stricter than the app: it waits 650 ms first.
 // Opening, voices and pauses are the live handler's job and are tested by the feature trial.
 sealed class Adapter:IEarlyOpen{
-    static readonly Assembly App=Assembly.LoadFrom(Path.Combine(Path.GetFullPath(Environment.GetEnvironmentVariable("GODVIEW_APP")!),"DrewOrbit.dll"));
+    static readonly Assembly App=Assembly.LoadFrom(Path.Combine(Path.GetFullPath(Environment.GetEnvironmentVariable("GODVIEW_APP")!),"Godview.dll"));
     static readonly BindingFlags Any=BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public;
     static readonly Type Rules=App.GetType("DrewOrbit.EarlyLaunch",true)!;
     static readonly MethodInfo Find=Rules.GetMethod("App",Any)!,Keeps=Rules.GetMethod("Kept",Any)!,Plain=Rules.GetMethod("Letters",Any)!;

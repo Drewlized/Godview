@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/AppPaths.cs" Link="AppPaths.cs" />
+    <Compile Include="../../src/OldName.cs" Link="OldName.cs" />
     <Compile Include="../../src/ModelStore.cs" Link="ModelStore.cs" />
     <Compile Include="../../src/ModelInstaller.cs" Link="ModelInstaller.cs" />
     <Compile Include="../../src/ModelSafety.cs" Link="ModelSafety.cs" />

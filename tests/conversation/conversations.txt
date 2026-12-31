@@ -1,0 +1,410 @@
+# Made-up conversations with GODVIEW, one per line, written before the shared memory was built.
+# Each turn is: what is said > what should happen. Turns are separated by |
+#   a+b      these effects, in this order        -      nothing happens
+#   ?words   a question or reply with these words, and nothing happens yet
+#   *        only sets the scene, not judged
+# !front X, !wait N, !gone X, !screens N and !open X change the pretend PC between turns, as the person would.
+# At the start Chrome is in front on screen 1 with an ordinary page. Notepad and Word are open on screen 1,
+# Spotify is open on screen 2. There are two screens. Screen 1 is the main one.
+
+[window]
+open Notepad > app:Notepad | make it bigger > maximize:Notepad
+open Notepad > app:Notepad | maximize it > maximize:Notepad | now make it smaller > restore:Notepad
+open Notepad > app:Notepad | make it full screen > maximize:Notepad
+open Spotify > app:Spotify | minimize it > minimize:Spotify | bring it back > restore:Spotify
+minimize Spotify > minimize:Spotify | bring it back > restore:Spotify
+minimize Spotify > minimize:Spotify | actually show it again > restore:Spotify
+maximize Word > maximize:Word | put it back > restore:Word
+minimize Notepad > minimize:Notepad | and Spotify > minimize:Spotify
+minimize Notepad > minimize:Notepad | Word too > minimize:Word
+minimize Word > minimize:Word | same with Spotify > minimize:Spotify
+maximize Notepad > maximize:Notepad | do the same with Word > maximize:Word
+maximize Notepad > maximize:Notepad | now Word > maximize:Word
+minimize Spotify > minimize:Spotify | undo that > restore:Spotify
+maximize Word > maximize:Word | undo that > restore:Word
+open Calculator > app:Calculator | make that bigger > maximize:Calculator
+open Notepad > app:Notepad | make this window bigger > maximize:Notepad
+open Word > app:Word | fill the screen with it > maximize:Word
+open Spotify > app:Spotify | get it out of the way > minimize:Spotify
+open Spotify > app:Spotify | hide it > minimize:Spotify
+maximize Word > maximize:Word | not that one, Notepad > maximize:Notepad
+
+[screen]
+open Notepad > app:Notepad | put it on the second monitor > move:Notepad:2
+open Notepad > app:Notepad | move it to the other screen > move:Notepad:2 | move it back > move:Notepad:1
+move Notepad to the second monitor > move:Notepad:2 | bring it back > move:Notepad:1
+move Notepad to the second monitor > move:Notepad:2 | Word too > move:Word:2
+move Notepad to the second monitor > move:Notepad:2 | and Word > move:Word:2
+move Notepad to the second monitor > move:Notepad:2 | put Word there too > move:Word:2
+move Notepad to the second monitor > move:Notepad:2 | put Word there > move:Word:2 | and make it bigger > maximize:Word
+move Spotify to the first monitor > move:Spotify:1 | no, the second monitor > move:Spotify:2
+open Notepad > app:Notepad | no, the second monitor > move:Notepad:2
+open Notepad > app:Notepad | on the other screen > move:Notepad:2
+open Notepad > app:Notepad | on the second monitor please > move:Notepad:2
+open Word > app:Word | other screen > move:Word:2
+move Word to the second monitor > move:Word:2 | the other one > move:Word:1
+move Word to the second monitor > move:Word:2 | no, the other one > move:Word:1
+move Word to the second monitor > move:Word:2 | undo that > move:Word:1
+move Word to the second monitor > move:Word:2 | maximize it there > maximize:Word
+move Spotify to the first screen > move:Spotify:1 | now put it back where it was > move:Spotify:2
+move Notepad to the other screen > move:Notepad:2 | same for Word > move:Word:2
+open Calculator > app:Calculator | send it to the second screen > move:Calculator:2 | send Notepad there as well > move:Notepad:2
+move Notepad to the second monitor > move:Notepad:2 | what about Word > move:Word:2
+
+[close]
+open Notepad > app:Notepad | close it > close:Notepad
+open Spotify > app:Spotify | close it > close:Spotify
+open Chrome > app:Google Chrome | close it > ?Close Chrome | yes > close:Chrome
+minimize Spotify > minimize:Spotify | close it > ?Close Spotify | yes > close:Spotify
+move Word to the second monitor > move:Word:2 | close it > close:Word
+open Spotify > app:Spotify | okay close that > close:Spotify
+open Word > app:Word | close it again > close:Word
+close Spotify > ?Close Spotify | yes > close:Spotify | and Notepad > ?Close Notepad | yes > close:Notepad
+close Spotify > ?Close Spotify | yes > close:Spotify | Word too > ?Close Word | no > -
+close Spotify > ?Close Spotify | yes > close:Spotify | open it again > app:Spotify
+close Spotify > ?Close Spotify | yes > close:Spotify | actually bring it back > app:Spotify
+close Spotify > ?Close Spotify | yes > close:Spotify | undo that > app:Spotify
+close Notepad > ?Close Notepad | no > - | minimize it instead > minimize:Notepad
+maximize Word > maximize:Word | I'm done with it, close it > close:Word
+open Spotify > app:Spotify | exit it > close:Spotify
+open Calculator > app:Calculator | exit that > close:Calculator
+go to YouTube > site:YouTube | close it > tab:close
+open Spotify > app:Spotify | get rid of it > close:Spotify
+close Spotify > ?Close Spotify | yes > close:Spotify | do that again > -
+open Notepad > app:Notepad | close the other one > -
+
+[again]
+scroll down > scroll:down | again > scroll:down
+scroll down > scroll:down | do that again > scroll:down | one more time > scroll:down
+scroll down > scroll:down | keep going > scroll:down
+scroll down > scroll:down | more > scroll:down
+scroll down > scroll:down | a bit more > scroll:down
+scroll down > scroll:down | now back up > scroll:up
+scroll down > scroll:down | other way > scroll:up
+scroll down > scroll:down | too far > scroll:up
+scroll up > scroll:up | too much > scroll:down
+next tab > tab:next | again > tab:next
+next tab > tab:next | and again > tab:next | one more > tab:next
+next tab > tab:next | go back > tab:previous
+open a new tab > tab:new | another one > tab:new
+open a new tab > tab:new | do it again > tab:new
+turn the volume up > volume:up | more > volume:up
+turn the volume up > volume:up | again > volume:up | too loud > volume:down
+turn it down > volume:down | a little more > volume:down
+zoom in > nav:zoom in | again > nav:zoom in
+zoom in > nav:zoom in | more > nav:zoom in | too much > nav:zoom out
+make the text bigger > nav:zoom in | bigger > nav:zoom in
+maximize Word > maximize:Word | do the same thing again to Notepad > maximize:Notepad
+open Spotify > app:Spotify | do that again > app:Spotify
+go back > page:back | again > page:back
+search Google for red shoes > search:Google:red shoes | do that again > search:Google:red shoes
+set the volume to 30 > volume:30 | make it 40 > volume:40
+
+[sites]
+open Chrome > app:Google Chrome | now go to YouTube > site:YouTube
+open Chrome > app:Google Chrome | go to YouTube > site:YouTube | now Gmail > site:Gmail
+go to YouTube > site:YouTube | and Reddit > site:Reddit
+go to YouTube > site:YouTube | now take me to Gmail > site:Gmail | back to YouTube > site:YouTube
+open YouTube > site:YouTube | search for cats > search:YouTube:cats
+open YouTube > site:YouTube | search for cats there > search:YouTube:cats
+search Google for cats > search:Google:cats | now on YouTube > search:YouTube:cats
+search Google for cats > search:Google:cats | try YouTube instead > search:YouTube:cats
+search Google for red shoes > search:Google:red shoes | what about blue shoes > search:Google:blue shoes
+search Google for red shoes > search:Google:red shoes | and blue shoes > search:Google:blue shoes
+search Google for red shoes > search:Google:red shoes | now green ones > search:Google:green shoes
+search Google for red shoes > search:Google:red shoes | same thing on YouTube > search:YouTube:red shoes
+search for red shoes > page-search:red shoes | what about blue shoes > page-search:blue shoes
+search YouTube for cats > search:YouTube:cats | how about dogs > search:YouTube:dogs
+search YouTube for cats > search:YouTube:cats | now look it up on Google > search:Google:cats
+search Google for pancakes > search:Google:pancakes | search for that on YouTube > search:YouTube:pancakes
+go to Reddit > site:Reddit | go there again > site:Reddit
+go to Gmail > site:Gmail | open it again > site:Gmail
+go to YouTube > site:YouTube | no, Reddit > site:Reddit
+go to YouTube > site:YouTube | I meant Gmail > site:Gmail
+open Gmail > site:Gmail | put it on the second monitor > move:Chrome:2
+go to YouTube > site:YouTube | make it bigger > maximize:Chrome
+go to YouTube > site:YouTube | move it to the other screen > move:Chrome:2
+open Chrome > app:Google Chrome | open YouTube in it > site:YouTube
+search Google for cats > search:Google:cats | open a new tab > tab:new | search Google for dogs > search:Google:dogs
+
+[apps]
+open Spotify > app:Spotify | and Word > app:Word
+open Spotify > app:Spotify | also Notepad > app:Notepad
+open Spotify > app:Spotify | Word too > app:Word
+open Spotify > app:Spotify | now Calculator > app:Calculator
+open Notepad > app:Notepad | no, Word > app:Word
+open Notepad > app:Notepad | I meant Word > app:Word
+open Notepad > app:Notepad | what about Calculator > app:Calculator
+open Notepad > app:Notepad | open Word > app:Word | go back to Notepad > show:Notepad
+open Notepad > app:Notepad | open Word > app:Word | go back to the other one > show:Notepad
+open Notepad > app:Notepad | open Word > app:Word | switch back > show:Notepad
+open Notepad > app:Notepad | open Word > app:Word | the other one > show:Notepad
+open Notepad > app:Notepad | open Word > app:Word | close the first one > ?Close Notepad | yes > close:Notepad
+open Notepad > app:Notepad | open Word > app:Word | maximize the other one > maximize:Notepad
+open Notepad > app:Notepad | open Word > app:Word | minimize the first one > minimize:Notepad
+open Notepad > app:Notepad | open Word > app:Word | close the last one > close:Word
+open Notepad > app:Notepad | open Word > app:Word | put that one on the other screen > move:Word:2
+open Notepad > app:Notepad | open Word > app:Word | put the other one on the second screen > move:Notepad:2
+open Notepad > app:Notepad | open Word > app:Word | minimize both > minimize:Word+minimize:Notepad
+open Word > app:Word | minimize it > minimize:Word | open it > app:Word/restore:Word
+open Calculator > app:Calculator | bring that to the front > show:Calculator
+
+[sound]
+turn it up > volume:up | down a bit > volume:down
+turn the volume down > volume:down | back up > volume:up
+mute > volume:mute | turn it back on > volume:unmute
+mute > volume:mute | undo that > volume:unmute
+mute the sound > volume:mute | okay now back on > volume:unmute
+set the volume to 20 > volume:20 | a bit higher > volume:up
+set the volume to 20 > volume:20 | no, 30 > volume:30
+set the volume to 20 > volume:20 | make that 50 > volume:50
+turn the volume up > volume:up | too loud > volume:down
+turn the volume up > volume:up | that's too loud > volume:down
+turn the volume down > volume:down | too quiet > volume:up
+turn the volume up > volume:up | undo that > volume:down
+turn the volume up > volume:up | make it louder > volume:up
+turn the volume down > volume:down | lower > volume:down
+turn the volume up > volume:up | even more > volume:up
+
+[settings]
+turn off Wi-Fi > ?Wi-Fi | yes > radio:wifi:off | turn it back on > radio:wifi:on
+turn off Bluetooth > ?Bluetooth | yes > radio:bluetooth:off | back on > radio:bluetooth:on
+!radios off | turn on Bluetooth > radio:bluetooth:on | now off > ?Bluetooth | no > -
+!radios off | turn on Bluetooth > radio:bluetooth:on | and Wi-Fi > radio:wifi:on
+!radios off | turn on Bluetooth > radio:bluetooth:on | turn it off again > ?Bluetooth | yes > radio:bluetooth:off
+set the brightness to 40 > brightness:40 | make it 60 > brightness:60
+set the brightness to 40 > brightness:40 | no, 70 > brightness:70
+set the brightness to 40 > brightness:40 | brighter > brightness:50
+set the brightness to 60 > brightness:60 | a bit darker > brightness:50
+turn off Wi-Fi > ?Wi-Fi | no > - | do that again > ?Wi-Fi
+
+[longer]
+open Chrome > app:Google Chrome | now go to YouTube > site:YouTube | make it bigger > maximize:Chrome | no, the second monitor > move:Chrome:2 | close it > tab:close
+open Notepad > app:Notepad | make it bigger > maximize:Notepad | the other screen > move:Notepad:2 | close it > close:Notepad
+open Spotify > app:Spotify | turn it up > volume:up | more > volume:up | okay minimize it > minimize:Spotify
+open Word > app:Word | put it on the second monitor > move:Word:2 | and Notepad > move:Notepad:2 | make it bigger > maximize:Notepad
+go to YouTube > site:YouTube | search for cats > search:YouTube:cats | what about dogs > search:YouTube:dogs | scroll down > scroll:down | more > scroll:down
+scroll down > scroll:down | open Notepad > app:Notepad | make it bigger > maximize:Notepad | again > -
+open Word > app:Word | scroll down > scroll:down | keep going > scroll:down | make it bigger > maximize:Word
+open Word > app:Word | what time is it > * | make it bigger > maximize:Word
+open Spotify > app:Spotify | turn the volume down > volume:down | close it > close:Spotify
+minimize Word > minimize:Word | minimize Notepad > minimize:Notepad | bring it back > restore:Notepad | Word too > restore:Word
+move Word to the second monitor > move:Word:2 | maximize it > maximize:Word | do the same with Notepad > maximize:Notepad
+open Notepad > app:Notepad | move it to the second screen > move:Notepad:2 | open Word > app:Word | put it there too > move:Word:2
+open Calculator > app:Calculator | open Notepad > app:Notepad | open Word > app:Word | close it > close:Word | the other one > ?
+search Google for cats > search:Google:cats | scroll down > scroll:down | what about dogs > search:Google:dogs
+open Spotify > app:Spotify | open Word > app:Word | close Spotify > ?Close Spotify | yes > close:Spotify | maximize it > maximize:Word
+
+[changed]
+# The world moved on. Old things must not be acted on.
+open Notepad > app:Notepad | !front Word | make it bigger > maximize:Word
+open Spotify > app:Spotify | !front Word | close it > ?Close Word | no > -
+open Notepad > app:Notepad | !gone Notepad | close it > -
+minimize Spotify > minimize:Spotify | !gone Spotify | bring it back > ?Spotify
+scroll down > scroll:down | !wait 200 | again > -
+scroll down > scroll:down | !front Word | !wait 100 | more > -
+move Word to the second monitor > move:Word:2 | !screens 1 | put Notepad there > -
+move Word to the second monitor > move:Word:2 | !gone Word | the other one > -
+open Spotify > app:Spotify | !wait 400 | make it louder > volume:up
+turn off Wi-Fi > ?Wi-Fi | no > - | !wait 300 | do that again > -
+open Notepad > app:Notepad | !front Spotify | minimize it > minimize:Spotify
+minimize Spotify > minimize:Spotify | !front Word | close it > ?Close Word | no > -
+minimize Spotify > minimize:Spotify | !wait 200 | bring it back > -
+search Google for red shoes > search:Google:red shoes | !wait 400 | what about blue shoes > -
+open Notepad > app:Notepad | open Word > app:Word | !gone Notepad | the other one > -
+
+[careful]
+# A follow-up must never act on ordinary talk, and never skip a question.
+open Spotify > app:Spotify | it is really nice > -
+open Spotify > app:Spotify | I like it > -
+open Spotify > app:Spotify | don't close it > -
+scroll down > scroll:down | that's better > -
+scroll down > scroll:down | thanks, that's enough > -
+turn the volume up > volume:up | perfect > -
+open Notepad > app:Notepad | why did it take so long > -
+open Notepad > app:Notepad | what is it for > -
+close Spotify > ?Close Spotify | again > -
+close Spotify > ?Close Spotify | the other one > -
+press enter > ?Enter | yes > key:Enter | again > ?Enter
+press delete > key:Delete | do that again > key:Delete/-
+type hello > * | again > -
+open Word > app:Word | there you go > -
+open Word > app:Word | the other day I lost a file > -
+move Word to the second monitor > move:Word:2 | is it there > -
+open Notepad > app:Notepad | it > -
+open Notepad > app:Notepad | that > -
+go to YouTube > site:YouTube | buy it > -
+open Gmail > site:Gmail | send it > -
+open Gmail > site:Gmail | delete it > -
+scroll down > scroll:down | never mind > -
+turn off Wi-Fi > ?Wi-Fi | yes > radio:wifi:off | again > -
+open Spotify > app:Spotify | can it play in the background > -
+minimize Spotify > minimize:Spotify | when will it come back > -
+
+[asking]
+open Spotify > app:Spotify | what did you just do > ?Spotify
+move Word to the second monitor > move:Word:2 | what did you just do > ?Word
+minimize Notepad > minimize:Notepad | what was that > ?Notepad
+close Spotify > ?Close Spotify | yes > close:Spotify | what did you close > ?Spotify
+open Notepad > app:Notepad | open Word > app:Word | what did you open > ?Word
+turn the volume up > volume:up | what did you change > ?volume
+minimize Notepad > minimize:Notepad | where did it go > ?Notepad
+move Notepad to the second monitor > move:Notepad:2 | where is it > ?screen 2
+open Spotify > app:Spotify | which screen is it on > ?screen 2
+!wait 1 | what did you just do > ?
+[second]
+# 60 talks written after the rules above worked. 43 worked the first time.
+launch Word > app:Word | put that on my other monitor > move:Word:2 | bigger please > maximize:Word
+open Excel > app:Excel | can you close that for me > close:Excel
+start Notepad > app:Notepad | could you make it larger > maximize:Notepad | okay smaller again > restore:Notepad
+minimize Word > minimize:Word | no wait bring it back > restore:Word
+open Spotify > app:Spotify | throw it on the second screen > -/move:Spotify:2
+move Spotify to the first screen > move:Spotify:1 | do the same thing with Word > -/move:Word:1
+move Word to display 2 > move:Word:2 | Notepad as well > move:Notepad:2 | actually put them both back > move:Notepad:1+move:Word:1/move:Word:1+move:Notepad:1
+open Notepad > app:Notepad | open Calculator > app:Calculator | put them side by side > -
+open Notepad > app:Notepad | open Calculator > app:Calculator | get rid of the first one > ?Close Notepad
+maximize Notepad > maximize:Notepad | that's too big > restore:Notepad
+scroll down > scroll:down | keep scrolling > scroll:down | okay > - | a little more > scroll:down
+scroll down a bit > scroll:down/scroll:down small | same again > scroll:down/scroll:down small
+scroll up > scroll:up | no, down > scroll:down
+scroll down > scroll:down | go back up a little > scroll:up/scroll:up small
+make it louder > volume:up | a bit more > volume:up | okay that's too loud > volume:down
+turn it down > volume:down | keep going > volume:down | one more > volume:down
+set the volume to 25 > volume:25 | hmm make it 35 > volume:35 | back to 25 > volume:25
+set the brightness to 30 > brightness:30 | too dark > brightness:40 | more > brightness:50
+turn on Bluetooth > - | turn it off > ?Bluetooth | yes > radio:bluetooth:off | turn it on again > radio:bluetooth:on
+mute the computer > volume:mute/mute | unmute it > volume:unmute
+search YouTube for lofi music > search:YouTube:lofi music | what about jazz > search:YouTube:jazz | and on Google > search:Google:jazz
+search Google for pasta recipes > search:Google:pasta recipes | now rice recipes > search:Google:rice recipes
+google red cars > search:Google:red cars | how about blue ones > search:Google:blue cars
+go to Reddit > site:Reddit | actually go to YouTube > site:YouTube | go back to Reddit > site:Reddit
+open Gmail > site:Gmail | move that over to the second monitor > move:Chrome:2 | full screen it > maximize:Chrome
+open YouTube > site:YouTube | look for guitar lessons there > search:YouTube:guitar lessons
+open YouTube > site:YouTube | close it > tab:close
+open Chrome > app:Google Chrome | open Word > app:Word | switch back to Chrome > show:Chrome
+open Word > app:Word | open Notepad > app:Notepad | go back to the first one > show:Word
+open Word > app:Word | open Notepad > app:Notepad | hide them both > minimize:Notepad+minimize:Word/minimize:Word+minimize:Notepad
+open Word > app:Word | open Notepad > app:Notepad | close the other one > ?Close Word | yes > close:Word | minimize it then > minimize:Notepad
+close Word > ?Close Word | yes > close:Word | oh reopen it > app:Word
+close Notepad > ?Close Notepad | yeah do it > close:Notepad/?Close Notepad | oops, undo that > app:Notepad/-
+open Calculator > app:Calculator | shut it > close:Calculator
+open Paint > app:Paint | move it left > -
+next tab > tab:next | next one > tab:next
+next tab > tab:next | back one > tab:previous/-
+next tab > tab:next | no the other way > tab:previous
+new tab > tab:new | close that tab > tab:close
+zoom in > nav:zoom in | a bit more > nav:zoom in | too big > nav:zoom out
+press down three times > * | again > *
+minimize Notepad > minimize:Notepad | where is it now > ?Notepad
+open Spotify > app:Spotify | which monitor is that on > ?screen 2
+move Word to the second monitor > move:Word:2 | what did you do > ?Word
+maximize Word > maximize:Word | it looks good > -
+open Spotify > app:Spotify | I think it needs an update > -
+open Word > app:Word | do you like it > -
+scroll down > scroll:down | what does that mean > -
+open Notepad > app:Notepad | don't make it bigger > -
+open Notepad > app:Notepad | what about lunch > -
+turn the volume up > volume:up | again and again > -/volume:up
+open Word > app:Word | !gone Word | make it bigger > -
+open Word > app:Word | !front Chrome | minimize that > minimize:Chrome
+move Word to the second monitor > move:Word:2 | !front Notepad | put it there too > move:Notepad:2
+minimize Spotify > minimize:Spotify | !wait 30 | open Word > app:Word | bring Spotify back > restore:Spotify/show:Spotify/app:Spotify
+open Notepad > app:Notepad | !wait 150 | make it bigger > -/maximize:Notepad
+close Spotify > ?Close Spotify | no thanks > - | close it > ?Close Spotify
+close Spotify > ?Close Spotify | yes > close:Spotify | close it > -
+open Word > app:Word | delete it > -
+open Gmail > site:Gmail | send it to everyone > -
+[approval]
+# With automatic actions off, a follow-up shows the same card as a whole request, and names the window.
+open Notepad > app:Notepad | !automatic off | minimize it > ?Minimize Notepad
+open Notepad > app:Notepad | !automatic off | close it > ?Close Notepad
+minimize Spotify > minimize:Spotify | !automatic off | undo that > ?Restore Spotify
+move Word to the second monitor > move:Word:2 | !automatic off | Notepad too > ?Move Notepad
+turn the volume up > volume:up | !automatic off | set it to 90 > -
+open Chrome > app:Google Chrome | close it > ?All tabs in that window will close | no > -
+close Spotify > ?Close Spotify | yes > close:Spotify | and Notepad > ?Close Notepad | okay > ?Close Notepad | no > -
+open Notepad > app:Notepad | open Word > app:Word | close Notepad > ?Close Notepad | what time is it > - | yes > -
+
+[ordinary]
+# A whole request means the same whatever came before it.
+turn the volume up > volume:up | scroll down > scroll:down | more > scroll:down
+set the volume to 30 > volume:30 | scroll up please > scroll:up
+scroll down > scroll:down | turn it up > volume:up
+scroll down > scroll:down | zoom in > nav:zoom in | scroll up > scroll:up
+zoom in > nav:zoom in | scroll down > scroll:down
+set the brightness to 40 > brightness:40 | scroll down a bit > scroll:down/scroll:down small
+set the brightness to 40 > brightness:40 | turn the volume up > volume:up
+move Word to the second monitor > move:Word:2 | move Spotify to the first screen > move:Spotify:1
+search Google for cats > search:Google:cats | open Word > app:Word
+minimize Word > minimize:Word | open Spotify > app:Spotify
+[closing]
+# No question when it is clear which window is meant and nothing can be lost. A question in every other case.
+open Notepad > app:Notepad | make it bigger > maximize:Notepad | close it > close:Notepad | close it > ?already closed Notepad
+open Notepad > app:Notepad | close it > close:Notepad | make it bigger > ?I closed Notepad
+open Notepad > app:Notepad | close it > close:Notepad | bring it back > app:Notepad
+open Notepad > app:Notepad | open Word > app:Word | close it > close:Word | the other one > ?Close Notepad | no > -
+open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | close the other one > ?Which one | Notepad > close:Notepad
+open Notepad > app:Notepad | undo that > ?Close Notepad | yes > close:Notepad
+open Notepad > app:Notepad | !front Spotify | close it > ?Close Spotify | no > -
+open Paint > app:Paint | !front Notepad | close it > ?Close Notepad | yes > close:Notepad
+open Chrome > app:Google Chrome | close it > ?All tabs in that window will close | yes > close:Chrome
+open Notepad > app:Notepad | !wait 200 | !front Word | close it > ?Close Word | no > -
+open Notepad > app:Notepad | don't close it > -
+[reviewed]
+# Found by a reviewer. After a search, a new request or talk in the room must never be searched for.
+search Google for cats > search:Google:cats | now lower the volume > -/volume:down
+search Google for cats > search:Google:cats | then refresh the page > page:reload
+search Google for cats > search:Google:cats | and dim the screen > -/brightness:down
+search Google for cats > search:Google:cats | also compose an email > -
+search Google for cats > search:Google:cats | now log out of gmail > -
+search Google for cats > search:Google:cats | and then dinner tonight > -
+search Google for cats > search:Google:cats | what about dinner tonight > -
+search Google for cats > search:Google:cats | how about my email > -
+search Google for cats > search:Google:cats | no, dogs > search:Google:dogs
+search Google for cats > search:Google:cats | dogs instead > search:Google:dogs
+search Google for cats > search:Google:cats | and the big dogs > -
+search Google for cats > search:Google:cats | then some music > -
+search Google for red shoes > search:Google:red shoes | and also lower the shoes > -
+open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | minimize the other one > ?Which one | no > - | Chrome > -/app:Google Chrome
+open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | minimize the other one > ?Which one | stop > - | Notepad > -/app:Notepad
+open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | minimize the other one > ?Which one | Chrome > -/app:Google Chrome
+open Notepad > app:Notepad | open Word > app:Word | open Calculator > app:Calculator | minimize the other one > ?Which one | the Notepad > minimize:Notepad
+go to YouTube > site:YouTube | close this tab > tab:close | do it > -
+go to YouTube > site:YouTube | close this tab > tab:close | another one > -/video:next
+go to YouTube > site:YouTube | close this tab > tab:close | again > tab:close
+open Notepad > app:Notepad | search Google for cats > * | show me the first one > -/link:1
+close Word > ?Close Word | yes > close:Word | now Spotify > -/app:Spotify
+open Word > app:Word | undo > -/key:Ctrl+Z/undo
+
+[in front]
+move Word to the second monitor > move:Word:2 | !front Notepad | close it > ?Close Notepad
+move Word to the second monitor > move:Word:2 | !wait 40 | close it > ?Close Word
+# Only the window in front closes without a question. The volume or scrolling doesn't change which window "it" is.
+open Spotify > app:Spotify | !front Word | turn the volume up > volume:up | close it > ?Close Word | no > -
+open Word > app:Word | !front Notepad | scroll down > scroll:down | close this window > ?Close Notepad | no > -
+minimize Spotify > minimize:Spotify | !front Word | !wait 80 | close it > ?Close
+open Notepad > app:Notepad | !front Chrome | close the last one > ?Close Notepad | no > -
+open Notepad > app:Notepad | turn the volume up > volume:up | close it > close:Notepad
+open File Explorer > app:File Explorer | close it > ?Close File Explorer | yes > close:File Explorer
+!sound on | minimize Spotify > minimize:Spotify | bring it back > restore:Spotify
+!sound on | open Notepad > app:Notepad | make it bigger > maximize:Notepad
+!sound on | open Notepad > app:Notepad | close it > ?
+!sound on | minimize Spotify > minimize:Spotify | close it > ?Close Spotify
+[second review]
+search Google for cute cats > search:Google:cute cats | now cats please go away > -
+search Google for cats > search:Google:cats | !wait 10 | no, wifi off > -/wifi:off
+search Google for cats > search:Google:cats | !wait 10 | no, louder > -/volume:up
+search Google for cats > search:Google:cats | !wait 60 | what about therapy > -
+search Google for cats > search:Google:cats | !wait 60 | what about big cats > search:Google:big cats
+search Google for cats > search:Google:cats | !front Word | what about Sarah > -
+move Word to the second monitor > move:Word:2 | close this window > ?Close Word | no > -
+move Word to the second monitor > move:Word:2 | close it > close:Word
+
+# Several requests in one sentence. The last one is what "it" means afterwards.
+[several]
+open Notepad and open Word > app:Notepad+app:Word | put it on the other screen > move:Word:2
+open Notepad and open Word > app:Notepad+app:Word | close it > close:Word
+minimize Notepad and minimize Word > minimize:Notepad+minimize:Word | bring it back > restore:Word
+open Notepad and maximize Word > app:Notepad+maximize:Word | Notepad too > maximize:Notepad
+open Notepad and maximize Word > app:Notepad+maximize:Word | undo that > restore:Word
+open Notepad > app:Notepad | open Word and open Calculator > app:Word+app:Calculator | make it bigger > maximize:Calculator

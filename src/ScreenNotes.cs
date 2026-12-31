@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace DrewOrbit;
+
+// What can be read in one window, as numbered rows from top to bottom. Built from the
+// window's own controls first and from the text reader for the rest. It lives in memory
+// for one question and is never written to a log or to disk.
+internal sealed class ScreenNotes
+{
+    internal sealed record Control(string Kind,string Name,string Value,string Help,bool Secret,bool? On,bool Selected,Rectangle Box,bool Dialog=false);
+    internal sealed record Word(string Text,Rectangle Box);
+    internal sealed record Piece(string Kind,string Text,string Value,string State,string Help,Rectangle Box,bool Front=false,bool Side=false){
+        internal bool Named=>Text.Length>0 || Value.Length>0;
+        internal string Line(){
+            var line=new StringBuilder();
+            string what=Kind switch{
+                "Button" or "SplitButton"=>State.Length>0 && State is "on" or "off"?"switch":"button","CheckBox"=>"checkbox","RadioButton"=>"option","TabItem"=>"tab","Edit"=>"box","ComboBox"=>"list box",
+                "Image"=>"picture","MenuItem"=>"menu item","ProgressBar"=>"progress bar","Slider"=>"slider",_=>""};
+            if(State is "on" or "off" && Text.Length>0)return $"{Text}: {State} ({what})"+(Help.Length>0?" - "+Help:"");
+            if(what.Length>0)line.Append(State.Length>0?$"({what}, {State}) ":$"({what}) ");
+            line.Append(Text.Length>0?Text:Value.Length>0?"":Kind=="Image"?"no description":Kind=="Edit"?"empty":"no name");
+            if(Value.Length>0 && Value!=Text)line.Append(Text.Length>0?": ":"").Append(Value);
+            if(what.Length==0 && State.Length>0)line.Append($" ({State})");
+            if(Help.Length>0)line.Append(" - ").Append(Help);
+            return line.ToString();
+        }
+    }
+    internal required string Title {get;init;}
+    internal required Rectangle Area {get;init;}
+    internal required Piece[][] Rows {get;init;}
+    internal Rectangle? Dialog {get;private init;}
+    internal bool Hidden {get;private init;}         // A password or a protected area was left out.
+    internal bool Empty=>Rows.Length==0;
+    internal IEnumerable<Piece> Pieces=>Rows.SelectMany(r=>r);
+
+    static string Plain(string s)=>Regex.Replace(s,@"[\s\u200b\u00a0]+"," ").Trim();
+    static long Size(Rectangle r)=>(long)Math.Max(0,r.Width)*Math.Max(0,r.Height);
+    static double Within(Rectangle inner,Rectangle outer)=>Size(inner)==0?0:Size(Rectangle.Intersect(inner,outer))/(double)Size(inner);
+    static readonly string[] Holders=["Button","SplitButton","Hyperlink","CheckBox","RadioButton","TabItem","ListItem","TreeItem","MenuItem","Edit","ComboBox"];
+
+    internal static ScreenNotes Build(string title,Rectangle area,IEnumerable<Control> controls,IEnumerable<Word> words,IReadOnlyList<Rectangle>? black=null){
+        var all=controls.Where(c=>Size(Rectangle.Intersect(c.Box,area))>0).ToArray();
+        var secrets=all.Where(c=>c.Secret).Select(c=>c.Box).Concat(black??[]).ToArray();
+        bool Kept(Rectangle box)=>!secrets.Any(s=>Within(box,s)>.5);
+        Rectangle? dialog=all.Where(c=>c.Dialog && Size(c.Box)<Size(area)*.9).OrderBy(c=>Size(c.Box)).Select(c=>(Rectangle?)c.Box).FirstOrDefault();
+        var pieces=new List<Piece>();
+        var holders=all.Where(c=>!c.Secret && c.Name.Length>0 && Holders.Contains(c.Kind)).ToArray();
+        var chosen=all.Where(c=>c.Selected && (c.Kind=="DataItem" || Plain(c.Name).Length==0)).Select(c=>c.Box).ToArray();
+        foreach(var c in all){
+            string name=Plain(c.Name),value=Plain(c.Value);
+            if(c.Dialog)continue;
+            if(c.Secret){pieces.Add(new("Edit",name,"hidden","","",c.Box));continue;}
+            if(!Kept(c.Box))continue;
+            // The window's own frame buttons say nothing about what is in it.
+            if(c.Kind=="Button" && c.Box.Top<area.Top+48 && c.Box.Right>area.Right-190 && name is "Minimize" or "Maximize" or "Close" or "Restore")continue;
+            if(c.Kind is "Group" or "Pane" or "DataItem" or "Window" or "Document" or "ToolBar" or "TitleBar" or "Separator" && name.Length==0)continue;
+            if(c.Box.Bottom<area.Top+48 && name==Plain(title))continue;
+            // A table row repeats the words of its cells.
+            if(c.Kind=="DataItem" && all.Any(t=>t.Kind=="Text" && Within(t.Box,c.Box)>.8))continue;
+            if(c.Kind=="Text"){
+                if(name.Length==0 || name.Length<3 && !name.Any(char.IsLetterOrDigit))continue;
+                // The words on a button are the button.
+                if(holders.Any(h=>Within(c.Box,Rectangle.Inflate(h.Box,2,2))>.8 && (Plain(h.Name)+"\n"+Plain(h.Value)).Contains(name,StringComparison.OrdinalIgnoreCase)))continue;
+            }
+            if(name.Length==0 && value.Length==0 && c.Kind is not ("Button" or "Image" or "Edit" or "ComboBox"))continue;
+            string state=c.On is bool on?on?"on":"off":"";
+            if(c.Selected && name.Length>0 || c.Kind=="Text" && chosen.Any(r=>Within(c.Box,r)>.8))state=state.Length>0?state+", selected":"selected";
+            // A name repeated as its own value or hint says it once.
+            string help=Plain(c.Help);if(help.Equals(name,StringComparison.OrdinalIgnoreCase))help="";
+            pieces.Add(new(c.Kind,name,value==name?"":value,state,help,c.Box,dialog is {} d && Within(c.Box,d)>.8));
+        }
+        // Words already known, and the marks inside small buttons that a text reader takes for letters.
+        var written=pieces.Where(p=>p.Named && p.Kind!="Image" || p.Kind=="Button" && p.Box.Height<70).Select(p=>Rectangle.Inflate(p.Box,3,3)).ToArray();
+        // A label right beside its own switch is one thing.
+        foreach(var s in pieces.Where(p=>p.State is "on" or "off" && p.Text.Length>0).ToArray())
+            pieces.RemoveAll(t=>t.Kind=="Text" && t.Text==s.Text && Math.Abs(Middle(t.Box)-Middle(s.Box))<20);
+        // The same words twice in the same place come from an element inside another.
+        pieces=pieces.GroupBy(p=>(p.Text,p.Value,p.Box.Left/6,p.Box.Top/6)).Select(g=>g.OrderByDescending(p=>p.Kind!="Text").First()).ToList();
+        foreach(var line in Lines(words.Where(w=>Kept(w.Box) && !written.Any(b=>Within(w.Box,b)>.6))))
+            // Marks that a text reader makes out of icons are not words.
+            if((line.Text.Count(char.IsLetterOrDigit)>=3 || line.Text.Any(char.IsDigit) || line.Text.Length==2 && line.Text.All(char.IsUpper)) && line.Text.Count(char.IsLetterOrDigit)*2>line.Text.Count(c=>!char.IsWhiteSpace(c)) && !(line.Box.Bottom<area.Top+48 && Plain(title).Contains(line.Text)))
+                pieces.Add(new("Text",line.Text,"","","",line.Box,dialog is {} d && Within(line.Box,d)>.8));
+        return new ScreenNotes{Title=Plain(title),Area=area,Dialog=dialog,Hidden=secrets.Length>0,Rows=Arrange(Aside(pieces,area))};
+    }
+    static double Middle(Rectangle r)=>r.Top+r.Height/2d;
+    // Words into lines, cut where a gap is too wide for a space.
+    static IEnumerable<(string Text,Rectangle Box)> Lines(IEnumerable<Word> words){
+        var open=new List<List<Word>>();
+        foreach(var w in words.OrderBy(w=>w.Box.Left)){
+            var row=open.Where(l=>{var last=l[^1].Box;double tall=Math.Max(last.Height,w.Box.Height);
+                return Math.Abs(Middle(last)-Middle(w.Box))<tall*.45 && w.Box.Left-last.Right<tall*1.1 && w.Box.Left-last.Right>-tall;}).MinBy(l=>Math.Abs(Middle(l[^1].Box)-Middle(w.Box)));
+            if(row==null)open.Add([w]);else row.Add(w);
+        }
+        return open.Select(l=>(string.Join(" ",l.Select(w=>w.Text)),l.Select(w=>w.Box).Aggregate(Rectangle.Union)));
+    }
+    // The list of places down the left side of many programs is not part of the rows beside it. Read across, its words
+    // would end up in the middle of a message.
+    static List<Piece> Aside(List<Piece> pieces,Rectangle area){
+        var back=pieces.Where(p=>!p.Front).ToArray();
+        var list=back.Where(p=>p.Kind is "Button" or "Hyperlink" or "ListItem" or "TabItem" or "TreeItem" or "RadioButton" && p.Text.Length>0 && p.Box.Left<area.Left+area.Width*.12 && p.Box.Right<area.Left+area.Width*.3).ToArray();
+        if(list.Length<3)return pieces;
+        int top=list.Min(p=>p.Box.Top),bottom=list.Max(p=>p.Box.Bottom),edge=list.Max(p=>p.Box.Right);
+        var beside=back.Where(p=>!list.Contains(p) && p.Box.Bottom>top && p.Box.Top<bottom).ToArray();
+        // Something runs across the edge, or the rows match and it is the first column of a table.
+        if(beside.Length<2 || beside.Any(p=>p.Box.Left<edge && p.Box.Right>edge) || beside.Count(p=>p.Box.Left>=edge)<2 ||
+            list.Count(p=>beside.Any(q=>q.Box.Left>=edge && Math.Abs(Middle(p.Box)-Middle(q.Box))<=2))>list.Length*.6)return pieces;
+        return pieces.Select(p=>!p.Front && p.Box.Right<=edge && p.Box.Bottom>top && p.Box.Top<bottom?p with{Side=true}:p).ToList();
+    }
+    static Piece[][] Arrange(List<Piece> pieces){
+        var rows=new List<List<Piece>>();
+        foreach(var p in pieces.OrderBy(p=>p.Front?0:1).ThenBy(p=>p.Side?0:1).ThenBy(p=>Middle(p.Box)).ThenBy(p=>p.Box.Left)){
+            var row=rows.Count==0?null:rows[^1];
+            if(row!=null && row[0].Front==p.Front && row[0].Side==p.Side && Math.Abs(Middle(row[0].Box)-Middle(p.Box))<=Math.Max(5,Math.Min(row[0].Box.Height,p.Box.Height)*.4))row.Add(p);
+            else rows.Add([p]);
+        }
+        return rows.Select(r=>r.OrderBy(p=>p.Box.Left).ToArray()).ToArray();
+    }
+    // The numbered rows for the model. A long window keeps the rows that share words with
+    // the question and their neighbors, everything in an open dialog, then fills from the top.
+    internal const int MostLetters=6500;
+    static readonly HashSet<string> Common=["the","and","for","this","that","these","those","what","which","who","how","does","say","about","with","from","can","you","tell","read","mean","means","where","when","there","here","are","was"];
+    internal string Text(string question=""){
+        var asked=Regex.Matches(question.ToLowerInvariant(),@"[\p{L}\p{N}]{3,}").Select(m=>m.Value).Where(w=>!Common.Contains(w)).ToHashSet();
+        var lines=Rows.Select(r=>string.Join(" | ",r.Select(p=>Short(p.Line())))).ToArray();
+        var keep=new SortedSet<int>();int letters=0;
+        void Keep(int i){if(i>=0 && i<lines.Length && letters+lines[i].Length<=MostLetters && keep.Add(i))letters+=lines[i].Length+5;}
+        for(int i=0;i<lines.Length;i++)if(Rows[i][0].Front)Keep(i);
+        if(lines.Sum(l=>l.Length+5)>MostLetters)
+            foreach(int i in Enumerable.Range(0,lines.Length).Where(i=>asked.Any(w=>lines[i].Contains(w,StringComparison.OrdinalIgnoreCase))))for(int k=i-2;k<=i+2;k++)Keep(k);
+        for(int i=0;i<lines.Length;i++)Keep(i);
+        var text=new StringBuilder("Window: "+Short(Title)+"\n");
+        bool? front=null;
+        foreach(int i in keep){
+            if(Dialog!=null && front!=Rows[i][0].Front){front=Rows[i][0].Front;text.Append(front==true?"In front, a message box:\n":"Behind it:\n");}
+            text.Append(lines[i]).Append('\n');
+        }
+        if(keep.Count<lines.Length)text.Append($"({lines.Length-keep.Count} more rows are not listed.)\n");
+        if(Hidden)text.Append("(A hidden password or a protected part was left out on purpose.)\n");
+        return text.ToString();
+    }
+    static string Short(string s)=>s.Length>600?s[..600]+"…":s;
+    internal Piece? At(Point p)=>Pieces.Where(x=>x.Box.Contains(p)).OrderBy(x=>Size(x.Box)).FirstOrDefault()
+        ??Pieces.Where(x=>Rectangle.Inflate(x.Box,6,6).Contains(p)).OrderBy(x=>Size(x.Box)).FirstOrDefault();
+    static string Key(string s)=>" "+Regex.Replace(s.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim()+" ";
+    // What an answer talks about: the name it says first, or else the piece whose words it uses most.
+    // Sure is false while a few more words could still change that.
+    internal (Rectangle Box,string Label,bool Sure)? Place(string answer){
+        string said=Key(answer);
+        var all=Pieces.Where(p=>p.Text.Length>1 && p.Kind!="Image").ToArray();
+        var named=all.Where(p=>p.Text.Length>3 && char.IsLetter(p.Text[0])).GroupBy(p=>p.Text).Where(g=>g.Count()==1).Select(g=>g.First())
+            .Select(p=>(p,at:said.IndexOf(Key(p.Text),StringComparison.Ordinal))).Where(x=>x.at>=0).OrderBy(x=>x.at).ThenByDescending(x=>x.p.Text.Length).Select(x=>x.p).FirstOrDefault();
+        static string[] Terms(string s)=>s.Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(w=>w.Length>2 && !Common.Contains(w) || w.Any(char.IsDigit)).Distinct().ToArray();
+        var words=Terms(said);
+        // A message in front is what an answer about it means, not a word that also stands behind it.
+        var best=all.Select(p=>(p,n:Terms(Key(p.Text+" "+p.Value)).Count(words.Contains)+(p.Front?.5:0))).Where(x=>x.n>=1).OrderByDescending(x=>x.n).ThenBy(x=>x.p.Text.Length).FirstOrDefault();
+        if(named!=null && !(best.p is {Front:true} && !named.Front) && !(best.n>=4 && best.p!=named && Terms(Key(named.Text)).Length<2))return (named.Box,named.Text,true);
+        return best.p==null?null:(best.p.Box,best.p.Text.Length<=40?best.p.Text:"",best.n>=3);
+    }
+}

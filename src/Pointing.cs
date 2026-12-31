@@ -12,6 +12,7 @@ public static partial class Desktop{
         internal bool Matches(Pointing? observed)=>
             observed!=null && SameWindow(observed.Window,observed.Process,observed.Title,observed.Area) &&
             observed.At>=At && observed.At-At<8000 && Area.Contains(observed.Cursor) &&
-            Math.Abs((long)Cursor.X-observed.Cursor.X)<=6 && Math.Abs((long)Cursor.Y-observed.Cursor.Y)<=6;
+            Math.Abs((long)Cursor.X-observed.Cursor.X)<=6 && Math.Abs((long)Cursor.Y-observed.Cursor.Y)<=6 &&
+            WithinQueuedControl(observed.Cursor);
     }
 }
