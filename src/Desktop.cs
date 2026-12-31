@@ -891,7 +891,9 @@ public static partial class Desktop
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
-        return first!=null && ToolbarOfExplorer(node,first,p);
+        if(first!=null && ToolbarOfExplorer(node,first,p))return true;
+        NoteInFront(p);
+        return false;
     }
     // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
     // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.
@@ -902,6 +904,15 @@ public static partial class Desktop
         var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
         if(!ExplorerArea(name.ToString()))return false;
         return Inside(node,area);
+    }
+    // What took the place of a control that counted as covered: kinds and window classes, never words from the screen.
+    internal static string LastInFront="";
+    static void NoteInFront(Point p){
+        try{
+            var hit=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));var kinds=new System.Collections.Generic.List<string>();
+            for(int i=0;hit!=null && i<4;i++,hit=TreeWalker.RawViewWalker.GetParent(hit))kinds.Add(hit.Current.ControlType.ProgrammaticName.Replace("ControlType.","")+" "+hit.Current.ClassName);
+            LastInFront=string.Join(" < ",kinds)+" · window "+AutomationClass(TopAt(p));
+        }catch(Exception e)when(e is ElementNotAvailableException or System.Runtime.InteropServices.COMException or InvalidOperationException){LastInFront=e.GetType().Name;}
     }
     static bool Inside(AutomationElement node,AutomationElement owner){
         var up=TreeWalker.RawViewWalker.GetParent(node);

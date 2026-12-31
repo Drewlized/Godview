@@ -1233,10 +1233,10 @@ public partial class Popup : Window
                 answer="Requested the control action.";read=false;
             }
             else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string literal && await Task.Run(()=>Desktop.InsertFocused(target,literal,token),token)){
-                answer="Typed.";read=false;
+                answer="Typed.";read=false;replyActed=true;
             }
             else if(!check && Navigate.IsChecked==true && Desktop.Dictated(q) is string drawn && await Task.Run(()=>Desktop.TypeHidden(target,drawn,token,RequireReadyToDispatch),token) is string drawnText){
-                answer=drawnText;read=false;
+                answer=drawnText;read=false;replyActed=true;
             }
             else if(!check && Navigate.IsChecked==true && FieldEntry.Read(q) is {} blank && await TypeNamedField(blank,target,token) is string filled){
                 answer=filled;read=false;
