@@ -172,6 +172,8 @@ public static class Apps
         return new(prompt, () => Open(app.Name), NeedsReview(app.Name) && !NamedLaunch(app.Name,text)?"Launch app":"Open");
     }
 
+    /// <summary>What an app can be called when somebody asks for it. Waits for nothing.</summary>
+    internal static IReadOnlyCollection<string> SpokenNames()=>Known.Concat(CatalogReady?Installed:[]).SelectMany(a=>a.Names.Append(a.Name)).Concat(Intent.Sites.Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     internal static bool CatalogReady=>Cache.IsValueCreated && Cache.Value.IsCompletedSuccessfully;
     // Only an exact installed name that needs no question may open before the sentence ends.
     internal static string? EarlyName(string name){
@@ -205,7 +207,7 @@ public static class Apps
     static void Launch(string exactName)
     {
         var app = Installed.FirstOrDefault(x => string.Equals(x.Name, exactName, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException("That app isn’t in Orbit’s local app list.");
+            ?? throw new InvalidOperationException("That app isn’t in my list of apps on this PC.");
         if (app != Helper && !app.Packaged) app = app with { Target = PersonalApps.Current(app.Target) };
         if (app.Packaged)
         {
@@ -337,7 +339,7 @@ public static class Apps
                 return true;
             }
             if (app != Helper || processes.Length == 0) return false;
-            if (!helperRunning) throw new InvalidOperationException("G-Helper is running but Orbit couldn’t verify it. Please use its tray icon.");
+            if (!helperRunning) throw new InvalidOperationException("G-Helper is running, but I couldn’t check that it’s the real one. Please use its tray icon.");
             OpenHiddenHelper();
             return true;
         }

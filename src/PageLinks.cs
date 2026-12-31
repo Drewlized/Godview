@@ -443,8 +443,8 @@ public static partial class Desktop
         if(request.Operation=="address")return new("Copied the link address.",chosen.Url);
         Action? resting=independent?()=>GuardLinkInput(start,bounds,true,false):null;
         if(Followed())Validate();
-        AnnounceIndependent(p,ct,resting);
-        if(Followed()){Validate();AnnounceIndependent(p,ct,resting);}
+        AnnounceIndependent(p,ct,resting,chosen.Box);
+        if(Followed()){Validate();AnnounceIndependent(p,ct,resting,chosen.Box);}
         activationPixels=DispatchPixels();
         VerifySelection();
         checkpoint?.Invoke();

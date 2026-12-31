@@ -14,7 +14,7 @@
     <Compile Include="$(Src)/SecondCheck.cs"/>
     <Compile Include="$(Src)/SecondCheckTurn.cs"/>
     <Compile Include="$(Src)/WindowsControls.cs"/>
-    <Compile Include="$(Src)/SpokenRepair.cs"/>
+    <Compile Include="$(Src)/PlainSpeech.cs" /><Compile Include="$(Src)/SpokenRepair.cs"/>
     <Compile Include="$(Src)/SpokenDictation.cs"/>
     <Compile Include="$(Src)/StopRequest.cs" Condition="Exists('$(Src)/StopRequest.cs')"/>
   </ItemGroup>
