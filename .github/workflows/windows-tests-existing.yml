@@ -1,0 +1,206 @@
+name: Existing Windows tests
+on:
+  push:
+    branches: [windows-tests/whole-row]
+permissions:
+  contents: read
+concurrency:
+  group: existing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: ${{ matrix.group }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [conversation, flow, features, windows, around, projects-0-of-3, projects-1-of-3, projects-2-of-3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the app
+        shell: pwsh
+        run: |
+          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o artifacts/program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Switch the new parts on
+        if: matrix.group == 'flow-switches-on'
+        shell: pwsh
+        run: foreach ($n in 'ORBIT_EDIT_TEXT', 'ORBIT_BEFORE_AFTER', 'ORBIT_LONGER_JOBS') { "$n=1" >> $env:GITHUB_ENV }
+      - name: Run
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Existing.ps1 -ScriptArgs "-Group ${{ matrix.group }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: existing-${{ matrix.group }}
+          path: out/
+          retention-days: 14
+  real-windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Talk to it by typing, with real windows
+        shell: pwsh
+        run: python tests/windows-trial/conversation_real.py program
+  explorer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install a pretend sound card
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # VB-CABLE (donationware) gives Windows a playback device, so the volume can change. Nothing records from it.
+          Invoke-WebRequest https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip -OutFile cable.zip
+          Expand-Archive cable.zip cable
+          $cert = (Get-AuthenticodeSignature (Get-ChildItem cable/*.cat | Select-Object -First 1)).SignerCertificate
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher','LocalMachine'); $store.Open('ReadWrite'); $store.Add($cert); $store.Close()
+          $p = Start-Process cable/VBCABLE_Setup_x64.exe '-i','-h' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill(); 'The installer did not end by itself' }
+          Start-Service Audiosrv -ErrorAction SilentlyContinue; Start-Sleep 3
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - name: Again with the administrator check off, because every window here is an administrator window
+        if: always()
+        shell: pwsh
+        run: |
+          foreach ($c in @(@('Desktop.cs','out int elevated,4,out _) && elevated==0','out int elevated,4,out _) && elevated>=0'),@('WindowReason.cs','elevated!=0?Refusal.Administrator','elevated<0?Refusal.Administrator'))) {
+            $p = "src/$($c[0])"; $s = [IO.File]::ReadAllText($p); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText($p, $s.Replace($c[1], $c[2]))
+          }
+          pwsh -NoProfile -File tests/ExplorerTrial.ps1 -OnThisScreen; exit $LASTEXITCODE
+  own-checks:
+    # The app's own checks (--verify), of this version and of main for comparison.
+    name: own-checks-${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [this]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.version }}' -eq 'main') { git rm -rqf src; git checkout -q 20430f8e177ba372a30af7c0fe601ff47d177290 -- src; if ($LASTEXITCODE) { throw 'No main' } }
+          function Check($name) {
+            dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o "artifacts/$name"
+            if ($LASTEXITCODE) { throw 'Build failed' }
+            New-Item -ItemType Directory -Force "out/$name" | Out-Null
+            $p = Start-Process (Resolve-Path "artifacts/$name/Godview.exe") -ArgumentList '--verify' -WorkingDirectory "out/$name" -PassThru; $null = $p.Handle
+            if (!$p.WaitForExit(480000)) { $p.Kill($true); 'TIMEOUT' }
+            $t = @(Get-Content "out/$name/verification.txt")
+            "== $name exit $($p.ExitCode), passed $(@($t -match '^PASS').Count), failed $(@($t -match '^(FAIL|WRONG)').Count), complete $($t -contains 'COMPLETE')"
+            $t | Where-Object { $_ -notmatch '^PASS' } | Select-Object -First 80
+            '-- last lines'; $t | Select-Object -Last 4
+            return
+          }
+          $first = Check 'as-is'; $first
+          if ($first -match 'complete True') { exit 0 }
+          # The first failure ends the checks. Go on after each one to see them all.
+          $f = 'src/Verify.cs'; $s = [IO.File]::ReadAllText("$PWD/$f"); $old = 'if(!valid)throw new Exception(name);'
+          if (!$s.Contains($old)) { throw 'The check has another form' }
+          [IO.File]::WriteAllText("$PWD/$f", $s.Replace($old, 'if(!valid){Log("WRONG  "+name);Environment.ExitCode=1;return;}'))
+          Check 'all'; exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: own-checks-${{ matrix.version }}
+          path: out/
+          retention-days: 14
+  page-words:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Three requests that act at once
+        shell: pwsh
+        run: python tests/windows-trial/page_words.py program
+  search-words:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Fetch the engine and the 4B model, as the app keeps them
+        shell: pwsh
+        run: ./tests/windows-trial/Models.ps1 -Data $env:LOCALAPPDATA
+      - name: Two searches and one sentence that is none
+        shell: pwsh
+        run: python tests/windows-trial/search_words.py program 4B
+  city-times:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build with the test hook
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil pillow tzdata
+          python tests/windows-trial/spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test hook does not fit this version' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: City times without a model
+        shell: pwsh
+        run: python tests/windows-trial/city_times.py program
