@@ -121,24 +121,32 @@ internal sealed class Streaming : IDisposable
         }
         // What the live reader had by when, in samples of this sentence.
         readonly System.Collections.Generic.List<(int At,string Words)> heard=new();
-        // The live words without those from before the person began. They belong to the softer voice.
-        string After(int start,string words){
-            string before=heard.LastOrDefault(h=>h.At<=start+3200).Words??"";
-            // The last word may have changed since. The reader writes a word only after hearing it.
-            int same=0;while(same<before.Length && same<words.Length && before[same]==words[same])same++;
-            if(same<words.Length && words[same]!=' ' && same>0)same=words.LastIndexOf(' ',Math.Max(0,same-1))+1;
-            return words[same..].Trim();
-        }
-        // One short, loud "stop" over another voice. The careful reader often misses a single word there, and a
-        // needless stop does less harm than a missed one. A "stop" that only the softer voice says is never this.
-        bool LoudStop(){
-            if(near.Loud is 0 or >16)return false; // Half a second. "Don't stop" and "stop the music" are read as usual.
-            const string stop=@"(?i)(?<!\b(?:don'?t|do not|not|never|non|won'?t|can'?t|didn'?t) )\bstop";
-            int at=heard.FindIndex(h=>h.At>=near.CutBefore+3200 && h.At<=near.CutAfter+8000 &&
-                System.Text.RegularExpressions.Regex.IsMatch(h.Words,stop+"$"));
-            // "Stop the music": the person's own next words came before their loud part was over.
-            return at>=0 && !heard.Skip(at+1).Any(h=>h.At<=near.CutAfter &&
-                System.Text.RegularExpressions.Regex.IsMatch(h.Words,stop+@" (?!(?:it|now|please|that|this)\b)"));
+        // A short loud stop may be surrounded by a quieter voice. The decoder
+        // can report a correction up to 500 ms after the acoustic cut. Apply
+        // the same time window to the candidate and its revisions.
+        internal static string ForegroundWords(System.Collections.Generic.List<(int At,string Words)> history,
+            int start,int end,int loud,string words){
+            if(start<8000 && (loud is 0 or >16))return words;
+            string before=start>=8000?(history.LastOrDefault(h=>h.At<=start+3200).Words??""):"";
+            string After(string text){
+                int same=0;
+                while(same<before.Length && same<text.Length && before[same]==text[same])same++;
+                if(same<text.Length && text[same]!=' ' && same>0)same=text.LastIndexOf(' ',same-1)+1;
+                return text[same..].Trim();
+            }
+            // Never manufacture a stop by cutting off a negation or dictation
+            // verb. If the boundary is ambiguous let the full reader decide.
+            static bool Scoped(string text)=>Regex.IsMatch(text,
+                @"(?i)\b(?:don['’]?t|do not|not|never|non|won['’]?t|can['’]?t|didn['’]?t|type|dictate|insert|say|search for|how (?:do|can) i)\s+(?:stop|cancel)\b");
+            string current=After(words);
+            if(Scoped(words))return current!=words && StopRequest.Is(current)?"":current;
+            if(loud is 0 or >16)return current;
+            var lastInRange=history.LastOrDefault(h=>h.At>=start+3200 && h.At<=end+8000);
+            if(lastInRange.Words==null || Scoped(lastInRange.Words))return current;
+            string candidate=After(lastInRange.Words);
+            if(!candidate.EndsWith("stop",StringComparison.OrdinalIgnoreCase) ||
+               !StopRequest.Is(candidate))return current;
+            return "STOP";
         }
         public void Push(float[] buffer)
         {
@@ -183,8 +191,7 @@ internal sealed class Streaming : IDisposable
             var said=near.Mine(recorded.ToArray());
             // The end may be cut off, because it was another voice.
             if(near.CutAfter>0)Interlocked.Add(ref soundEnd,-(recorded.Count-near.CutAfter)/16);
-            if(LoudStop())pendingText="STOP";
-            else if(near.CutBefore>=8000)pendingText=After(near.CutBefore,pendingText);
+            pendingText=ForegroundWords(heard,near.CutBefore,near.CutAfter,near.Loud,pendingText);
             if(said.Length==0){Suppressed++;pause?.Invoke(null);Ignored?.Invoke("feed softer voice only");}
             else if(!Speech(true)){
                 Suppressed++;pause?.Invoke(null);

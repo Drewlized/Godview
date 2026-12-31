@@ -1061,6 +1061,43 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(activeTalk.IsCancellationRequested && pendingTurns.Count==0 && session==null,
                     "Confirmed stop cancels active work and clears pending speech");
             }
+            // A 16 kHz decoder can revise a word after its acoustic end.
+            foreach(var (revisionText,expectedWords) in new[]{
+                ("STOP THE MUSIC","STOP THE MUSIC"),("DON'T STOP","DON'T STOP"),
+                ("DO NOT STOP","DO NOT STOP"),("TYPE STOP","TYPE STOP"),("START","START"),
+                ("STOPWATCH","STOPWATCH"),("WAIT STOP","STOP")}){
+                Assert(Streaming.Feed.ForegroundWords([(5000,"STOP"),(12900,revisionText)],0,8000,8,revisionText)==expectedWords,
+                    "Foreground stop respects the revised reading "+revisionText);
+            }
+            Assert(Streaming.Feed.ForegroundWords([(6000,"ROOM"),(16000,"ROOM STOP")],9000,18000,8,"ROOM STOP")=="STOP" &&
+                Streaming.Feed.ForegroundWords([(6000,"STOP"),(16000,"STOP HELLO")],9000,18000,8,"STOP HELLO")=="HELLO" &&
+                Streaming.Feed.ForegroundWords([(6000,"DON'T"),(16000,"DON'T STOP")],9000,18000,8,"DON'T STOP")=="" &&
+                Streaming.Feed.ForegroundWords([(5000,"STOP"),(16500,"STOP MORE TALK")],0,8000,8,"STOP MORE TALK")=="STOP" &&
+                Streaming.Feed.ForegroundWords([(5000,"STOP")],0,8000,17,"stop")=="stop",
+                "Foreground isolation keeps loud stops apart from background and clipped negations");
+            foreach(var (prefixWord,spokenWords,fullWords,continues) in new[]{
+                ("stop","DON'T STOP","Don't stop.",true),("cancel","do not cancel","Do not cancel!",true),
+                ("stop","please don't stop","Please don’t stop.",true),
+                ("stop","don't stop","Don't stop?",false),("stop","don't stop","Stop.",false),
+                ("stop","don't cancel","Don't cancel.",false),("stop","don't stop then click","Don't stop then click.",false)}){
+                using var holdTask=new CancellationTokenSource();
+                session=holdTask;State(2,"Acting");
+                pendingTurns.Enqueue(("prior task",null,Now,phrase));
+                OnWords(prefixWord,false,[],default);
+                var waitForReading=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var decisionDraft=new SpeechDraft(LivePlanner.Key(spokenWords),waitForReading.Task,new CancellationTokenSource());
+                speakerPending++;
+                var stopDecision=CheckSpeaker(Task.CompletedTask,spokenWords,new float[8000],default,speechEpoch,decisionDraft,
+                    null,matching,false,holdTask,possibleStop,holdRevision);
+                bool wasHeld=StrongHold && !stopDecision.IsCompleted;
+                waitForReading.SetResult(fullWords);
+                await stopDecision.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert(wasHeld && possibleStop==null && (continues
+                    ?session==holdTask && !holdTask.IsCancellationRequested && pendingTurns.Count==1 && pendingTurns.First().Item1=="prior task"
+                    :session==null && holdTask.IsCancellationRequested && pendingTurns.Count==0),
+                    "Stop preview withdrawal "+prefixWord+" / "+spokenWords+" / "+fullWords);
+                if(continues)Cancel(this,new());
+            }
             // Comparison 4, Nemotron empty endpoints for the three interruption prompts.
             // Reproduce final text and sample counts only. Five bad readings are missed
             // interruptions. Never reinterpret them as a stop or a new action.

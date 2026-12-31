@@ -770,6 +770,12 @@ public partial class Popup
            (repairing || string.IsNullOrWhiteSpace(words) && samples.Length is >=4800 and <=64000))
             checkingEndpoint=speakerTail;
     }
+    // CheckSpeaker has already required identical normalized readings. A
+    // question, extra instruction or different verb cannot revoke a stop.
+    static bool WithdrawsStop(string key,string prefix,string stream,string full){
+        if(prefix is not ("stop" or "cancel") || stream.Contains('?') || full.Contains('?'))return false;
+        return Regex.IsMatch(key,@"^(?:please )?(?:don't|do not) "+prefix+@"(?: please)?$");
+    }
     static bool CanResumeAfterPrefix(string key,string prefix){
         if(key=="resume")return true;
         // Agreement alone does not distinguish a task command from a description.
@@ -808,7 +814,7 @@ public partial class Popup
                 string key=LivePlanner.Key(result);
                 if(key!=LivePlanner.Key(words))return;
                 bool sound=StopsSound(key);
-                if(!sound && !CanResumeAfterPrefix(key,stopPrefix))return;
+                if(!sound && !CanResumeAfterPrefix(key,stopPrefix) && !WithdrawsStop(key,stopPrefix,words,result))return;
                 // A confirmed benign correction is evidence to resume, not another queued task.
                 ReleaseStopHold();
                 if(mode==2){State(2,"Acting");Caption("Continuing");}
