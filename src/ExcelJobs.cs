@@ -67,8 +67,6 @@ internal interface ISheets
     string? Stamp(string path)=>null;
     void Pdf(SheetView view,string path,bool replace)=>throw new InvalidOperationException("I can’t make a PDF here.");
 }
-/// <summary>Cells whose numbers look the same. Form is the program's own number for it.</summary>
-internal readonly record struct SheetLook(Area At,int Form);
 /// <summary>One chart on a sheet. Chosen is the one that the person clicked.</summary>
 internal sealed record SheetChart(string Name,string Title,bool Chosen);
 

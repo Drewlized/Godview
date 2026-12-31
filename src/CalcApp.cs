@@ -170,12 +170,12 @@ internal sealed class CalcApp:ISheets
         for(int r=0;r<area.Rows;r++)for(int c=0;c<area.Cols;c++)if(formulas[r][c].StartsWith('\''))cells.getCellByPosition(c,r).setString(formulas[r][c][1..]);
     });
     static IEnumerable<object> Alike(object cells){dynamic blocks=((dynamic)cells).getCellFormatRanges();for(int i=0,n=Whole((object?)blocks.getCount());i<n;i++)yield return (object)blocks.getByIndex(i);}
-    public SheetLook[] Looks(SheetView view,Area area)=>Calls.Do(()=>Alike((object)Range(view,area)).Select(o=>new SheetLook(Of(((dynamic)o).getRangeAddress()),Whole(Get((dynamic)o,"NumberFormat")))).ToArray());
+    public SheetLook[] Looks(SheetView view,Area area)=>Calls.Do(()=>Alike((object)Range(view,area)).Select(o=>new SheetLook(((Area)Of(((dynamic)o).getRangeAddress())).ToString(),Whole(Get((dynamic)o,"NumberFormat")))).ToArray());
     public void Dress(SheetView view,SheetLook[] looks)=>Calls.Do(()=>{
         if(looks.Length==0)return;
         dynamic sheet=Sheet(view);
         // For a mixed range it tells only the look of the first cell, so each one is simply set.
-        foreach(var one in looks)Range(sheet,one.At).setPropertyValue("NumberFormat",one.Form);
+        foreach(var one in looks)Range(sheet,Area.Parse(one.At)!.Value).setPropertyValue("NumberFormat",one.Form);
     });
     // Each block of cells with the same look has one rule.
     public bool BreaksRule(SheetView view,Area area)=>Calls.Do(()=>Alike((object)Range(view,area)).Any(Breaks));
