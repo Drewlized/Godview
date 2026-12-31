@@ -79,6 +79,14 @@ internal static class RealTrial
         }
         return WindowsOf(who).Contains(GetForegroundWindow());
     }
+    // What every thread is waiting for, when a request takes far too long. Only the names of functions.
+    internal static void Stacks(){
+        try{
+            var p=Process.Start(new ProcessStartInfo("dotnet-stack",$"report -p {Environment.ProcessId}"){RedirectStandardOutput=true,UseShellExecute=false,CreateNoWindow=true})!;
+            foreach(var thread in p.StandardOutput.ReadToEnd().Split("Thread (").Where(t=>t.Contains("DrewOrbit!")))
+                Log("  waiting: "+Cut(string.Join(" < ",thread.Split('\n').Skip(1).Select(l=>Regex.Replace(l.Trim(),@"^.*!|\(.*$","")).Where(l=>l.Length>0)),1500));
+        }catch(Exception e){Log("  no stacks: "+e.GetType().Name);}
+    }
     internal static void Start(string what){
         if(what=="")return;
         var p=what.Split(" :: ");
@@ -227,7 +235,9 @@ public partial class Popup
                     string Said()=>Answer.Text;
                     async Task Give(string words){
                         if(words!="yes")ResetTurns();issuedAt=0;Run(words);await Task.Delay(30);
+                        long slow=Now+12000;
                         for(long end=Now+(brain.Ready?150000:45000);Now<end;await Task.Delay(40)){
+                            if(slow>0 && Now>slow){slow=0;_=Task.Run(RealTrial.Stacks);}
                             if(session==null)return;
                             if(mode==4 && consent is {Task.IsCompleted:false} && ConfirmRow.Visibility==Visibility.Visible){
                                 questions.Add("card: "+RealTrial.Cut(Said(),160));await Task.Delay(300);Accept(this,new());await Task.Delay(200);
