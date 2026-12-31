@@ -56,6 +56,20 @@ internal static class PlainNameWindows{
         ("Orange in a window too big to read to its end",["new|Pen colour","button|Orange|40|40","many|1300"],"click orange",false),
     ];
 
+    // Icons that show no words and have no name, but the app tells Windows something else about them (BorrowedName.cs).
+    // "press" is pressed at once, "ask" is found and asks, "none" presses nothing and finds nothing.
+    static readonly (string What,string[] Window,string Say,string Want)[] Icons=[
+        ("An icon with the help text Refresh",["new|Garden","icon|Refresh|40|40","icon|Print|140|40"],"click refresh","press"),
+        ("An icon with a help text and a key behind it",["new|Garden","icon|Zoom in (Ctrl++)|40|40","icon|Print|140|40"],"click zoom in","press"),
+        ("An icon with only an id",["new|Garden","icon||40|40|btnRefresh","icon||140|40|btnPrint"],"click refresh","ask"),
+        ("An icon with the help text Delete",["new|Garden","icon|Delete|40|40","icon|Print|140|40"],"click delete","ask"),
+        ("A help text that is harmless, and an id that is not",["new|Garden","icon|Refresh|40|40|btnPlaceOrder","icon|Print|140|40"],"click refresh","ask"),
+        ("Only the first word of the help text was said",["new|Garden","icon|Refresh list|40|40","icon|Print|140|40"],"click refresh","ask"),
+        ("Two icons with the same help text",["new|Garden","icon|Refresh|40|40","icon|Refresh|140|40"],"click refresh","ask"),
+        ("An icon that tells nothing",["new|Garden","icon||40|40|button1","icon|Print|140|40"],"click refresh","none"),
+        ("A picture with a name inside a button",["new|Garden","picture|Refresh|40|40","icon|Print|140|40"],"click refresh","press"),
+    ];
+
     // ---- the made-up program, in a process of its own
     static void Window(){
         var f=new F.Form{Text="Pen colour",StartPosition=F.FormStartPosition.Manual,Location=new(60,60),ClientSize=new(1000,640),AutoScaleMode=F.AutoScaleMode.None};
@@ -84,6 +98,17 @@ internal static class PlainNameWindows{
                                 if(a.Length>6)b.Name=a[6];
                                 b.Click+=(_,_)=>heard+=b.Text+";";
                                 into.Controls.Add(b);break;}
+                            case "icon":{
+                                var b=new F.Button{Text="",Bounds=new(N(2,0),N(3,0),40,40)};string help=a[1];
+                                if(a.Length>4)b.Name=a[4];
+                                if(help.Length>0)b.QueryAccessibilityHelp+=(_,e)=>e.HelpString=help;
+                                b.Click+=(_,_)=>heard+="icon "+help+";";
+                                into.Controls.Add(b);break;}
+                            case "picture":{
+                                var image=new System.Windows.Controls.Image{Width=24,Height=24,Source=System.Windows.Media.Imaging.BitmapSource.Create(1,1,96,96,System.Windows.Media.PixelFormats.Gray8,null,new byte[]{90},1)};
+                                System.Windows.Automation.AutomationProperties.SetName(image,a[1]);
+                                var b=new System.Windows.Controls.Button{Content=image};b.Click+=(_,_)=>heard+="picture;";
+                                into.Controls.Add(new System.Windows.Forms.Integration.ElementHost{Child=b,Bounds=new(N(2,0),N(3,0),40,40)});break;}
                             case "label":into.Controls.Add(new F.Label{Text=a[1],Bounds=new(N(2,0),N(3,0),N(4,200),22)});break;
                             case "password":into.Controls.Add(new F.TextBox{UseSystemPasswordChar=true,Bounds=new(N(1,0),N(2,0),180,24)});break;
                             case "box":into.Controls.Add(new F.TextBox{AccessibleName=a[1],Bounds=new(N(2,0),N(3,0),180,24)});break;
@@ -130,6 +155,22 @@ internal static class PlainNameWindows{
                     Check(heard=="Orange;",$"{c.What} - the press reached \u201c{heard}\u201d {how}");
                 }
                 first=false;
+            }
+            foreach(var c in Icons){
+                nint h=nint.Parse(Ask(string.Join(";;",c.Window)));
+                string got;
+                try{
+                    var plan=Task.Run(()=>Operator.Next(null!,c.Say,h,[],default)).GetAwaiter().GetResult();
+                    got=plan.Action!="click"?plan.Action=="ask" || plan.Action.Contains("confirm",StringComparison.Ordinal)?"ask":"none":
+                        Task.Run(()=>Desktop.Automatic(h,"click",plan.Value,c.Say)).GetAwaiter().GetResult()?"press":"ask";
+                    if(got=="press"){
+                        Task.Run(()=>Desktop.Describe(h,"click",plan.Value,0,0)).GetAwaiter().GetResult();
+                        Task.Run(()=>Desktop.Execute(h,"click",plan.Value,0,0,default,true,checkInput:_=>{},expectedView:plan.View)).GetAwaiter().GetResult();
+                        string heard=Ask("heard")[1..];
+                        if(heard.Count(x=>x==';')!=1)got="press reached \u201c"+heard+"\u201d";
+                    }
+                    Check(got==c.Want,$"{c.What} - \u201c{c.Say}\u201d: {got}, wanted {c.Want} ({plan.Action} {plan.Value})");
+                }catch(Exception e){Check(false,$"{c.What} - {e.GetType().Name} {e.Message}");}
             }
             Log(failed==0?"PASS plain name windows":"FAIL plain name windows");
             return failed==0?0:1;

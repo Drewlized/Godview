@@ -21,6 +21,7 @@ public static partial class Desktop
         public string? ObservedName {get;init;}
         public bool Cell {get;init;}
         public bool Selectable {get;init;}
+        public BorrowedName.From Source {get;init;} // Where the label comes from when the control has no name of its own (BorrowedName.cs).
         public string Caption {get;set;}=""; // Visible text used when the element's own name is not it.
     }
     sealed record View(IntPtr Window, uint Pid, string Title, Rectangle Bounds, uint Dpi, Monitor[] Layout, List<Item> Items)
@@ -475,6 +476,12 @@ public static partial class Desktop
             if(pointed && PointedTarget(h).Value!=value)return false;
             bool bounded=view.Named==item && view.NamedGoal==goal;
             if(item.Caption.Length>0 && LastingEffect(Named(item)))return false; // The app's own name still counts.
+            if(item.Source!=BorrowedName.From.Own){
+                // A programmer's word is good enough to find an icon, never to press it unasked. And the id can say more than the help text does.
+                if(item.Source==BorrowedName.From.Id || BorrowedRisk(item))return false;
+                // "Add friend" on a plus is what it does to a thing, not its name. Only the whole text, said by the person, is.
+                if(!SaidWholeName(goal,item.Label))return false;
+            }
             if(item.Cell && item.Selectable)
                 return bounded && OrdinaryClick("ListItem",Shown(item),"click "+Shown(item));
             if(item.Kind=="Image")return bounded && !LastingEffect(item.Label);
@@ -624,6 +631,9 @@ public static partial class Desktop
                 AutomationElement.IsGridItemPatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,
                 AutomationElement.NativeWindowHandleProperty,AutomationElement.ClassNameProperty})
                 cache.Add(property);
+            BorrowedName.Cache(cache);int borrowed=0;
+            // A few dozen at most: each one can cost a call into the other app.
+            (string,BorrowedName.From) Borrow(AutomationElement a,string kind)=>kind is "Button" or "SplitButton" or "MenuItem" or "TabItem" or "Hyperlink" or "CheckBox" or "RadioButton" && !preview && borrowed++<60?BorrowedName.Of(a):("",BorrowedName.From.Own);
             var walker=TreeWalker.ControlViewWalker;
             var root=AutomationElement.FromHandle(hwnd);
             if(ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera"){
@@ -661,8 +671,9 @@ public static partial class Desktop
                             }
                             if(kind=="ListItem" && rect.Height>area.Height*.45)continue;
                             string observedName=c.Name??"", label=Clean(observedName,72);
+                            var source=BorrowedName.From.Own;if(label.Length==0)(label,source)=Borrow(a,kind);
                             if(label.Length==0 && kind is not ("Edit" or "ComboBox" or "Image"))continue;
-                            items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):""});
+                            items.Add(new(a,kind,label,rect){ObservedName=observedName,Source=source,Full=label.EndsWith('…')?Clean(observedName,300):""});
                         }
                         var rows=items.GroupBy(i=>((int)i.Rect.Left,(int)i.Rect.Top,(int)i.Rect.Width,(int)i.Rect.Height,i.Kind,i.Label)).Select(g=>g.First()).OrderBy(i=>i.Rect.Top).ThenBy(i=>i.Rect.Left);
                         view.Items.AddRange(rows);
@@ -712,9 +723,10 @@ public static partial class Desktop
                     if(kind=="Text") { if(label.Length>0){notes.Add(Clean(c.Name??"",300));view.Captions.Add(new(a,kind,Clean(c.Name??"",300),rect){Cell=cell});} continue; }
                     if(label.Length>0 && kind is "Group" or "Pane" or "Image" or "ToolBar")view.Frames.Add((Clean(observedName,300),rect));
                     if(kind is "Group" or "Pane" or "TitleBar" or "Separator" or "Image" or "ToolBar" or "MenuBar") continue;
+                    var source=BorrowedName.From.Own;if(label.Length==0)(label,source)=Borrow(a,kind);
                     if(label.Length==0 && kind is not ("Edit" or "Document" or "ComboBox")) continue;
                     if(inMenu && view.Items.Any(i=>i.Kind==kind && i.Label==label && i.Rect==rect)) continue; // Two menu windows can list the same item.
-                    view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
+                    view.Items.Add(new(a,kind,label,rect){ObservedName=observedName,Source=source,Full=label.EndsWith('…')?Clean(observedName,300):"",Cell=cell,
                         Selectable=a.GetCachedPropertyValue(AutomationElement.IsSelectionItemPatternAvailableProperty,true) is true});
                     string stateText=c.HasKeyboardFocus?" [focused]":"";
                     if(a.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true) is ToggleState state)stateText+=" ["+state+"]";
@@ -888,6 +900,12 @@ public static partial class Desktop
             return moved;
         }catch(ElementNotAvailableException){return null;}
     }
+    static bool BorrowedRisk(Item item){
+        var c=item.Element.Current;
+        foreach(string text in new[]{BorrowedName.OfId(c.AutomationId??""),Clean(c.HelpText??"",300)})
+            if(text.Length>0 && (LastingEffect(text) || riskyId.IsMatch(PlainFlat(text))))return true;
+        return false;
+    }
     static bool Unchanged(Item item)
     {
         try{
@@ -895,7 +913,8 @@ public static partial class Desktop
             return !c.IsPassword && c.IsEnabled && !c.IsOffscreen && c.BoundingRectangle==item.Rect &&
                 (item.ObservedName is {} original ? (c.Name??"")==original :
                     Clean(c.Name??"",72)==item.Label && (item.Full.Length==0 || Clean(c.Name??"",300)==item.Full)) &&
-                c.ControlType.ProgrammaticName=="ControlType."+item.Kind;
+                c.ControlType.ProgrammaticName=="ControlType."+item.Kind &&
+                (item.Source==BorrowedName.From.Own || BorrowedName.Of(item.Element,true)==(item.Label,item.Source));
         }catch(ElementNotAvailableException){return false;} // Removed, or scrolled out of a virtual list.
     }
     internal static (int X,int Y) Normalize(Rectangle b,Point point)
