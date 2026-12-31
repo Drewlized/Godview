@@ -1423,7 +1423,7 @@ public static partial class Desktop
                 if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
-                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
+                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); InvokeOnce((InvokePattern)invoke,hwnd); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
                 // A button that only opens its menu, such as the three dots in Chrome.
                 if(item.Kind is "Button" or "SplitButton" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){

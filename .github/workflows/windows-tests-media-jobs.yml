@@ -14,11 +14,11 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - {os: windows-2025, plan: vlc -New}
-          - {os: windows-11-arm, plan: win11 -New}
-          - {os: windows-11-arm, plan: win11b -New}
-          - {os: windows-2025, plan: explorer -New}
-          - {os: windows-2025, plan: firefox -New}
+          - {os: windows-2025, plan: "SkillTrial.ps1 -Show -New -Plan vlc"}
+          - {os: windows-2025, plan: "Look.ps1 -Program handbrake"}
+          - {os: windows-2025, plan: "SkillTrial.ps1 -Show -New -Plan explorer"}
+          - {os: windows-11-arm, plan: "SkillTrial.ps1 -Show -New -Plan win11"}
+          - {os: windows-11-arm, plan: "SkillTrial.ps1 -Show -New -Plan win11b"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -28,4 +28,4 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: pwsh -NoProfile -File tests/skills-windows/SkillTrial.ps1 -Show -Plan ${{ matrix.plan }} -DisposableSession
+      - run: pwsh -NoProfile -File tests/skills-windows/${{ matrix.plan }} -DisposableSession

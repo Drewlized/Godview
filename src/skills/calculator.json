@@ -322,7 +322,8 @@
       ],
       "how": "Choose the clock at the top right, or press Ctrl+H.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.on-top",

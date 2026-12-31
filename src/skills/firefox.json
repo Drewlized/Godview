@@ -782,7 +782,8 @@
       ],
       "how": "Open the menu at the top right and choose Settings.",
       "source": "menu",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "firefox.extensions",
@@ -797,7 +798,8 @@
       ],
       "how": "Open the menu at the top right and choose Extensions.",
       "source": "menu",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "firefox.customize",
@@ -812,7 +814,8 @@
       ],
       "how": "Open the menu, choose More tools, then Customize toolbar.",
       "source": "menu",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "firefox.task-manager",
@@ -828,7 +831,8 @@
       ],
       "how": "Open the menu, choose More tools, then Task manager.",
       "source": "menu",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "firefox.translate",
@@ -839,7 +843,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
-        {"do": "press", "name": ["Translate page…", "Translate Page…"], "role": "Button", "then": {"see": ["Translate"]}}
+        {"do": "press", "name": ["Translate page…", "Translate Page…"], "role": "Button", "then": {"see": ["Translate", "Translate to", "Try private translations in Firefox"]}}
       ],
       "how": "Open the menu and choose Translate page.",
       "source": "menu",
