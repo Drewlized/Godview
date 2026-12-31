@@ -12,13 +12,32 @@ internal class StartupHook{
         // Children of the program, such as Explorer, start as usual.
         Environment.SetEnvironmentVariable("DOTNET_STARTUP_HOOKS",null);
         if(Environment.GetCommandLineArgs().Length>1)return; // "Quit" and the like only talk to the running program.
+        // Errors inside the program, also those it handles itself. The test prints them when something didn't work.
+        int faults=0;
+        AppDomain.CurrentDomain.FirstChanceException+=(_,e)=>{
+            if(Interlocked.Increment(ref faults)>400)return;
+            try{
+                string at="";foreach(var f in new StackTrace(1,false).GetFrames())if(f.GetMethod() is {} m && m.DeclaringType?.FullName?.StartsWith("DrewOrbit")==true){at=m.DeclaringType.Name+"."+m.Name;break;}
+                lock(typeof(StartupHook))File.AppendAllText(said+".faults",$"{DateTime.Now:HH:mm:ss.fff} fault {e.Exception.GetType().Name} in {at}: {e.Exception.Message[..Math.Min(120,e.Exception.Message.Length)].Replace('\n',' ')}\n");
+            }catch(IOException){}
+        };
         // What the program answers, for the test to read. Its floating answer is a picture without words for other programs.
         new Thread(()=>{
-            Window? main=null;string was="?";
+            Window? main=null;string was="?",bar="?";bool seen=false;
             for(;;Thread.Sleep(60))try{
                 var program=Application.Current;if(program==null)continue;
                 string now=was;
                 program.Dispatcher.Invoke(()=>{main??=program.MainWindow;if((main?.FindName("Answer") as System.Windows.Controls.TextBox)?.Text is string text)now=text;});
+                string line=bar;bool there=seen;
+                program.Dispatcher.Invoke(()=>{
+                    if(main!=null)there=IsWindowVisible(new System.Windows.Interop.WindowInteropHelper(main).Handle);
+                    if((main?.FindName("PillText") as System.Windows.Controls.TextBlock)?.Text is string t)line=t;
+                    // This computer has no microphone. The program is told that one is on, without any sound: only the switch is tried.
+                    if(File.Exists(said+".listen") && main?.GetType().Name=="Popup"){File.Delete(said+".listen");main.GetType().GetField("live",All)!.SetValue(main,new CancellationTokenSource());main.GetType().GetField("micMuted",All)!.SetValue(main,false);}
+                });
+                if(there!=seen)File.AppendAllText(said+".times",$"{DateTime.Now:HH:mm:ss.fff} window {(there?"shown":"hidden")}\n");seen=there;
+                if(line!=bar || now!=was)File.AppendAllText(said+".times",$"{DateTime.Now:HH:mm:ss.fff} bar “{line}” answer “{now[..Math.Min(70,now.Length)].Replace('\n',' ')}”\n");
+                if(line!=bar){File.AppendAllText(said+".bar",line+"\n");bar=line;}
                 if(now!=was){File.WriteAllText(said+".new",now);File.Move(said+".new",said,true);was=now;}
             }catch(IOException){}catch(Exception e) when(e is TaskCanceledException or InvalidOperationException){return;}
         }){IsBackground=true}.Start();
@@ -47,5 +66,6 @@ internal class StartupHook{
             }catch(Exception e){Note(e.ToString());if(e is TaskCanceledException)return;}
         }){IsBackground=true}.Start();
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
     const BindingFlags All=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
 }
