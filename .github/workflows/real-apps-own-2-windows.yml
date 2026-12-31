@@ -1,0 +1,52 @@
+name: real-apps-own-2
+on:
+  push:
+    branches: [windows-tests/real-apps-own-2]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-real-apps-own-2
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        apps:
+          - 'notepad,paint,settings,edge,firefox,vlc,7-zip,new-notepad,new-paint,new-settings,new-edge,new-firefox,new-vlc,new-7-zip,fresh-notepad,fresh-paint,fresh-settings,fresh-edge,fresh-firefox,fresh-vlc,fresh-7-zip,menu-vlc,menu-7-zip'
+          - 'explorer,vscode,notepad++,libreoffice,obs,gimp,new-explorer,new-vscode,new-notepad++,new-libreoffice,new-obs,new-gimp,fresh-explorer,fresh-notepad++,fresh-libreoffice,fresh-obs,fresh-gimp,menu-notepad++,menu-libreoffice,menu-obs,menu-gimp'
+    runs-on: windows-2025
+    timeout-minutes: 170
+    env:
+      REAL_MODEL: none
+      TRIAL_ENGINE: http://127.0.0.1:8091
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool install --global dotnet-stack
+      - name: Start the 4B model on the processor
+        shell: pwsh
+        run: |
+          $d="$env:RUNNER_TEMP\engine";New-Item -ItemType Directory $d | Out-Null
+          curl.exe -sSL --retry 3 -o "$d\e.zip" https://github.com/ggml-org/llama.cpp/releases/download/b13805/llama-b13805-bin-win-cpu-x64.zip
+          curl.exe -sSL --retry 3 -o "$d\m.gguf" https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/1cd86afb9a95c410a6038ab3b40d8b578c892266/Qwen3VL-4B-Instruct-Q4_K_M.gguf
+          if((Get-FileHash "$d\e.zip").Hash -ne 'af28a189f4e95251f042aae6cca8a7574164f8bab1f3884db5403ef808d5a1fd'){throw 'engine'}
+          if((Get-FileHash "$d\m.gguf").Hash -ne '66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a'){throw 'model'}
+          Expand-Archive "$d\e.zip" "$d\bin"
+          $exe=(Get-ChildItem "$d\bin" -Recurse -Filter llama-server.exe)[0].FullName
+          "$exe" | Out-File "$d\path.txt"
+      - name: Try the requests
+        shell: pwsh
+        run: |
+          $d="$env:RUNNER_TEMP\engine";$exe=(Get-Content "$d\path.txt").Trim()
+          Start-Process $exe -WindowStyle Hidden -ArgumentList "-m `"$d\m.gguf`" -c 32768 -np 12 -kvu -t 4 --port 8091 --host 127.0.0.1" -RedirectStandardError "$d\log.txt" -RedirectStandardOutput "$d\out.txt"
+          for($i=0;$i -lt 120;$i++){try{if((Invoke-RestMethod http://127.0.0.1:8091/health).status -eq 'ok'){break}}catch{};Start-Sleep 1}
+          Write-Host "engine ready after $i s"
+          pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}'
+          $c=$LASTEXITCODE;Get-Content "$d\log.txt" -Tail 5;exit $c
+      - if: ${{ always() && startsWith(matrix.apps, 'notepad') }}
+        run: pwsh -NoProfile -File tests/conversation/Conversation.ps1
