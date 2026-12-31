@@ -7,6 +7,8 @@ namespace DrewOrbit;
 // lines, so a question, a list or a long reply gets a small card instead.
 internal static class SmallBar
 {
+    /// <summary>The person went elsewhere: with a press outside, or with the keyboard to another program than the one Windows left in front.</summary>
+    internal static bool LeftMenu(uint first,uint front,bool pressed,uint under,uint own)=>pressed && under!=0 && under!=own || front!=0 && front!=own && front!=first;
     internal const int Caption=98;
     internal static bool Progress(string text)=>text.TrimEnd().EndsWith('…') || text.Contains("…\n");
     // A question near the end is waiting for the person. One early in a long reply is not.

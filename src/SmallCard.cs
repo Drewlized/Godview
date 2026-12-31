@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -133,6 +134,32 @@ public partial class Popup
     void FoldMenu(){
         if(boxOpen && !IsActive && session==null && Input.Text.Trim().Length==0){ShowBox(false);return;}
         if(mini || modal || check || fieldMode || !loaded || !IsVisible || IsActive || Options.IsVisible || Input.Text.Trim().Length>0)return;
+        // Windows may refuse to bring the menu to the front, for example when it was opened by voice while the
+        // person works in another app. That is not the person leaving it. A press elsewhere is.
+        if(Now-menuOpened<1500){WatchMenu();return;}
         SetMini(true);
+    }
+    long menuOpened=-10000;
+    System.Windows.Threading.DispatcherTimer? menuWatch;
+    uint menuFront;
+    // The lowest bit is a press since the last look. A tap on a touchpad can be shorter than the time between two looks.
+    static bool PressedSince(){bool any=false;foreach(int key in new[]{1,2,4})any|=GetAsyncKeyState(key)!=0;return any;}
+    void WatchMenu(){
+        if(menuWatch==null){
+            menuWatch=new(){Interval=TimeSpan.FromMilliseconds(50)};
+            menuWatch.Tick+=(_,_)=>{
+                if(mini || !IsVisible || IsActive){menuWatch.Stop();return;}
+                // Every key is asked, so an old press never counts later.
+                bool pressed=PressedSince();
+                WindowOwner(GetForegroundWindow(),out uint front);
+                uint under=0;if(pressed && DockArea.GetCursorPos(out var p))WindowOwner(WindowUnder(p),out under);
+                if(!SmallBar.LeftMenu(menuFront,front,pressed,under,(uint)Environment.ProcessId))return;
+                menuOpened=-10000;FoldMenu();
+                if(front!=0)menuFront=front;
+            };
+            Closed+=(_,_)=>menuWatch.Stop();
+        }
+        WindowOwner(GetForegroundWindow(),out menuFront);
+        menuWatch.Start();
     }
 }
