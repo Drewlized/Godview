@@ -19,6 +19,6 @@ internal static class SkillReply
     }
     /// <summary>The first way to ask, with its slots left open.</summary>
     internal static string Example(Skill s)=>Regex.Replace(SkillPhrase.Read(s.Say[0]).Texts(1)[0],@"\{\w+\}","…");
-    internal static string Opened(Skill s)=>"Opened: "+Lower(s.Do)+".";
+    internal static string Opened(Skill s)=>"Opened: "+Lower(Regex.Replace(s.Do,"^(?:Open|See|Show|Go to) (?=.)",""))+".";
     static string Lower(string s)=>s.Length>1 && char.IsLower(s[1])?char.ToLowerInvariant(s[0])+s[1..]:s;
 }

@@ -732,7 +732,7 @@ public partial class Popup : Window
             else if(request==0 && !mine && !across && !check && !conversationOnly && await PointsBack(q,target,token))TraceStep("back to something from before");
             // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
             else if(menu==null && request==0 && !mine && !across && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
-                await Task.Run(()=>SeveralThings.Everyday(q,PartApp),token) is string usual){
+                await Task.Run(()=>SpotifyPlay.Here(asSaid.Said??q,target)?null:SeveralThings.Everyday(q,PartApp),token) is string usual){
                 text=q=asSaid.Form(usual);TraceStep("everyday words");
             }
             // "Can you save this page I'm looking at to my bookmarks so I can find it later?" The app knows the wish in it.
@@ -1019,6 +1019,11 @@ public partial class Popup : Window
             }
             else if(!check && !conversationOnly && request==0 && await SourceTurn(originalRequest,target,token) is string sourceAnswer){
                 answer=sourceAnswer;TraceStep("other window");
+            }
+            // In a call or in OBS the program's own switch for the microphone, before the one that silences it for every program.
+            else if(!check && !conversationOnly && request==0 && Navigate.IsChecked==true && SwitchPair.Read(q) is {Mic:true} && await Task.Run(()=>MuteMixup.HasOwnMic(Desktop.ProcessOf(target)),token) &&
+                    !Intent.IsDiscussion(q) && await SwitchTurn(q,target,token,traceId) is string ownMic){
+                answer=ownMic;read=false;TraceStep("this program's microphone");
             }
             else if(!check && !conversationOnly && request==0 && await WindowsTurn(q,target,windowsAsked,token) is string windowsAnswer){
                 answer=windowsAnswer;TraceStep("windows request");
@@ -1425,6 +1430,7 @@ public partial class Popup : Window
                 answer=await ReadVisible(cmd,target,token);read=!cmd.StartsWith("copy");
             }
             else if(Desktop.AskingDisplay(q))answer=Desktop.DisplaySummary(target);
+            else if(!check && !conversationOnly && request==0 && await SpotifyTurn(mine?q:asSaid.Said??originalRequest,target,token,traceId) is string music)answer=music;
             else if(request!=1 && !check && (VideoGoal.FollowTitle(q,target!=0 && target==videoWindow && Now<videoTitleUntil && Desktop.VideoWindow(target))??VideoGoal.Read(q,VideoContext(target))) is VideoGoal video)
                 answer=await Playback(video,q,target,point,token);
             else if(!check && !conversationOnly && request==0 && await CreativeTurn(q,target,token,traceId) is string creative)answer=creative;
@@ -1435,6 +1441,8 @@ public partial class Popup : Window
                 Attach(2);
                 answer=await Operate(q,target,token,traceId);read=true;
             }
+            // The button that says which way it goes now, before a shortcut that goes both ways.
+            else if(direct && request==0 && await SwitchTurn(q,target,token,traceId) is string switched)answer=switched;
             else if(!check && !conversationOnly && request==0 && await SkillTurn(q,target,token,traceId) is string skillAnswer)answer=skillAnswer;
             else if(request==2 || request==0 && (Desktop.AtPointer(q) || Desktop.DirectLabel(q).Length>0) && !Intent.IsDiscussion(q))
             {

@@ -123,7 +123,7 @@ internal sealed record ProgramCommand(ProgramAct Act,string Text="",bool Bare=fa
         if(Is($"(?:(?:go|switch|change)(?: to)? |enter |make (?:it|this|(?:the|this) (?:video|movie|film)) )?{full}"))return new(ProgramAct.FullScreen);
         if(Is($"(?:exit|leave|close|end|stop|get out of|go out of|turn off) (?:the )?{full}(?: mode)?"))return new(ProgramAct.LeaveFullScreen);
         if(Is("(?:open|show)(?: me)? (?:the |my )?playlist"))return new(ProgramAct.Playlist);
-        if(Is("(?:loop|repeat) (?:it|(?:this|the|that) (?:song|track|music|video|movie|playlist))|turn on (?:repeat|loop(?:ing)?)|turn (?:repeat|loop(?:ing)?) on"))return new(ProgramAct.Repeat);
+        if(Is("(?:loop|repeat) (?:it|(?:this|the|that|my) (?:current )?(?:song|track|music|video|movie|playlist))|(?:put|play|set) (?:it|(?:this|the|that|my) (?:current )?(?:song|track|music|video|movie|playlist)) on (?:repeat|loop)|turn on (?:repeat|loop(?:ing)?)|turn (?:repeat|loop(?:ing)?) on"))return new(ProgramAct.Repeat);
         const string Shown="(?:it|this|that|(?:the|this|that|my) (?:picture|image|photo|drawing))";
         if(Is($"(?:make|turn|change) {Shown} (?:in ?to |to )?(?:black and white|gr[ae]y ?scale)"))return new(ProgramAct.BlackAndWhite);
         if(Is($"(?:flip|mirror) {Shown}(?: (?:horizontally|sideways|left to right))?"))return new(ProgramAct.FlipAcross);

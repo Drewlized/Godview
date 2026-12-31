@@ -43,6 +43,8 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb,bool Place
     internal bool Fits(string kind,bool browser)=>browser && Place?kind is "Hyperlink" or "TabItem" or "Button" or "MenuItem":On!=null?kind is "Button" or "CheckBox" or "MenuItem" or "RadioButton":
         // A page is full of everyday words, and there "open cats" is far more often a search.
         !browser && (kind is "Button" or "MenuItem" or "TabItem" ||
+            // Steam's store and community are links in a window without an address bar.
+            kind=="Hyperlink" && Place ||
             kind is "CheckBox" or "RadioButton" && Verb is "" or "choose" or "pick" or "select" ||
             // Choosing a row only marks it, so "open" must not count as done there. Said alone, a row's words are talk.
             kind is "ListItem" or "TreeItem" && Verb is "go to" or "switch to" or "choose" or "pick" or "select" ||
@@ -51,7 +53,7 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb,bool Place
     /// <summary>"Add this to my wishlist" is the button "Add to your wishlist". Only a request that says what to do, with everything in it that the button says.</summary>
     internal string? Whole=>On==null && Regex.IsMatch(Names[0],@"^(?:add|save|put|share|follow|report|move|pin|watch|view|show|see|find|manage|create|make|start|leave|join|clear|write|mark|upload|download|copy|edit|change|set) ") &&
         Names[0].Split(' ').Length>2 && Bare(Names[0]) is var bare && bare.Split(' ').Length>1?bare:null;
-    static string Bare(string name)=>Regex.Replace(Regex.Replace(Desktop.PlainName(name),@"\b(?:this|that|it|these|the|a|an|my|your|me)\b"," ")," +"," ").Trim();
+    static string Bare(string name)=>Regex.Replace(Regex.Replace(Desktop.PlainName(name),@"\b(?:(?:this|that) (?:game|song|item|product|thing|article|book|show)|this|that|it|these|the|a|an|my|your|me)\b"," ")," +"," ").Trim();
     /// <summary>The places of the controls with the wanted name. More than one means it must be asked.</summary>
     internal static int[] Find(NamedPress ask,IReadOnlyList<(string Kind,string Label)> seen,bool browser)
     {
@@ -181,7 +183,8 @@ public static partial class Desktop
 public partial class Popup
 {
     /// <summary>Null when nothing visible has exactly that name, so the request goes on as before.</summary>
-    async Task<string?> PressNamed(string q,IntPtr target,CancellationToken token,int traceId,NamedPress? meant=null)
+    /// <param name="harmless">The caller has judged what this button does by the shared rules, and it is taken back by the next press.</param>
+    async Task<string?> PressNamed(string q,IntPtr target,CancellationToken token,int traceId,NamedPress? meant=null,bool harmless=false)
     {
         if(target==0 || (meant??NamedPress.Read(q)) is not {} ask || Desktop.Destination(q)!=null)return null;
         Desktop.NamedControl? found;
@@ -191,6 +194,7 @@ public partial class Popup
         // Meant in own words, several that fit are left to the AI model, which sees more.
         if(found==null || meant!=null && found.Many)return null;
         if(meant!=null && EntryWords.Asks(meant.Own,found.Label))found=found with{Plain=false};
+        if(harmless)found=found with{Plain=true};
         Flow(traceId,"named control");
         string shown="“"+(found.Label.Length>60?found.Label[..59]+"…":found.Label)+"”";
         if(found.Many)return "I see more than one "+shown+" here. Say “show numbers” to choose.";
@@ -203,7 +207,7 @@ public partial class Popup
         if(!found.Plain && !NamedPress.Askable(found.Kind,found.Label) || !Desktop.WholeName("click "+name,found.Label) || Desktop.NamedLink("click "+name)!="")return null;
         if(!found.Plain)await Object(q,new(SecondCheck.Look.Ask,"Press "+shown+"?","Press","name"),true,token,traceId);
         Attach(2);
-        string answer=await Operate(q,target,token,traceId,name,agreed:found.Plain?null:found);
+        string answer=await Operate(q,target,token,traceId,name,agreed:found.Plain && !harmless?null:found);
         if(!answer.StartsWith("Clicked ",StringComparison.Ordinal))return answer;
         bool recording=Regex.IsMatch(name,@"^(?:start|stop|pause|resume|unpause) .*recording$");
         if(ask.On==null && !recording)return answer;

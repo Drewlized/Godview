@@ -60,6 +60,8 @@ internal static class SkillFinder
     {
         if(text.Length is <3 or >300 || text.Any(char.IsControl))return null;
         if(Story.Match(text.Trim()) is {Success:true} story && !TakesBack.IsMatch(story.Groups["first"].Value) && !SeveralSteps(story.Groups["ask"].Value))text=story.Groups["ask"].Value;
+        // "I want to know what is downloading" asks to see it.
+        text=Regex.Replace(text,@"^\s*(?:i (?:want|need|would like|'d like) to |i'd like to )?(?:know|find out|check) (?=(?:what|which|who|how (?:far|long|big|large|much|many))\b)","see ",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
         var book=Book(skills??SkillBook.All);
         var said=SkillWords.Read(text);
         bool asks=false;

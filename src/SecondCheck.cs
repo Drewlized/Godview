@@ -52,6 +52,9 @@ internal static class SecondCheck
         if(action=="type" && q.OnlyRefused(Split(step.Target)))return new(Look.Stop,$"You said not to type {Quote(step.Target)}, so I left it out.","","negated");
         // "No abras Chrome" and "öffne Chrome nicht". Without a full reading, a short question is safer than a guess.
         if(!payload && !label && q.MayRefuse && (action!="click" || target.Any(q.Says)))return Ask(step,"negated");
+        // "Mute this channel" with the button that silences the person's own microphone.
+        if(action=="click" && MuteMixup.Of(q.Raw,step.Process,step.Target) is {} mixed)
+            return new(Look.Stop,$"{Quote(step.Target)} here silences your own microphone, not the {mixed}. I pressed nothing.","","mixup");
         // "Settings" on the way to dark mode. The first check allows these views for any task, and a question
         // about each of them would stall it. Only "not that", the opposite and the wrong app count here.
         if(action=="click" && between.Contains(string.Join(' ',Split(step.Target))) && step.Kind is "" or "Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox" && !(q.AsksWhat && target.Any(q.Says)))

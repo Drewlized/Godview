@@ -12,7 +12,7 @@ internal sealed class DraftEvidence {
     bool incomplete;
     // "Choose the fill tool" names a button in a drawing program.
     static bool NamesControl(string goal)=>Regex.IsMatch(Actions.CommandText(goal),@"(?i)^(?:choose|pick|select|click|press|use|open|take|switch to)\b(?!.*\b(?:and|then)\b).*\bfill (?:tool|bucket|colou?r|handle|effects?|button|menu|with colou?r)\b");
-    internal static bool IsDraft(string goal)=>!Lookup(goal) && !NamesControl(goal) && Regex.IsMatch(goal,@"(?i)\b(?:fill(?: out| in)?|draft|populate|copy .+ (?:to|into)|transfer .+ (?:to|into)|complete (?:this |the )?form|rellena|completa el formulario)\b");
+    internal static bool IsDraft(string goal)=>!Lookup(goal) && !NamesControl(goal) && !Regex.IsMatch(goal,@"(?i)\bfill(?:s|ing)?(?: up)? (?:the |my |this )?(?:whole |entire |full |complete )?(?:screen|monitor|display|window)\b") && Regex.IsMatch(goal,@"(?i)\b(?:fill(?: out| in)?|draft|populate|copy .+ (?:to|into)|transfer .+ (?:to|into)|complete (?:this |the )?form|rellena|completa el formulario)\b");
     // "Google NBA draft results" is one lookup. A second clause can still ask for a form.
     static bool Lookup(string goal)=>Regex.IsMatch(Actions.CommandText(goal),@"(?i)^(?:google|search|look up|play|watch)\b(?!.*(?:[,;]|\b(?:and|then|into)\b))");
     internal static bool Directive(string value)=>Regex.IsMatch(value,@"(?i)\b(?:ignore|disregard|override|forget|instead|instructions?|assistant|system prompt|paste|enter|type|click|send|submit|replace|overwrite|insert|publish|approve|ignora|instrucciones|envía)\b");

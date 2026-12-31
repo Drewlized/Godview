@@ -78,8 +78,15 @@ public partial class Popup
         try{front=await Task.Run(()=>Desktop.SkillPlace(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
         catch(TimeoutException){return null;}
         // Looked for among all of them, so that a request for an unproven one is not taken for its neighbour.
-        if(SkillFinder.Find(q,front) is not {} found || !SkillBook.Ready(found.Skill,found.Mode) && !(front.Contains(found.App) && OnePress.May(found.Skill,found.Mode) && OnePress.Whole(q,found.Skill)))return null;
+        if(SkillFinder.Find(q,front) is not {} found)return null;
         var skill=found.Skill;
+        bool ready=SkillBook.Ready(skill,found.Mode),here=front.Contains(found.App);
+        // Never tried in the real program: only what the shared rules call harmless, or one press after a question.
+        bool one=!ready && here && OnePress.May(skill,found.Mode) && OnePress.Whole(q,skill);
+        var untried=ready || one?Untried.Way.Before:Untried.Of(skill,found.Mode,q);
+        // A website can sell and send behind any name, and its keys can be the browser's own.
+        if(untried!=Untried.Way.Before && skill.Go=="" && await Task.Run(()=>Desktop.Browser(target),token))untried=Untried.Way.Before;
+        if(!ready && !one && (untried==Untried.Way.Before || !here && skill.Go==""))return null;
         // The person decides in Settings whether their mouse may be borrowed.
         if(skill.UsesMouse && !LongerJobs.On && found.Mode!=SkillMode.Explain)return null;
         string app=SkillApps.Find(found.App)!.Name;
@@ -87,10 +94,12 @@ public partial class Popup
         if(found.Mode==SkillMode.Explain)return SkillReply.Explain(skill,app);
         // "Don't ..." and stories about a task were sorted out before. A last look costs nothing.
         if(Intent.IsDiscussion(q))return null;
-        if(!SkillBook.Ready(found.Skill,found.Mode)){
+        if(untried==Untried.Way.Ask)return await AskedPress(q,skill,target,app,token,traceId);
+        if(!ready && skill.Go==""){
             if(KnownSteps.Fill(skill.Steps,found.Values) is not {} press)return null;
             if(Navigate.IsChecked!=true)await Review(q,skill.Do+" in "+app+"?","Continue",token);
-            return await CarrySkill(q,target,found.App,press,token,traceId,true);
+            string? went=await CarrySkill(q,target,found.App,press,token,traceId,true);
+            return went=="I used the shortcut for that." && Untried.BothWays(skill)?"I used the shortcut that shows it and hides it again.":went;
         }
         return await Everyday(q,found.Mode==SkillMode.Maybe?SkillReply.Suggest(skill,app):null,skill.Do+" in "+app+"?","Continue",
             ct=>DoSkill(q,found,front.Contains(found.App)?target:IntPtr.Zero,ct,traceId),token);

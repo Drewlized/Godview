@@ -1,0 +1,66 @@
+# Our own sentences for what must stay right: other wordings, both directions, mix-ups, and what always asks. Not a measurement.
+spotify | turn on shuffle | press:Enable shuffle
+spotify | can you shuffle this playlist please | press:Enable shuffle
+spotify | stop shuffling | -
+spotify | put this song on loop | press:Enable repeat
+spotify | turn repeat off | -
+spotify | like this song | press:Add to Liked Songs?
+spotify | remove this song from my liked songs | -
+spotify | skip two songs | media:next+media:next
+spotify | skip three tracks | media:next+media:next+media:next
+spotify | next song | media:next
+spotify | play taylor swift | path:spotify:search:taylor%20swift
+spotify | play hotel california by eagles | press:Play Hotel California by Eagles
+spotify | play radiohead | path:spotify:search:radiohead+press:Play Radiohead
+spotify | play some songs by daft punk | path:spotify:search:daft%20punk
+spotify | play daily mix 1 | press:Play Daily Mix 1
+spotify | show my queue | key:Shift+Alt+Q / press:Queue
+spotify | open spotify settings | key:Ctrl+Comma
+spotify | search for the beatles | key:Ctrl+K+fill:the beatles
+spotify | play imagine dragons on youtube | search:YouTube:imagine dragons
+spotify | don't put this on shuffle | -
+spotify | she put her phone on shuffle and it drove me crazy | -
+spotify | clear my queue | -
+spotify | play | media:play / press:Play
+discord | mute me | press:Mute
+discord | mute my mic | press:Mute
+discord | mute this channel | -
+discord | mute the memes channel for a while | -
+discord | mute this server | -
+discord | can you mute everyone | -
+discord | mute notifications | system:Quiet:on
+discord | mute him | -
+discord | undeafen me | -
+discord | leave the call | press:Disconnect?
+discord | hang up | press:Disconnect?
+discord | turn my camera on | press:Turn On Camera?
+discord | hide the member list | press:Hide Member List
+discord | show the member list | -
+discord | show my mentions | key:Ctrl+I
+discord | open voice settings | press:User Settings+press:Voice & Video
+discord | attach a file | key:Ctrl+Shift+U
+discord | show the pinned messages | press:Pinned Messages?
+discord | I left the call yesterday | -
+discord | share my screen | -
+discord | start a group chat | -
+discord | set my status to invisible | -
+discord | upload my sales numbers later | -
+steam | show my downloads | path:steam://open/downloads
+steam | see what is downloading | path:steam://open/downloads
+steam | open my friends list | path:steam://open/friends
+steam | go to the store | press:STORE
+steam | go to my library | press:LIBRARY / path:steam://open/games
+steam | add this game to my cart | press:Add to Cart?
+steam | buy this game | -
+obs | mute my mic | press:Mute 'Mic/Aux'
+obs | unmute the mic | -
+obs | mute the desktop audio | press:Mute 'Desktop Audio'
+obs | start recording | press:Start Recording
+obs | go live | press:Start Streaming?
+obs | start the virtual camera | press:Start Virtual Camera?
+obs | stop streaming | -
+obs | add a noise gate | -
+vlc | loop this video | program:Repeat
+vlc | make the video fill the entire screen | program:FullScreen / key:F
+vlc | go full screen | program:FullScreen / key:F
+vlc | next song | program:NextItem / media:next

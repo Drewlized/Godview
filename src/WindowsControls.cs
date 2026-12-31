@@ -86,6 +86,8 @@ internal sealed record WindowsControl(string Kind,string Action,int Amount=0,str
         const string piece=@"(?:song|track)";
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|skip to|skip) )?(?:the )?next "+piece+"|skip (?:this |the |that )?"+piece+")(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","next",0,app(m)!);
+        m=Regex.Match(q,@"^(?:skip|jump|go)(?: over| forward| ahead| past)?(?: by)?(?: the)?(?: next)? (?<n>two|2|three|3|four|4|five|5) (?:songs|tracks)(?: ahead| forward)?(?: (?:on|in) "+Player+")?$");
+        if(m.Success)return new("media","next","two three four five".Split(' ').ToList().IndexOf(m.Groups["n"].Value) is >=0 and var word?word+2:int.Parse(m.Groups["n"].Value),app(m)!);
         m=Regex.Match(q,@"^(?:(?:(?:play|go to|go back to) )?(?:the )?previous|(?:play|go back to) the last) "+piece+"(?: (?:on|in) "+Player+")?$");
         if(m.Success)return new("media","previous",0,app(m)!);
         m=Regex.Match(q,@"^(?:(?:what|which) (?:song|track|music) is (?:this|that|playing|on)|(?:whats|what is) (?:this|that|the current) (?:song|track)|(?:whats|what is) playing|who sings this(?: song)?|(?:whos|who is) singing(?: this| that)?(?: song)?(?: right now)?|(?:whats|what is) (?:this|that) (?:song|track) called|(?:whats|what is) (?:the )?name of (?:this|that) (?:song|track))(?: on "+Player+")?$");

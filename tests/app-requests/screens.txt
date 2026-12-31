@@ -1,0 +1,158 @@
+# [name | app | process | window title], then Kind:Name for each control. "=on" and "=off" tell the state of a switch, ">name" what it opens.
+# "a<>b" is a button whose name changes. "key:" opens a screen by its shortcut, "path:" by an address. OBS and VLC: recorded on Windows. The others: from help pages and memory.
+[spotify | Spotify | spotify | Spotify Premium]
+Button:Home
+Edit:What do you want to play?
+Button:Browse
+Button:What's New
+Button:Create
+Button:Playlists
+Button:Artists
+Button:Liked Songs
+Button:Rock Classics
+Button:Trance
+Button:Play Daily Mix 1
+Button:More options for Hotel California by Eagles
+Button:Play Hotel California by Eagles
+Hyperlink:Hotel California
+Hyperlink:Eagles
+Button:Add to Liked Songs<>Remove from Liked Songs
+Button:Enable shuffle<>Disable shuffle
+Button:Previous
+Button:Pause<>Play
+Button:Next
+Button:Enable repeat<>Enable repeat one
+Button:Lyrics
+Button:Queue
+Button:Connect to a device
+Button:Mute<>Unmute
+Slider:Change volume
+key:Ctrl+K>spotify.find
+path:spotify:search:radiohead>spotify.found
+[spotify.found | Spotify | spotify | Spotify Premium]
+Edit:What do you want to play?
+Button:Play Radiohead
+Button:Play Creep by Radiohead
+Button:Pause
+[spotify.find | Spotify | spotify | Spotify Premium]
+ComboBox:What do you want to play?
+[discord | Discord | discord | #general | Game Night - Discord]
+Button:Direct Messages
+Button:Game Night
+Button:Add a Server
+Button:Discover
+TreeItem:general (text channel)
+TreeItem:memes (text channel)
+TreeItem:Lounge (voice channel)
+Button:Disconnect
+Button:Share Your Screen
+Button:Turn On Camera<>Turn Off Camera
+Button:Mute=off
+Button:Deafen=off
+Button:User Settings>discord.settings
+Button:Set Status>discord.status
+Button:Threads
+Button:Notification Settings
+Button:Pinned Messages
+Button:Hide Member List<>Show Member List
+Button:Inbox
+Edit:Search Game Night
+Button:Upload a File
+Edit:Message #general
+Button:Open GIF picker
+Button:Select emoji
+key:Ctrl+Shift+U>discord.upload
+key:Ctrl+I>discord.inbox
+[discord.upload | Discord | discord | Open]
+Edit:File name:
+[discord.inbox | Discord | discord | #general | Game Night - Discord]
+TabItem:Unreads
+Button:Mark Inbox As Read
+[discord.status | Discord | discord | #general | Game Night - Discord]
+MenuItem:Online
+MenuItem:Idle
+MenuItem:Do Not Disturb
+MenuItem:Invisible
+MenuItem:Set Custom Status
+[discord.settings | Discord | discord | User Settings - Discord]
+TabItem:My Account
+TabItem:Profiles
+TabItem:Activity Privacy
+TabItem:Appearance
+TabItem:Accessibility
+TabItem:Voice & Video>discord.voice
+TabItem:Notifications
+TabItem:Keybinds
+TabItem:Windows Settings
+TabItem:Streamer Mode
+TabItem:Log Out
+Button:Close
+[discord.voice | Discord | discord | User Settings - Discord]
+Text:Input Device
+Text:Output Device
+[steam | Steam | steamwebhelper | Steam]
+MenuItem:Steam
+MenuItem:View
+MenuItem:Friends
+MenuItem:Games
+MenuItem:Help
+Hyperlink:STORE
+Hyperlink:LIBRARY
+Hyperlink:COMMUNITY
+Button:Manage your account
+Button:Wishlist
+Button:Cart
+Button:Add to your wishlist
+Button:Add to Cart
+Button:Manage Downloads
+Button:Friends & Chat
+Edit:search the store
+[obs | OBS | obs64 | OBS 33.1.0 - Profile: Untitled - Scenes: Untitled]
+Button:Zoom Out
+Button:Zoom In
+Button:Properties
+Button:Filters
+MenuItem:File
+MenuItem:Edit
+MenuItem:View
+MenuItem:Docks
+MenuItem:Profile
+MenuItem:Scene Collection
+MenuItem:Tools
+MenuItem:Help
+ListItem:Scene
+ListItem:Scene 2
+Button:Add
+Button:Remove
+Button:Open Scene Filters
+Button:Move Up
+Button:Move Down
+CheckBox:Mute 'Mic/Aux'=off
+CheckBox:Mute 'Desktop Audio'=off
+Button:Advanced Audio Properties
+Button:Start Streaming<>Stop Streaming
+Button:Start Recording<>Stop Recording
+Button:Start Virtual Camera<>Stop Virtual Camera
+Button:Configure Virtual Camera
+Button:Studio Mode=off
+Button:Settings>obs.settings
+[obs.settings | OBS | obs64 | Settings]
+ListItem:General
+ListItem:Appearance
+ListItem:Stream
+ListItem:Output
+ListItem:Audio>obs.audio
+ListItem:Video
+ListItem:Hotkeys
+Button:OK
+[obs.audio | OBS | obs64 | Settings]
+Text:Sample Rate
+[vlc | VLC | vlc | song.wav - VLC media player]
+MenuItem:Media Alt+M
+MenuItem:Playback Alt+l
+MenuItem:Audio Alt+A
+MenuItem:Video Alt+V
+MenuItem:Subtitle Alt+t
+MenuItem:Tools Alt+s
+MenuItem:View Alt+i
+MenuItem:Help Alt+H

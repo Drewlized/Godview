@@ -349,6 +349,16 @@ public partial class Popup
         var top=use.OrderByDescending(x=>x.Value).Take(3).Select(x=>$"{WindowsHardware.Plain(x.Key)} ({x.Value/(1024d*1024*1024):F1} GB)");
         return "Using the most memory: "+string.Join(", ",top)+".";
     }
+    // "Skip two songs". A player needs a moment before the next one counts.
+    async Task<string?> MediaTimes(WindowsControl control,CancellationToken token)
+    {
+        string? said=await WindowsWork.Media(control,token);
+        for(int i=1;i<control.Amount && control.Action=="next" && said!=null;i++){
+            await Task.Delay(700,token);RequireReadyToDispatch();
+            said=await WindowsWork.Media(control,token);
+        }
+        return said;
+    }
     async Task<string?> RunWindowsControl(WindowsControl control,IntPtr target,CancellationToken token)
     {
         await TaskCheckpoint(token);
@@ -357,7 +367,7 @@ public partial class Popup
         if(control.Kind=="media")windowsPrivate=true;
         return control.Kind switch{
             "wifi" or "bluetooth" when control.Action=="restart"=>await WindowsWork.RestartRadio(control.Kind=="wifi",token),
-            "media"=>await WindowsWork.Media(control,token),
+            "media"=>await MediaTimes(control,token),
             "brightness"=>await Task.Run(()=>WindowsWork.Brightness(control,target,token),token),
             _=>control.Action=="read"?await WindowsWork.ReadRadio(control.Kind=="wifi",token)
                 :await WindowsWork.SetRadio(control.Kind=="wifi",control.Action=="on",token)};

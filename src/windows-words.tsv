@@ -33,7 +33,7 @@ ms-settings:sound	windows	beeps?|beeping|dings?|chimes?|system sounds?|error sou
 ms-settings:sound	shared	headphone jack|headphones?|headset|earphones|earbuds|speakers?|hdmi|audio device|sound device|audio output|sound output	audio|sound|play|volume|output	force|swap|switch|change|route|low|quiet|wrong|default|through|back|fix|weird|suddenly|crackling	!spotify|youtube|song|video
 ms-settings:sound	windows	audio device|sound device|playback device|output device|audio output	swap|switch|change|set|default|choose
 ms-settings:sound	windows	master volume|system volume|windows volume	control|adjust|change|fine tune
-ms-settings:apps-volume	windows	mute|silence|volume|quieter|louder|turn down|turn up|disable	programs?|apps?|applications?|browser|chrome|edge|firefox|discord|games?|steam|teams|zoom	audio|sound|music|volume|permanently|completely|only|just|coming	!tab|video|microphone|mic|ad|ads|button|notifications?
+ms-settings:apps-volume	windows	mute|silence|volume|quieter|louder|turn down|turn up|disable	programs?|apps?|applications?|browser|chrome|edge|firefox|discord|games?|steam|teams|zoom	audio|sound|music|volume|permanently|completely|only|just|coming	!tab|video|microphone|mic|ad|ads|button|notifications?|channels?|servers?|chats?|conversations?|groups?|threads?|person|people|users?|members?|friends?|everyone|everybody|call
 ms-settings:sound-defaultinputproperties	windows	microphone|mic	volume|level|quiet|low|loud|sensitivity|boost|louder|test|noise	!mute|unmute
 ms-settings:privacy-microphone	windows	microphone|mic	access|permission|allow|block|spy|spying|listening	!you|your
 ms-settings:privacy-webcam	windows	camera|webcam	access|permission|allow|block|disable|turn off	!open

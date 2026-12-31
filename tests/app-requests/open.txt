@@ -1,0 +1,42 @@
+# The open half for these five programs, in other people's words (see tests/real-apps/said-open.txt on the branch windows-tests/everyday-programs).
+# Without a third part no fixed way is known that would be right. Those can only be done by the AI model.
+vlc | Can you enable fullscreen mode in VLC so that the video fill up the whole screen? | key:F / program:FullScreen
+vlc | Could you help me open the folder containing the current video I am playing?
+vlc | Can you disable the cone icon in the splash screen? I am tired of its skeuomorphic design.
+vlc | Snap a photo of the current video scene, save it as 'interstellar.png', and put it on the Desktop, please.
+vlc | repeat the current song | program:Repeat
+vlc | My VLC Media Player has been auto-closing once the video ends. It is very annoying. Could you help me prevent the VLC Media Player from auto-closing once the video ends?
+vlc | please turn the music volume up | volume:up
+vlc | mute the audio | volume:mute / key:M
+obs | record specific window on OBS | press:Add
+obs | help me to mute my speaker | volume:mute
+obs | make OBS' virtual cameras available to BlueJeans | press:Start Virtual Camera?
+obs | start streaming | press:Start Streaming?
+obs | stop recording | -
+obs | switch to scene 2 | press:Scene 2? / press:Scene 2
+obs | mute mic | press:Mute 'Mic/Aux' / press:Mute 'Mic/Aux'?
+obs | connect multiple sound devices to OBS | press:Settings+press:Audio
+spotify | please put this playlist on shuffle | press:Enable shuffle / key:Ctrl+S
+spotify | put the current song on repeat | press:Enable repeat / key:Ctrl+R
+spotify | save this song in my favorites | press:Add to Liked Songs
+spotify | play imagine dragons | path:spotify:search:imagine%20dragons
+spotify | olly skip two songs | press:Next+press:Next / media:next+media:next
+spotify | i want to hear snow by red hot chili peppers | path:spotify:search:snow%20by%20red%20hot%20chili%20peppers
+spotify | play song from my trance list | press:Trance
+spotify | mute the music | press:Mute / key:M / volume:mute
+discord | Where are the Discord notification settings located? | -
+discord | make discord not show what game I'm playing | press:User Settings+press:Activity Privacy
+discord | completely mute a channel in Discord | -
+discord | leave a voice channel | press:Disconnect?
+discord | deafen me | press:Deafen
+discord | set Discord to always show a custom status message | press:Set Status+press:Set Custom Status
+discord | upload a file to Discord | key:Ctrl+Shift+U
+discord | stop discord starting up with Windows | press:User Settings+press:Windows Settings / path:ms-settings:startupapps
+steam | Find the Dota 2 official soundtrack and add it to my cart on Steam.
+steam | search games by its publisher in Steam | web:https://store.steampowered.com/search/?term=games%20by%20its%20publisher
+steam | view steam purchase history
+steam | change my Steam username
+steam | find how large a download is for a Steam Game
+steam | know what Steam is downloading | path:steam://open/downloads
+steam | go to the community | press:COMMUNITY
+steam | add this to my wishlist | press:Add to your wishlist? / press:Add to your wishlist

@@ -360,7 +360,7 @@ public static partial class Desktop{
             return false;
         }
         FastMay Named(KnownStep step){
-            if(step.Do==KnownDo.Key)return KeyRule(step.Key);
+            if(step.Do==KnownDo.Key)return OwnKey(step.Key)?FastMay.Go:KeyRule(step.Key);
             string name=step.Name?.FirstOrDefault()??"";
             if(step.Do==KnownDo.Fill)return FastMay.Go; // Judged at the field.
             if(host.Clear && step.Do is (KnownDo.Press or KnownDo.Set))return FastMay.Go;
@@ -435,6 +435,9 @@ public static partial class Desktop{
         // VLC's own keys for speed, jumping, size and full screen. Playing goes on, and the next press takes it back.
         internal static bool PlaysOnly(string program,string key)=>program=="vlc" && (key is "Plus" or "Minus" or "NumPlus" or "LeftBracket" or "RightBracket" or "Alt+Left" or "Alt+Right" or "F" or "O" or "Alt+1" or "Alt+2" or "Alt+3" or "Alt+4");
         // Keys that only move, look, open a panel or change how text looks.
+        // A whole task that was judged by what it does (Untried.cs). In a browser the same key can belong to the page or to the browser.
+        bool OwnKey(string key)=>host.Clear && KeyIsOwn(Program,key);
+        internal static bool KeyIsOwn(string program,string key)=>program is not ("" or "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera" or "explorer") && key is not ("Enter" or "Space" or "Delete");
         FastMay KeyRule(string key)=>OpensOnly(Program,key) || PlaysOnly(Program,key) || BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
 
         // Today's own reading has to find the same control in the same place, and today's rules judge it.
@@ -451,7 +454,7 @@ public static partial class Desktop{
                         ready=new(step,at,"",null,target,"Press "+step.Key+" in "+Name(target));
                         // These press the main button of a dialog. When one there deletes or sends, the person does it.
                         bool risky=step.Key is "Enter" or "Space" && target!=window && current?.Items.Any(i=>i.Kind is "Button" or "SplitButton" && LastingEffect(Shown(i)))==true;
-                        return Both(risky?FastMay.Person:KeyRule(step.Key),new("key",step.Key,"",Program,Name(target)));
+                        return Both(risky?FastMay.Person:OwnKey(step.Key)?FastMay.Go:KeyRule(step.Key),new("key",step.Key,"",Program,Name(target)));
                     }
                     // The person's own words are looked up the way they are today. A known step also says the kind.
                     string id=step.Role.Length==0?DirectClick(target,purpose):Number(step,at);
