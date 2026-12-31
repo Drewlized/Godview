@@ -28,6 +28,8 @@ public static partial class Desktop
     // "close it" asked first.
     internal static string StoreApp(string program,string title)=>program!="applicationframehost"?program:
         title.Equals("Settings",StringComparison.OrdinalIgnoreCase)?"systemsettings":title.Equals("Calculator",StringComparison.OrdinalIgnoreCase)?"calculatorapp":program;
+    /// <summary>Plain names of the apps that have a window now.</summary>
+    internal static string[] OpenAppNames()=>Windows().Select(h=>ReadWindow(h)?.App).OfType<string>().Where(n=>n.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     internal static bool NamesScreen(string words)=>RequestedMonitor(words)!=null;
     internal static int ScreenCount()=>Monitors().Length;
     internal static string? TabDirection(string q)

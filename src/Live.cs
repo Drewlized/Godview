@@ -1240,7 +1240,7 @@ public partial class Popup
         {
             var questionAtDecode=heardOpen;
             string streaming=words,decoded="";
-            bool ownRequest=false;
+            bool ownRequest=false,misheardClose=false;
             if(samples.Length>=4800)
             {
                 if(NeedsCompleteSpeech(streaming))DropDraft();
@@ -1280,6 +1280,13 @@ public partial class Popup
                 var here=Apps.HereNames();string meant=CloseName.Meant(refined,named,here,Apps.OpensFreely);
                 if(meant!=refined){Flow(id,"name by its sound");refined=streaming=words=meant;}
                 else if(refined.Length==0)streaming=words=CloseName.Guess(named,here,Apps.OpensFreely);
+                // The whole request by its sound: "minimites chrome", "close window settings". What closes something is asked first.
+                if(owner==null && voice.Language=="en" && !AnswerExpected && !StopWords(streaming) && !StopWords(refined) && Mishearing.Possible(refined,streaming)){
+                    string full=refined,live=streaming;
+                    var near=await Task.Run(()=>Mishearing.Read(full,live,Desktop.OpenAppNames(),here.Where(Apps.OpensFreely).ToArray(),Intent.Sites.Keys,names),token);
+                    if(!StillOwned(owner,epoch,token))return;
+                    if(near!=null){Flow(id,"request by its sound");refined=streaming=words=near.Request;misheardClose=near.Risky && !near.Exact;}
+                }
                 decoded=refined;
                 if(!AnswerExpected && !StopWords(streaming) && HeardRequest.OnlyAPart(streaming,refined)){
                     predictions.Reset();Flow(id,"part of a sentence held");NotHeard(HearReason.ReadingsDiffer,refined);return;
@@ -1395,7 +1402,7 @@ public partial class Popup
                 HoldNegatedSpeech(words,true,streaming);
                 predictions.Reset();Flow(id,"negative instruction held");Caption("Okay, I did nothing.");return;
             }
-            if(UnconfirmedAction(words,streaming,decoded)){AskHeard(words,reference,id);return;}
+            if(misheardClose || UnconfirmedAction(words,streaming,decoded)){AskHeard(words,reference,id);return;}
             if(SleepMic(Actions.CommandText(words).ToLowerInvariant())){Park(true);return;}
             if(Steering.MicrophoneOff(Actions.CommandText(words))){if(!MuteMic(true))Cancel(this,new());return;}
             if(!Waited(samples) && SuppressRepeat(lastLive,words,Now-issuedAt,streaming,decoded,
