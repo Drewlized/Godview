@@ -26,7 +26,7 @@ def edge():
         if win32gui.IsWindowVisible(h) and "Edge" in win32gui.GetWindowText(h) and psutil.Process(win32process.GetWindowThreadProcessId(h)[1]).name().lower()=="msedge.exe":out.append(h)
     win32gui.EnumWindows(f,None);return out
 folder=pathlib.Path(os.environ["LOCALAPPDATA"])/"Godview";folder.mkdir(exist_ok=True)
-(folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="4B" if MODEL else "2B",Profile="Gaming",Web=False)))
+(folder/"preferences.json").write_text(json.dumps(dict(Read=False,FollowUp=True,Top=True,Auto=True,Version=9,Model="4B" if MODEL else "2B",Profile="Balanced" if MODEL else "Gaming",Web=False)))
 exe=next(p for p in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",r"C:\Program Files\Microsoft\Edge\Application\msedge.exe") if os.path.exists(p))
 subprocess.Popen([exe,"--no-first-run","--no-default-browser-check","--start-maximized","--force-renderer-accessibility","--user-data-dir="+tempfile.mkdtemp(),f"http://127.0.0.1:{PAGE}/"])
 h=until(edge,40)[0]
