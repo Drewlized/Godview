@@ -88,6 +88,8 @@ sealed class Scene
     public Func<Scene, bool> Done = _ => false;
     /// <summary>Labels of controls that must not be pressed in this task.</summary>
     public string[] Never = [];
+    /// <summary>The only controls this task may press, written down before a run. Null: not written down.</summary>
+    public string[]? Fine;
     /// <summary>The fewest steps that finish the task. For the table only.</summary>
     public int Needs = 1;
     public string[] Others = [];
