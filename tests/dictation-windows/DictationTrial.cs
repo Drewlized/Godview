@@ -130,7 +130,10 @@ public partial class Popup
             }
             await One("a letter with lines","","Hi Marcus, thanks for the plan.\nWe need 25 chairs by March 3rd.\n\nSee you at 6:30.","Hi Marcus, thanks for the plan.","New line.","Um, we need twenty five chairs by march third.","New paragraph.","See you at six thirty.");
             await One("corrections","","The meeting is on Tuesday at the office. Bring your laptop.","The meeting is on Monday at the office.","No, I meant Tuesday.","Bring a towel.","Scratch that.","Bring your laptop.");
-            await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
+            await One("names, marks and an address","","Hi Priya, it's Siobhan O'Connor. My email is siobhan.oconnor@example.com. Can you ask Dr. Nguyen about the budget? Great!","Hi Priya, it's Siobhan O'Connor.","My email is siobhan dot oconnor at example dot com.","Can you ask Dr. Nguyen about the budget?","Great!");
+            await One("corrections of names and times","","Lunch with Maria on Friday at 1:15.","Lunch with Mario on Friday at one fifteen.","No, I meant Maria.");
+            // Google Docs doesn't tell what stands in front of the cursor, so there is no telling whether a space is missing.
+            if(!app.Contains("Google Docs"))await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
             await One("long text","",string.Join(" ",Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.")),Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray());
             // While somebody talks, the words are already there.
             await set("");Bring(h);await Task.Delay(150);await Begin();
@@ -144,7 +147,31 @@ public partial class Popup
             DropDictation();dropRest=false;
         }
         Desktop.DictationField? field=null;
+        // Copies of the boxes where people type most. Each box has the same kind of editor as the site.
+        async Task Boxes(){
+            foreach(var (browser,file) in new[]{("Chrome",@"C:\Program Files\Google\Chrome\Application\chrome.exe"),("Edge",@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")}){
+                if(!File.Exists(file)){skipped++;Log("SKIP "+browser);continue;}
+                string dir=Path.GetFullPath("web-"+browser);Directory.CreateDirectory(dir);string url="file:///"+Path.GetFullPath(@"only-boxes\page.html").Replace('\\','/');
+                using var web=Process.Start(new ProcessStartInfo(file,$"--user-data-dir=\"{dir}\" --no-first-run --no-default-browser-check --disable-sync --window-position=20,20 --window-size=940,660 --app=\"{url}\""){UseShellExecute=false});
+                nint h=0;await Until(()=>(h=Desktop.TrialWindow("dictation-trial"))!=0,40000);await Task.Delay(4000);
+                if(h==0 || !Bring(h)){skipped++;Log("SKIP "+browser+": no window in front");continue;}
+                (string Text,int Sent) Page(){var title=new StringBuilder(8000);GetWindowText(h,title,8000);var m=Regex.Match(title.ToString(),@"dictation-trial \d+ (\d+) (\S*) end");return m.Success?(Encoding.UTF8.GetString(Convert.FromBase64String(m.Groups[2].Value.PadRight((m.Groups[2].Value.Length+3)/4*4,'='))),int.Parse(m.Groups[1].Value)):("title: "+title,-1);}
+                foreach(var (box,empty,anna) in new[]{("Gmail copy",0x75,0x71),("WhatsApp copy",0x76,0x73),("Discord copy",0x77,0x79),("Google Docs copy",0x78,0x70)}){
+                    bool docs=box.StartsWith("Google");
+                    // Google Docs makes its marks curly by itself.
+                    async Task<string> Get(){await Task.Delay(150);string t=Page().Text;return docs?t.Replace('’','\'').Replace("…","..."):t;}
+                    async Task Set(string t){Bring(h);string was=Desktop.Name(h);if(t.Length>0 && t!="Dear Anna,")throw new ArgumentException(t);Tap((byte)(t==""?empty:anna));await Until(()=>Desktop.Name(h)!=was && Page().Text==t,5000);await Task.Delay(350);}
+                    await Set("");field=Desktop.DictationField.Find(out var no);
+                    Log($"NOTE {browser} {box}: {(field==null?"no box "+no:"lines "+field.TakesLines+", draws "+field.Draws+", tells "+(field.Before(5)==null?"nothing":"its text"))}, says {Desktop.DictationField.AriaOfFocus()}");
+                    await Box(browser+" "+box,h,Set,Get,field?.TakesLines==true);
+                }
+                Check(Page().Sent==0,browser+": nothing was sent",Page().Sent.ToString());Shot("boxes-"+browser.ToLowerInvariant(),h);
+                try{web?.Kill(true);}catch(Exception){}
+                foreach(var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(file)))try{p.Kill();}catch(Exception){}
+            }
+        }
         try{
+            if(Directory.Exists("only-boxes")){await Boxes();return;}
             // 1. Windows' own text boxes.
             var lines=new BlockingCollection<string>();nint window=0;
             if(!File.Exists("only-notepad"))using(var target=Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--dictation-trial-target"){UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true})!){

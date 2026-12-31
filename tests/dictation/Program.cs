@@ -149,6 +149,16 @@ foreach(var (q,rest,once) in new (string,string?,bool)[]{
     t.Update("");t.Update("New start.");Is(b.All,"Mine. Hello there. See you on Monday. Bye now. New start.","also after everything was taken back");
     b.Person("X");t.Update("New start. More.");True(b.All.EndsWith("New start.X More."),"and after a key");
 }
+// Google Docs never tells its text but takes every key. Only what surely has as many letters as typed is taken back.
+{
+    var b=new Fake("Mine. ",false){Draws=true};var t=new DictationTypist(b);True(!t.Blind(),"it is no box that tells nothing");
+    t.Update("See you Mon");t.Update("See you on Monday.");Is(b.All,"Mine. See you on Monday.","words are put right while talking");
+    t.Update("See you on Tuesday.");Is(b.All,"Mine. See you on Tuesday.","a correction in Google Docs");
+    b.Person("X");t.Update("See you on Wednesday. Bye.");Is(b.All,"Mine. See you on Tuesday.X Bye.","nothing is taken back after a key in Google Docs");
+}
+{var b=new Fake("Mine. ",false){Draws=true,Auto=s=>s.Replace("...","…")};var t=new DictationTypist(b);t.Update("Wait...");t.Update("Wait... now");t.Update("");True(b.All.StartsWith("Mine. "),"three dots became one letter, and nothing before them goes: "+b.All);}
+// A box that shows its own text but never what was typed.
+{var b=new Fake("",true){Deaf=true};var t=new DictationTypist(b);t.Update("See you on");t.Update("See you on Monday.");t.Update("See you on Monday. Bye now.");True(t.Blind(),"it is found out that the box tells nothing");Is(b.All,"See you on Monday. Bye now.","and nothing is lost or doubled in it");}
 {var b=new Fake("Mine.",false){Full=true};var t=new DictationTypist(b);t.Blind();t.Update("One two three.");t.Update("One.");t.Update("");Is(b.All,"Mine.","a full box that tells nothing keeps what was there");}
 {var d=new Dictation("",_=>new("I will be there on Monday.",[],[]));d.Hear("I will be");d.Hear("I will be there");True(d.Finished=="" && d.Text!="","words of a sentence that goes on are not finished");d.Ended();d.Finish([1f]);Is(d.Finished,"I will be there on Monday.","a finished sentence");}
 {var d=new Dictation("",x=>new(x[0]==0?"I will be there.":"Scratch that.",[],[]));d.Finish([0f]);True(d.Fixes==0,"no change yet");d.Finish([1f]);True(d.Fixes>0,"scratch that is a change");}
@@ -176,7 +186,8 @@ sealed class Slow(int late):IDictationBox{
 }
 sealed class Fake(string text,bool tells=true):IDictationBox{
     string left=text,right="";bool touched;internal Func<string,string>? Auto;internal string All=>left+right;
-    public string? Before(int most)=>tells?left[Math.Max(0,left.Length-most)..]:null;
+    internal bool Deaf;public bool Draws{get;init;}
+    public string? Before(int most)=>Deaf?"":tells?left[Math.Max(0,left.Length-most)..]:null;
     public bool Touched(){bool t=touched;touched=false;return t;}
     internal bool Full;public void Write(string gone,string words){int back=gone.Length;if(Full){left=left[..^back];return;}left=left[..^back]+words;if(Auto!=null)left=Auto(left);}
     internal void Person(string s){left+=s;touched=true;}

@@ -3,7 +3,7 @@
 # Dictates made-up sentences in a test program, Notepad and a web page of its own.
 # Only for a disposable computer. Godview refuses programs that run as administrator, so the test
 # runs as a temporary ordinary user, which is removed at the end.
-param([Parameter(Mandatory)][switch]$DisposableSession,[switch]$BuildOnly,[switch]$OnlyNotepad)
+param([Parameter(Mandatory)][switch]$DisposableSession,[switch]$BuildOnly,[switch]$OnlyNotepad,[switch]$OnlyBoxes)
 $ErrorActionPreference='Stop'
 if(!$BuildOnly -and (!$DisposableSession -or ![Environment]::UserInteractive)){throw 'Use only an isolated interactive Windows runner.'}
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -54,6 +54,13 @@ try{
         if($lines[-1] -ne 'PASS dictation trial'){throw 'The dictation trial did not pass'}
         return
     }
+    if($OnlyBoxes){
+        # Copies of the boxes of Gmail, WhatsApp Web, Discord and Google Docs.
+        $boxes=(New-Item -ItemType Directory "$work/boxes").FullName;Copy-Item "$PSScriptRoot/boxes/*" $boxes
+        Push-Location $boxes
+        try{npm install --no-audit --no-fund --loglevel=error;if($LASTEXITCODE){throw 'npm failed'};node build.mjs;if($LASTEXITCODE){throw 'The page did not build'}}finally{Pop-Location}
+        New-Item -ItemType Directory "$out/only-boxes" | Out-Null;Copy-Item "$boxes/page.html","$boxes/boxes.js" "$out/only-boxes"
+    }
     $password=[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))+'Aa9!'
     $account=New-LocalUser -Name $id -Password (ConvertTo-SecureString $password -AsPlainText -Force)
     try{
@@ -81,7 +88,7 @@ try{
             if($lines[-1] -ne 'PASS dictation trial'){$script:bad=$true}
         }
         $bad=$false
-        Show-Result $out 'ordinary-user'
+        Show-Result $out $($OnlyBoxes ? 'boxes' : 'ordinary-user')
         if($bad){throw 'The dictation trial did not pass'}
     }finally{
         Get-Process -IncludeUserName | Where-Object UserName -like "*\$id" | Stop-Process -Force -ErrorAction Continue

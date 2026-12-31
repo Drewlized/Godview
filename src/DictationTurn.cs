@@ -62,7 +62,7 @@ public partial class Popup
                 bool blind=typist.Blind();
                 typist.Update(blind?w.Text.Finished:w.Text.Text);w.Letters=typist.Typed;
                 if(w.Text.Fixes is var now && now!=fixes){
-                    fixes=now;if(blind)_=Dispatcher.InvokeAsync(()=>{if(live==w.Mic)Caption("I can’t see the text in this box, so please correct that there.");});
+                    fixes=now;blind=typist.Blind();if(blind)_=Dispatcher.InvokeAsync(()=>{if(live==w.Mic)Caption("I can’t see the text in this box, so please correct that there.");});
                 }
                 if(last)break;
                 if(Now-w.Last>(w.Once?FixTime:QuietEnd)){why=w.Once?null:"It was quiet for two minutes, so I stopped writing.";break;}

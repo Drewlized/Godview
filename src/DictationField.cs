@@ -24,7 +24,9 @@ public static partial class Desktop
         readonly bool lines,plainEnter;readonly nint native;readonly bool rich;uint input;
         internal bool TakesLines=>lines;
         /// <summary>A document, where a message to somebody has no place.</summary>
-        internal bool Document=>plainEnter;
+        internal bool Document=>plainEnter || Draws;
+        /// <summary>Google Docs draws its text itself. The box that takes the keys stays empty.</summary>
+        public bool Draws{get;}
         DictationField(IntPtr window,string process,AutomationElement box){
             this.window=window;this.process=process;this.box=box;Texts();
             var c=box.Current;bool native=(c.ClassName??"").Contains("edit",StringComparison.OrdinalIgnoreCase) && c.NativeWindowHandle!=0;
@@ -32,6 +34,7 @@ public static partial class Desktop
             // Only a box that says it holds several lines gets one. In a single line, Enter would send the form.
             lines=editor || native && (Style(c.NativeWindowHandle,-16)&4)==4 || WebLines();
             plainEnter=editor;
+            Draws=!editor && (c.Name=="Document content" || Name(window).Contains(" - Google Docs",StringComparison.Ordinal));
             // Only boxes that are known to take text this way. Word and others have their own.
             if(c.NativeWindowHandle!=0 && Regex.IsMatch(c.ClassName??"",@"^(?:RichEditD2DPT|RICHEDIT\d+W|RichEdit20\w*|Edit|WindowsForms\d+\.(?:EDIT|RichEdit\w*)\..*|T(?:Edit|Memo|RichEdit))$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)){
                 this.native=c.NativeWindowHandle;rich=c.ClassName!.Contains("rich",StringComparison.OrdinalIgnoreCase);
@@ -65,7 +68,7 @@ public static partial class Desktop
         void Texts(){try{texts=box.TryGetCurrentPattern(TextPattern.Pattern,out var t)?(TextPattern)t:null;}catch(Exception e)when(Gone(e)){texts=null;}}
 
         public string? Before(int most){
-            if(texts==null)return null;
+            if(texts==null || Draws)return null;
             for(int i=0;i<2;i++)
                 try{
                     var chosen=texts.GetSelection();if(chosen.Length==0)return null;

@@ -1,0 +1,21 @@
+name: Dictating into copies of web text boxes
+on:
+  push:
+    branches: [windows-tests/dictation-boxes]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-dictation-boxes
+  cancel-in-progress: true
+jobs:
+  boxes:
+    runs-on: windows-2025
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/dictation-windows/DictationTrial.ps1 -DisposableSession -OnlyBoxes
