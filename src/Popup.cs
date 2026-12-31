@@ -657,7 +657,7 @@ public partial class Popup : Window
             }
             // Before task history, so a resumed request can never be taken as "remember that".
             if(!check && !fieldMode && !conversationOnly && request!=1 && MemoryTurn(ref q,spoken || fromMic,ref windowsAsked) is string memoryReply){
-                predictions.Reset();TraceStep("memory");
+                predictions.Reset();TraceStep("memory");panel?.Leave(true);
                 Thread(q,memoryReply);if(Live)Caption(memoryReply);return;
             }
             if(!check && !fieldMode && !conversationOnly && request!=1 && HistoryTurn(ref q) is string historyReply){
