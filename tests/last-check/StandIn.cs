@@ -58,6 +58,8 @@ namespace System.Windows.Automation{
     public class TreeWalker{
         public static readonly TreeWalker RawViewWalker=new(),ControlViewWalker=new();
         public AutomationElement? GetParent(AutomationElement e){World.Read();return e.Up;}
+        public AutomationElement? GetFirstChild(AutomationElement e)=>null;
+        public AutomationElement? GetNextSibling(AutomationElement e)=>null;
     }
     public class ScrollPattern(AutomationElement owner){
         public static readonly object Pattern="Scroll",VerticalScrollPercentProperty="V",HorizontalScrollPercentProperty="H",VerticalViewSizeProperty="VS",HorizontalViewSizeProperty="HS",VerticallyScrollableProperty="VA",HorizontallyScrollableProperty="HA";
@@ -132,6 +134,9 @@ namespace DrewOrbit{
         static bool MovementAt(Activity a)=>World.Verified;
         internal static Activity Measure()=>new(World.At,World.Mouse,World.Front);
         static nint WindowFromPoint(Point p)=>World.Under(p);
+        static uint GetDpiForWindow(nint h)=>96;
+        static bool PopupOf(nint h,nint top)=>false;
+        static class FastDesk{internal static bool TipOnly(nint h)=>false;}
         static nint GetAncestor(nint h,uint flag)=>h==World.Page?World.App:h;
         static int GetClassName(nint h,StringBuilder s,int n){s.Append("Chrome_RenderWidgetHostHWND");return s.Length;}
         static nint ButtonMessage(nint h,uint m,int w,int l,uint f,uint t,out nint r){r=1;World.Sent.Add("wheel");foreach(var e in World.Root.All())if(e.Scrolls)e.Percent=50;return 1;}
