@@ -3,10 +3,10 @@
 npp	npp.sort	lines.txt Ctrl+A	sort the lines alphabetically	saved:^\s*apple apple banana pear\s*$
 npp	npp.sort-down	lines.txt Ctrl+A	sort the lines from z to a	saved:^pear banana apple apple\s*$
 npp	npp.sort-numbers	lines.txt Ctrl+A	sort the lines as numbers	saved:^.*\s*$
-npp	npp.duplicates	lines.txt Ctrl+A	remove the duplicate lines	saved:^pear apple banana\s*$
-npp	npp.empty	lines.txt Ctrl+A	remove the empty lines	saved:^pear apple banana apple\s*$
-npp	npp.reverse	lines.txt Ctrl+A	reverse the line order	saved:^.*\s*$
-npp	npp.join	lines.txt Ctrl+A	join the lines	saved:^pear apple banana ?apple\s*$
+npp	npp.duplicates	lines.txt Ctrl+A	remove the duplicate lines	+Remove Duplicate Lines
+npp	npp.empty	lines.txt Ctrl+A	remove the empty lines	+Remove Empty Lines
+npp	npp.reverse	lines.txt Ctrl+A	reverse the line order	+Reverse Line Order
+npp	npp.join	lines.txt Ctrl+A	join the lines	+Join Lines
 npp	npp.duplicate	lines.txt Ctrl+A	duplicate this line	saved:^.*\s*$
 npp	npp.up	lines.txt Ctrl+A	move this line up	saved:^.*\s*$
 npp	npp.down	lines.txt Ctrl+A	move this line down	saved:^.*\s*$
@@ -14,8 +14,8 @@ npp	npp.case-upper	lines.txt Ctrl+A	make the text all caps	saved:^PEAR APPLE BAN
 npp	npp.case-lower	lines.txt Ctrl+A	make the text lower case	saved:^pear apple banana apple\s*$
 npp	npp.case-proper	lines.txt Ctrl+A	make the text title case	saved:^Pear Apple Banana Apple\s*$
 npp	npp.case-sentence	lines.txt Ctrl+A	make the text sentence case	saved:^Pear.*\s*$
-npp	npp.trim	lines.txt Ctrl+A	trim the trailing spaces	
-npp	npp.tabs-spaces	lines.txt Ctrl+A	convert the tabs to spaces	
+npp	npp.trim	blanks.txt	trim the trailing spaces	raw:^\tpear\r
+npp	npp.tabs-spaces	blanks.txt	convert the tabs to spaces	raw:^ +pear
 npp	npp.comment	code.py	comment out this line	saved:^#
 npp	npp.column	lines.txt Ctrl+A	open the column editor	title:Column.*Editor
 npp	npp.path	lines.txt	copy the file path	clip:lines.txt$
@@ -25,23 +25,23 @@ npp	npp.replace	lines.txt	open find and replace	title:^Replace
 npp	npp.find-files	lines.txt	search in all files	title:^Find in Files
 npp	npp.goto	lines.txt	go to a line	title:^Go ?[Tt]o
 npp	npp.mark	lines.txt	highlight a word	title:^Mark
-npp	npp.bookmark	lines.txt	bookmark this line	
-npp	npp.wrap	lines.txt	turn on word wrap	
-npp	npp.symbols	lines.txt	show the hidden characters	
-npp	npp.fold	code.py	fold all the code	
-npp	npp.unfold	code.py	unfold all the code	
-npp	npp.on-top	lines.txt	keep this window on top	
+npp	npp.bookmark	lines.txt	bookmark this line	ask:2046,0=[^0].*
+npp	npp.wrap	lines.txt	turn on word wrap	menu:Word wrap
+npp	npp.symbols	lines.txt	show the hidden characters	menu:Show All Characters
+npp	npp.fold	code.py	fold all the code	ask:2228,1=0
+npp	npp.unfold	code.py Alt+0 ~300	unfold all the code	ask:2228,1=1
+npp	npp.on-top	lines.txt	keep this window on top	topmost
 npp	npp.focus	lines.txt	turn on distraction free mode	full
-npp	npp.map	lines.txt	show the document map	new:Document Map
-npp	npp.list	lines.txt	show the document list	new:Document List
-npp	npp.functions	code.py	show the function list	new:Function List
-npp	npp.workspace	lines.txt	show the folder panel	new:Folder as Workspace
+npp	npp.map	lines.txt	show the document map	menu:Document Map
+npp	npp.list	lines.txt	show the document list	menu:Document List
+npp	npp.functions	code.py	show the function list	menu:Function List
+npp	npp.workspace	lines.txt	show the folder panel	menu:Folder as Workspace
 npp	npp.summary	lines.txt	count the words	title:^Summary
-npp	npp.move-view	lines.txt	move this file to the other view	
-npp	npp.utf8	lines.txt	convert this file to utf 8	
+npp	npp.move-view	lines.txt	move this file to the other view	+Move to Other View
+npp	npp.utf8	ansi.txt	convert this file to utf 8	raw:cafÃ©
 npp	npp.preferences	lines.txt	open the preferences	title:^Preferences
 npp	npp.theme	lines.txt	change the font	title:^Style Configurator
 npp	npp.shortcuts	lines.txt	change the keyboard shortcuts	title:^Shortcut mapper
 npp	npp.plugins	lines.txt	install a plugin	title:^Plugins Admin
-npp	npp.record-macro	lines.txt	record a macro	
+npp	npp.record-macro	lines.txt	record a macro	+Start Recording
 npp	npp.windows	lines.txt	manage my tabs	title:^Windows

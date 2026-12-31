@@ -55,6 +55,8 @@ internal interface IFastWorld{
     bool OnlyTip()=>false;
     // The window with this title is in front, and this program opened it apart from its own window.
     bool Opened(string[] title)=>false;
+    // The job is done and its last step chose something in a menu. Closes a menu that stayed open.
+    void CloseMenu(){}
     // Puts a question to the person. Returns only after a yes. Anything else ends the task.
     Task Consent(string question,string button,CancellationToken token);
     // The person does the next step. Their input is no takeover until the result is disposed.
@@ -112,6 +114,7 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
                 notes.Add(FastEvent.HandedBack,did.Label,did.Why);
                 return new(did.Why,i,did.Sent,false);
             }
+            if(steps.Count>1 && steps[^1] is {Do:KnownDo.Press,Role:"MenuItem"} && await Ready())world.CloseMenu();
             return new(FastWhy.None,steps.Count,false,confirmed);
         }finally{Volatile.Write(ref running,0);}
     }
@@ -155,6 +158,10 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
             case FastWhy.Person when ask && proof.Any:return await Personal(step,proof,"Press “"+label+"” yourself, and I’ll go on.");
             case FastWhy.Person:return new(FastWhy.Approval,label);
             default:return new(why,label);
+        }
+        if(step.Do==KnownDo.Set && step.Role=="MenuItem"){
+            (why,bool seen)=await ReadMenu(step,at);
+            return new(why,label,true,seen);
         }
         if(step.Do is KnownDo.Set or KnownDo.Fill){
             why=await ReadBack(step,at);
@@ -312,11 +319,34 @@ internal sealed partial class FastLoop(IFastWorld world,IFastModel? model,Func<s
         }
     }
 
+    // An entry in a menu usually goes away with its menu. Its state was read before the press, so the press was right,
+    // but then nothing shows the new state, and the result is not called checked.
+    async Task<(FastWhy Why,bool Seen)> ReadMenu(KnownStep step,FastSeen at){
+        long start=Active;
+        while(true){
+            long seen=inbox.Version,spent=Active-start;
+            bool ready=await Ready();
+            if(ready){
+                bool? on=(await world.State(step,at,token)).On;
+                if(on==step.On)return (FastWhy.None,true);
+                if(on==null && spent>=StillMs)return (FastWhy.None,false);
+            }
+            if(spent>=Math.Min(step.Wait,NoChangeMs))return (ready?FastWhy.NotConfirmed:FastWhy.WindowChanged,false);
+            await Next(seen,StillMs);
+        }
+    }
+
     // After the input. It only looks, and never presses again.
     async Task<FastWhy> Settle(KnownStep step,Proof proof,long before,bool waiting){
         long start=Active,gone=-1;
         while(true){
-            if(!await Ready())return proof.Then?.Title is {Length:>0} opens && world.Opened(opens)?FastWhy.None:FastWhy.WindowChanged;
+            if(!await Ready()){
+                if(proof.Then?.Title is not {Length:>0} opens)return FastWhy.WindowChanged;
+                // Some windows get their title a moment after they are there.
+                for(long left=inbox.Now+NoChangeMs;!world.Opened(opens);await Task.Delay(TimeSpan.FromMilliseconds(StillMs),clock,token))
+                    if(inbox.Now>=left)return FastWhy.WindowChanged;
+                return FastWhy.None;
+            }
             long spent=Active-start,seen=inbox.Version;
             if(!proof.Any){
                 if(seen!=before && (inbox.QuietMs>=StillMs || spent>=MotionMs))return FastWhy.None;

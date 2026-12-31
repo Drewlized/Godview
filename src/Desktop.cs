@@ -821,7 +821,15 @@ public static partial class Desktop
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
-        return first!=null && (ToolbarOfExplorer(node,first,p) || InTitleRow(node,first,p));
+        return first!=null && (ToolbarOfExplorer(node,first,p) || InTitleRow(node,first,p) || MenuOfFirefox(node,first,p));
+    }
+    // Firefox's menus are small windows of their own. Asked what is at a point in one, Windows names only the whole menu.
+    // A page can't make such a window, so what it draws never counts.
+    static bool MenuOfFirefox(AutomationElement node,AutomationElement menu,Point p){
+        var c=menu.Current;
+        if(c.ControlType!=ControlType.Group || c.ClassName is not {} kind || !kind.Split(' ').Contains("cui-widget-panel") || ProcessName((uint)c.ProcessId)!="firefox" || node.Current.ControlType!=ControlType.Button)return false;
+        var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
+        return name.ToString()=="MozillaDropShadowWindowClass" && Inside(node,menu,24);
     }
     // Newer Windows programs put buttons where the title bar is. Asked what is at a point there, Windows names only the
     // window itself, never the button. Anything in front of the button would be named instead. The press goes to the button by name.
@@ -846,7 +854,7 @@ public static partial class Desktop
         var name=new StringBuilder(120);GetClassName(WindowFromPoint(p),name,name.Capacity);
         if(!ExplorerArea(name.ToString()))return false;
         // The explanation of a button is a window that can reach over the button itself. Nothing in it can be pressed.
-        if(Inside(node,area))return program=="explorer" || !UnderBox(node,area,p);
+        if(Inside(node,area))return program=="explorer" || area.Current.ClassName=="Microsoft.UI.Content.PopupWindowSiteBridge" || !UnderBox(node,area,p);
         nint top=GetAncestor(WindowFromPoint(p),2);
         if(!PopupOf(GetAncestor(top,3),top))return false;
         if(FastDesk.TipOnly(top))return true;
@@ -855,9 +863,9 @@ public static partial class Desktop
         return AutomationElement.FromHandle(top).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.NameProperty,c.Name),new PropertyCondition(AutomationElement.ControlTypeProperty,c.ControlType)))
             .Cast<AutomationElement>().Any(a=>a.Current.BoundingRectangle==c.BoundingRectangle);
     }
-    static bool Inside(AutomationElement node,AutomationElement owner){
+    static bool Inside(AutomationElement node,AutomationElement owner,int levels=8){
         var up=TreeWalker.RawViewWalker.GetParent(node);
-        for(int i=0;up!=null && i<8;i++,up=TreeWalker.RawViewWalker.GetParent(up))
+        for(int i=0;up!=null && i<levels;i++,up=TreeWalker.RawViewWalker.GetParent(up))
             if(Automation.Compare(up,owner))return true;
         return false;
     }

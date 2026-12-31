@@ -19,10 +19,9 @@
         "(open|play|load|pick|choose) [me] (a|an|another|my) (video|movie|film|clip|song|track|file|music file) [from] [my|the] [computer|pc|disk]"
       ],
       "steps": [
-        {"do": "press", "name": ["Home"], "role": "ListItem", "then": {"see": ["More options for opening media"]}, "unless": {"see": ["More options for opening media"]}},
-        {"do": "press", "name": ["Open file(s)"], "role": "SplitButton", "then": {"title": ["Open"]}}
+        {"do": "key", "key": "Ctrl+O", "then": {"title": ["Open"]}}
       ],
-      "how": "Choose Home, Open files, or press Ctrl+O.",
+      "how": "Press Ctrl+O, or choose Home, Open files.",
       "source": "names",
       "checked": "other"
     },
@@ -40,7 +39,8 @@
       ],
       "how": "Choose Home, the arrow next to Open files, Open folder.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "mediaplayer.open-url",
@@ -56,7 +56,8 @@
       ],
       "how": "Choose Home, the arrow next to Open files, Open URL.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "mediaplayer.music",

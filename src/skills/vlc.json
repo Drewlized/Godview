@@ -56,7 +56,8 @@
       ],
       "how": "Press Ctrl+F.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.open-disc",
@@ -130,7 +131,8 @@
       ],
       "how": "Press Ctrl+E.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.equalizer",
@@ -146,7 +148,8 @@
       ],
       "how": "Choose Tools, Effects and Filters. The equalizer is on the first page.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.video-effects",
@@ -180,7 +183,8 @@
       ],
       "how": "Choose Tools, Track Synchronization, and change the seconds.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.info",
@@ -194,7 +198,8 @@
       ],
       "how": "Press Ctrl+I.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.codec",
@@ -208,7 +213,8 @@
       ],
       "how": "Press Ctrl+J.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.bookmarks",
@@ -238,7 +244,8 @@
       ],
       "how": "Press Ctrl+M.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.plugins",
@@ -252,7 +259,8 @@
       ],
       "how": "Choose Tools, Plugins and extensions.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.customize",
@@ -384,7 +392,8 @@
       ],
       "how": "Press Ctrl+L.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.on-top",
@@ -789,8 +798,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Audio"], "role": "MenuItem"},
-        {"do": "press", "name": ["Visualizations"], "role": "MenuItem"},
-        {"do": "press", "name": ["Disable"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Visualizations"], "role": "MenuItem", "then": {"see": ["Disable"]}},
+        {"do": "yours", "text": "Choose Disable."}
       ],
       "how": "Choose Audio, Visualizations, Disable.",
       "source": "menus",
@@ -828,7 +837,8 @@
       ],
       "how": "Choose Help, Check for Updates.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.about",
@@ -844,7 +854,8 @@
       ],
       "how": "Choose Help, About.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     }
   ]
 }

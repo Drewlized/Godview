@@ -25,7 +25,8 @@
       ],
       "how": "Choose File, New. Paint asks first when something isn't saved.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.open",
@@ -39,7 +40,8 @@
       ],
       "how": "Choose File, Open, or press Ctrl+O.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.import",
@@ -49,7 +51,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["File"], "role": "MenuItem"},
-        {"do": "press", "name": ["Import to canvas"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Import to canvas"], "role": "MenuItem", "then": {"see": ["From a file"]}},
+        {"do": "press", "name": ["From a file"], "role": "MenuItem", "then": {"title": ["Open"]}}
       ],
       "how": "Choose File, Import to canvas.",
       "source": "names",
@@ -68,7 +71,8 @@
       ],
       "how": "Choose File, Image properties, or press Ctrl+E.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     },
     {
       "id": "paint.resize",
@@ -111,8 +115,8 @@
         "(remove|erase|take away|get rid of|cut out) [the] background [of|from] [this|the|my] [picture|image|photo]"
       ],
       "steps": [
-        {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
-        {"do": "press", "name": ["Remove background"], "role": "Button", "then": {"unsure": true}}
+        {"do": "press", "name": ["Image"], "role": "Button", "maybe": true, "then": {"see": ["Remove background"]}},
+        {"do": "yours", "text": "Choose Remove background."}
       ],
       "how": "Choose Remove background in the Image part.",
       "source": "names",
@@ -127,8 +131,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
-        {"do": "press", "name": ["Rotate"], "role": "Button", "then": {"see": ["Rotate right 90°"]}},
-        {"do": "press", "name": ["Rotate right 90°"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Rotate"], "role": "Button", "then": {"see": ["Rotate right 90º", "Rotate right 90°"]}},
+        {"do": "press", "name": ["Rotate right 90º", "Rotate right 90°"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "Choose Rotate in the Image part, Rotate right 90°.",
       "source": "names",
@@ -143,8 +147,8 @@
       ],
       "steps": [
         {"do": "press", "name": ["Image"], "role": "Button", "maybe": true},
-        {"do": "press", "name": ["Rotate"], "role": "Button", "then": {"see": ["Rotate left 90°"]}},
-        {"do": "press", "name": ["Rotate left 90°"], "role": "MenuItem", "then": {"unsure": true}}
+        {"do": "press", "name": ["Rotate"], "role": "Button", "then": {"see": ["Rotate right 90º", "Rotate right 90°"]}},
+        {"do": "press", "name": ["Rotate left 90º", "Rotate left 90°"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "Choose Rotate in the Image part, Rotate left 90°.",
       "source": "names",
@@ -325,7 +329,8 @@
       "how": "Choose View, Full screen, or press F11.",
       "source": "names",
       "checked": "other",
-      "undo": "Press Esc."
+      "undo": "Press Esc.",
+      "tested": "github"
     },
     {
       "id": "paint.fit",
@@ -353,7 +358,8 @@
       ],
       "how": "Choose the gear at the top right.",
       "source": "names",
-      "checked": "other"
+      "checked": "other",
+      "tested": "github"
     }
   ]
 }
