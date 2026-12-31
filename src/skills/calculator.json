@@ -21,8 +21,8 @@
         "turn on [the] (standard|normal|basic|simple|ordinary) mode"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
-        {"do": "press", "name": ["Standard Calculator"], "role": "ListItem", "then": {"see": ["Standard Calculator mode"]}}
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}, "unless": {"see": ["Standard Calculator mode"]}},
+        {"do": "press", "name": ["Standard Calculator"], "role": "ListItem", "then": {"see": ["Standard Calculator mode"]}, "unless": {"see": ["Standard Calculator mode"]}}
       ],
       "how": "Open the menu and choose Standard.",
       "source": "names",
@@ -60,7 +60,8 @@
       ],
       "how": "Open the menu and choose Graphing.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.programmer",
@@ -77,7 +78,8 @@
       ],
       "how": "Open the menu and choose Programmer.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.date",
@@ -91,7 +93,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
-        {"do": "press", "name": ["Date calculation Calculator", "Date Calculation Calculator"], "role": "ListItem", "then": {"see": ["Date calculation Calculator mode"]}}
+        {"do": "press", "name": ["Date calculation Calculator", "Date Calculation Calculator"], "role": "ListItem", "then": {"see": ["Date calculation mode"]}}
       ],
       "how": "Open the menu and choose Date calculation.",
       "source": "names",
@@ -110,7 +112,8 @@
       ],
       "how": "Open the menu and choose Currency.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.volume",
@@ -125,7 +128,8 @@
       ],
       "how": "Open the menu and choose Volume.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.length",
@@ -140,7 +144,8 @@
       ],
       "how": "Open the menu and choose Length.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.weight",
@@ -155,7 +160,8 @@
       ],
       "how": "Open the menu and choose Weight and mass.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.temperature",
@@ -170,7 +176,8 @@
       ],
       "how": "Open the menu and choose Temperature.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.energy",
@@ -185,7 +192,8 @@
       ],
       "how": "Open the menu and choose Energy.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.area",
@@ -200,7 +208,8 @@
       ],
       "how": "Open the menu and choose Area.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.speed",
@@ -215,7 +224,8 @@
       ],
       "how": "Open the menu and choose Speed.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.time",
@@ -230,7 +240,8 @@
       ],
       "how": "Open the menu and choose Time.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.power",
@@ -245,7 +256,8 @@
       ],
       "how": "Open the menu and choose Power.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.data",
@@ -260,7 +272,8 @@
       ],
       "how": "Open the menu and choose Data.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.pressure",
@@ -275,7 +288,8 @@
       ],
       "how": "Open the menu and choose Pressure.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.angle",
@@ -290,7 +304,8 @@
       ],
       "how": "Open the menu and choose Angle.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.history",
@@ -349,7 +364,8 @@
       ],
       "how": "Open the menu and choose Settings.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "calculator.memory-store",
@@ -401,7 +417,8 @@
       ],
       "how": "Choose Memory recall.",
       "source": "names",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     }
   ]
 }

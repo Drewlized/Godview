@@ -69,15 +69,15 @@ public static partial class Desktop{
             active=front;
             return true;
         }
-        // File Explorer shows the properties of a file in a window that belongs to nobody. It only counts as the proof
+        static string ClassOf(nint h){var kind=new System.Text.StringBuilder(120);GetClassName(h,kind,kind.Capacity);return kind.ToString();}
+        // File Explorer and VLC open windows that belong to none of their others. Such a window only counts as the proof
         // that the step worked. Nothing is pressed in it.
         public bool Opened(string[] title){
             nint front=GetForegroundWindow();
             if(front==0 || front==window || !IsWindowVisible(front))return false;
             GetWindowThreadProcessId(window,out uint a);GetWindowThreadProcessId(front,out uint b);
-            var kind=new System.Text.StringBuilder(120);GetClassName(front,kind,kind.Capacity);
             string now=" "+FastScope.Words(Name(front))+" ";
-            return a==b && kind.ToString()=="#32770" && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
+            return a==b && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
         }
         // The window at the end of the line of owners. GetAncestor skips owners of windows that are no pop-ups.
         internal static nint OwnerOf(nint h){
@@ -211,6 +211,14 @@ public static partial class Desktop{
             if(target==null || target.Role is "" or "TabItem"){
                 var strip=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Tab);
                 foreach(var root in roots)strips.AddRange(root.FindAll(TreeScope.Descendants,strip).Cast<AutomationElement>().Take(10));
+            }
+            // Programs made with Qt answer slowly for a whole window. Their menu entries are in the menu bar and in the open menus.
+            if(target is {Role:"MenuItem",In.Length:0} && roots.Count>0 && Regex.IsMatch(ClassOf(window),@"^Qt\d+QWindow")){
+                var bars=roots[0].FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuBar)).Cast<AutomationElement>().Concat(roots.Skip(1))
+                    .Concat(OpenMenus(window).Select(AutomationElement.FromHandle)).ToList();
+                using(cache.Activate())foreach(AutomationElement a in bars.SelectMany(bar=>bar.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
+                if(controls.Any(c=>target.Names.Any(n=>target.Starts?Begins(c.Item1,n):Same(c.Item1,n))))roots.Clear();
+                else controls.Clear();
             }
             using(cache.Activate())
                 foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);

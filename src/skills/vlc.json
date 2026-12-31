@@ -41,7 +41,8 @@
       ],
       "how": "Press Ctrl+Shift+O.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.open-folder",
@@ -51,7 +52,7 @@
         "(play|open) everything in (a|the|this|my) folder"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+F", "then": {"title": ["Select Folder", "Select Directory"]}}
+        {"do": "key", "key": "Ctrl+F", "then": {"title": ["Open Folder", "Select Folder", "Select Directory"]}}
       ],
       "how": "Press Ctrl+F.",
       "source": "menus",
@@ -68,7 +69,8 @@
       ],
       "how": "Press Ctrl+D.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.open-url",
@@ -82,7 +84,8 @@
       ],
       "how": "Press Ctrl+N.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.open-camera",
@@ -97,7 +100,8 @@
       "how": "Choose Media, Open Capture Device.",
       "source": "menus",
       "checked": "page",
-      "wrong": "The camera starts only when you choose Play."
+      "wrong": "The camera starts only when you choose Play.",
+      "tested": "github"
     },
     {
       "id": "vlc.convert",
@@ -112,7 +116,8 @@
       ],
       "how": "Choose Media, Convert / Save, add the file and pick the format.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.effects",
@@ -121,7 +126,7 @@
         "+open((effects|filters|effects and filters|adjustments|adjustments and effects))"
       ],
       "steps": [
-        {"do": "key", "key": "Ctrl+E", "then": {"title": ["Adjustments and Effects"]}}
+        {"do": "key", "key": "Ctrl+E", "then": {"unsure": true}}
       ],
       "how": "Press Ctrl+E.",
       "source": "menus",
@@ -137,7 +142,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Effects and Filters"], "role": "MenuItem", "then": {"see": ["Equalizer"]}}
+        {"do": "press", "name": ["Effects and Filters"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "Choose Tools, Effects and Filters. The equalizer is on the first page.",
       "source": "menus",
@@ -171,7 +176,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
-        {"do": "press", "name": ["Track Synchronization"], "role": "MenuItem", "then": {"see": ["Audio track synchronization:", "Audio/Video", "Synchronization"]}}
+        {"do": "press", "name": ["Track Synchronization"], "role": "MenuItem", "then": {"unsure": true}}
       ],
       "how": "Choose Tools, Track Synchronization, and change the seconds.",
       "source": "menus",
@@ -261,7 +266,8 @@
       ],
       "how": "Choose Tools, Customize Interface.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.preferences",
@@ -276,7 +282,8 @@
       ],
       "how": "Choose Tools, Preferences.",
       "source": "menus",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "vlc.subtitle-style",
@@ -289,7 +296,7 @@
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
         {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Subtitles / OSD"], "role": "Button", "then": {"unsure": true}}
+        {"do": "press", "name": ["Subtitles / OSD"], "role": "CheckBox", "then": {"unsure": true}}
       ],
       "how": "Choose Tools, Preferences, Subtitles / OSD.",
       "source": "prefs",
@@ -306,7 +313,7 @@
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
         {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Hotkeys"], "role": "Button", "then": {"unsure": true}}
+        {"do": "press", "name": ["Hotkeys"], "role": "CheckBox", "then": {"unsure": true}}
       ],
       "how": "Choose Tools, Preferences, Hotkeys.",
       "source": "prefs",
@@ -324,7 +331,7 @@
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
         {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Video"], "role": "Button", "then": {"unsure": true}}
+        {"do": "press", "name": ["Video"], "role": "CheckBox", "then": {"unsure": true}}
       ],
       "how": "Choose Tools, Preferences, Video.",
       "source": "prefs",
@@ -341,7 +348,7 @@
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
         {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Audio"], "role": "Button", "then": {"unsure": true}}
+        {"do": "press", "name": ["Audio"], "role": "CheckBox", "then": {"unsure": true}}
       ],
       "how": "Choose Tools, Preferences, Audio.",
       "source": "prefs",
@@ -358,7 +365,7 @@
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "MenuItem"},
         {"do": "press", "name": ["Preferences"], "role": "MenuItem", "then": {"title": ["Simple Preferences", "Preferences"]}},
-        {"do": "press", "name": ["Input / Codecs"], "role": "Button", "then": {"unsure": true}}
+        {"do": "press", "name": ["Input / Codecs"], "role": "CheckBox", "then": {"unsure": true}}
       ],
       "how": "Choose Tools, Preferences, Input / Codecs.",
       "source": "prefs",
@@ -409,7 +416,8 @@
       "how": "Press Ctrl+H.",
       "source": "menus",
       "checked": "page",
-      "undo": "Press Ctrl+H."
+      "undo": "Press Ctrl+H.",
+      "tested": "github"
     },
     {
       "id": "vlc.status-bar",
@@ -576,7 +584,8 @@
       "how": "Press Ctrl+T.",
       "source": "menus",
       "checked": "page",
-      "needs": "an open file"
+      "needs": "an open file",
+      "tested": "github"
     },
     {
       "id": "vlc.stop",
@@ -826,6 +835,7 @@
       "do": "See which version this is",
       "say": [
         "(which|what) version (of vlc|is this|do i have)",
+        "(which|what) version of vlc (is this|do i have)",
         "+open((about window|about vlc|version))"
       ],
       "steps": [

@@ -191,7 +191,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
-        {"do": "press", "name": ["Pencil"], "role": "RadioButton", "then": {"unsure": true}}
+        {"do": "press", "name": ["Pencil"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Choose Pencil in the Tools part.",
       "source": "names",
@@ -205,7 +205,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
-        {"do": "press", "name": ["Fill"], "role": "RadioButton", "then": {"unsure": true}}
+        {"do": "press", "name": ["Fill"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Choose Fill in the Tools part.",
       "source": "names",
@@ -220,7 +220,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
-        {"do": "press", "name": ["Text"], "role": "RadioButton", "then": {"unsure": true}}
+        {"do": "press", "name": ["Text"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Choose Text in the Tools part.",
       "source": "names",
@@ -234,7 +234,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
-        {"do": "press", "name": ["Eraser"], "role": "RadioButton", "then": {"unsure": true}}
+        {"do": "press", "name": ["Eraser"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Choose Eraser in the Tools part.",
       "source": "names",
@@ -248,7 +248,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
-        {"do": "press", "name": ["Color picker"], "role": "RadioButton", "then": {"unsure": true}}
+        {"do": "press", "name": ["Color picker"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Choose Color picker in the Tools part.",
       "source": "names",
@@ -262,7 +262,7 @@
       ],
       "steps": [
         {"do": "press", "name": ["Tools"], "role": "Button", "maybe": true},
-        {"do": "press", "name": ["Magnifier"], "role": "RadioButton", "then": {"unsure": true}}
+        {"do": "press", "name": ["Magnifier"], "role": "Button", "then": {"unsure": true}}
       ],
       "how": "Choose Magnifier in the Tools part.",
       "source": "names",

@@ -2,15 +2,15 @@
 # The rows without an expectation show what changes, so that one can be written.
 vlc	vlc.open-file	-	open a video from my computer	title:^Select one or more files
 vlc	vlc.open-files	-	open several videos	title:^Open Media
-vlc	vlc.open-folder	-	play a whole folder	title:^Select (Folder|Directory)
+vlc	vlc.open-folder	-	play a whole folder	title:^Open Folder
 vlc	vlc.open-disc	-	play a dvd	title:^Open Media
 vlc	vlc.open-url	-	play a video from a link	title:^Open Media
 vlc	vlc.open-camera	-	open my capture card	title:^Open Media
 vlc	vlc.convert	-	convert a video to mp3	title:^Open Media
-vlc	vlc.effects	-	open the effects and filters	title:^Adjustments and Effects
-vlc	vlc.equalizer	-	open the equalizer	title:^Adjustments and Effects ; +Preset
+vlc	vlc.effects	-	open the effects and filters	new:Adjustments and Effects
+vlc	vlc.equalizer	-	open the equalizer	new:Adjustments and Effects ; +Preset
 vlc	vlc.video-effects	-	change the brightness	title:^Adjustments and Effects ; +Image adjust
-vlc	vlc.sync	-	fix the audio sync	title:^Adjustments and Effects ; +Audio track synchronization:
+vlc	vlc.sync	-	fix the audio sync	new:Adjustments and Effects ; +Audio track synchronization:
 vlc	vlc.info	clip.y4m	open the media info	title:Media Information
 vlc	vlc.codec	clip.y4m	what codec is this	title:Media Information
 vlc	vlc.bookmarks	clip.y4m	add a bookmark	title:^Edit Bookmarks
@@ -23,7 +23,7 @@ vlc	vlc.hotkeys	-	change the hotkeys	title:Preferences ; +Configure Hotkeys
 vlc	vlc.video-settings	-	open the video settings	title:Preferences ; +Video Settings
 vlc	vlc.audio-settings	-	open the audio settings	title:Preferences ; +Audio Settings
 vlc	vlc.codec-settings	-	open the codec settings	title:Preferences ; +Input*
-vlc	vlc.playlist	-	show the playlist	
+vlc	vlc.playlist	-	show the playlist	new:Playlist
 vlc	vlc.on-top	-	keep vlc on top	
 vlc	vlc.minimal	-	use the minimal interface	-Playback
 vlc	vlc.status-bar	-	show the status bar	
