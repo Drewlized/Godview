@@ -1433,6 +1433,7 @@ public static partial class Desktop
         [FieldOffset(12)] public int KeyFlags;
         [FieldOffset(16)] public int Wheel;
         [FieldOffset(20)] public int MouseFlags;
+        [FieldOffset(24)] public nint Extra; // Of a key.
     }
     static Input Key(int vk,int flags=0,ushort scan=0)=>new(){Type=1,Vk=(ushort)vk,Scan=scan,KeyFlags=flags};
     static Input Mouse(int flags,int delta=0)=>new(){MouseFlags=flags,Wheel=delta};

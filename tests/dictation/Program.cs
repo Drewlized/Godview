@@ -234,21 +234,58 @@ foreach(var (old,now,rest) in new[]{("Drop the books of the","Drop the books at 
 {var d=new Dictation("",x=>new(x[0]==0?"I am coming at six.":"No, I met at seven.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I MEANT AT SEVEN");Is(d.Text,"I am coming at seven.","I met, for I meant");}
 {var d=new Dictation("",x=>new(x[0]==0?"I am coming at six.":"No, I met at seven.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I'M IN SEVEN");Is(d.Text,"I am coming at seven.","both readers miss I meant");}
 {var d=new Dictation("",x=>new(x[0]==0?"I was there.":"No, I met Peter.",[],[]));d.Finish([0f]);d.Finish([1f],"NO I MET PETER");Is(d.Text,"I was there. No, I met Peter.","I met stays");}
+// What the person typed or selected themselves never goes, whoever is faster.
+foreach(bool draws in new[]{false,true})foreach(string typed in new[]{"AB"," ","\n\n","  ","."}){
+    Fake Box()=>new("Mine. ",!draws){Draws=draws};string kind=(draws?"Google Docs":"a box")+", “"+typed.Replace("\n","⏎")+"”";
+    {var b=Box();var t=new DictationTypist(b);t.Blind();t.Update("we meet on Monday");b.Person(typed);t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday"+typed,"typed after it, "+kind);True(t.Kept>0,"it is known that the change was left out, "+kind);
+        t.Update("we meet on Tuesday. Bye");True(b.All.StartsWith("Mine. we meet on Monday"+typed) && b.All.EndsWith("Bye"),"the rest goes on behind it, "+kind+": "+b.All);}
+    {var b=Box();var t=new DictationTypist(b);t.Blind();b.Late=typed;t.Update("we meet on Monday");t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday"+typed,"typed right behind GODVIEW's keys, "+kind);}
+    {var b=Box();var t=new DictationTypist(b);t.Blind();t.Update("we meet on Monday");b.Between=typed;t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday"+typed,"typed right before GODVIEW's keys, "+kind);}
+}
+{var b=new Fake("Mine. ");var t=new DictationTypist(b);t.Update("we meet on Monday");b.Chosen=true;t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday","a selection stays");True(t.Kept==1,"and it is known");b.Chosen=false;t.Update("we meet on Tuesday. Bye.");Is(b.All,"Mine. we meet on Monday. Bye.","after the selection");}
+{var b=new Fake("Mine. ");var t=new DictationTypist(b);t.Update("we meet on Monday");b.Unsure=true;t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday","nobody knows whether something is selected");}
+{
+    // Further in front than the last forty letters.
+    var b=new Fake("Mine. ");var t=new DictationTypist(b);string rest=" three four five six seven eight nine ten eleven twelve thirteen fourteen.";t.Update("one two"+rest);
+    string all=b.All;int at=all.Length-56;b.Move(at);b.Person("XXXXX");b.Move(b.All.Length);string with=b.All;t.Update("one TWO"+rest);Is(b.All,with,"typed in the middle of it");
+}
+{var b=new Fake("Mine. ");var t=new DictationTypist(b);t.Update("we meet on Monday");b.Move(8);t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday","the cursor moved into it");}
+{var b=new Fake("Mine we meet on Monday. ");var t=new DictationTypist(b);t.Update("we meet on Monday");b.Move(12);t.Update("we meet on Tuesday");Is(b.All,"Mine we meet on Monday. we meet on Monday","the cursor moved to the person's own text");}
+{var b=new Fake("");var t=new DictationTypist(b);t.Update("One. Two.");b.Person(" ");t.Update("One.");t.Update("One. Three.");Is(b.All,"One. Two. Three.","what is said after a change that was left out still comes");}
+// They look like a change of what was said, and are text.
+foreach(var (one,two) in new[]{("The meeting is on Monday.","Change the meeting to Tuesday."),("The battery is dead.","Replace the battery with a new one."),("The password is old.","Change the password to something longer."),("It was good.","Not good enough."),
+    ("It was bad.","Certainly not bad."),("We can go today.","Sorry, not today."),("I like him.","Why not him?"),("I want it now.","Wait, not now."),("Paul is here.","Sorry, not Paul."),("We have ten.","Maybe not ten."),("Coffee is ready.","Please change coffee to tea."),
+    ("He is really late.","Not really late."),("It is ready.","But not ready enough."),("Monday is full.","Definitely not Monday.")}){
+    var d=new Dictation("",x=>new(x[0]==0?one:two,[],[]));d.Finish([0f]);d.Finish([1f]);Is(d.Text,one+" "+two,"text: "+two);
+}
+foreach(var (one,two,want) in new[]{("We meet in June.","Not June, July.","We meet in July."),("It costs 20 dollars.","Change twenty to thirty.","It costs $30."),("I like tea.","Change tea to coffee.","I like coffee."),("Come today.","Not today, tomorrow.","Come tomorrow."),
+    ("I saw Maria there.","Mario, not Maria.","I saw Mario there."),("Come on Monday.","Please change Monday to Friday.","Come on Friday."),("I like tea.","Change the word tea to coffee.","I like coffee.")}){
+    var d=new Dictation("",x=>new(x[0]==0?one:two,[],[]));d.Finish([0f]);d.Finish([1f]);Is(d.Text,want,two);
+}
 Console.WriteLine($"{passed} passed, {failed} failed");
 if(failed>0)Environment.Exit(1);
 sealed class Slow(int late):IDictationBox{
     readonly List<(long At,string Text)> shown=[(0,"")];
     public string? Before(int most){string s=shown.Last(x=>x.At<=Environment.TickCount64).Text;return s[Math.Max(0,s.Length-most)..];}
-    public bool Touched()=>false;internal string Now()=>shown[^1].Text;
+    public bool Touched()=>false;public bool? Selected=>false;internal string Now()=>shown[^1].Text;
     // The letters come in one by one.
-    public void Write(string gone,string words){string s=shown[^1].Text;long at=Environment.TickCount64+late/3;var steps=new List<string>();for(int i=0;i<gone.Length;i++)steps.Add(s=s[..^1]);foreach(char c in words)steps.Add(s+=c);for(int i=0;i<steps.Count;i++)shown.Add((at+late*(i+1)/steps.Count,steps[i]));}
+    public bool Write(string gone,string words){string s=shown[^1].Text;long at=Environment.TickCount64+late/3;var steps=new List<string>();for(int i=0;i<gone.Length;i++)steps.Add(s=s[..^1]);foreach(char c in words)steps.Add(s+=c);for(int i=0;i<steps.Count;i++)shown.Add((at+late*(i+1)/steps.Count,steps[i]));return true;}
 }
 sealed class Fake(string text,bool tells=true):IDictationBox{
     string left=text,right="";bool touched;internal Func<string,string>? Auto;internal string All=>left+right;
     internal bool Deaf;public bool Draws{get;init;}
     internal int Gone,Mute;public string? Before(int most)=>Mute-->0?null:Deaf || Gone-->0?"":tells?left[Math.Max(0,left.Length-most)..]:null;
     public bool Touched(){bool t=touched;touched=false;return t;}
-    internal bool Full;public void Write(string gone,string words){int back=gone.Length;if(Full){left=left[..^back];return;}left=left[..^back]+words;if(Auto!=null)left=Auto(left);}
+    internal bool Full;internal string? Late,Between;internal bool Chosen,Unsure;public bool? Selected=>Unsure?null:Chosen;
+    public bool Write(string gone,string words){
+        // The person's key comes in the moment before GODVIEW's own.
+        if(Between is {} b){Between=null;Person(b);}
+        int back=gone.Length;if(back>0 && (touched || Chosen))return false;
+        if(Full){left=left[..^back];return true;}left=left[..^back]+words;if(Auto!=null)left=Auto(left);
+        // And here in the moment behind them.
+        if(Late is {} l){Late=null;Person(l);}
+        return true;
+    }
     internal void Person(string s){left+=s;touched=true;}
     internal void Clear(){left=right="";touched=true;}
     internal void Move(int at){string all=All;left=all[..at];right=all[at..];touched=true;}

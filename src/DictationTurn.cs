@@ -43,7 +43,7 @@ public partial class Popup
     }
     // One at a time, off the window's thread. It types the newest text and watches the box in between.
     async Task TypeAlong(Writing w){
-        DictationTypist? typist=null;long looked=0;int fixes=0;string? why=null;
+        DictationTypist? typist=null;long looked=0;int fixes=0,kept=0,fresh=0;string? why=null;
         try{
             while(!w.End.IsCancellationRequested){
                 await w.Changed.WaitAsync(250,w.End.Token);
@@ -63,13 +63,18 @@ public partial class Popup
                 typist.Update(blind?w.Text.Finished:w.Text.Text);w.Letters=typist.Typed;
                 if(w.Text.Fixes is var now && now!=fixes){
                     fixes=now;blind=typist.Blind();if(blind)_=Dispatcher.InvokeAsync(()=>{if(live==w.Mic)Caption("I can’t see the text in this box, so please correct that there.");});
+                    fresh=2;
                 }
+                // Said only for something the person asked for. A later reading of a word is not worth a sentence.
+                if(fresh-->0 && typist.Kept!=kept && !blind){fresh=0;_=Dispatcher.InvokeAsync(()=>{if(live==w.Mic)Caption("You changed something there, so I left that text as it is.");});}
+                kept=typist.Kept;
                 if(last)break;
                 if(Now-w.Last>(w.Once?FixTime:QuietEnd)){why=w.Once?null:"It was quiet for two minutes, so I stopped writing.";break;}
             }
         }catch(OperationCanceledException){}
         catch(DictationLeft e){why=e.Message;}
         catch(Exception e){why="I couldn’t go on writing there.";_=Dispatcher.InvokeAsync(()=>Flow(phrase,"dictated writing failed "+e.GetType().Name));}
+        finally{w.Field?.Dispose();}
         _=Dispatcher.InvokeAsync(()=>Ended(w,why));
     }
     void Ended(Writing w,string? why){
