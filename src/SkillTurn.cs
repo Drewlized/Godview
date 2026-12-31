@@ -78,13 +78,18 @@ public partial class Popup
         try{front=await Task.Run(()=>Desktop.SkillPlace(target),token).WaitAsync(TimeSpan.FromSeconds(4),token);}
         catch(TimeoutException){return null;}
         // Looked for among all of them, so that a request for an unproven one is not taken for its neighbour.
-        if(SkillFinder.Find(q,front) is not {} found || !SkillBook.Ready(found.Skill,found.Mode))return null;
+        if(SkillFinder.Find(q,front) is not {} found || !SkillBook.Ready(found.Skill,found.Mode) && !(front.Contains(found.App) && SkillBook.OnePress(found.Skill,found.Mode)))return null;
         var skill=found.Skill;
         string app=SkillApps.Find(found.App)!.Name;
         Flow(traceId,"skill "+skill.Id);
         if(found.Mode==SkillMode.Explain)return SkillReply.Explain(skill,app);
         // "Don't ..." and stories about a task were sorted out before. A last look costs nothing.
         if(Intent.IsDiscussion(q))return null;
+        if(!SkillBook.Ready(found.Skill,found.Mode)){
+            if(KnownSteps.Fill(skill.Steps,found.Values) is not {} press)return null;
+            if(Navigate.IsChecked!=true)await Review(q,skill.Do+" in "+app+"?","Continue",token);
+            return await CarrySkill(q,target,found.App,press,token,traceId);
+        }
         return await Everyday(q,found.Mode==SkillMode.Maybe?SkillReply.Suggest(skill,app):null,skill.Do+" in "+app+"?","Continue",
             ct=>DoSkill(q,found,front.Contains(found.App)?target:IntPtr.Zero,ct,traceId),token);
     }

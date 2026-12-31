@@ -18,7 +18,7 @@ public static partial class Desktop
         s=Regex.Replace(s,@"^(?:(?:um+|uh+|actually|i mean|could we|can we|could you|please|just|let s|would you mind|do you mind|mind|i want to|i d like to) )+","");
         s=Regex.Replace(s,@" (?:again|please|for me|right now|thanks)$","");
         if(Regex.IsMatch(s,@"\b(?:never|don t|do not|without|unless|if|or|and|then|except|cancel|stop|instead of|other)\b"))return null;
-        if(Regex.IsMatch(s,@"^(?:(?:recover|reopen|re open|restore|bring back|get back|undo closing|open|show me) (?:my |the |that )?(?:(?:(?:most )?recently |last |latest |just )?closed (?:browser )?tab|(?:last )?(?:browser )?tab (?:that )?(?:i|we|you) (?:just |accidentally )?closed)|(?:reopen|re open|recover) (?:the |my )?(?:last |previous )?(?:browser )?tab|(?:bring|get) (?:the |my |that )?(?:last closed tab|tab (?:i|we|you) (?:just )?closed) back|undo (?:that |the )?tab close)$"))
+        if(Regex.IsMatch(s,@"^(?:(?:recover|reopen|re open|restore|bring back|get back|undo closing|open|show me) (?:my |the |that )?(?:(?:(?:most )?recently |last |latest |just )?closed (?:browser )?tab|(?:last )?(?:browser )?tab (?:that )?(?:i|we|you) (?:just |accidentally )?(?:closed|shut(?: down)?))|(?:reopen|re open|recover) (?:the |my )?(?:last |previous )?(?:browser )?tab|(?:bring|get) (?:the |my |that )?(?:last closed tab|tab (?:i|we|you) (?:just )?closed) back|undo (?:that |the )?tab close)$"))
             return new("reopen",true);
         s=Regex.Replace(s,@"^(maximi[sz]e|minimi[sz]e|restore)(?: \1)+\b","$1");
         s=Regex.Replace(s,@"^(maximi[sz]|minimi[sz]|restor)ing\b","$1e");

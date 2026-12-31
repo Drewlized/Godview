@@ -46,6 +46,11 @@ internal static class SkillBook
     /// Without it only a skill with a clear request and proven steps is used. The rest goes the way it went before.
     /// </summary>
     internal static readonly bool Everything=Environment.GetEnvironmentVariable("ORBIT_SKILLS")=="1";
+    /// <summary>
+    /// A skill that never ran, but is one press of one button. When a button with exactly that name shows in that app now,
+    /// there is nothing left to prove. When it doesn't, nothing is pressed and the request goes the way it went before.
+    /// </summary>
+    internal static bool OnePress(Skill skill,SkillMode mode)=>mode==SkillMode.Do && skill.Go=="" && skill.Steps is [{Do:KnownDo.Press or KnownDo.Set,Match:"",Maybe:false,Name.Length:>0}];
     internal static bool Ready(Skill skill,SkillMode mode)=>Everything || skill.Tested!="none" && mode!=SkillMode.Maybe;
     static readonly Lazy<Skill[]> all=new(()=>{
         var assembly=typeof(SkillBook).Assembly;
