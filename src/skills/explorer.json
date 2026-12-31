@@ -28,6 +28,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["File name extensions"], "role": "MenuItem", "on": true}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then File name extensions.",
       "source": "page",
       "checked": "page",
@@ -44,6 +45,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["File name extensions"], "role": "MenuItem", "on": false}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then File name extensions to remove the check.",
       "source": "page",
       "checked": "page",
@@ -61,6 +63,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Hidden items"], "role": "MenuItem", "on": true}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Hidden items.",
       "source": "page",
       "checked": "page",
@@ -77,6 +80,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Hidden items"], "role": "MenuItem", "on": false}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Hidden items to remove the check.",
       "source": "page",
       "checked": "page",
@@ -94,6 +98,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Item check boxes"], "role": "MenuItem", "on": true}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Item check boxes.",
       "source": "page",
       "checked": "page",
@@ -110,6 +115,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Item check boxes"], "role": "MenuItem", "on": false}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Item check boxes to remove the check.",
       "source": "page",
       "checked": "page",
@@ -127,6 +133,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Navigation pane"], "role": "MenuItem", "on": true}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Navigation pane.",
       "source": "page",
       "checked": "page",
@@ -143,6 +150,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "set", "name": ["Navigation pane"], "role": "MenuItem", "on": false}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Navigation pane to remove the check.",
       "source": "page",
       "checked": "page",
@@ -161,6 +169,7 @@
         {"do": "press", "name": ["Show"], "role": "MenuItem"},
         {"do": "press", "name": ["Compact view"], "role": "MenuItem", "then": {"unsure": true}}
       ],
+      "mouse": true,
       "how": "Choose View, Show, then Compact view. Do it again to go back.",
       "source": "page",
       "checked": "page"
@@ -179,7 +188,8 @@
       "how": "View > Preview pane.",
       "source": "keys",
       "checked": "page",
-      "undo": "Alt+P"
+      "undo": "Alt+P",
+      "tested": "github"
     },
     {
       "id": "explorer.details",
@@ -194,7 +204,8 @@
       "how": "View > Details pane.",
       "source": "keys",
       "checked": "page",
-      "undo": "Alt+Shift+P"
+      "undo": "Alt+Shift+P",
+      "tested": "github"
     },
     {
       "id": "explorer.view-extra-large",
@@ -292,7 +303,8 @@
       ],
       "how": "View > Details.",
       "source": "keys",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "explorer.view-tiles",
@@ -405,12 +417,13 @@
       ],
       "steps": [
         {"do": "press", "name": ["More options", "See more"], "role": "Button", "then": {"see": ["Properties"]}},
-        {"do": "press", "name": ["Properties"], "role": "Button", "then": {"see": ["General"]}}
+        {"do": "press", "name": ["Properties"], "role": "Button", "then": {"title": ["Properties"]}}
       ],
       "how": "Select it and press Alt+Enter, or choose the three dots, Properties.",
       "source": "keys",
       "checked": "page",
-      "needs": "the file selected"
+      "needs": "the file selected",
+      "tested": "github"
     },
     {
       "id": "explorer.rename",
@@ -513,7 +526,8 @@
       ],
       "how": "Choose the three dots at the top, then Options.",
       "source": "page",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "explorer.quick-access",
@@ -529,7 +543,8 @@
       "how": "Right-click the folder and choose Pin to Quick access.",
       "source": "page",
       "checked": "part",
-      "undo": "Right-click it and choose Unpin from Quick access."
+      "undo": "Right-click it and choose Unpin from Quick access.",
+      "tested": "github"
     }
   ]
 }

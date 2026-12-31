@@ -1,0 +1,772 @@
+{
+  "format": 1,
+  "apps": [
+    "npp"
+  ],
+  "version": "Notepad++ 8.8",
+  "language": "en-US",
+  "sources": {
+    "names": {
+      "url": "https://raw.githubusercontent.com/notepad-plus-plus/notepad-plus-plus/v8.8.5/PowerEditor/installer/nativeLang/english.xml",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "npp.sort",
+      "do": "Sort the lines from A to Z",
+      "say": [
+        "sort [the|these|my] (lines|list|text|names|words|rows) [alphabetically|from a to z|a to z|in order]",
+        "(put|bring) [the|these|my] (lines|list|names|words) in [alphabetical] order"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
+        {"do": "press", "name": ["Sort Lines Lexicographically Ascending"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Line Operations, Sort Lines Lexicographically Ascending.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.sort-down",
+      "do": "Sort the lines from Z to A",
+      "say": [
+        "sort [the|these|my] (lines|list|text|names|words|rows) (from z to a|z to a|backwards|descending|in reverse order)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
+        {"do": "press", "name": ["Sort Lines Lexicographically Descending"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Line Operations, Sort Lines Lexicographically Descending.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.sort-numbers",
+      "do": "Sort the lines by number",
+      "say": [
+        "sort [the|these|my] (lines|list|numbers|rows) (as numbers|by number|numerically|by size|from small to big)",
+        "sort [the|these|my] numbers"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
+        {"do": "press", "name": ["Sort Lines As Integers Ascending"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Line Operations, Sort Lines As Integers Ascending.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.duplicates",
+      "do": "Remove lines that are there twice",
+      "say": [
+        "(remove|get rid of|take out|clean up) [the|these|my] (duplicates|duplicate lines|double lines|repeated lines|lines that are there twice)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem", "then": {"see": ["Remove Duplicate Lines"]}},
+        {"do": "yours", "text": "Choose Remove Duplicate Lines."}
+      ],
+      "how": "Choose Edit, Line Operations, Remove Duplicate Lines.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "asks": "Remove is a strong word, so one question comes.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.empty",
+      "do": "Remove empty lines",
+      "say": [
+        "(remove|get rid of|take out|clean up) [the|these|my] (empty lines|blank lines|empty rows|blank rows)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem", "then": {"see": ["Remove Empty Lines"]}},
+        {"do": "yours", "text": "Choose Remove Empty Lines."}
+      ],
+      "how": "Choose Edit, Line Operations, Remove Empty Lines.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "asks": "Remove is a strong word, so one question comes.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.reverse",
+      "do": "Turn the order of the lines around",
+      "say": [
+        "reverse [the|these|my] (lines|list|order|line order|order of the lines)",
+        "(turn|flip) [the|these|my] (lines|list|order) (around|upside down)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem", "then": {"see": ["Reverse Line Order"]}},
+        {"do": "yours", "text": "Choose Reverse Line Order."}
+      ],
+      "how": "Choose Edit, Line Operations, Reverse Line Order.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.join",
+      "do": "Make one line of them",
+      "say": [
+        "(join|merge|combine) [the|these|my] lines",
+        "(put|make) (everything|it all|the lines) [into|on|in] one line"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem", "then": {"see": ["Join Lines"]}},
+        {"do": "yours", "text": "Choose Join Lines."}
+      ],
+      "how": "Choose Edit, Line Operations, Join Lines.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.duplicate",
+      "do": "Double this line",
+      "say": [
+        "(duplicate|copy|repeat|double) (this|the|the current) line [down|below]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
+        {"do": "press", "name": ["Duplicate Current Line"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Line Operations, Duplicate Current Line.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.up",
+      "do": "Move this line up",
+      "say": [
+        "move (this|the|the current) line up"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
+        {"do": "press", "name": ["Move Up Current Line"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Line Operations, Move Up Current Line.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.down",
+      "do": "Move this line down",
+      "say": [
+        "move (this|the|the current) line down"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Line Operations"], "role": "MenuItem"},
+        {"do": "press", "name": ["Move Down Current Line"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Line Operations, Move Down Current Line.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.case-upper",
+      "do": "Write it in upper case",
+      "say": [
+        "(make|turn|change|convert|set|put|write) (this|it|the text|the selection|the selected text|everything) [to|into|in] (upper case|uppercase|capitals|capital letters|all caps)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Convert Case to"], "role": "MenuItem"},
+        {"do": "press", "name": ["UPPERCASE"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Convert Case to, UPPERCASE.",
+      "source": "names",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.case-lower",
+      "do": "Write it in lower case",
+      "say": [
+        "(make|turn|change|convert|set|put|write) (this|it|the text|the selection|the selected text|everything) [to|into|in] (lower case|lowercase|small letters)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Convert Case to"], "role": "MenuItem"},
+        {"do": "press", "name": ["lowercase"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Convert Case to, lowercase.",
+      "source": "names",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.case-proper",
+      "do": "Write it in proper case",
+      "say": [
+        "(make|turn|change|convert|set|put|write) (this|it|the text|the selection|the selected text|everything) [to|into|in] (proper case|title case)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Convert Case to"], "role": "MenuItem"},
+        {"do": "press", "name": ["Proper Case"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Convert Case to, Proper Case.",
+      "source": "names",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.case-sentence",
+      "do": "Write it in sentence case",
+      "say": [
+        "(make|turn|change|convert|set|put|write) (this|it|the text|the selection|the selected text|everything) [to|into|in] (sentence case)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Convert Case to"], "role": "MenuItem"},
+        {"do": "press", "name": ["Sentence case"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Convert Case to, Sentence case.",
+      "source": "names",
+      "checked": "page",
+      "needs": "the text selected",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.trim",
+      "do": "Remove spaces at the end of lines",
+      "say": [
+        "(remove|trim|delete|get rid of|clean up) [the|these|my] (trailing spaces|trailing space|trailing whitespace|spaces at the end)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Blank Operations"], "role": "MenuItem"},
+        {"do": "press", "name": ["Trim Trailing Space"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Blank Operations, Trim Trailing Space.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.tabs-spaces",
+      "do": "Turn tabs into spaces",
+      "say": [
+        "(turn|convert|change|replace) [the|all] tabs (into|to|with|by) spaces"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Blank Operations"], "role": "MenuItem"},
+        {"do": "press", "name": ["TAB to Space"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Blank Operations, TAB to Space.",
+      "source": "names",
+      "checked": "page",
+      "undo": "Edit, Undo.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.comment",
+      "do": "Make this line a comment or back",
+      "say": [
+        "(comment|uncomment) [out] (this|the|these|the selected) (line|lines)",
+        "(toggle|switch) [the] comment"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Comment/Uncomment"], "role": "MenuItem"},
+        {"do": "press", "name": ["Toggle Single Line Comment"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Comment/Uncomment, Toggle Single Line Comment.",
+      "source": "names",
+      "checked": "page",
+      "undo": "The same menu entry again.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.column",
+      "do": "Put the same text or numbers in every line",
+      "say": [
+        "+open((column editor))",
+        "(number|add numbers to) [the|all|these|my] lines",
+        "(add|insert|put) (text|something|numbers) (in|to|on|into) (every|each) line"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Column Editor..."], "role": "MenuItem", "then": {"title": ["Column Editor", "Column / Multi-Selection Editor"]}}
+      ],
+      "how": "Choose Edit, Column Editor.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.path",
+      "do": "Copy the path of this file",
+      "say": [
+        "copy [the|this] (path|file path|full path|location) [of this file|of the file]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Copy to Clipboard"], "role": "MenuItem"},
+        {"do": "press", "name": ["Copy Current Full File path", "Copy Current File Path"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Copy to Clipboard, Copy Current File Path.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.filename",
+      "do": "Copy the name of this file",
+      "say": [
+        "copy [the|this] (file name|filename|name of this file|name of the file)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Copy to Clipboard"], "role": "MenuItem"},
+        {"do": "press", "name": ["Copy Current Filename"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Edit, Copy to Clipboard, Copy Current Filename.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.find",
+      "do": "Find words",
+      "say": [
+        "+open((find window|find box|search box|find dialog))",
+        "(find|search for|look for) (a word|text|something) [in this file|here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Search"], "role": "MenuItem"},
+        {"do": "press", "name": ["Find..."], "role": "MenuItem", "then": {"title": ["Find"]}}
+      ],
+      "how": "Choose Search, Find.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.replace",
+      "do": "Replace words",
+      "say": [
+        "(find and replace|search and replace) [words|text]",
+        "replace (words|text|a word)",
+        "+open((replace window|find and replace))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Search"], "role": "MenuItem"},
+        {"do": "press", "name": ["Replace..."], "role": "MenuItem", "then": {"title": ["Replace"]}}
+      ],
+      "how": "Choose Search, Replace.",
+      "source": "names",
+      "checked": "page",
+      "asks": "Replace sounds like an answer in a window, so one question comes.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.find-files",
+      "do": "Find words in many files",
+      "say": [
+        "(find|search) [for] [something|text|words|a word] in (files|all files|many files|a folder|the folder|a whole folder)",
+        "+open((find in files))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Search"], "role": "MenuItem"},
+        {"do": "press", "name": ["Find in Files"], "role": "MenuItem", "then": {"title": ["Find in Files"]}}
+      ],
+      "how": "Choose Search, Find in Files.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.goto",
+      "do": "Go to a line",
+      "say": [
+        "(go|jump) to (a|a certain|another|a specific) line",
+        "+open((go to line|go to window))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Search"], "role": "MenuItem"},
+        {"do": "press", "name": ["Go to..."], "role": "MenuItem", "then": {"title": ["Go To", "Go to"]}}
+      ],
+      "how": "Choose Search, Go to.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.mark",
+      "do": "Mark words with a color",
+      "say": [
+        "(mark|highlight) (words|a word|all matches|text) [in color|with a color]",
+        "+open((mark window|mark dialog))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Search"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mark..."], "role": "MenuItem", "then": {"title": ["Mark"]}}
+      ],
+      "how": "Choose Search, Mark.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.bookmark",
+      "do": "Put a bookmark on this line",
+      "say": [
+        "(add|set|put|toggle|remove) [a|the] bookmark [here|on this line]",
+        "bookmark this line"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Search"], "role": "MenuItem"},
+        {"do": "press", "name": ["Bookmark"], "role": "MenuItem"},
+        {"do": "press", "name": ["Toggle Bookmark"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Search, Bookmark, Toggle Bookmark.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.wrap",
+      "do": "Turn word wrap on or off",
+      "say": [
+        "+on((word wrap|line wrap|text wrapping))",
+        "+off((word wrap|line wrap|text wrapping))",
+        "(wrap|unwrap) [the] (lines|text|long lines)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Word wrap"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Word wrap.",
+      "source": "names",
+      "checked": "page",
+      "undo": "The same menu entry again.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.symbols",
+      "do": "Show or hide spaces and line ends",
+      "say": [
+        "+show((all characters|invisible characters|hidden characters|spaces and tabs|whitespace|line endings))",
+        "+hide((all characters|invisible characters|hidden characters|spaces and tabs|whitespace|line endings))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show Symbol"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show All Characters"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Show Symbol, Show All Characters.",
+      "source": "names",
+      "checked": "page",
+      "undo": "The same menu entry again.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.fold",
+      "do": "Fold all code",
+      "say": [
+        "(fold|collapse|close) (all|everything|all the code|all code|all blocks)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fold All"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Fold All.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.unfold",
+      "do": "Unfold all code",
+      "say": [
+        "(unfold|expand|open) (all|everything|all the code|all code|all blocks)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Unfold All"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Unfold All.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.on-top",
+      "do": "Keep Notepad++ on top",
+      "say": [
+        "(keep|make|put|pin) (it|this|the window|this window|the editor) [always] (on top|in front) [of] [everything|other windows|all windows]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Always on Top"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Always on Top.",
+      "source": "names",
+      "checked": "page",
+      "undo": "The same menu entry again.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.focus",
+      "do": "Hide everything but the text",
+      "say": [
+        "+on((distraction free mode|focus mode|distraction free))",
+        "(hide everything but the text|write without distractions)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Distraction Free Mode"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Distraction Free Mode.",
+      "source": "names",
+      "checked": "page",
+      "undo": "View, Distraction Free Mode again.",
+      "tested": "github"
+    },
+    {
+      "id": "npp.map",
+      "do": "Show or hide the map of the file",
+      "say": [
+        "+show((document map|minimap|mini map|map of the file))",
+        "+hide((document map|minimap|mini map|map of the file))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Document Map"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Document Map.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.list",
+      "do": "Show or hide the list of open files",
+      "say": [
+        "+show((document list|list of open files|open files list))",
+        "+hide((document list|list of open files|open files list))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Document List"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Document List.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.functions",
+      "do": "Show or hide the list of functions",
+      "say": [
+        "+show((function list|functions|list of functions))",
+        "+hide((function list|functions|list of functions))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Function List"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Function List.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.workspace",
+      "do": "Show or hide a folder at the side",
+      "say": [
+        "+show((folder as workspace|folder panel|workspace|folder tree))",
+        "+hide((folder as workspace|folder panel|workspace|folder tree))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Folder as Workspace"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose View, Folder as Workspace.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.summary",
+      "do": "Count the words",
+      "say": [
+        "(count|how many are) [the|my] (words|letters|characters|lines)",
+        "how many (words|letters|characters|lines) (are there|is this|does this have|are in this file)",
+        "+open((summary|file summary|word count))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Summary..."], "role": "MenuItem", "then": {"title": ["Summary"]}}
+      ],
+      "how": "Choose View, Summary.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.move-view",
+      "do": "Show this file next to the other",
+      "say": [
+        "(show|put|move) (this|this file|this tab|it) (next to the other|side by side|to the other side|to the other view)",
+        "split the (view|screen|window)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Move/Clone Current Document"], "role": "MenuItem", "then": {"see": ["Move to Other View"]}},
+        {"do": "yours", "text": "Choose Move to Other View."}
+      ],
+      "how": "Choose View, Move/Clone Current Document, Move to Other View.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.utf8",
+      "do": "Save it as UTF-8",
+      "say": [
+        "(convert|change|turn|set) (this|it|this file|the file|the encoding) (to|into) utf 8"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Encoding"], "role": "MenuItem"},
+        {"do": "press", "name": ["Convert to UTF-8"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Encoding, Convert to UTF-8.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.preferences",
+      "do": "Open the settings",
+      "say": [
+        "+open((settings|preferences|options))",
+        "+change((settings|preferences|options))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "MenuItem"},
+        {"do": "press", "name": ["Preferences..."], "role": "MenuItem", "then": {"title": ["Preferences"]}}
+      ],
+      "how": "Choose Settings, Preferences.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.theme",
+      "do": "Change colors and font",
+      "say": [
+        "(change|set|pick|choose) [the|my] (font|theme|colors|colours|style|syntax colors|font size)",
+        "+open((style configurator|themes))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "MenuItem"},
+        {"do": "press", "name": ["Style Configurator..."], "role": "MenuItem", "then": {"title": ["Style Configurator"]}}
+      ],
+      "how": "Choose Settings, Style Configurator.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.shortcuts",
+      "do": "Change the keyboard shortcuts",
+      "say": [
+        "+open((shortcut mapper|keyboard shortcuts|shortcuts|hotkeys))",
+        "+change((keyboard shortcuts|shortcuts|hotkeys|a shortcut))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "MenuItem"},
+        {"do": "press", "name": ["Shortcut Mapper..."], "role": "MenuItem", "then": {"title": ["Shortcut mapper"]}}
+      ],
+      "how": "Choose Settings, Shortcut Mapper.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.plugins",
+      "do": "Add or remove plugins",
+      "say": [
+        "+open((plugins admin|plugin manager|plugins|plugin list))",
+        "(install|add|update|find) (a plugin|plugins|new plugins)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Plugins"], "role": "MenuItem"},
+        {"do": "press", "name": ["Plugins Admin..."], "role": "MenuItem", "then": {"title": ["Plugins Admin"]}}
+      ],
+      "how": "Choose Plugins, Plugins Admin.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.record-macro",
+      "do": "Record a macro",
+      "say": [
+        "(start|begin) recording [a macro]",
+        "record (a|my) macro"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Macro"], "role": "MenuItem", "then": {"see": ["Start Recording"]}},
+        {"do": "yours", "text": "Choose Start Recording."}
+      ],
+      "how": "Choose Macro, Start Recording, do the steps, then Macro, Stop Recording.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    },
+    {
+      "id": "npp.windows",
+      "do": "See all open files",
+      "say": [
+        "+open((window list|windows list|list of windows))",
+        "(sort|manage) [the|my] (tabs|open files)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Windows..."], "role": "MenuItem", "then": {"title": ["Windows"]}}
+      ],
+      "how": "Choose Window, Windows.",
+      "source": "names",
+      "checked": "page",
+      "tested": "github"
+    }
+  ]
+}
