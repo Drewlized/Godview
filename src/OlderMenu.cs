@@ -56,7 +56,7 @@ public static partial class Desktop
                 try{open.Wait(1000,ct);}catch(AggregateException){continue;}
                 if(!Until(Open,700,ct))continue;
                 if(ct.WaitHandle.WaitOne(150))ct.ThrowIfCancellationRequested();
-                for(int i=0;i<3 && Open();i++){guard();Send(Key(27),Key(27,2));Until(()=>!Open(),250,ct);}
+                for(int i=0;i<3 && Open();i++){guard();SendEscape(ct);Until(()=>!Open(),250,ct);}
             }
             if(tops.Length>0)(part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default);
         }
