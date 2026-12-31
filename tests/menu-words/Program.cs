@@ -34,4 +34,5 @@ Fits("rotate 180","Rotate 180º",3);Is("mute the player",MenuCheck.Sound("Mute",
 Fits("bookmark manager","Open bookmarks manager…",2);Fits("status bar","Show Status Bar",2);Fits("save","Save As...",1);Fits("recent files","Recent",0);
 Is("drawn bar with a lost letter",DrawnLabel.InBar("help",[W("File",10,40,18),W("Edit",42,40,20),W("View",80,40,22),W("Hel",120,40,18)])?.Box.Left,120f);
 Is("whole window",MenuCheck.Whole("Save as...\tCtrl+Shift+S"),true);Is("one thing",MenuCheck.Whole("Delete"),false);Is("question for the window",MenuCheck.Question("Save as",new("","window file Plan")),"Choose “Save as”?");
+Fits("about","About GIMP",2);Fits("about","Copy",0);
 Console.WriteLine($"{(bad==0?"PASS":"FAIL")} menu words {all-bad} of {all}");return bad==0?0:1;

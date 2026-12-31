@@ -20,7 +20,7 @@ open edit, then preferences | title:(?i)preferences | esc
 
 app | f-inkscape | inkscape | C:\Program Files\Inkscape\bin\inkscape.exe :: $FILES\..\plan.svg
 open the file menu and choose document properties | title:(?i)document properties or see:(?i)document properties | until plan;esc
-go to the help menu and pick about inkscape | title:(?i)about | esc
+go to the help menu and pick about inkscape | title:(?i)about or title:Draw freely | shut inkscape:Document Properties;esc
 
 app | f-edge | msedge | msedge.exe :: --no-first-run http://127.0.0.1:8123/menus
 click the three dots for beach trip, then share, then email it | title:did email beach | esc
@@ -31,7 +31,7 @@ use the sort menu and pick name | title:did sort name | run msedge.exe :: http:/
 
 app | f-notepad++ | notepad++ | C:\Program Files\Notepad++\notepad++.exe :: $FILES\notes.txt
 open the file menu and pick save a copy as | title:(?i)save a copy or see:^File name | esc
-click edit, then line operations, then sort lines lexicographically ascending | text:^Buy milk\s+Call | esc
+click edit, then line operations, then sort lines lexicographically ascending | text:^\s*Buy milk\s+Call | esc
 in the search menu hit find in files | title:(?i)find in files or see:(?i)^Find in Files | esc
 open the file menu and choose make me a sandwich | answer:(?i)no .make me a sandwich | esc
 

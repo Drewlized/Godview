@@ -506,7 +506,7 @@ public static partial class Desktop
                     if(Find(said,true,out _,out _) is {Enabled:true} inner)part=inner;
                 }
                 if(!cut && Switched(part) is {} left)return left;
-                if(MenuHold(part.Name,Shown(part),agreed,thing,was,"",ask.Point==null && ask.Near==""?ask.Steps[0]:"",Name(h)) is {} held){Close();return held;}
+                if(MenuHold(part.Name,Shown(part),agreed,thing,was,"",ask.Point==null && ask.Near==""?ask.Steps[0]:ask.Whole || ask.Background?ask.Point!:"",Name(h)) is {} held){Close();return held;}
                 var told=Choose(part,inside);
                 if(!cut)return told;
                 // After the yes it can still have opened a menu.
