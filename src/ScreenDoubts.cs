@@ -29,7 +29,7 @@ internal static class ScreenDoubts
     // The day something was ordered or sent is not the day it comes.
     static readonly Regex Begun=new(@"\b(?:placed|ordered|sent|shipped|dispatched|posted)\b",I);
 
-    internal static bool Any(ScreenNotes notes,string q,string text,string near="")=>Advertised(notes,q,text) || Theirs(notes,q,text) || AnotherTime(notes,q,text,near) || Coming.IsMatch(q) && (!Comes.IsMatch(text) || Begun.IsMatch(text) && !Regex.IsMatch(text,@"\b(?:com(?:e|es|ing)|arriv\w+|deliver\w*|expected|due)\b",I)) || Nowhere(q,text) || Undue(notes,q,text,near) || AnotherDay(notes,q,text) || Unit(notes,q,text) || Per(notes,q,text) || Ticked(notes,q,text) || Born(notes,q,text);
+    internal static bool Any(ScreenNotes notes,string q,string text,string near="")=>Advertised(notes,q,text) || Theirs(notes,q,text) || AnotherTime(notes,q,text,near) || Coming.IsMatch(q) && (!Comes.IsMatch(text) || Begun.IsMatch(text) && !Regex.IsMatch(text,@"\b(?:com(?:e|es|ing)|arriv\w+|deliver\w*|expected|due)\b",I)) || Nowhere(q,text) || Undue(notes,q,text,near) || AnotherDay(notes,q,text) || Unit(notes,q,text) || Per(notes,q,text) || InAll(notes,q,text) || Ticked(notes,q,text) || Born(notes,q,text);
     static readonly Regex Due=new(@"^(?:and |so |but )?(?:when|what (?:day|date|time)|by when)\b.*\b(?:due|deadline|expires?|run(?:s|ning)? out|have to be|has to be|need(?:s)? to be)\b",I),
         DueSaid=new(@"\b(?:due|deadline|by|until|till|before|expir\w*|ends?|ending|run(?:s|ning)? out|valid|renew\w*|pay\w*|finish\w*|complet\w*|target|latest|not|no)\b|n[’']t\b",I);
     static readonly Regex Dated=new(@"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|\b\d{1,2}(?:st|nd|rd|th)?\.? (?:of )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w* \d{1,2}\b|\d[./-]\d\d?[./-]\d",I);
@@ -55,6 +55,11 @@ internal static class ScreenDoubts
     static bool Unit(ScreenNotes notes,string q,string text)=>Regex.Matches(text,@"(?<![\d.,:])(?<n>\d+)[  ](?<u>day|week|month|year|hour|minute)s?\b",I).Any(m=>
         !Has(q,m.Groups["n"].Value) && notes.Pieces.Any(p=>p.Text.Trim()==m.Groups["n"].Value) && !notes.Pieces.Any(p=>p.Text.Trim()!=m.Groups["n"].Value && Has(p.Text,m.Groups["n"].Value)) &&
         !notes.Pieces.Any(p=>Regex.IsMatch(p.Text,m.Groups["u"].Value.ToLowerInvariant() switch{"minute"=>@"\bmin","hour"=>@"\bhours?\b|\bhrs?\b|\bh\b","day"=>@"days?\b","week"=>@"\bweek|\bwks?\b","month"=>@"\bmonth|\bmos?\b",_=>@"\byear|\byrs?\b|\bage\b"},I)));
+    // "623 shares, 16 today": asked for today, 623 is wrong.
+    static bool InAll(ScreenNotes notes,string q,string text)=>Regex.Match(q,@"\b(?:today|yesterday|this (?:week|month|year))\b",I) is {Success:true} time && Sources(notes,q,text).ToArray() is {Length:>0} found && found.All(s=>s.Rows.All(i=>{
+        var timed=notes.Rows[i].Select(p=>Regex.Match(p.Text,@"^[+-]?(?<n>\d[\d.,]*) (?:new )?"+time.Value+"$",I)).Where(m=>m.Success).ToArray();
+        return timed.Length>0 && !timed.Any(m=>Has(text,m.Groups["n"].Value));
+    }));
     // "$139" with no word about months or years is not what it costs a year.
     static bool Per(ScreenNotes notes,string q,string text)=>Regex.Match(q,@"\b(?:a|per|each|every|for (?:a|one)) (?<p>week|month|year)\b",I) is {Success:true} asked && Regex.IsMatch(text,@"[£$€]\s?\d|\d\s?[£$€]") &&
         Regex.IsMatch(text,@"\b"+asked.Groups["p"].Value+"|"+(asked.Groups["p"].Value.StartsWith("y",StringComparison.OrdinalIgnoreCase)?@"\bannual":"$^"),I) && !Regex.IsMatch(text,@"n[’']t\b|\b(?:not|no)\b",I) &&
