@@ -28,6 +28,7 @@ public static partial class Desktop
         public List<Item> Captions=new();
         public PageMark? Page; // The website the controls came from.
         public bool DialogVisible;
+        public bool Cut; // Time or the count ran out before the whole window was read.
         public int DialogProbes;
         public Item? Reference;
         public (Item Link,string Url)? BoundLink;
@@ -239,6 +240,14 @@ public static partial class Desktop
         }
         return "Open windows: "+string.Join(" | ",Windows().Take(12).Select(h=>Tag(h)+Clean(Name(h),60)));
     }
+    // True when this window belongs to the app that was asked for, whatever its title says.
+    internal static bool BelongsTo(IntPtr h,string app){
+        try{
+            if(h==0 || string.IsNullOrWhiteSpace(app))return false;
+            GetWindowThreadProcessId(h,out uint pid);
+            return AppWindows.NamesWindow(Words(app),ProcessName(pid),Name(h),AutomationClass(h),Browser(h)) || ProgramNamed(app,pid);
+        }catch(Exception e)when(e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception){return false;}
+    }
 
     static IntPtr Resolve(string text)
     {
@@ -312,6 +321,24 @@ public static partial class Desktop
         return phrase.Length>=2 && (said.Contains(" "+phrase+" ",StringComparison.Ordinal) ||
             name.Contains('&') && said.Contains(" "+Words(name.Replace("&"," and "))+" ",StringComparison.Ordinal));
     }
+    // A page chooses its own labels and titles. One that is made only of words like "the", "this" or
+    // "open" stands in almost every request, so it names nothing unless the person calls it by name.
+    static readonly HashSet<string> joining=new(("a an the this that these those it its he she they them his her their i me my mine you your yours we us our and or but so if then than as at by for from in into of off on onto out over to up down with about here there "+
+        "is are was were be been am do does did done can could will would should shall may might must have has had not no yes please just now also too very really all right okay ok hey well lets let get got go going come click press tap hit select choose pick open show give take make put tell say want need like thing one what which who whose where when why how "+
+        "el la los las un una unos unas de del al y o en con por para que es se me mi tu su lo abre haz der die das ein eine einen dem den des und oder im am zu zum zur mit von auf ist es le les du et ou au aux dans avec pour ce cette il elle gli uno di da e che per nel").Split(' '),StringComparer.Ordinal);
+    internal static bool Named(string goal,string name){
+        if(!Mentions(goal,name))return false;
+        string phrase=Words(name);
+        return phrase.Split(' ').Any(w=>!joining.Contains(w)) ||
+            Regex.IsMatch(Words(goal),@"(?:^| )(?:the|my|called|named|labell?ed|says|saying) "+Regex.Escape(phrase)+@" (?:tab|button|link|menu|option|panel|page|window|app|field|box)(?: |$)") || PressedByName(goal,phrase);
+    }
+    // "Open YouTube and click You": what ends a part right after the press is a name. "Click it" and "click that one" point at something instead.
+    static bool PressedByName(string goal,string phrase)=>
+        !Regex.IsMatch(phrase,@"^(?:(?:it|its|this|that|these|those|them|one|there|thing|the|a|an)(?: |$))+$") &&
+        Regex.Split(goal,@"[,.;:!?\r\n]+").Any(part=>Regex.IsMatch(Words(part),@"(?:^| )(?:click|press|tap|hit|select|choose|pick|go to)(?: on)?(?: the)? "+Regex.Escape(phrase)+@"(?= (?:and|then|please|for me|now)(?: |$)|$)"));
+    /// <summary>The label and the request have no telling word in common.</summary>
+    internal static bool Unrelated(string goal,string label)=>!SaidName(goal,label) &&
+        !Words(label).Split(' ').Intersect(Words(goal).Split(' ')).Any(w=>w.Length>0 && !joining.Contains(w));
     internal static bool AtPointer(string q)=>Regex.IsMatch(Words(q),@"^(?:(?:would|could|can|will) you |please |let s |just |okay |so )*(?:bring (?:this|that)(?: one)? up|(?:take|have) a look at (?:this|that)(?: one)?|pull (?:this|that) up|show me (?:this|that) one)(?: for me| please)?$") || Regex.IsMatch(Words(q),
         @"^(?:(?:hey |drew )?orbit |so |okay |please |just |go ahead and |i want you to |(?:could|can|would|will) you )*(?:click|tap|press|select|open|launch|start|hit|choose)(?: on)? (?:right )?(?:here|there|this|that|this one|that one|(?:this|that) (?:app|program|icon|application)|this button|that button|this link|that link|where i (?:am|m) (?:pointing|hovering)|(?:the (?:app|program|icon|application|button|one|link) )?under (?:the |my )?(?:mouse|cursor|pointer)|where (?:my|the) (?:mouse|cursor|pointer) is)(?: please| for me| right there| right here)?$");
     internal static bool Sensitive(string text)=>Regex.IsMatch(text,
@@ -354,11 +381,11 @@ public static partial class Desktop
         if(FormatsDisk(kind,label))return false;
         if(label.Length>70 || LastingEffect(label) || UnclearCommand(kind,label))return false;
         string name=ControlName(label);
-        bool named=DirectLabel(goal)==name || Mentions(goal,name) || SaidName(goal,label);
+        bool named=DirectLabel(goal)==name || Named(goal,name) || SaidName(goal,label);
         if(toggle || kind=="CheckBox")return (pointed || named) && Regex.IsMatch(name,@"^(?:show |hide )?(?:captions|subtitles|sidebar|toolbar|tool bar|bookmarks bar|status bar|navigation pane|details pane|preview pane|ruler|line numbers|grid|gridlines|grid lines|word wrap|full screen|dark mode|light mode|theater mode|theatre mode)$");
         if(label.Contains('…') && !Regex.IsMatch(name,@"^(?:settings|options|preferences|find|search|more|filters)$"))return false;
         if(kind is "Edit" or "Document")
-            return pointed || Mentions(goal,label) || Regex.IsMatch(Words(goal),@"\b(?:find|search|enter|type|write|fill|put|edit|select|field|text box|note)\b");
+            return pointed || Named(goal,label) || Regex.IsMatch(Words(goal),@"\b(?:find|search|enter|type|write|fill|put|edit|select|field|text box|note)\b");
         if(kind is not ("Button" or "MenuItem" or "TabItem" or "Hyperlink" or "ListItem" or "TreeItem" or "ComboBox"))return false;
         if(name.Length<2)return false;
         // A user-chosen location or numbered target is stronger evidence than
@@ -366,7 +393,7 @@ public static partial class Desktop
         if(pointed && kind is ("Button" or "MenuItem") &&
            !Regex.IsMatch(name,@"\b(?:erase|drop|dispatch|mail|invite|add|create|new message|checkout|purchase|place|submit|book|reserve|buy|pay|charge|revoke|wipe|sign|enroll|checkout|complete|agree|dismiss|update|renew|sync|copy|paste|pin|leave|like|subscribe|withdraw|trash|report|upload|grant|reboot|power|sleep|terminate|install|change|edit profile|send|reset|reply|lock|approve|delete|remove|retry|try again|confirm|execute|redeem|commit|eject)\b"))
             return true;
-        bool called=pointed || named || Mentions(goal,label);
+        bool called=pointed || named || Named(goal,label);
         if(named && name is "zoom to fit" or "fit to window" or "fit to page" or "show transcript" or "hide transcript" or "show chat" or "hide chat" or "open sidebar" or "show navigation pane" or "show all" or "expand menu" or "minimize" or "maximize" or "restore down" or "watch trailer" or "watch video" or "play now" or "continue watching" or "show more" or "show less" or "read more" or "browse" or "open menu" or "more actions" or "previous video" or "next video" or "watch later playlist" or "skip ad" or "skip ads" or "skip intro" or "skip recap" or "skip credits" or "replay" or "expand all" or "collapse all" or "hide sidebar" or "show sidebar")return true;
         // For a grounded plan the next step may be an intermediate view the
         // speaker never named. Only reversible, unambiguous view buttons qualify.
@@ -388,6 +415,25 @@ public static partial class Desktop
         // navigation, media and view controls qualify for immediate invocation.
         return Regex.IsMatch(name,@"^(?:(?:show|view|go to|open|expand|collapse) )?(?:new window|new incognito tab|back to previous page|next page|previous page|refresh|reload|magnify|more options|customize and control google chrome|settings and more|sort options|show filters|search|find|filter|filters|sort|sort by|view|options|settings|preferences|history|library|home|menu|tools|display|audio|sound|video|general|advanced|details|information|next|previous|back|forward|more|expand|collapse|play|pause|all|new tab|zoom in|zoom out|newest|oldest|recent|latest|popular|relevance|today|this week|this month|this year|appearance|help|about|edit|insert|format|file|favorites|bookmarks|downloads|documents|pictures|overview|language|keyboard|mouse|accessibility|notifications|graphics|devices|shorts|music|videos|photos|full screen|fullscreen|theater mode|captions|subtitles|sidebar|playlist|contents|preview|comments|chapters|map|timeline|channels|trending|explore|recommended|feed|results|dashboard|navigation|navigation menu|zoom)(?: menu| panel| tab| list| options| by| page)?$");
     }
+    // Opening a menu changes nothing, whatever the menu is called: "Media", "Playback" or "Layer".
+    // An entry that says it opens and is closed now counts. On the menu bar itself an app may leave
+    // that out, and then a name that does something, such as "Donate", still asks.
+    internal static bool OpensMenu(string kind,string label,string goal,bool closed,bool onBar)=>
+        kind=="MenuItem" && (closed || onBar && !LastingEffect(label) && !UnclearCommand(kind,label)) && !SaidNot(goal);
+    static bool SaidNot(string goal)=>Intent.IsDiscussion(goal) || Regex.IsMatch(Words(goal),@"\b(?:never|without|except|avoid|not|don t)\b");
+    static bool ClosedMenu(Item item,string goal){
+        if(item.Kind!="MenuItem")return false;
+        bool closed=item.Element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var p) &&
+            ((ExpandCollapsePattern)p).Current.ExpandCollapseState==ExpandCollapseState.Collapsed;
+        return OpensMenu(item.Kind,Shown(item),goal,closed,!closed && TreeWalker.ControlViewWalker.GetParent(item.Element)?.Current.ControlType==ControlType.MenuBar);
+    }
+    static bool ClassicMenu(AutomationElement a)=>a.Current.ControlType==ControlType.MenuItem && a.Current.FrameworkId=="Win32";
+    // A check box the person named is ticked at once and can be unticked. Agreements, permissions,
+    // protection and money keep their question.
+    // Switches that change what others see, what is protected or how this PC is reached. They always keep their question.
+    internal const string Exposes=@"\b(?:wi ?fi|bluetooth|network|internet|vpn|proxy|location|airplane|flight|online|offline|live|stream\w*|broadcast\w*|virtual|remote|shar\w*|public|private|privacy|visible|visibility|profile|like|favou?rite|auto ?save|lock\w*|arm\w*|power|mic|microphone|camera|webcam|factor|2fa|authenticat\w*|verif\w*|warrant\w*|track\w*|cookies?|telemetry|diagnostic\w*|updates?)\b";
+    internal static bool PlainTick(string label,string goal)=>label.Length is >0 and <=70 && !SaidNot(goal) && !Regex.IsMatch(Words(label),Exposes) && !LastingEffect(label) && !UnclearCommand("CheckBox",label) &&
+        !Regex.IsMatch(Words(label),@"\b(?:agree\w*|accept\w*|terms|conditions|consent\w*|policy|authori[sz]\w*|permi\w*|allow\w*|acknowledge\w*|confirm\w*|certify|declare|understand|years|age|trust\w*|protect\w*|secur\w*|firewall|antivirus|defender|encrypt\w*|admin\w*|password|remember|signed in|log ?in|sign|sync|backup|renew\w*|auto ?pay|pay\w*|charge|bill\w*|donat\w*|insurance|select all|all)\b");
     internal static bool OrdinaryOpen(string name,string goal)
     {
         if(name is not ("Google Chrome" or "Microsoft Edge" or "Notepad" or "Paint" or "Calculator" or "File Explorer" or "Settings" or "Clock" or "Photos" or "Snipping Tool" or "Downloads" or "Documents" or "Pictures" or "Desktop" or "Videos" or "Music" or "Sound settings" or "Display settings" or "Volume mixer" or "Mouse settings" or "Bluetooth settings" or "Network settings" or "Camera settings" or "Power settings"))return false;
@@ -435,7 +481,7 @@ public static partial class Desktop
         try
         {
             if(action=="open")return OrdinaryOpen(value,goal);
-            if(action=="switch")return value.Length>=3 && Mentions(goal,value);
+            if(action=="switch")return value.Length>=3 && Named(goal,value);
             var view=RequireView(h);
             if(Target(h)!=h && !FrontIsMenuOf(h) && ((!AtPointer(goal) && RequestedMonitor(goal)==null) || RequestedTarget(goal,Target(h))!=h))return false;
             if(action=="scroll")return value is "up" or "down";
@@ -479,7 +525,9 @@ public static partial class Desktop
                (PlaybackLabel(item.Label)!=media || view.Items.Count(i=>i.Kind=="Button" && PlaybackLabel(i.Label)==media)!=1))return false;
             if(item.Kind is "ListItem" or "TreeItem" && !item.Element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out _))return false;
             bool toggle=item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out _);
-            if(!OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
+            if(!(bounded && !pointed && NamedPress.Reversible(item.Kind,Named(item),goal,toggle,ProcessName(view.Pid),Browser(h) || PageApp(h))) &&
+               !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
+               !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)))return false;
             if(pointed)
             {
@@ -714,6 +762,12 @@ public static partial class Desktop
 
                 }
             }
+            view.Cut=pending.Count>0 || visited>=1200 || timer.ElapsedMilliseconds>=(preview?550:1600);
+            foreach(var a in ClassicMenuItems(hwnd,cache)){
+                ct.ThrowIfCancellationRequested();
+                string label=Clean(a.Cached.Name??"",72);var rect=a.Cached.BoundingRectangle;
+                if(label.Length>0 && !view.Items.Any(i=>i.Kind=="MenuItem" && i.Label==label && i.Rect==rect))view.Items.Add(new(a,"MenuItem",label,rect));
+            }
         }
         catch(Exception e) when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException)
         { sb.AppendLine("Some controls unavailable. Use the image."); }
@@ -776,13 +830,24 @@ public static partial class Desktop
     }
 
     internal static Point ActionPoint(AutomationElement node){
-        var r=node.Current.BoundingRectangle;
-        if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
-        System.Windows.Point? hint=null;
-        try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
-        // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
-        catch(System.ComponentModel.Win32Exception){}
-        return PhysicalActionPoint(r,hint);
+        try{
+            var r=node.Current.BoundingRectangle;
+            if(!node.Current.IsEnabled || node.Current.IsOffscreen || r.IsEmpty || r.Width<2 || r.Height<2)throw Error("The control is unavailable.");
+            System.Windows.Point? hint=null;
+            try{if(node.TryGetClickablePoint(out var cp))hint=cp;}
+            // Something of an administrator lies over it. Take the middle; the checks right before the press say whether it is covered.
+            catch(System.ComponentModel.Win32Exception){}
+            return PhysicalActionPoint(r,hint);
+        }catch(Exception e)when(GoneFromScreen(e)){throw Gone(node);}
+    }
+    // A control that was taken out of its window can still answer with its old name and size.
+    // Windows then finds no way from it up to the desktop and fails in its own words
+    // ("Value cannot be null. (Parameter 'element')"). Nothing is pressed, so say what happened.
+    internal static bool GoneFromScreen(Exception e)=>e is ElementNotAvailableException or ArgumentNullException;
+    internal static InvalidOperationException Gone(AutomationElement node){
+        bool button=false;
+        try{button=node.Current.ControlType==ControlType.Button;}catch(ElementNotAvailableException){}
+        return Error((button?"That button":"That control")+" is gone. I stopped.",StopReason.TargetChanged);
     }
     internal static Point PhysicalActionPoint(System.Windows.Rect r,System.Windows.Point? hint)
     {
@@ -814,6 +879,9 @@ public static partial class Desktop
         var first=hit;
         for(int i=0;hit!=null && i<12;++i){
             if(Automation.Compare(node,hit))return true;
+            // Some programs answer with the whole menu bar for a point on one of its menus.
+            if(i==0 && node.Current.ControlType==ControlType.MenuItem && hit.Current.ControlType==ControlType.MenuBar &&
+               TreeWalker.ControlViewWalker.GetParent(node) is {} bar && Automation.Compare(bar,hit))return true;
             if(hit.Current.ControlType==ControlType.Button || hit.Current.ControlType==ControlType.Hyperlink)
                 // Words or a picture inside a link: the browser may answer with the link itself.
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
@@ -935,7 +1003,7 @@ public static partial class Desktop
         var p=ImagePoint(view.Bounds,x,y);
         if(TopAt(p)!=h)return "";
         var id=ItemAt(view,p);
-        if(id=="" || ResolveItem(h,id,0,0) is not Item item || !(Mentions(goal,item.Label) || DirectLabel(goal)==ControlName(item.Label) || item.Kind=="Button" && PlaybackRequest(goal) is {Length:>0} media && PlaybackLabel(item.Label)==media))return "";
+        if(id=="" || ResolveItem(h,id,0,0) is not Item item || !(Named(goal,item.Label) || DirectLabel(goal)==ControlName(item.Label) || item.Kind=="Button" && PlaybackRequest(goal) is {Length:>0} media && PlaybackLabel(item.Label)==media))return "";
         return id;
     }
     static string ControlName(string text)
@@ -994,7 +1062,7 @@ public static partial class Desktop
         if(NamedLink(goal) is {Length:>0} named)return named;
         if(PlaybackRequest(goal) is {Length:>0} playback)return playback;
         var m=Regex.Match(Words(goal),@"^(?:(?:hey |drew )?orbit |please |actually |okay |so |now |just |go ahead and |i (?:need|want) you to |i d like you to |(?:could|can|would|will) you )*(?:(?:click|press|tap|hit|select|choose|pick)(?: on)? |(?:switch to|take me to|bring up|go to|open) (?=.+ (?:tab|button|link|menu|panel|option)\b))(?:the )?(.+?)(?: please| for me| real quick| right now)?$");
-        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"\b(?:then|after|and|before|or|except|not|don t|without|instead of)\b"))return "";
+        if(!m.Success || Regex.IsMatch(m.Groups[1].Value,@"\b(?:then|after|and|before|or|except|not|don t|without|instead of)\b"))return QuotedName(goal);
         var target=m.Groups[1].Value;
         var position=PositionIn(goal);
         if(position.Length>0){
@@ -1024,8 +1092,8 @@ public static partial class Desktop
             string whole=label.Length>0?label:LiteralName(goal);
             if(whole.Length>0 && (whole==Words(clicked) || ExactName(whole,clicked)))return true;
             if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
-            var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input) )?(?:field|box|input))$","");
-            if(plain!=label && LabelScore(plain,clicked)==4 || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
+            var plain=Regex.Replace(label,@" (?:menu|(?:(?:text|edit|entry|input|tick) )?(?:field|box|input|toggle|switch))$","");
+            if(plain!=label && LabelScore(plain,clicked)==4 || NamedPress.ToolNamed(label,ControlName(clicked)) || Places(label).Any(p=>LabelScore(p.Name,clicked)==4))return true;
         }
         return label.Length>0 && match.Success && (LabelScore(label,match.Groups[1].Value)>0 ||
             PlaybackRequest(goal)==label && PlaybackLabel(match.Groups[1].Value)==label);
@@ -1068,7 +1136,8 @@ public static partial class Desktop
         clarification="";
         string label=DirectLabel(goal);
         if(Intent.IsDiscussion(goal))return "";
-        if(label.Length==0)return LiteralName(goal).Length==0?"":LiteralTarget(RequireView(h),goal);
+        // A quoted name that holds "and", "not" or "don't" is found like a spoken one: as the whole name of one control.
+        if(label.Length==0 || label==QuotedName(goal) && LiteralName(goal).Length>0)return LiteralName(goal).Length==0?"":LiteralTarget(RequireView(h),goal);
         if(Regex.IsMatch(label,@"^(?:image|photo|picture|thumbnail)$")){
             var images=RequireView(h).Items.Where(i=>i.Kind=="Image").OrderByDescending(i=>i.Rect.Width*i.Rect.Height).ToArray();
             if(images.Length==0){clarification="I couldn’t find an accessible image on this part of the page.";return "";}
@@ -1108,6 +1177,16 @@ public static partial class Desktop
                 var menus=view.Items.Where(i=>(i.Kind=="MenuItem" || i.Kind is "Button" or "ComboBox" &&
                     i.Element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out _)) && LabelScore(menu,Named(i))==4).ToArray();
                 if(menus.Length>0){ranked=menus.Select(i=>(i,score:4)).ToArray();high=4;}
+            }
+            // "The newsletter box" is the check box Newsletter when no field has that name.
+            if(high<4 && Regex.Match(label,@"^(.{2,}) (?:box|tick ?box|toggle|switch)$") is {Success:true} ticked && !view.Items.Any(i=>Field(i) && LabelScore(ticked.Groups[1].Value,Named(i))==4)){
+                var boxes=view.Items.Where(i=>i.Kind=="CheckBox" && LabelScore(ticked.Groups[1].Value,Named(i))==4).ToArray();
+                if(boxes.Length>0){ranked=boxes.Select(i=>(i,score:4)).ToArray();high=4;}
+            }
+            // "The eraser tool" is the button Eraser.
+            if(high<4 && label.EndsWith(" tool",StringComparison.Ordinal)){
+                var tools=view.Items.Where(i=>i.Kind is "Button" or "RadioButton" or "CheckBox" or "MenuItem" or "TabItem" or "ListItem" && NamedPress.ToolNamed(label,ControlName(Named(i)))).ToArray();
+                if(tools.Length>0){ranked=tools.Select(i=>(i,score:4)).ToArray();high=4;}
             }
             var exact=ranked.Where(p=>p.score==4).Select(p=>p.i).ToArray();
             if(direction.Length==0 && exact.All(Field) && FieldTarget(view,goal,label,exact,out var field,out clarification))return field;
@@ -1275,7 +1354,7 @@ public static partial class Desktop
                     void Validate()
                     {
                         token.ThrowIfCancellationRequested();
-                        bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && TopAt(p)==hwnd;
+                        bool Ready()=>ReferenceEquals(view,RequireView(hwnd)) && ReferenceStable(view,item) && Unchanged(item) && OwnsPoint(hwnd,item,p);
                         // The strict rule for a link under an empty layer runs only after every normal try was refused.
                         if(!Settled(()=>Ready() && Receives(a,p),token) && !(Ready() && LinkUnderLayer(hwnd,a,p,view.DialogVisible,token)))
                             throw Error(Unchanged(item)?Covering(hwnd,p):"The target changed or is covered. I stopped.");
@@ -1388,12 +1467,12 @@ public static partial class Desktop
                 if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
                     var menu=(ExpandCollapsePattern)expand;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();MenuInput.Around(ClassicMenu(a),menu.Expand);checkInput?.Invoke(true);return;}
                 }
                 if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
                 { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
-                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); ((InvokePattern)invoke).Invoke(); checkInput?.Invoke(true); return; }
+                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); MenuInput.Around(ClassicMenu(a),((InvokePattern)invoke).Invoke); checkInput?.Invoke(true); return; }
                 if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
                 // A button that only opens its menu, such as the three dots in Chrome.
                 if(item.Kind is "Button" or "SplitButton" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){

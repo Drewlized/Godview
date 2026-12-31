@@ -42,17 +42,17 @@ public partial class Popup
     }
     partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();}
     partial void DropWaitingParts();
+    /// <summary>"Yes, and close Chrome": keeps the second request until the first is through. False when nothing can keep it.</summary>
+    bool KeepRest(string first,string more){bool kept=false;KeepForAfter(first,more,ref kept);return kept;}
+    partial void KeepForAfter(string first,string more,ref bool kept);
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     // The request behind the open question, so "yeah, close it" can be told apart from a new request.
     string windowsRequest="",askedAbout="";
     void Ask(WindowsOpen open,int seconds){windowsOpen=open;askedAbout=windowsRequest;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
-    JobReport? seenJob,justDone;
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
         windowsOpen=nothingOpen;windowsPrivate=false;
-        // The job of the turn before this one, for "undo that".
-        justDone=DirectTurns.Log.Last is {} job && job!=seenJob?job:null;seenJob=DirectTurns.Log.Last;
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
@@ -67,6 +67,8 @@ public partial class Popup
         open.Direct is {YesNo:true} direct?DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,direct.Asked,direct.Button,direct.Sends)?"yes":cmd:
         // "Press “Send”?" is also answered with "press it" and "send it". "Leave it" is a no, also when the button is "Leave".
         open.Each is {Once:true} once?HeardRequest.OnlyDeclines(cmd)?"no":WindowsControl.YesNo(cmd)!=false && HeardRequest.Agrees(cmd,askedAbout,once.Question,once.Name)?"yes":cmd:
+        // "Undo it" is a yes too, because that is all that may be left of "yeah, undo it".
+        open.Window==undoQuestion.Window?UndoRequest.Reply(cmd):
         open.Each!=null && HeardRequest.Agrees(cmd,askedAbout)?"yes":cmd;
 
     partial void HideAsked(); // The arrow of an answered question, in PressAsk.cs.
@@ -75,11 +77,13 @@ public partial class Popup
         // "Yes, and close Chrome" is a yes and a request of its own.
         if(open.Direct is {YesNo:true,Sends:false} && DirectYes.AndThen(q) is {} more){
             var before=DirectTurns.Log.Last;
+            string asked=askedAbout;
             string? first=await WindowsTurn("yes",target,open,token);
             if(first==null)return first;
-            if(WindowsQuestionOpen)return $"I left “{more}” alone for now. {first}";
+            if(WindowsQuestionOpen)return KeepRest(asked,more)?first:$"{first} I left “{more}” alone for now.";
             if(DirectTurns.Log.Last is {Complete:false} tried && !ReferenceEquals(tried,before))return $"{first} I left “{more}” alone, because that didn’t all work.";
-            return first+" "+(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token)??$"I left “{more}” alone for now.");
+            if(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token) is {} rest)return first+" "+rest;
+            return KeepRest(asked,more)?first:$"{first} I left “{more}” alone for now.";
         }
         string cmd=ReplyTo(open,Actions.CommandText(q));
         // "Okay" only repeats the question. It is still about the same request.
@@ -129,11 +133,6 @@ public partial class Popup
         // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
         if(open.Files!=null)DropParts();
         if(await UndoReply(q,cmd,open,token) is string undone)return undone;
-        // Undo in File Explorer would take back something older, so say what changed instead of pressing it.
-        // With a folder in front that stays true for as long as the app is open.
-        if(DirectYes.TakeBack(cmd) && (justDone??(Desktop.FolderWindow(target)?DirectTurns.Log.Last:null)) is {Changes.Length:>0} job){
-            windowsPrivate=true;return "I can’t undo my own changes yet, so I left everything as it is. The last one: "+job.Text;
-        }
         if(await DirectTurn(q,cmd,target,open,token) is string direct)return direct;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
         if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted)return await FilesTurn(q,wanted,token);
@@ -193,7 +192,7 @@ public partial class Popup
         if(open==nothingOpen with{Click=true} || WindowsControl.YesNo(cmd)==false)return null;
         if(open.Direct is {} files)return DirectClick(files,cmd);
         if(open.Files!=null || open.CloseWhat || open.Fix || open.Pages!=null || open.Each is {OnlyWords:true})return null;
-        (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):null;
+        (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):open.Window==undoQuestion.Window?("Undo my last job?","Undo"):null;
         if(known==null)return ("Is this your answer? “"+cmd+"”","Continue");
         return WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?known:null;
     }

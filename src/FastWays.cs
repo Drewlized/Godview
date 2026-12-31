@@ -269,7 +269,7 @@ public static partial class Desktop{
                 for(int i=0;i<10 && c.Kind=="MenuItem" && Popups().Length>0;i++)Thread.Sleep(20);
                 // Only while a menu of this program is really open. Esc would otherwise close a dialog.
                 if(c.Kind=="MenuItem" && Popups().Length>0 && MenuInFront()){
-                    Send([Key(27,0),Key(27,2)]);Typed();
+                    SendEscape(token);Typed();
                 }
                 return true;
             },token).ConfigureAwait(false);

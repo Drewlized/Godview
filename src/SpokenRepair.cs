@@ -66,8 +66,9 @@ internal static partial class SpokenRepair{
         return m.Success?m.Groups["q"].Value:payload;
     }
     // Words inside quotes are content, so they cannot turn a request into a discussion.
+    // The quoted name of a control is content too: click "Don't save".
     internal static string OutsideQuotes(string text)=>
-        text.IndexOfAny(['"','\u201c'])>=0 && Is(text.Trim(),"^"+Polite+@"(?:"+Dictation+"|"+Lookup+@")\b")?Quoted.Replace(text,"\"\""):text;
+        text.IndexOfAny(['"','\u201c'])>=0 && Is(text.Trim(),"^"+Polite+@"(?:"+Dictation+"|"+Lookup+@"|click|press|tap|hit|select|choose|pick)\b")?Quoted.Replace(text,"\"\""):text;
 
     static bool Is(string text,string pattern)=>Regex.IsMatch(text,pattern,Opt);
     static string Swap(string text,string pattern,string to)=>Regex.Replace(text,pattern,to,Opt);

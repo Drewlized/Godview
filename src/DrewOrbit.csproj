@@ -23,10 +23,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
-    <Content Include="catalog.tsv;symbols.dat;mdi-license.txt;apache-2.txt" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="catalog.tsv;symbols.dat;mdi-license.txt;wordnet-license.txt;apache-2.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Page Include="Popup.xaml"/>
     <Page Include="SettingsPanel.xaml"/>
+    <EmbeddedResource Include="blender-job.py" LogicalName="creative/blender-job.py"/>
+    <EmbeddedResource Include="gimp-image.py" LogicalName="creative/gimp-image.py"/>
     <EmbeddedResource Include="free-models.txt" LogicalName="free-models.txt"/>
+    <EmbeddedResource Include="words.br" LogicalName="words.br"/>
     <EmbeddedResource Include="settings.tsv" LogicalName="settings.tsv"/>
     <EmbeddedResource Include="skills/*.json" LogicalName="skills/%(Filename)%(Extension)"/>
     <EmbeddedResource Include="windows-problems.json" LogicalName="windows-problems.json"/>

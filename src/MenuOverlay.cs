@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Pixels=System.Drawing.Rectangle;
+using PixelBox=System.Drawing.Rectangle;
 
 namespace DrewOrbit;
 
@@ -18,12 +18,12 @@ internal sealed class MenuOverlay:IDisposable
     [DllImport("user32.dll")] static extern int SetWindowLong(nint h,int index,int value);
 
     /// <summary>Places in physical pixels.</summary>
-    internal readonly record struct Spots(Pixels Panel,Pixels Bar,Pixels Orb,Pixels Whole);
+    internal readonly record struct Spots(PixelBox Panel,PixelBox Bar,PixelBox Orb,PixelBox Whole);
     /// <param name="Find">Asked with the first picture, when Windows has moved everything to its place. Null cancels.</param>
     /// <param name="Real">Shows a part of the real window or bar. The matrix turns the drawing's places into physical pixels. Null when only the picture below moves.</param>
     /// <param name="Picture">What the window looked like before it closed, and where.</param>
     /// <param name="Take">Takes a picture of the menu that arrives, once, for the styles that move it in pieces.</param>
-    internal sealed record Job(MenuStyle Style,OpeningScore.MenuMoment Moment,Func<Spots?> Find,Action<MenuLook,Matrix>? Real,Action Done,ImageSource? Picture=null,Pixels Where=default,Func<ImageSource?>? Take=null);
+    internal sealed record Job(MenuStyle Style,OpeningScore.MenuMoment Moment,Func<Spots?> Find,Action<MenuLook,Matrix>? Real,Action Done,ImageSource? Picture=null,PixelBox Where=default,Func<ImageSource?>? Take=null);
 
     sealed class Layer:FrameworkElement{
         internal Action<DrawingContext>? Paint;
@@ -91,14 +91,14 @@ internal sealed class MenuOverlay:IDisposable
     }
     void Place(Job now,Spots s){
         bool both=now.Moment is OpeningScore.MenuMoment.Open or OpeningScore.MenuMoment.Close;
-        var box=both?Pixels.Union(s.Panel,s.Whole):s.Whole;int edge=both?120:180;box.Inflate(edge,both?edge:60);
+        var box=both?PixelBox.Union(s.Panel,s.Whole):s.Whole;int edge=both?120:180;box.Inflate(edge,both?edge:60);
         SetWindowPos(handle,-1,box.X,box.Y,box.Width,box.Height,0x10);
         if(!window.IsVisible)window.Show();
         // A display with another scale changes the size on arrival, so it is set once more.
         SetWindowPos(handle,-1,box.X,box.Y,box.Width,box.Height,0x10);
         double k=VisualTreeHelper.GetDpi(window).DpiScaleX;
         layer.Width=box.Width/k;layer.Height=box.Height/k;
-        Rect In(Pixels r)=>new((r.X-box.X)/k,(r.Y-box.Y)/k,r.Width/k,r.Height/k);
+        Rect In(PixelBox r)=>new((r.X-box.X)/k,(r.Y-box.Y)/k,r.Width/k,r.Height/k);
         var orb=In(s.Orb);place=new(In(s.Panel),In(s.Bar),new(orb.X+orb.Width/2,orb.Y+orb.Height/2),In(s.Whole));picture=In(now.Where);
         toPixels=new(k,0,0,k,box.X,box.Y);
     }
