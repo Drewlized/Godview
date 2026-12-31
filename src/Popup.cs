@@ -1616,13 +1616,15 @@ public partial class Popup : Window
                 // A clear, harmless name the person asked for, such as "Library", needs no question.
                 bool icon=plan.Seen!=null && plan.Image!=null;
                 if(icon && !await Task.Run(()=>Desktop.StillShows(plan.Image!,spot),token))return "Stopped · "+Desktop.SpotChanged;
-                string reads=icon && Spot.Rings(spot.Label)?"":spot.Label;
+                string reads=icon && SmallIcon.Rings(spot.Label)?"":spot.Label;
                 bool plain=(spot.Plain || icon && plan.Sure && reads.Length==0) && Navigate.IsChecked==true;
                 if(icon)Flow(traceId,plain?"icon spot sure":"icon spot shown");
                 if(!plain)MarkTarget(spot.Image,x,y);
-                if(!plain && icon)await Ask(goal,Spot.Question(plan.Seen!,false,plan.Several,plan.Calls??""),"Click it",token);
+                long shown=job.Now;
+                if(!plain && icon)await Ask(goal,SmallIcon.Question(plan.Seen!,false,plan.Several,plan.Calls??""),"Click it",token);
                 else if(!plain)await Ask(goal,step+"\n\n"+(spot.Label.Length>0?"Click “"+spot.Label+"”, marked in the picture?":"Click the marked spot? I can’t read a name there.")+
                     "\nThis app doesn’t offer it as a button, so I’d use your mouse for one click.","Allow step",token);
+                if(!plain){job.Waited(shown);await HandOver(h,token);}
                 await TaskCheckpoint(token);
                 State(2,"Acting");HistoryStep(traceId,desc);
                 var change=PictureProof.Change.None;
@@ -1667,7 +1669,9 @@ public partial class Popup : Window
             }
             else if(!auto && !said && plan.Seen!=null && !Desktop.LastingEffect(desc)){
                 Flow(traceId,"other words matched");
-                await Ask(goal,Spot.Question(plan.Seen,true),"Click it",token);
+                long asked=job.Now;
+                await Ask(goal,SmallIcon.Question(plan.Seen,true),"Click it",token);
+                job.Waited(asked);await HandOver(h,token);
                 idle=Desktop.Measure();
             }
             else if(!auto){

@@ -374,7 +374,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
                     }
                     if(target!="")direct=new Proposal("click",target,0,0);
                     // Words that no control has can still be read in the picture, and so can an icon beside them.
-                    else if(!string.IsNullOrEmpty(clarify) && !(Desktop.NothingBeside(clarify) && Spot.Named(goal)!="" && Spot.Placed(goal)!=null))direct=new Proposal("stop",clarify,0,0);
+                    else if(!string.IsNullOrEmpty(clarify) && !(Desktop.NothingBeside(clarify) && SmallIcon.Named(goal)!="" && SmallIcon.Placed(goal)!=null))direct=new Proposal("stop",clarify,0,0);
                 }
                 // A page can take longer than the pause after a click to become the active
                 // tab. Read again for a moment. Each read replaces the view and its IDs.
@@ -405,9 +405,9 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         evidence?.Observe(observed.tree);
         if(observed.direct!=null)return observed.direct;
         if(!sequence && steps.Count==0 && observed.image!=null && Locate!=null && Desktop.DirectLabel(goal)!=""){
-            var location=Spot.Placed(goal)!=null?null:await Task.Run(()=>Locate(h,goal,observed.image,token),token);
+            var location=SmallIcon.Placed(goal)!=null?null:await Task.Run(()=>Locate(h,goal,observed.image,token),token);
             if(location!=null)return location;
-            if(await Spot.Find(brain,h,goal,observed.image,observed.seen,token) is {} spot)return spot;
+            if(await SmallIcon.Find(brain,h,goal,observed.image,observed.seen,token) is {} spot)return spot;
         }
         if((steps.Count==0 || steps[^1].StartsWith("Click TabItem ",StringComparison.OrdinalIgnoreCase)) && TabStep(goal,observed.seen.Items,steps.Count) is {} local)
             return local with { View=observed.seen.View };

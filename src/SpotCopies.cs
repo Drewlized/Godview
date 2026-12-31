@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 // Is the same icon there a second time, such as a star on every row? The pixels answer that better than the model does.
-internal static partial class Spot{
+internal static partial class SmallIcon{
     // A picture as three bytes per point, row by row without gaps.
     internal readonly record struct Pixels(byte[] Data,int Width,int Height){
         internal int Grey(int x,int y){int i=(y*Width+x)*3;return (Data[i]*29+Data[i+1]*150+Data[i+2]*77)>>8;}

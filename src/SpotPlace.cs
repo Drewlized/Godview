@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 // "The star next to Report": the words that are there say which of several is meant.
-internal static partial class Spot{
+internal static partial class SmallIcon{
     internal readonly record struct Place(string What,string Where,string Words){
         public override string ToString()=>$"{What} {Where} {Words}";
     }

@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace DrewOrbit;
-internal static partial class Spot{
+internal static partial class SmallIcon{
     // Only a plain request to click one thing. Everything that changes something for good keeps its own way.
     internal static string Named(string goal){
         // What stands beside the words is asked for, not the words.

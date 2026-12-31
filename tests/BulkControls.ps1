@@ -20,7 +20,7 @@ try {
         if($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $scene -match '^(chrome|shown-)'){
             # Chrome shows no window on a private desktop there.
             $d=New-Item -ItemType Directory ('run-'+[guid]::NewGuid().ToString('N').Substring(0,8))
-            $p=Start-Process ./app/DrewOrbit.exe -ArgumentList '--shown' -WorkingDirectory $d -PassThru
+            $p=Start-Process ./app/Godview.exe -ArgumentList '--shown' -WorkingDirectory $d -PassThru
             if(!$p.WaitForExit(150000)){$p.Kill($true)};$global:LASTEXITCODE=0;Get-Content "$d/verification.txt"
         }else{powershell.exe -NoProfile -File ./PrivateDesktop.ps1}
         $log=Get-ChildItem ./run-*/verification.txt | Sort-Object LastWriteTime | Select-Object -Last 1

@@ -7,7 +7,7 @@ namespace DrewOrbit;
 // Asks the local model one thing only: where in this picture is what the person named?
 // It runs when neither the window's controls nor its readable words have that name, as with an icon that has none.
 // The planner answers this badly. It repeats a number from the list of controls instead of a spot.
-internal static partial class Spot{
+internal static partial class SmallIcon{
     internal const string Grammar="root ::= \"{\\\"point_2d\\\": [\" n \", \" n \"]}\" | \"none\"\nn ::= [0-9] [0-9]? [0-9]? [0-9]?";
     internal static string Ask(string what)=>$"Point to the {what}. Answer {{\"point_2d\": [x, y]}} with numbers from 0 to 1000, or none if it is not in the picture.";
     // Asked first, without a picture: does one of the named controls mean this? "Try again" can be the button Retry.

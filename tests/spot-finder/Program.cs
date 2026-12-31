@@ -48,12 +48,12 @@ Check(SpotFinder.Parts(0,0).Length==0,"no picture, no parts");
 (int X,int Y)[] squares=[(382,52),(3700,60),(40,2100),(3790,2130),(1912,1072),(1000,1076),(1915,400),(2600,1500)];
 foreach(var (sx,sy) in squares){
     Operator.Picture=()=>Made(3840,2160,sx,sy);
-    Spot.Seen.Clear();
+    SmallIcon.Seen.Clear();
     var first=SpotFinder.First(new Brain(),0,"red square",default).GetAwaiter().GetResult();
     Check(first!=null,$"the square at {sx},{sy} is found");
     int px=Lands(first!.Value.X,3840),py=Lands(first.Value.Y,2160);
     Check(Math.Abs(px-(sx+8))<=4 && Math.Abs(py-(sy+8))<=4,$"the square at {sx},{sy} is found at {px},{py}");
-    Check(Spot.Seen.All(s=>(long)s.Width*s.Height<=SpotFinder.MostPixels),"every part reaches the model at full size");
+    Check(SmallIcon.Seen.All(s=>(long)s.Width*s.Height<=SpotFinder.MostPixels),"every part reaches the model at full size");
     var all=new List<(int X,int Y)>();
     var each=SpotFinder.Each(new Brain(),0,"red square",default).GetAsyncEnumerator();
     while(each.MoveNextAsync().AsTask().GetAwaiter().GetResult())all.Add(each.Current);
@@ -62,11 +62,11 @@ foreach(var (sx,sy) in squares){
     Console.WriteLine($"square at {sx},{sy}: found at {px},{py}, seen in {all.Count} part{(all.Count==1?"":"s")}");
 }
 Operator.Picture=()=>Made(3840,2160,-1,-1);
-Spot.Seen.Clear();
-Check(SpotFinder.First(new Brain(),0,"red square",default).GetAwaiter().GetResult()==null && Spot.Seen.Count==4,"a picture without the square gives no spot after all four parts");
+SmallIcon.Seen.Clear();
+Check(SpotFinder.First(new Brain(),0,"red square",default).GetAwaiter().GetResult()==null && SmallIcon.Seen.Count==4,"a picture without the square gives no spot after all four parts");
 Operator.Picture=()=>Made(1600,900,700,500);
-Spot.Seen.Clear();
-Check(SpotFinder.First(new Brain(),0,"red square",default).GetAwaiter().GetResult() is {} small && Math.Abs(Lands(small.X,1600)-708)<=3 && Spot.Seen.Count==1 && Spot.Seen[0]==new Size(1600,900),
+SmallIcon.Seen.Clear();
+Check(SpotFinder.First(new Brain(),0,"red square",default).GetAwaiter().GetResult() is {} small && Math.Abs(Lands(small.X,1600)-708)<=3 && SmallIcon.Seen.Count==1 && SmallIcon.Seen[0]==new Size(1600,900),
     "a small window is shown once, whole");
 Console.WriteLine($"PASS spot finder: {checks} checks");
 
@@ -92,7 +92,7 @@ namespace DrewOrbit{
         public static string Capture(IntPtr h,bool native=false)=>native?Picture():throw new Exception("The finder must ask for the picture at full size");
     }
     // Stands in for the model: the middle of the red pixels in the picture it is shown, or nothing.
-    static class Spot{
+    static class SmallIcon{
         internal static readonly List<Size> Seen=new();
         internal static Task<(int X,int Y)?> Look(Brain brain,string picture,string named,CancellationToken token){
             using var stream=new MemoryStream(Convert.FromBase64String(picture));

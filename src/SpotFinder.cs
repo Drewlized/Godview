@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace DrewOrbit;
 // Finds what the person named by its look in a window that is too large for one picture.
-// The request that asks the model for the spot is Spot.Look. This file only chooses what it is shown.
+// The request that asks the model for the spot is SmallIcon.Look. This file only chooses what it is shown.
 internal static partial class SpotFinder{
     // The first part of the window in which the model sees what was named, as a spot in the whole window.
     // Prefer Each with a check of every spot: on a made-up 4K screen the first spot was the right icon
@@ -27,7 +27,7 @@ internal static partial class SpotFinder{
         using var picture=await Task.Run(()=>Decode(Operator.Capture(h,native:true)),token);
         foreach(var part in Parts(picture.Width,picture.Height)){
             token.ThrowIfCancellationRequested();
-            if(await Spot.Look(brain,Cut(picture,part),named,token) is {} at)
+            if(await SmallIcon.Look(brain,Cut(picture,part),named,token) is {} at)
                 yield return Whole(picture.Size,part,at);
         }
     }

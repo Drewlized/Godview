@@ -51,7 +51,7 @@ public static partial class Desktop{
             }
             var words=new List<DetailReader.Word>();
             await DetailReader.Read(big,"",token,false,words).ConfigureAwait(false);
-            return DrewOrbit.Spot.HintName(words.Select(w=>(w.Text,w.Bounds)).ToArray());
+            return SmallIcon.HintName(words.Select(w=>(w.Text,w.Bounds)).ToArray());
         }finally{
             shown?.Dispose();
             if(GetCursorPos(out var now) && now.X==point.X && now.Y==point.Y)PlaceCursor(start.Cursor.X,start.Cursor.Y);

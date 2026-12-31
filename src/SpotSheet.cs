@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace DrewOrbit;
 // Small icons get lost in a picture of a whole window. All of them side by side and enlarged, they don't.
-internal static partial class Spot{
+internal static partial class SmallIcon{
     internal const int Cell=64,Shown=48,Columns=20,MostIcons=220;
     // Everything of icon size that is drawn in the window, by its edges, so any background will do.
     internal static List<Rectangle> Icons(Pixels p){

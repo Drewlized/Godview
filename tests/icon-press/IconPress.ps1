@@ -21,12 +21,12 @@ if($env:REAL_PROGRAMS){
     $found=@($env:REAL_PROGRAMS -split ';'|ForEach-Object{Get-ChildItem $_ -ErrorAction SilentlyContinue|Select-Object -First 1 -ExpandProperty FullName})
     Write-Output "Programs here: $(($found|Split-Path -Leaf) -join ', ')"
     $env:ICON_PRESS_OUT=(New-Item -ItemType Directory "$work/real").FullName
-    Push-Location $work;try{& "$work/app/DrewOrbit.exe" hints @found}finally{Pop-Location};return
+    Push-Location $work;try{& "$work/app/Godview.exe" hints @found}finally{Pop-Location};return
 }
 Push-Location $work
 try{foreach($way in @('','--verify-typed-paint')){
     $env:ICON_PRESS_OUT=(New-Item -ItemType Directory "$work/out$way").FullName
-    if($way){& "$work/app/DrewOrbit.exe" $way}else{& "$work/app/DrewOrbit.exe"}
+    if($way){& "$work/app/Godview.exe" $way}else{& "$work/app/Godview.exe"}
     if($LASTEXITCODE){$failed=$true;Get-Content "$env:ICON_PRESS_OUT/heard.txt" -Tail 30 -ErrorAction SilentlyContinue}
 }}finally{Pop-Location}
 if($failed){throw 'Icon press failed'}

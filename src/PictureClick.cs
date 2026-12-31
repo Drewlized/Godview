@@ -15,12 +15,12 @@ namespace DrewOrbit;
 // is shown and approved on its own, then checked again right before one ordinary click.
 public static partial class Desktop
 {
-    internal sealed record Spot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null,bool Plain=false);
+    internal sealed record DrawnSpot(object View,int X,int Y,string Image,byte[] Patch,string Label,string? Problem=null,bool Plain=false);
     const string RiskySpot="That could change, send or pay for something, or it asks for something private. Please click it yourself.";
     internal const string SpotChanged="That spot looks different now. I didn’t click. Please ask again.";
-    static Spot Refused(string why)=>new("",0,0,"",[],"",why);
+    static DrawnSpot Refused(string why)=>new("",0,0,"",[],"",why);
 
-    internal static async Task<Spot> ReadSpot(IntPtr h,int x,int y,string goal,CancellationToken token){
+    internal static async Task<DrawnSpot> ReadSpot(IntPtr h,int x,int y,string goal,CancellationToken token){
         var view=RequireView(h);
         var point=ImagePoint(view.Bounds,x,y);
         if(Risky(goal) || Risky(DirectLabel(goal)))return Refused(RiskySpot);
@@ -95,7 +95,6 @@ public static partial class Desktop
         }catch(ElementNotAvailableException){return "The window changed. Please ask again.";}
         return null;
     }
-    static bool PrivateBox(string text)=>Protected.IsMatch(Regex.Replace(Regex.Replace(text,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," "));
     static Point PicturePoint(Bitmap picture,int x,int y)=>new((int)Math.Round(x*(picture.Width-1)/1000d),(int)Math.Round(y*(picture.Height-1)/1000d));
     // The pixels stay in memory for this one check. They are never saved, logged or sent.
     static byte[] OnScreen(Point point){
@@ -123,13 +122,13 @@ public static partial class Desktop
     }
 
     // The place was judged in an earlier picture of the same window. Is it still what was judged?
-    internal static bool StillShows(string judged,Spot spot){
+    internal static bool StillShows(string judged,DrawnSpot spot){
         using var a=new MemoryStream(Convert.FromBase64String(judged));using var before=new Bitmap(a);
         using var b=new MemoryStream(Convert.FromBase64String(spot.Image));using var now=new Bitmap(b);
         return before.Size==now.Size && PictureSpot.Same(Patch(before,spot.X,spot.Y),spot.Patch);
     }
 
-    internal static void ClickSpot(IntPtr h,Spot spot,CancellationToken token,Action ready){
+    internal static void ClickSpot(IntPtr h,DrawnSpot spot,CancellationToken token,Action ready){
         if(spot.Problem!=null)throw Error(spot.Problem);
         var before=Measure();
         InspectionGuard.RequireSame(spot.View,RequireView(h));

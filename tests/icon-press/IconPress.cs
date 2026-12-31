@@ -53,7 +53,7 @@ static class IconPress{
         Front();Check(Desktop.Target(0)==h,"The made-up window is in front");
         if(Wide){using var all=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))));Check(SpotFinder.Parts(all.Width,all.Height).Length>1,"The window is wide enough to be shown in parts",all.Size.ToString());}
         var brain=(Brain)RuntimeHelpers.GetUninitializedObject(typeof(Brain));
-        async Task<Proposal?> Find(string goal){Front();Desktop.InspectFor(h,goal,out var seen);return await Spot.Find(brain,h,goal,Operator.Capture(h),seen,default);}
+        async Task<Proposal?> Find(string goal){Front();Desktop.InspectFor(h,goal,out var seen);return await SmallIcon.Find(brain,h,goal,Operator.Capture(h),seen,default);}
         async Task<string> Press(Proposal plan,string goal,Action? between=null){
             var spot=await Desktop.ReadSpot(h,plan.X,plan.Y,goal,default);
             if(spot.Problem!=null)return "refused: "+spot.Problem;
@@ -135,7 +135,7 @@ static class MadeUpModel{
     static Color? Ink(string text)=>IconPress.Inks.Where(i=>text.Contains(i.Name,StringComparison.OrdinalIgnoreCase)).Select(i=>(Color?)i.Ink).FirstOrDefault();
     static bool Near(Color a,Color b)=>Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)<48;
     internal static Task<string> Answer(string question,string? picture,string grammar){
-        if(picture==null)return Task.FromResult(grammar==Spot.YesNo?(Odd?"no":Says!=null || IconPress.Inks.Any(i=>Regex.Matches(question,Regex.Escape(i.Name)).Count>1)?"yes":"no"):"none");
+        if(picture==null)return Task.FromResult(grammar==SmallIcon.YesNo?(Odd?"no":Says!=null || IconPress.Inks.Any(i=>Regex.Matches(question,Regex.Escape(i.Name)).Count>1)?"yes":"no"):"none");
         using var bytes=new MemoryStream(Convert.FromBase64String(picture));using var all=new Bitmap(bytes);
         if(grammar.Contains("point_2d")){
             if(Ink(question) is not {} ink)return Task.FromResult("none");

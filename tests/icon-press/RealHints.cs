@@ -27,11 +27,11 @@ static class RealHints{
             await Task.Delay(1000);
             h=Process.GetProcesses().Where(p=>{try{return p.ProcessName.StartsWith(name=="swriter"?"soffice":name[..3],StringComparison.OrdinalIgnoreCase);}catch{return false;}}).Select(p=>p.MainWindowHandle).FirstOrDefault(w=>w!=0);
             if(h==0)continue;
-            try{Desktop.FrontForTest(h);using var picture=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))));steady=picture.Size==last && picture.Width>500?steady+1:0;last=picture.Size;}catch(Exception e){steady=0;if(clock.ElapsedMilliseconds>80_000)Console.WriteLine(e.Message);}
+            try{Desktop.FrontForTest(h);using var picture=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))));steady=picture.Size==last && picture.Width>(name.StartsWith("gimp")?900:500)?steady+1:0;last=picture.Size;}catch(Exception e){steady=0;if(clock.ElapsedMilliseconds>80_000)Console.WriteLine(e.Message);}
         }
         if(h==0 || steady==0){Console.WriteLine("no window came");return;}
         List<Rectangle> icons;Size size;
-        using(var picture=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))))){size=picture.Size;icons=Spot.Icons(Spot.Points(picture));}
+        using(var picture=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))))){size=picture.Size;icons=SmallIcon.Icons(SmallIcon.Points(picture));}
         Console.WriteLine($"window {size.Width} by {size.Height}, {icons.Count} small drawings, in front {Desktop.Target(0)==h}, front is {Process.GetProcesses().Where(p=>p.MainWindowHandle==Desktop.Target(0)).Select(p=>p.ProcessName).FirstOrDefault()}");
         int named=0,n=0,failed=0;var times=new List<long>();
         foreach(var icon in icons.Take(60)){

@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 // Different words people and programs use for the same picture.
-internal static partial class Spot{
+internal static partial class SmallIcon{
     static readonly string[][] SamePicture=[..
         """
         phone, smartphone, mobile, mobile phone, cell phone, handset
@@ -97,8 +97,8 @@ internal static partial class Spot{
     internal static bool Resembles(string named,string other){
         string a=Core(named),b=Core(other);
         // "The left moon", and it shows a moon without saying which way. Another direction would be another icon.
-        string plain=Core(Spot.NoDetail(named));
-        if(plain!="" && plain!=a && Spot.NoDetail(other)==other && b.Count(c=>c==' ')<=3 && Holds(b,plain))return true;
+        string plain=Core(SmallIcon.NoDetail(named));
+        if(plain!="" && plain!=a && SmallIcon.NoDetail(other)==other && b.Count(c=>c==' ')<=3 && Holds(b,plain))return true;
         return b!="" && b.Count(c=>c==' ')<=3 && Alikes.Any(g=>g.Contains(a) && g.Any(w=>Holds(b,w)));
     }
     // Only what the name is made of: "the Crop Tool icon" is crop.
