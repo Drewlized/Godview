@@ -24,3 +24,20 @@ jobs:
       - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
       - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
         env: { ICON_PRESS_WIDE: "1" }
+  real:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: powershell
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "Resolution not changed: $_" }
+      - run: choco install vlc gimp libreoffice-fresh obs-studio -y --no-progress --limit-output | Select-String 'installed|fail'
+      - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
+        env:
+          REAL_PROGRAMS: 'C:\Program Files\VideoLAN\VLC\vlc.exe;C:\Program Files\GIMP 3\bin\gimp-3.exe;C:\Program Files\GIMP 2\bin\gimp-2.10.exe;C:\Program Files\LibreOffice\program\swriter.exe;C:\Program Files\obs-studio\bin\64bit\obs64.exe'

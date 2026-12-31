@@ -184,8 +184,21 @@ Is(Spot.Around(new(200,100),(900,900),part) is {X:0,Y:0,Width:200,Height:100},"a
     Fill(180,160,60,30,(240,240,240));Ring(200,167,(40,40,40));Is(Spot.Copies(p,icon).Count(c=>c.Same>=Spot.Alike)==3,"also dark on light");
     Ring(300,20,(220,60,50));Is(Spot.Copies(p,icon).Count(c=>c.Same>=Spot.Alike)==3 && Spot.Copies(p,icon).Count==4,"in another colour it is only close");
     Is(Spot.Drawn(p,new(120,250)).IsEmpty && Spot.Copies(p,default).Count==0,"nothing drawn, nothing found");
+    Is(Spot.Icons(p) is var all && all.Contains(new(20,20,16,16)) && all.All(i=>i.Width<=56 && i.Height<=56),"all icons for the sheet "+string.Join(" ",all));
+    Is(all.Count(i=>i.Size==new Size(16,16) && i.Y==20 && i.X<250)==1,"the same drawing is on the sheet once");
     Ring(wide-17,high-17,(220,220,220));Is(Spot.Copies(p,icon).Count(c=>c.Same>=Spot.Alike)==4,"up to the edge of the window");
 }
+foreach(int n in new[]{0,7,19,20,133}){
+    var place=Spot.OnSheet(n,new(5,5,16,12));var sheet=Spot.SheetSize(134);
+    Is(place.Width==48 && Spot.Under(((place.X+24)*1000/sheet.Width,(place.Y+18)*1000/sheet.Height),134)==n,"a spot on the sheet leads back to its icon "+n);
+}
+Is(Spot.Under((999,999),21)==-1,"an empty place on the sheet is no icon");
+foreach(var (asked,called,same,close) in new[]{("smartphone icon","Phone icon",true,false),("repeat icon","Refresh icon",true,false),("crop icon","Crop Tool",true,false),("eye icon","Visibility",true,false),("magnifying glass icon","Find and Replace",true,false),
+    ("TV icon","Monitor icon",false,true),("shuffle icon","crossed scissors",false,true),("bug icon","Suitcase icon",false,false),("left arrow","Right arrow",false,false),("undo icon","Redo",false,false),("people icon","User Profile Icon",true,false),("pencil icon","Paintbrush",false,false),("lock icon","Unlocked",false,false)})
+    Is(Spot.Related(asked,called)==same && (same || Spot.Resembles(asked,called)==close),$"{asked} and {called}: {(same?"the same":close?"close":"different")}");
+foreach(var (line,name) in new[]{("Crop Tool: Remove edge areas from image","Crop Tool"),("Print (Ctrl+P)","Print"),("Rotate Shift+R","Rotate"),("Help F1","Help"),("100%",""),("Take a snapshot…","Take a snapshot")}){
+    float x=0;var row=line.Split(' ').Select(w=>{var r=(w,new RectangleF(x,4,w.Length*8,12));x+=w.Length*8+5;return r;}).Append(("Second",new RectangleF(0,24,50,12))).ToArray();
+    Is(Spot.HintName(row)==name,"the name in a tooltip: "+line+" -> "+Spot.HintName(row));}
 // Beside which words
 foreach(var (said,what,where,words) in new[]{("click the star next to Report","star","next to","Report"),("Click the eye icon to the left of “Mountains”.","eye icon","to the left of","Mountains"),
     ("press the lock icon left of Boat please","lock icon","to the left of","Boat"),("click on the gear below the text Audio Mixer","gear","below","Audio Mixer")})

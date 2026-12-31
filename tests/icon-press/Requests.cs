@@ -59,6 +59,11 @@ public partial class Popup{
             foreach(string says in new[]{"Accept icon","Install icon","Block"}){
                 MadeUpModel.Says=says;one=await Request("click the gear icon",yes:false);MadeUpModel.Says=null;
                 Is(one.Pressed=="" && one.Asked!="",$"An icon that looks like “{says}”: asks",one);}
+            MadeUpModel.Odd=true;MadeUpModel.Says="Odd shape";
+            one=await Request("click the flag icon");Is(one.Pressed=="flag" && one.Asked=="","The model names it differently, the program's tooltip says “Flag Tool”: pressed",one);
+            one=await Request("click the bug icon");Is(one.Pressed=="" && one.Asked=="","The tooltip says “Delete layer”: nothing pressed",one);
+            one=await Request("click the gear icon");Is(one.Pressed=="" && one.Asked=="" && one.Answer.Contains("for sure"),"The tooltip says something else: nothing pressed",one);
+            MadeUpModel.Odd=false;MadeUpModel.Says=null;
             one=await Request("click the moon icon",automatic:false);Is(one.Pressed=="moon" && one.Asked!="","Automatic actions off: asks first",one);
             one=await Request("click the moon icon",automatic:false,whenAsked:()=>Order("swap"));Is(one.Pressed=="" && one.Asked!="","The icon changed while the question was open: a yes presses nothing",one);await Order("swap");
             one=await Request("click the rocket icon");Is(one.Pressed=="" && one.Asked=="" && one.Answer.Contains("can’t see"),"An icon that isn't there: says so",one);
