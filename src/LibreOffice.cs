@@ -24,7 +24,7 @@ internal static class LibreOffice
     internal static bool Writer(string title)=>title.EndsWith("LibreOffice Writer",StringComparison.Ordinal);
     internal static bool Impress(string title)=>title.EndsWith("LibreOffice Impress",StringComparison.Ordinal);
     internal static nint[] WindowsOf(Func<string,bool> kind)=>Windows().Where(w=>kind(w.Title)).Select(w=>w.Window).ToArray();
-    internal static dynamic Manager()=>Entry?.Invoke()??Activator.CreateInstance(Type.GetTypeFromProgID(Id,true)!)!;
+    internal static dynamic Manager()=>Entry?.Invoke()??LibreLink.Wrap(Activator.CreateInstance(Type.GetTypeFromProgID(Id,true)!))!;
     internal static dynamic Desk()=>Manager().createInstance("com.sun.star.frame.Desktop");
 
     internal static string Text(object? v)=>v as string??"";
