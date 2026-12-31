@@ -67,21 +67,24 @@ public static partial class Desktop
             try{return p.Node.TryGetCurrentPattern(TogglePattern.Pattern,out var t)?((TogglePattern)t).Current.ToggleState==ToggleState.On:p.Node.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var s)?((SelectionItemPattern)s).Current.IsSelected:null;}
             catch(Exception e)when(Unreadable(e)){return null;}
         }
-        /// <summary>What appeared after a press: the entries of a menu that opened.</summary>
-        internal List<Part> Opened(Part from,bool menu=false){
+        /// <summary>The menus that opened on the picture after a press. What else is new on the page is left out.</summary>
+        internal List<Part[]> Opened(Part from,bool menu=false){
             var before=all.Select(p=>p.Id+p.Name).ToHashSet();
             Press(from,menu);
-            List<Part> fresh=new();
+            List<Part[]> seen=new();
             for(int i=0;i<12;i++){
                 if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();
                 Read();
-                var now=all.Where(p=>!before.Contains(p.Id+p.Name)).ToList();
+                var fresh=all.Where(p=>!before.Contains(p.Id+p.Name)).ToArray();
+                var now=PlayerParts.Menus(fresh.Select(p=>(p.Kind.ProgrammaticName.Replace("ControlType.",""),p.Name,p.Box)).ToArray(),Film).Select(m=>m.Select(k=>fresh[k]).ToArray()).ToList();
                 // Two looks alike: the menu has stopped growing.
-                if(now.Count>0 && now.Count==fresh.Count)return now;
-                fresh=now;
+                if(now.Count>0 && now.Sum(m=>m.Length)==seen.Sum(m=>m.Length))return now;
+                seen=now;
             }
-            return fresh;
+            return seen;
         }
+        /// <summary>The only menu that fits. Null when there is none, or more than one.</summary>
+        internal static Part[]? Only(List<Part[]> menus,Func<string[],bool> fits)=>menus.Where(m=>fits(m.Select(p=>p.Name).ToArray())).Take(2).ToArray() is [var one]?one:null;
         Part? opener;
         /// <summary>The control with this name, from the bar of the player or from its settings menu.</summary>
         internal Part? Reach(Func<string,bool> name,Func<string,bool>? entry,out bool inMenu){
@@ -89,7 +92,8 @@ public static partial class Desktop
             if(One(name) is {} direct){inMenu=direct.Kind==ControlType.MenuItem;return direct;}
             foreach(var button in all.Where(p=>Near(p) && (p.Kind==ControlType.Button || p.Kind==ControlType.SplitButton) && PlayerParts.Options(p.Name) && Its(p)).OrderBy(p=>PlayerParts.General(p.Name)?1:0).Take(2).ToArray()){
                 opener=button;
-                var found=Opened(button).FirstOrDefault(p=>name(p.Name) || entry?.Invoke(p.Name)==true);
+                bool Fits(string n)=>name(n) || entry?.Invoke(n)==true;
+                var found=Only(Opened(button),m=>m.Any(Fits))?.FirstOrDefault(p=>Fits(p.Name));
                 if(found!=null){inMenu=true;return found;}
                 Close();
             }
@@ -180,10 +184,9 @@ public static partial class Desktop
     static string? SpeedOnPage(PlayerView view,PlayerJob job,Func<double?> rate){
         try{
             if(view.Reach(PlayerParts.Speed,null,out bool menu) is not {} entry)return null;
-            var list=view.Opened(entry,menu);
+            if(PlayerView.Only(view.Opened(entry,menu),PlayerParts.Speeds) is not {} list)return "I opened the speed control, but I can’t tell for sure which entries are the speeds, so I pressed none.";
             var values=list.Select(p=>PlayerJob.Option(p.Name)).ToArray();
-            if(values.Count(v=>v!=null)<2)return null;
-            double now=rate() is >0 and double told?told:Enumerable.Range(0,list.Count).Where(i=>values[i]!=null && PlayerView.On(list[i])==true).Select(i=>values[i]!.Value).FirstOrDefault(1);
+            double now=rate() is >0 and double told?told:Enumerable.Range(0,list.Length).Where(i=>values[i]!=null && PlayerView.On(list[i])==true).Select(i=>values[i]!.Value).FirstOrDefault(1);
             int pick=PlayerJob.PickSpeed(values,job,now);
             if(pick<0)return job.Step?$"It already plays at {PlayerJob.Times(now)}. The player doesn’t go {(job.Amount>0?"faster":"slower")}.":
                 "This player only offers "+string.Join(", ",values.Where(v=>v!=null).Select(v=>v!.Value).Distinct().Order().Select(v=>v==1?"normal":PlayerJob.Times(v)))+".";
@@ -209,11 +212,12 @@ public static partial class Desktop
             }
             // "Subtitles Off": the entry says how it stands.
             if(menu && !on && PlayerParts.EndsOff(button.Name))return Now+"already "+so;
-            var list=view.Opened(button,menu);
+            if(PlayerView.Only(view.Opened(button,menu),PlayerParts.Tracks) is not {} list)
+                return menu?"I opened the captions menu, but I can’t tell for sure which entry is meant, so I pressed none.":"I pressed the captions button once. I can’t see whether they are "+so;
             // Another language is on already. It stays.
             if(on && list.Any(p=>PlayerView.On(p)==true && PlayerParts.Track([p.Name],true)==0))return Now+"already on.";
             int pick=PlayerParts.Track(list.Select(p=>p.Name).ToArray(),on);
-            if(pick<0)return list.Count==0?"I pressed the captions button once. I can’t see whether they are "+so:null;
+            if(pick<0)return "The captions menu has no entry that turns them "+so;
             if(PlayerView.On(list[pick])==true)return Now+"already "+so;
             string name=list[pick].Name;
             view.Press(list[pick],true);

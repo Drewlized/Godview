@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -203,10 +204,43 @@ internal static class PlayerParts
     {
         for(int i=0;i<entries.Count;i++){
             string name=Clean(entries[i]);
-            if(name!="" && off.IsMatch(name)!=on && (!on || !notTrack.IsMatch(name)))return i;
+            if(on?Language(entries[i]) && !off.IsMatch(name):off.IsMatch(name))return i;
         }
         return -1;
     }
+    static readonly Lazy<HashSet<string>> languages=new(()=>CultureInfo.GetCultures(CultureTypes.NeutralCultures).SelectMany(c=>new[]{c.EnglishName,c.NativeName,c.DisplayName})
+        .Select(n=>Clean(Regex.Replace(n,@"[\(（].*$",""))).Where(n=>n.Length>1 && !n.StartsWith("invariant",StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal));
+    /// <summary>What a list of captions calls one of them: a language, "Track 1", "On". A chat name or "Buy now" is none.</summary>
+    internal static bool Language(string? label)
+    {
+        string name=Regex.Replace(Clean(label)," (?:auto generated|automatic|auto|cc|sdh|captions?|subtitles?|forced|original|default|selected|\\d)$","");
+        return languages.Value.Contains(name) || Regex.IsMatch(name,"^(?:on|(?:english|spanish|french|portuguese|german|chinese) (?:us|uk|united states|united kingdom|america|american|british|canada|india|australia|latin america|spain|mexico|france|brazil|brasil|portugal|germany|simplified|traditional|hong kong|taiwan)|(?:track|subtitles?|captions?) \\d{1,2})$");
+    }
+    /// <summary>What opened, sorted into menus: entries of one kind right under each other, on the picture. Everything else that is new on the page,
+    /// such as a chat or an offer beside the video, is left out, and so is a name that buys, sends or deletes.</summary>
+    internal static List<int[]> Menus(IReadOnlyList<(string Kind,string Name,Rectangle Box)> fresh,Rectangle film)
+    {
+        var left=Enumerable.Range(0,fresh.Count).Where(i=>fresh[i].Kind is "MenuItem" or "RadioButton" or "CheckBox" or "ListItem" or "Button").OrderBy(i=>fresh[i].Box.Top).ToList();
+        var menus=new List<int[]>();
+        while(left.Count>0){
+            var menu=new List<int>{left[0]};left.RemoveAt(0);
+            for(int k=0;k<left.Count;){
+                var (kind,_,box)=fresh[left[k]];var (kind0,_,above)=fresh[menu[^1]];
+                if(kind==kind0 && Math.Abs(box.Left-above.Left)<=24 && Math.Abs(box.Height-above.Height)<=Math.Max(6,above.Height/3) && box.Top>=above.Bottom-4 && box.Top-above.Bottom<=Math.Max(8,above.Height/2)){menu.Add(left[k]);left.RemoveAt(k);}
+                else k++;
+            }
+            // Most of it lies on the picture. A list beside the video doesn't.
+            if(menu.Count(i=>film.Contains(fresh[i].Box.Left+fresh[i].Box.Width/2,fresh[i].Box.Top+fresh[i].Box.Height/2))*2<=menu.Count)continue;
+            // One such name, and this is no menu of a player.
+            if(menu.Any(i=>Desktop.LastingEffect(fresh[i].Name) || Desktop.UnclearCommand(fresh[i].Kind,fresh[i].Name)))continue;
+            menus.Add(menu.ToArray());
+        }
+        return menus;
+    }
+    /// <summary>A list of speeds has the normal one and at least two others. A single "2" on the page is none.</summary>
+    internal static bool Speeds(IReadOnlyList<string> names)=>names.Select(PlayerJob.Option).Where(v=>v!=null).Distinct().ToArray() is {Length:>=3} all && all.Contains(1d);
+    /// <summary>A list of captions has "Off" and a language, or only languages.</summary>
+    internal static bool Tracks(IReadOnlyList<string> names)=>names.Any(Language) && names.All(n=>Language(n) || off.IsMatch(Clean(n)) || notTrack.IsMatch(Clean(n)));
     // "Skip forward 10 seconds", "Rewind 10 seconds", "Go back 10s".
     internal static int Jump(string? label)
     {

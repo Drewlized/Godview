@@ -810,6 +810,20 @@ Check(Part("Skip", "Skip Intro", 1) && Part("Skip", "Skip Ad", 4) && Part("Skip"
 Check(Part("Mute", "Mute (m)", true) && !Part("Mute", "Unmute", true) && Part("Mute", "Unmute", false) && !Part("Mute", "Mute this conversation", true), "Names of the sound button");
 Check(Call("PlayerParts", "Jump", "Skip forward 10 seconds") is 10 && Call("PlayerParts", "Jump", "Rewind 10 seconds") is -10 && Call("PlayerParts", "Jump", "Go back 15s") is -15 && Call("PlayerParts", "Jump", "Forward") is 0, "How far a skip button goes");
 Check(Call("PlayerParts", "Track", new[] { "Back", "Off", "English (auto-generated)", "Auto-translate" }, true) is 2 && Call("PlayerParts", "Track", new[] { "Off", "English" }, false) is 0 && Call("PlayerParts", "Track", new[] { "Options" }, true) is -1, "The right entry of a list of captions");
+// After a menu opened: only what is that menu, on the picture. A page beside a live chat shows something new all the time.
+(string, string, System.Drawing.Rectangle) New(string kind, string name, int x, int y, int w = 180, int h = 30) => (kind, name, Rect(x, y, w, h));
+string[][] MenusOf(params (string, string, System.Drawing.Rectangle)[] fresh) => ((List<int[]>)Call("PlayerParts", "Menus", fresh, Rect(0, 0, 900, 500))!).Select(m => m.Select(i => fresh[i].Item2).ToArray()).ToArray();
+bool ListOf(string what, params string[] names) => Call("PlayerParts", what, (object)names) is true;
+(string, string, System.Drawing.Rectangle)[] captionMenu = [New("MenuItem", "Caption settings", 650, 300), New("MenuItem", "Off", 650, 330), New("MenuItem", "English", 650, 360), New("MenuItem", "Deutsch", 650, 390)];
+var chat = new[] { New("Button", "Buy now", 920, 100), New("Button", "Subscribe", 920, 130), New("ListItem", "English Lover 92", 920, 160), New("ListItem", "Donate $5", 920, 190), New("Button", "2", 920, 220), New("Hyperlink", "Delete", 650, 420) };
+Check(MenusOf([.. chat, .. captionMenu]) is [["Caption settings", "Off", "English", "Deutsch"]], "Only the menu on the picture counts, not the chat beside it");
+Check(MenusOf(chat).Length == 0, "Nothing new but the chat: nothing to press");
+Check(MenusOf([.. captionMenu, New("MenuItem", "Buy now", 650, 420)]).Length == 0 && MenusOf(New("Button", "Delete", 300, 200)).Length == 0, "A list with a name that buys or deletes is no player menu");
+Check(MenusOf(New("Button", "Subscribe", 300, 100), New("MenuItem", "Off", 650, 330), New("MenuItem", "English", 650, 360)).All(m => !m.Contains("Subscribe") || !ListOf("Tracks", m)), "An offer over the picture is no list of captions");
+Check(ListOf("Tracks", "Caption settings", "Off", "English", "Deutsch") && ListOf("Tracks", "Off", "English (auto-generated)", "Auto-translate") && ListOf("Tracks", "Off", "Español", "Português (Brasil)", "日本語"), "Real lists of captions");
+foreach (var name in new[] { "Buy now", "Subscribe", "Donate $5", "Delete", "Sam", "Maria92", "Next", "English lessons", "English Lover", "Accept", "Follow" })
+    Check(!Part("Language", name) && !ListOf("Tracks", "Off", name) && Call("PlayerParts", "Track", new[] { name }, true) is -1, "Never taken for captions: " + name);
+Check(ListOf("Speeds", "0.5", "0.75", "Normal", "1.25") && !ListOf("Speeds", "2") && !ListOf("Speeds", "2", "5") && !ListOf("Speeds", "1", "2") && !ListOf("Speeds", "2", "3", "4"), "A bare number on the page is no speed");
 Check(Call("PlayerJob", "Clock", 3723.2) is "1:02:03" && Call("PlayerJob", "Clock", 65.0) is "1:05", "A position is said as a clock");
 var menu = new[] { "Custom", "0.25", "0.5", "0.75", "Normal", "1.25", "1.5", "1.75", "2" }.Select(x => (double?)Call("PlayerJob", "Option", x)).ToArray();
 int Faster(string words, double now) => (int)Call("PlayerJob", "PickSpeed", menu, Call("PlayerJob", "Read", words), now)!;
