@@ -30,6 +30,7 @@ internal sealed record SpokenValue(SpokenValue.Kind Type, decimal? Value = null,
         try
         {
             if (Number(s) is decimal n) return new(Kind.Number, n);
+            if (SplitYear(s, false) is int year) return new(Kind.Number, year);
             if (Position(s) is {} p) return p;
             if (Measure(s) is {} m) return m;
             if (Span(s) is {} d) return d;
@@ -67,10 +68,16 @@ internal sealed record SpokenValue(SpokenValue.Kind Type, decimal? Value = null,
             if (tail.StartsWith("and ", StringComparison.Ordinal)) tail = tail[4..];
             return Whole(tail) is int low && low > 0 && low < scale ? high * scale + low : null;
         }
-        // Split years, e.g. nineteen eighty four. Reject adjacent single digits.
+        return null;
+    }
+
+    static int? SplitYear(string s, bool dated)
+    {
+        // In an untyped slot “ten thirty” can be a clock. Don't return 1030.
+        // Two spoken pairs are never a way to infer a price or a quantity.
         int split = s.IndexOf(' ');
         return split > 0 && Pair(s[..split]) is int century and >= 10 and <= 20 &&
-            Pair(s[(split + 1)..]) is int year and >= 10 ? century * 100 + year : null;
+            Pair(s[(split + 1)..]) is int year and >= 10 && (dated || year >= 60) ? century * 100 + year : null;
     }
 
     static decimal? Number(string s)
@@ -208,9 +215,10 @@ internal sealed record SpokenValue(SpokenValue.Kind Type, decimal? Value = null,
             if (s[i] != ' ') continue;
             string part = s[(space + 1)..i];
             if (part.EndsWith(',')) part = part[..^1];
+            string yearText = s[(i + 1)..];
             int? day = Ordinal(part) ?? Whole(part);
             if (day is not int d || d is < 1 or > 31 ||
-                Whole(s[(i + 1)..]) is not int year || year is < 1000 or > 9999) continue;
+                (Whole(yearText) ?? SplitYear(yearText, true)) is not int year || year is < 1000 or > 9999) continue;
             if (found != null) return null;
             found = new DateOnly(year, month, d);
         }

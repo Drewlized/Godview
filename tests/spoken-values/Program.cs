@@ -39,7 +39,7 @@ for (int i = 0; i < decades.Length; i++)
 }
 
 foreach (var (s, n) in new (string, decimal)[] {
-    ("nineteen ninety nine", 1999), ("twenty twenty four", 2024), ("one hundred and two", 102),
+    ("nineteen ninety nine", 1999), ("one hundred and two", 102),
     ("three million four hundred thousand and six", 3400006), ("minus four", -4),
     ("negative six point two five", -6.25m), ("-0.000000001", -.000000001m),
     ("one and a half", 1.5m), ("three quarters", .75m), ("a quarter", .25m),
@@ -87,6 +87,8 @@ Check("12am", new(K.Time, Time: new(0, 0)));
 Check("12pm", new(K.Time, Time: new(12, 0)));
 Check("February twenty-ninth, 2000", new(K.Date, Date: new(2000, 2, 29)));
 Check("2024-02-29", new(K.Date, Date: new(2024, 2, 29)));
+Check("January first twenty twenty four", new(K.Date, Date: new(2024, 1, 1)));
+Check("ten thirty", new(K.Unclear, Time: new(10, 30), Alternative: new(22, 30)));
 Check("December thirty first nineteen ninety nine", new(K.Date, Date: new(1999, 12, 31)));
 Check("February twenty ninth two thousand and twenty four", new(K.Date, Date: new(2024, 2, 29)));
 Check("April 30th 2024", new(K.Date, Date: new(2024, 4, 30)));
@@ -115,7 +117,7 @@ Check("tomorrow", new(K.Unclear), DateTimeOffset.MaxValue);
 
 foreach (var s in new[] {
     "", " ", "stop", "stop five", "five stop", "yes", "send five dollars", "buy two",
-    "delete the last one", "cancel in an hour", "one or two", "three, no four", "roughly five",
+    "delete the last one", "cancel in an hour", "one or two", "twenty twenty four", "nineteen ninety nine dollars", "three, no four", "roughly five",
     "11st", "22th", "13rd", "zeroth", "0th", "first or second", "second last maybe",
     "three twenty one", "one two", "twenty zero", "one hundred hundred", "one hundred and",
     "zero million", "minus minus five", "two point ten", "one point", "1.1234567891", "1e6",
