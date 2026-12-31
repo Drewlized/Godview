@@ -93,6 +93,7 @@ public partial class Popup : Window
         Directory.CreateDirectory(Folder);
         var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
         bool hidden=!check && operation=="show" && args.Contains("--tray");
+        if(!check)MakeAhead();
         hearSoon=!check && !hidden;
         if(!check && operation=="show" && !hidden)MayOpenWithOpening();
         var window=new Popup();
@@ -148,7 +149,7 @@ public partial class Popup : Window
         Left=check?-5000:area.Left+(area.Width-Width)/2;
         Top=check?0:area.Top+14;
         if(!check && !fieldMode)SourceInitialized+=(_,_)=>PollDock(initial:true);
-        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){QuickClock();clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;GetReadyToHear();}}SyncEdges();};
+        IsVisibleChanged+=(_,_)=>{if(IsVisible && loaded && !check){QuickClock();clock.Start();if(trayStartup){trayStartup=false;ShowActivated=true;GetReadyToHear();RehearseSoon();}}SyncEdges();};
         Loaded+=Start;
         Closed+=(_,_)=>{listeningGlow.Dispose(); StopSession(); network?.Cancel(); preview?.Cancel(); if(!fieldMode)Save(); tray?.Dispose(); clock.Stop(); voice.Dispose(); brain.Dispose(); steps?.Close();};
         Deactivated+=(_,_)=>Dispatcher.BeginInvoke(()=> {if(IsVisible && !modal) previous=Desktop.Target(previous);FoldMenu();});
@@ -184,16 +185,7 @@ public partial class Popup : Window
         {
             foreach(var key in Edition.OpenKeys){combo=key.Label;if(hot=RegisterHotKey(handle,1,0x4003,key.Code))break;}
             Title=Edition.Name;
-            var icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application;
-            tray=new Forms.NotifyIcon{Icon=icon,Text=Edition.Name,Visible=true,ContextMenuStrip=new Forms.ContextMenuStrip()};
-            tray.MouseClick+=(_,e)=>{if(e.Button==Forms.MouseButtons.Left)Reveal(false);};
-            tray.ContextMenuStrip.Items.Add("Open menu",null,(_,_)=>Reveal(false));
-            tray.ContextMenuStrip.Items.Add("Show small bar",null,(_,_)=>ShowBar());
-            tray.ContextMenuStrip.Items.Add("Talk",null,(_,_)=>Reveal(true));
-            tray.ContextMenuStrip.Items.Add("Stop",null,(_,_)=>TaskAction("--stop"));
-            tray.ContextMenuStrip.Items.Add("Stop and hide",null,(_,_)=>TaskAction("--hide"));
-            tray.ContextMenuStrip.Items.Add("Settings",null,(_,_)=>TaskAction("--settings"));
-            tray.ContextMenuStrip.Items.Add("Quit",null,(_,_)=>Close());
+            if(trayStartup)MakeTray(); // Then the icon is all there is to see.
         }
         else hot=true;
         SetupHoldToTalk();SetupSteering();
@@ -237,8 +229,9 @@ public partial class Popup : Window
             return;
         }
         clock.Start();
+        _=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,MakeTray);
         PrepareMenuLight();
-        GetReadyToHear();
+        GetReadyToHear();RehearseSoon();
         PlayOpeningSoon();
         ReportStart();
     }
@@ -373,6 +366,7 @@ public partial class Popup : Window
         }
         if(next==4)liveCapture.Invalidate();
         if(next==2){floating?.HideCross();if(label=="Acting"){replyActed=true;replyChanged=replyTold=false;}}
+        if(next==2 && label is ("Acting" or "Opening" or "Navigating" or "Drawing"))moment.Step();
         bool heardBefore=Hears;mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";if(!heardBefore)HearSoon();
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
@@ -390,6 +384,7 @@ public partial class Popup : Window
     {
         if(MicIcon==null)return;
         bool has=Input.Text.Trim().Length>0;
+        if(Input.Text.Trim().Length>=3 && session==null)ExpectRequest();
         Placeholder.Visibility=VisibleIf(Input.Text.Length==0);
         MicIcon.Text=has?"\uE74A":Live && session==null?"\uE71A":mode==1?"\uE73E":"\uE720";
         Talk.ToolTip=has?"Send · Enter":Live?session!=null?"Turn the microphone off · the task goes on":"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
@@ -510,6 +505,7 @@ public partial class Popup : Window
         ConfirmRow.Visibility=Visibility.Visible;
         consent=new(TaskCreationOptions.RunContinuationsAsynchronously);
         await consent.Task.WaitAsync(token);
+        moment.Renew();
         token.ThrowIfCancellationRequested();
         consent=null;reviewCode=0;CodeHint.Text="";
         ClearTarget();
@@ -647,7 +643,7 @@ public partial class Popup : Window
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
-        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;if(fromMic || text==null)story.Understood(Now);
+        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;moment.Begin(turn,fromMic,partStart?parts?.Since:null);if(fromMic || text==null)story.Understood(Now);
         bool spoken=text==null,recalling=false,noWords=false,needsAi=false,installedOpen=false;string? unclear=null;
         var speechTurn=new SpeechTurn(this,token);
         PartList? partList=null;
@@ -659,7 +655,7 @@ public partial class Popup : Window
                 if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);installedOpen=true;return;}
                 _=brain.WakeIfResting();
                 Home("Listening…","Pause to send or tap the orb");
-                State(1,"Mic on");TalksNow();OpenSpokenTurn();
+                State(1,"Mic on");TalksNow();OpenSpokenTurn();ExpectRequest();
                 text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)hearMeter.Offer(Orb.Input=SmallOrb.Input=v);},token);
                 token.ThrowIfCancellationRequested();
                 windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
@@ -682,6 +678,7 @@ public partial class Popup : Window
             }
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
+            moment.Require(); // Before anything at all. Most requests need no model.
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
             // What a page or a video says is not a request, also when the person repeats it.
             if(!mine && !check && !fieldMode && !conversationOnly && request==0 && guess==null && pick==null && pendingChoice==null){
@@ -1415,6 +1412,15 @@ public partial class Popup : Window
             Thread(text??"Voice input",message);
             if(Live)Caption(message);
         }
+        catch(LateRequestException late)
+        {
+            // It was meant for another moment. Nothing was done yet, so one yes is enough to do it now.
+            EndWhy(true);TraceStep("late request");HistoryEnded(traceId,TaskOutcome.Stopped);
+            bool whole=!moment.Stepped && partList==null && text is {Length:>0};
+            string message=whole?LateQuestion(late.Why,text!):partList?.Broken(late.Message)??late.Message;
+            Thread(text??"Voice input",message);BarAnswers(message);
+            if(whole && session==current)AskLate(message,text!);
+        }
         catch(Exception ex)
         {
             EndWhy(true);
@@ -1434,6 +1440,7 @@ public partial class Popup : Window
                 TraceStep("end");PartsEnded(partList);await FinishWithSpeech(current);
             }
             if(session==null){
+                moment.End();
                 BarEnds();
                 if(noWords)NotHeard(HearReason.NoWords);
                 else if(unclear!=null)NotHeard(HearReason.Unclear,unclear);

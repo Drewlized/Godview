@@ -11,8 +11,8 @@ internal sealed record Sample(int Round,IReadOnlyDictionary<string,double> Numbe
 internal readonly record struct Answer(int Round,string Kind,double Ms);
 /// <summary>The most growth in 1,000 rounds that still counts as normal.</summary>
 internal sealed record Limit(string Name,double PerThousand,string Unit="");
-internal enum Outcome{Ok,Fail,TooShort}
-internal sealed record Finding(string Name,Outcome Outcome,string Line);
+internal enum Judged{Ok,Fail,TooShort}
+internal sealed record Finding(string Name,Judged Outcome,string Line);
 
 // Judges a long run. No clock, no file and no app in here, so its rules are tested on their own.
 internal static class Verdict{
@@ -25,7 +25,7 @@ internal static class Verdict{
 
     internal static List<Finding> Judge(IReadOnlyList<Sample> samples,IReadOnlyList<Answer> answers,IReadOnlyList<Limit> limits){
         var found=new List<Finding>();
-        if(samples.Count==0)return [new("samples",Outcome.TooShort,"nothing was measured")];
+        if(samples.Count==0)return [new("samples",Judged.TooShort,"nothing was measured")];
         double first=samples.Min(s=>s.Round),last=samples.Max(s=>s.Round),start=first+(last-first)*WarmUp;
         var warm=samples.Where(s=>s.Round>=start).OrderBy(s=>s.Round).ToArray();
         foreach(var limit in limits)found.Add(Growth(limit,warm.Where(s=>s.Numbers.ContainsKey(limit.Name)).Select(s=>((double)s.Round,s.Numbers[limit.Name])).ToArray()));
@@ -41,27 +41,27 @@ internal static class Verdict{
 
     /// <summary>Fails when the number grows faster than its limit and keeps growing through the whole run.</summary>
     internal static Finding Growth(Limit limit,(double Round,double Value)[] points){
-        if(points.Length<FewestSamples)return new(limit.Name,Outcome.TooShort,$"{limit.Name}: {points.Length} samples after the warm-up, at least {FewestSamples} are needed");
-        if(points[^1].Round-points[0].Round<FewestRounds)return new(limit.Name,Outcome.TooShort,$"{limit.Name}: {points[^1].Round-points[0].Round:0} rounds after the warm-up, at least {FewestRounds} are needed, {Text(points[0].Value)} to {Text(points[^1].Value)}{limit.Unit}");
-        if(points.All(p=>p.Value==0))return new(limit.Name,Outcome.TooShort,$"{limit.Name}: 0 in every sample, so it was not really measured");
+        if(points.Length<FewestSamples)return new(limit.Name,Judged.TooShort,$"{limit.Name}: {points.Length} samples after the warm-up, at least {FewestSamples} are needed");
+        if(points[^1].Round-points[0].Round<FewestRounds)return new(limit.Name,Judged.TooShort,$"{limit.Name}: {points[^1].Round-points[0].Round:0} rounds after the warm-up, at least {FewestRounds} are needed, {Text(points[0].Value)} to {Text(points[^1].Value)}{limit.Unit}");
+        if(points.All(p=>p.Value==0))return new(limit.Name,Judged.TooShort,$"{limit.Name}: 0 in every sample, so it was not really measured");
         double slope=Slope(points)*1000;
         bool steady=Steady(points.Select(p=>p.Value).ToArray());
         bool fail=slope>limit.PerThousand && steady;
-        return new(limit.Name,fail?Outcome.Fail:Outcome.Ok,
+        return new(limit.Name,fail?Judged.Fail:Judged.Ok,
             $"{limit.Name}: {Signed(slope)}{limit.Unit} per 1,000 rounds (limit {Text(limit.PerThousand)}), {(steady?"steady growth":"no steady growth")}, {Text(points[0].Value)} to {Text(points[^1].Value)}{limit.Unit}");
     }
 
     /// <summary>Compares the last third with the first third. Fails when most late answers are clearly slower.</summary>
     internal static Finding Speed(string kind,double[] ms,double machine=1){
         double[] early=Early(ms),late=Late(ms);
-        if(early.Length<FewestAnswers)return new(kind,Outcome.TooShort,$"{kind}: {ms.Length} answers after the warm-up, at least {FewestAnswers*3} are needed");
+        if(early.Length<FewestAnswers)return new(kind,Judged.TooShort,$"{kind}: {ms.Length} answers after the warm-up, at least {FewestAnswers*3} are needed");
         machine=Math.Max(1,machine);
         double a=Median(early)*machine,b=Median(late),pa=Quantile(early,.95)*machine,pb=Quantile(late,.95);
         bool middle=b>a*Slower && b>a+SlowerMs && Share(early,late,machine)>=.7;
         // One slow minute is not a slow app. Answers well beyond the early slow end must be common in most of the late part.
         double[] beyond=Enumerable.Range(0,4).Select(i=>late[(i*late.Length/4)..((i+1)*late.Length/4)]).Select(p=>p.Count(x=>x>pa*1.2)/(double)p.Length).ToArray();
         bool tail=pb>pa*SlowerP95 && pb>pa+SlowerP95Ms && beyond.Average()>=.1 && beyond.Count(x=>x>=.08)>=3;
-        return new(kind,middle||tail?Outcome.Fail:Outcome.Ok,
+        return new(kind,middle||tail?Judged.Fail:Judged.Ok,
             $"{kind}: median {Text(Median(early))} to {Text(b)} ms, 95% under {Text(Quantile(early,.95))} to {Text(pb)} ms{(machine>1.05?$", the computer itself got {Text((machine-1)*100)}% slower":"")}{(middle||tail?", clearly slower":"")}");
     }
 
@@ -104,9 +104,9 @@ internal static class Verdict{
         string.Join(" ",since.GroupBy(a=>a.Kind).OrderBy(g=>g.Key,StringComparer.Ordinal).Select(g=>{var v=g.Select(a=>a.Ms).ToArray();return $"{g.Key.Replace(' ','-')} {Text(Median(v))}/{Text(Quantile(v,.95))}";}));
     /// <summary>The end of the log. A run that was too short is never called good.</summary>
     internal static (string[] Lines,int Code) Report(IReadOnlyList<Finding> found){
-        var lines=found.OrderByDescending(f=>f.Outcome==Outcome.Fail).ThenByDescending(f=>f.Outcome==Outcome.TooShort)
-            .Select(f=>(f.Outcome switch{Outcome.Fail=>"FAIL ",Outcome.TooShort=>"SHORT ",_=>"OK "})+f.Line).ToList();
-        int bad=found.Count(f=>f.Outcome==Outcome.Fail),brief=found.Count(f=>f.Outcome==Outcome.TooShort);
+        var lines=found.OrderByDescending(f=>f.Outcome==Judged.Fail).ThenByDescending(f=>f.Outcome==Judged.TooShort)
+            .Select(f=>(f.Outcome switch{Judged.Fail=>"FAIL ",Judged.TooShort=>"SHORT ",_=>"OK "})+f.Line).ToList();
+        int bad=found.Count(f=>f.Outcome==Judged.Fail),brief=found.Count(f=>f.Outcome==Judged.TooShort);
         lines.Add(bad>0?$"VERDICT failed: {bad} of {found.Count}":brief>0?$"VERDICT not enough measured for {brief} of {found.Count}":$"VERDICT passed: {found.Count} of {found.Count}");
         return ([..lines],bad>0?1:brief>0?2:0);
     }

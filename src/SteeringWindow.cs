@@ -72,9 +72,8 @@ public partial class Popup{
         PreviewMouseDown+=clicked;PreviewMouseUp+=clicked;
         PreviewMouseWheel+=(_,e)=>Desktop.Typing.Key(unchecked((uint)e.Timestamp));
         Closed+=(_,_)=>{steerTimer.Stop();UnregisterHotKey(handle,TypeKeyId);UnregisterHotKey(handle,MicKeyId);};
-        var menu=tray?.ContextMenuStrip?.Items;
-        if(typeCombo!="")menu?.Insert(0,new System.Windows.Forms.ToolStripMenuItem(typeCombo+" to type during a task"){Enabled=false});
-        if(micCombo!="")menu?.Insert(0,new System.Windows.Forms.ToolStripMenuItem(micCombo+" to switch the microphone"){Enabled=false});
+        if(typeCombo!="")TrayLine(menu=>menu.Items.Insert(0,new System.Windows.Forms.ToolStripMenuItem(typeCombo+" to type during a task"){Enabled=false}));
+        if(micCombo!="")TrayLine(menu=>menu.Items.Insert(0,new System.Windows.Forms.ToolStripMenuItem(micCombo+" to switch the microphone"){Enabled=false}));
     }
     IntPtr SteerMessage(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled){
         if(message!=0x312 || w!=TypeKeyId && w!=MicKeyId)return IntPtr.Zero;

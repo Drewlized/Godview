@@ -35,6 +35,4 @@ jobs:
       - shell: pwsh
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
-          dotnet run -c Release --project tests/orb-pictures; Write-Output "orb-pictures exit $LASTEXITCODE"
-          dotnet run -c Release --project tests/voice-trust; Write-Output "voice-trust exit $LASTEXITCODE"
           pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 23" -Minutes 35

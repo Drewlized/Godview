@@ -57,7 +57,10 @@ public partial class Popup
         try{waitingFile.Save(waiting.Items);}
         catch(Exception ex) when(StorageProblem(ex)){Caption("I couldn’t save what is waiting. It still works until Godview closes.");}
         if(waiting.Any)waitClock?.Start();else waitClock?.Stop();
-        ShowWaiting();
+        ShowWaiting();ShowWaitingMenu();
+    }
+    void ShowWaitingMenu()
+    {
         if(tray?.ContextMenuStrip is not {} menu)return;
         if(waitMenu==null)menu.Items.Insert(0,waitMenu=new("Waiting"));
         foreach(var old in waitMenu.DropDownItems.Cast<Forms.ToolStripItem>().ToArray())old.Dispose();

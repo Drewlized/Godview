@@ -5,6 +5,7 @@ using DrewOrbit;
 // Thousands of requests through the real Brain.cs in about a minute, on Linux. The engine is this program
 // under another name. Arguments: rounds, seed, and "plant <what>" to add a leak that must be found.
 if(args.Contains("--port") || args.Contains("--list-devices"))return StandIn.Run(args);
+if(!OperatingSystem.IsWindows())EngineRest.AsleepMs=()=>0;
 if(!OperatingSystem.IsLinux()){Console.WriteLine("SKIPPED: this part runs on Linux.");return 0;}
 int rounds=args.Length>0?int.Parse(args[0]):3000,seed=args.Length>1?int.Parse(args[1]):1,every=Math.Max(20,rounds/60);
 string plant=Array.IndexOf(args,"plant") is var p and >=0?args[p+1]:"";

@@ -76,10 +76,10 @@ public partial class Popup{
         var often=dayAnswers.GroupBy(a=>a.Kind).Where(g=>g.Count()>=90 || g.Key==Verdict.Yardstick).SelectMany(g=>g).OrderBy(a=>a.Round).ToList();
         var found=Verdict.Judge(samples,often,DayLimits);
         foreach(var (kind,(good,bad)) in dayKinds){
-            if(good==0)found.Add(new(kind,Outcome.TooShort,$"{kind}: never worked, so nothing is known about it"));
-            else if(bad>Math.Max(2,(good+bad)*.1))found.Add(new(kind,Outcome.Fail,$"{kind}: {bad} of {good+bad} did not work"));
+            if(good==0)found.Add(new(kind,Judged.TooShort,$"{kind}: never worked, so nothing is known about it"));
+            else if(bad>Math.Max(2,(good+bad)*.1))found.Add(new(kind,Judged.Fail,$"{kind}: {bad} of {good+bad} did not work"));
         }
-        if(micLeft)found.Add(new("microphone",Outcome.Fail,"a microphone stayed open after live voice ended"));
+        if(micLeft)found.Add(new("microphone",Judged.Fail,"a microphone stayed open after live voice ended"));
         var (lines,code)=Verdict.Report(found);
         foreach(string line in lines)DayLine(line);
         DayLine($"{dayRound} rounds in {total.Elapsed.TotalMinutes:0.0} minutes, microphone opened {DayMic.Starts} times");
@@ -225,6 +225,18 @@ public partial class Popup{
             CloseOptions();SetMini(true);
             bool good=open && left && full && !Options.IsVisible && mini;
             DayResult("settings",good,good?null:$"panel opened {open}, closed {left}, full menu {full}, closed {!Options.IsVisible}, small bar {mini}");
+        });
+        yield return ("the PC slept",2,async()=>{
+            // It sleeps after the words and before anything is done. Setting the volume needs no model.
+            long night=0;var real=EngineRest.AsleepMs;EngineRest.AsleepMs=()=>Interlocked.Read(ref night);
+            try{
+                string ask=DayOther("set the volume to 15 percent","set the volume to 25 percent");
+                await DayUntil(DayIdle);dayAsked=ask;Answer.Text="";Run(ask);bool started=session!=null;
+                Interlocked.Add(ref night,3_600_000);
+                bool asks=await DayUntil(()=>session==null && Answer.Text.Contains("Should I still do it?"),4000);
+                int acts=Day.Acts;bool answered=await DayTyped("","no",()=>!Answer.Text.Contains("Should I still"));
+                DayResult("the PC slept",!started || asks && answered && Day.Acts==acts,$"asked {asks}, answered {answered}: «{Answer.Text}»");
+            }finally{EngineRest.AsleepMs=real;}
         });
         yield return ("engine after a rest",2,async()=>{
             StandIn.Behave("resting");Brain.RestAfterMs=0;
