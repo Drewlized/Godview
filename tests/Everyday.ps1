@@ -1,16 +1,16 @@
 #Requires -Version 7
 param([switch]$DisposableSession)
-# Made-up situations in which a button can't be used at first. ONLY for a disposable GitHub computer.
+# Many ordinary lists of presses, to find a wrong one. ONLY for a disposable GitHub computer.
 # It uses the visible desktop, the mouse position and the keyboard, opens and closes windows of its own,
-# Edge with a profile of its own, Notepad, Paint and Settings. It refuses to start anywhere else.
+# Edge, Chrome and Firefox with profiles of their own, File Explorer, Settings and other programs of Windows. It refuses to start anywhere else.
 # No AI model, microphone or network is used. To stop it early: cancel the run on GitHub.
 $ErrorActionPreference='Stop'
 if(!$DisposableSession -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or ![Environment]::UserInteractive){throw 'Only for a disposable GitHub computer'}
 $root=Split-Path -Parent $PSScriptRoot
 $out=New-Item -ItemType Directory -Force -Path (Join-Path $root 'artifacts/everyday')
-$work=New-Item -ItemType Directory -Path (Join-Path $root ('artifacts/another-build-'+[guid]::NewGuid().ToString('N').Substring(0,10)))
+$work=New-Item -ItemType Directory -Path (Join-Path $root ('artifacts/everyday-build-'+[guid]::NewGuid().ToString('N').Substring(0,10)))
 Get-ChildItem (Join-Path $root 'src') -File | Copy-Item -Destination $work
-Copy-Item "$PSScriptRoot/EverydayTrial.cs" $work
+Copy-Item "$PSScriptRoot/EverydayTrial.cs","$PSScriptRoot/EverydayPractice.cs" $work
 # Every program on GitHub's computers runs as administrator, and GODVIEW rightly refuses those.
 # Only this throwaway copy leaves that check out, and only there. The source is not changed.
 & "$PSScriptRoot/LeaveOutAdminCheck.ps1" $work
