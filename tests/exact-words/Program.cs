@@ -10,7 +10,7 @@ var e=Read(d.Now,2f,(" Install",.3f),(" Aud",1.1f),("acity",1.3f),(".",1.4f));Ch
 var f=Read(e.Now,1.4f+.1f,(" Install",.3f),(" Aud",1.1f),("acity",1.45f));Check(f.Text=="Install","a word that is still being spoken waits");
 // On a PC that reads quickly the words that are often misread stand a step longer. A third number is the sentence before.
 string Quick(float seconds,int before,params string[] words){ExactWords.Heard[] W()=>ExactWords.Words([..words.Select(w=>" "+w)],[..words.Select((_,i)=>.2f+i*.1f)]);var first=W();ExactWords.Agree(first,[],16000,true,before);var now=W();int n=ExactWords.Agree(now,first,16000+(int)(seconds*16000),true,before);return string.Join(' ',now[..n].Select(w=>w.Raw));}
-Check(Quick(.1f,0,"Maybe","weather")=="Maybe weather","a first long word shows after 0.1 s");
+Check(Quick(.1f,0,"Maybe","weather")=="Maybe weather","a first long word shows after 0.1 s");Check(Quick(.1f,0,"Go","to")=="Go","so does a short one, when it is the first");
 Check(Quick(.1f,0,"Open","Downloads","and","play")=="Open Downloads" && Quick(.2f,0,"Open","Downloads","and","play")=="Open Downloads and play","a short word waits 0.1 s longer");
 Check(Quick(.2f,5,"weather")=="weather","the end of a long sentence isn't its beginning");
 // A slow PC looks twice only now and then. A longer word that the quick reader has as well shows at the first look.
