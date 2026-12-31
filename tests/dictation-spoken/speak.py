@@ -121,6 +121,7 @@ for where,make in [x for x in (("Notepad",note),("Web text box",web)) if os.envi
             print(f"DICTATED {where}, {c['id']}: {e} of {len(a)} words wrong, {x} with marks and capitals, first letters after {first/1000:.1f} s, longest wait {max(gaps or [0]):.1f} s, run as requests: {[q for q in r[1:]]}")
             print("   "+got.replace("\n","⏎"))
             for z in hook(f"/state?since={mark}")["events"]:
+                if os.environ.get("LONG") and z[2] in ("read","live-final"):print("   "+z[2]+":",z[3])
                 if z[2]=="lock":print("   kept what stands there:",z[3].replace("\n","⏎"))
             check(e<=len(a)*.1 and len(r)==1,f"{where}, {c['id']}");check(seen("ended")>e0,f"{where}, {c['id']}: stops")
         except Exception as ex:check(False,f"{where}, {c['id']}",repr(ex)[:300])

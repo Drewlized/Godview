@@ -227,6 +227,10 @@ foreach(var (q,rest) in new[]{("Answer him definitely.","definitely."),("Tell hi
 {var b=new Fake("");var t=new DictationTypist(b);t.Update("On Fridays second we");b.Mute=20;t.Update("On Fridays. Second, we");b.Mute=4;t.Update("On Fridays. Second, we go.");Is(b.All,"On Fridays. Second, we go.","a moment without an answer");Is(t.Locks+"","0","no answer locks nothing");}
 // It gives none for long, and then it does again.
 {var b=new Fake("");var t=new DictationTypist(b);t.Update("One two");b.Mute=100000;True(t.Blind(),"no answer for long");b.Mute=0;True(!t.Blind(),"it answers again");t.Update("One two. Three");t.Update("One two. Three four.");t.Update("One two. Three, five.");Is(b.All,"One two. Three, five.","and corrections work again");}
+// The long reading may swallow a few words at the end of one part. Then the short ones stand.
+foreach(var (apart,joined,gone) in new[]{("a rusty bike that nobody needs any more. Two people can do that","a rusty bike that nobody. Two people can do that",true),("Bring 25 chairs. We go.","Bring twenty five chairs. We go.",false),("Hello there. How are you?","Hello there, how are you?",false),
+    ("I went to the the store. It was closed.","I went to the store. It was closed.",false),("In the ground before Easter. If it rains","In the ground. If it rains",true),("Twenty five chairs","25 chairs",false),("We will see you soon.","We'll see you soon.",false)})
+    True(Dictation.Swallows(DictationText.Words(apart,[],[]),DictationText.Words(joined,[],[]))==gone,"swallowed: "+joined);
 // What stands behind a locked part is found by its words, not by their number.
 foreach(var (old,now,rest) in new[]{("Drop the books of the","Drop the books at the library. The total is ten."," library. The total is ten."),("We meet at six thirty and","We meet at 6:30 and then we go."," then we go."),("One two three","One two three",""),
     ("A list:\nmilk and bread. I also need","A list:\nMilk.\nBread. I also need to go."," to go.")})
@@ -256,11 +260,13 @@ foreach(bool draws in new[]{false,true})foreach(string typed in new[]{"AB"," ","
 // They look like a change of what was said, and are text.
 foreach(var (one,two) in new[]{("The meeting is on Monday.","Change the meeting to Tuesday."),("The battery is dead.","Replace the battery with a new one."),("The password is old.","Change the password to something longer."),("It was good.","Not good enough."),
     ("It was bad.","Certainly not bad."),("We can go today.","Sorry, not today."),("I like him.","Why not him?"),("I want it now.","Wait, not now."),("Paul is here.","Sorry, not Paul."),("We have ten.","Maybe not ten."),("Coffee is ready.","Please change coffee to tea."),
-    ("He is really late.","Not really late."),("It is ready.","But not ready enough."),("Monday is full.","Definitely not Monday.")}){
+    ("He is really late.","Not really late."),("We need to book flights.","Change flights to save money."),("The plan needs work.","Change work to fit the plan."),("Passwords are old.","Change passwords to stronger ones."),("Add sugar.","Replace sugar with honey for a healthier version."),
+    ("We meet on Monday.","Preferably not Monday."),("We meet on Monday.","Ideally not Monday."),("We meet on Monday.","Generally not Monday."),("It is ready.","But not ready enough."),("Monday is full.","Definitely not Monday.")}){
     var d=new Dictation("",x=>new(x[0]==0?one:two,[],[]));d.Finish([0f]);d.Finish([1f]);Is(d.Text,one+" "+two,"text: "+two);
 }
 foreach(var (one,two,want) in new[]{("We meet in June.","Not June, July.","We meet in July."),("It costs 20 dollars.","Change twenty to thirty.","It costs $30."),("I like tea.","Change tea to coffee.","I like coffee."),("Come today.","Not today, tomorrow.","Come tomorrow."),
-    ("I saw Maria there.","Mario, not Maria.","I saw Mario there."),("Come on Monday.","Please change Monday to Friday.","Come on Friday."),("I like tea.","Change the word tea to coffee.","I like coffee.")}){
+    ("I saw Maria there.","Mario, not Maria.","I saw Mario there."),("Come on Monday.","Please change Monday to Friday.","Come on Friday."),("I like tea.","Change the word tea to coffee.","I like coffee."),("I like tea.","Change tea to green tea.","I like green tea."),("I like apples.","Change apples to pears.","I like pears."),("See you at 5.","Change five to six.","See you at 6."),
+    ("I met Paul.","Emily, not Paul.","I met Emily."),("We have 3 cats.","Change three to four.","We have 4 cats.")}){
     var d=new Dictation("",x=>new(x[0]==0?one:two,[],[]));d.Finish([0f]);d.Finish([1f]);Is(d.Text,want,two);
 }
 // Reading back, and changing one sentence further in front.
