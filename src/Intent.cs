@@ -117,9 +117,22 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
            (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)))return new("chat");
         // Reuse the checked view executor. The model can nominate descriptive
         // words, never a destination URL, an element ID or click coordinates.
+        // "Open the email from Sam Carter" gives no title to look for. The planner sees the list and can still find it.
+        if(kind=="link" && AsksFor(text) && Desktop.SupportedTitle(text,value).Length==0)return new("control");
         if(kind=="link")return new("view","visible-link:"+Desktop.SupportedTitle(text,value));
-        if(kind is "navigation" or "view" && value.ToLowerInvariant() is "reload" or "refresh" or "reload page" or "refresh page")
-            return new("view","refresh");
+        if(kind is "navigation" or "view"){
+            bool asks=AsksFor(text);
+            // The model also answers "refresh" when it has no better word. Without a word about reloading it is a job in
+            // this window, or only a remark such as "the cart icon looks funny".
+            if(value.ToLowerInvariant() is "reload" or "refresh" or "reload page" or "refresh page")
+                return Reloads(text)?new("view","refresh"):new(asks?"control":"chat");
+            // "My library is getting big" names the control and asks for nothing. "I can't hear what they say" does not
+            // name the captions and still asks for them. A name that is not listed needs a sentence that asks.
+            bool listed=(kind=="view"?Views:Keys).Contains(value,StringComparer.OrdinalIgnoreCase);
+            if(!asks && (!listed || Regex.IsMatch(text,@"(?i)\b"+Regex.Escape(value)+@"\b")))return new("chat");
+            // One listed control is only the first step of "sort these by newest" and of "go forward two months".
+            if(listed && MoreThan(text,value))return new("control");
+        }
         string? allowed=kind switch
         {
             "app"=>apps.FirstOrDefault(a=>value.Equals(a,StringComparison.OrdinalIgnoreCase)),
@@ -133,13 +146,42 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
             _=>null
         };
         if(kind is "search" or "youtube" && Regex.IsMatch(value,@"(?i)^(?:this|that|it|them|him|her|these|those|something|that up)[.?!]?$"))return new("chat");
-        if(allowed==null)return new(kind=="app"?"control":"chat");
+        // The router sees the visible controls and may name one, such as "Cart" or "next month". The planner gets the
+        // person's own words for it, never this name.
+        if(allowed==null)return new(kind=="app" || kind is "view" or "navigation" && value.Length is >0 and <=80?"control":"chat");
         if(kind=="system" && !SupportsAudio(text,allowed))return new("chat");
         if(kind=="site" && !MentionsSite(text,allowed))return new("chat");
         if(kind=="youtube" && !Regex.Matches(value,@"[\p{L}\d]+").Any(m=>m.Length>1 && (text+" "+recent).Contains(m.Value,StringComparison.OrdinalIgnoreCase)))return new("chat");
+        // "Search my mail for the electric bill" is about this app. The web knows nothing of it.
+        if(kind=="search" && OwnThings(text))return new("control");
         if(kind=="search" && !LookupRequested(text,value,recent))return new("chat");
         return new(kind,allowed);
     }
+    static readonly Regex Asking=new(@"^(?:(?:please|just|um+|uh+|hey|orbit|god ?view|so|ok|okay|now|then|and|actually|maybe|quickly|kindly|go ahead and|(?:could|will|would|can) (?:you|we|i)|(?:i|we) (?:need|want|would like|d like|have|wanna|gotta)(?: you)?(?: to)?|i d like(?: you)? to|let s|let me|help me(?: to)?|try to|time to) )*"+
+        @"(?:open|reopen|close|go|get|take|bring|show|hide|display|view|see|switch|change|jump|move|skip|head|navigate|return|visit|enter|leave|exit|pull|press|click|tap|hit|push|select|pick|choose|check|uncheck|tick|untick|toggle|turn|enable|disable|activate|set|put|make|fit|zoom|scroll|flip|swipe|expand|collapse|maximi[sz]e|minimi[sz]e|refresh|reload|update|load|search|find|look|sort|order|filter|only|group|arrange|play|pause|stop|start|resume|shuffle|repeat|continue|mute|unmute|add|create|new|remove|delete|clear|empty|reset|undo|redo|save|download|upload|print|share|send|reply|forward|archive|mark|star|like|follow|subscribe|copy|paste|cut|rename|edit|fill|type|write|use|apply|submit|sign|log|join|next|previous|back|forwards?|up|down|last|first|track|compare|read|give|launch|run|drag|drop|crop|rotate|highlight|bold|insert|increase|decrease|raise|lower|full ?screen)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    /// <summary>The person asks for something to be done: "take me to the sports section", "next month", "month view please".</summary>
+    internal static bool AsksFor(string text){
+        string q=Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+        // "Next month is my birthday", "back pain is awful".
+        if(Regex.IsMatch(q,@"^(?:next|previous|back|last|first|up|down|only|new|like|order|sort|view|print|star|share)\b(?: \w+){0,4} (?:is|are|was|were|isn t|will|would|has|had|looks?|seems?|feels?|never|always)\b"))return false;
+        if(Asking.IsMatch(q))return true;
+        // A name alone: "month view please".
+        return q.Split(' ').Length<=3 && !Regex.IsMatch(q,@"^(?:i|we|you|he|she|it|they|this|that|there|what|who|why|how|when|where|which|yes|no|nope|yeah|thanks|thank|ok|okay|sorry|wow|nice|good|great|cool|well|hello|hi)\b|\b(?:is|are|was|were|s|looks?|seems?|sucks?|works?|broke|broken|rocks?)\b");
+    }
+    /// <summary>The request says more than this one control can do: a second step, a number, or what to choose in it.</summary>
+    internal static bool MoreThan(string text,string control){
+        string q=Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+        // "Go to the next track and turn it up", "open my library then play the first one".
+        if(Regex.IsMatch(q,@"\b(?:and|then)(?: then| also)? (?:open|go|turn|switch|set|put|make|sort|show|play|pause|shuffle|scroll|press|click|tap|hit|select|pick|choose|find|search|look|start|stop|close|read|type|write|add|remove|delete|send|save|check|uncheck|enable|disable|filter|order|repeat|mute|unmute)\b"))return true;
+        return control.ToLowerInvariant() switch{
+            "sort by" or "filters"=>Regex.IsMatch(q,@"\b(?:by|with|without|under|over|below|above|between|only|just|from|to) (?!me\b|this\b|the (?:list|page|results)$)\w+|\b(?:newest|oldest|cheapest|lowest|highest|latest|alphabetical\w*)\b"),
+            "page up" or "page down" or "back" or "forward" or "scroll up" or "scroll down" or "next tab" or "previous tab"=>
+                Regex.IsMatch(q,@"\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|(?:day|week|month|year|chapter|slide|song|video|track|photo|picture)s?)\b"),
+            _=>false};
+    }
+    internal static bool OwnThings(string text)=>AsksFor(text) && !Regex.IsMatch(text,@"(?i)\b(?:web|internet|online|google|bing)\b") &&
+        Regex.IsMatch(text,@"(?i)\b(?:search|look|find|check)\b.*\b(?:(?:my|our) (?:e-?mails?|mail|inbox|messages|calendar|notes|library|playlists?|orders?|contacts|chats?|photos|files|documents)|(?:in|on|through) (?:this|the) (?:app|page|site|website|window|document|list|inbox))\b");
+    internal static bool Reloads(string text)=>Regex.IsMatch(text,@"(?i)\b(?:refresh|re-?load|load (?:it|this|that|the (?:page|site|tab)) again|try (?:the|this) page again|(?:latest|newest|current|fresh) (?:version|copy|one)|out ?dated|out of date|stale|up to date|update (?:it|this|the) ?(?:page|view|list|feed|tab)?|re(?:c|ch)arg\w*|actuali[sz]\w*|aktualisier\w*|neu laden|ricaric\w*|atuali[sz]\w*)\b");
     // The model proposes the query. Require user direction and source-backed terms
     // before allowing text to leave the app through a search URL.
     internal static bool LookupRequested(string text,string query,string recent){

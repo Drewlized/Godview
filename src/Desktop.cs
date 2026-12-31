@@ -395,6 +395,10 @@ public static partial class Desktop
            !Regex.IsMatch(name,@"\b(?:erase|drop|dispatch|mail|invite|add|create|new message|checkout|purchase|place|submit|book|reserve|buy|pay|charge|revoke|wipe|sign|enroll|checkout|complete|agree|dismiss|update|renew|sync|copy|paste|pin|leave|like|subscribe|withdraw|trash|report|upload|grant|reboot|power|sleep|terminate|install|change|edit profile|send|reset|reply|lock|approve|delete|remove|retry|try again|confirm|execute|redeem|commit|eject)\b"))
             return true;
         bool called=pointed || named || Named(goal,label);
+        // "Make the page fit the window" is this button in other words.
+        if(SaidFit(goal,name) || PlaceButton(kind,name,goal))return true;
+        // One step through a calendar, a list or a book, and one step back is beside it.
+        if(kind=="Button" && named && Regex.IsMatch(name,@"^(?:next|previous) (?:day|week|month|year|slide|chapter|section|photo|picture|image|item|result|match|story|article)$"))return true;
         if(named && name is "zoom to fit" or "fit to window" or "fit to page" or "show transcript" or "hide transcript" or "show chat" or "hide chat" or "open sidebar" or "show navigation pane" or "show all" or "expand menu" or "minimize" or "maximize" or "restore down" or "watch trailer" or "watch video" or "play now" or "continue watching" or "show more" or "show less" or "read more" or "browse" or "open menu" or "more actions" or "previous video" or "next video" or "watch later playlist" or "skip ad" or "skip ads" or "skip intro" or "skip recap" or "skip credits" or "replay" or "expand all" or "collapse all" or "hide sidebar" or "show sidebar")return true;
         // For a grounded plan the next step may be an intermediate view the
         // speaker never named. Only reversible, unambiguous view buttons qualify.
@@ -407,7 +411,7 @@ public static partial class Desktop
             return name switch {
                 "filter" or "filters" or "sort" or "sort by"=>Regex.IsMatch(Words(goal),@"\b(?:sort|order|filter|filters|newest|oldest|recent|latest|popular)\b"),
                 "menu" or "options" or "settings" or "preferences" or "more" or "show more"=>Regex.IsMatch(Words(goal),@"\b(?:menu|options|settings|preferences|change|advanced|view|show|adjust|modify|switch|more)\b"),
-                "find" or "search"=>Regex.IsMatch(Words(goal),@"\b(?:find|search|look up|locate)\b"),
+                "next match" or "previous match" or "next result" or "find" or "search"=>Regex.IsMatch(Words(goal),@"\b(?:find|search|look up|locate)\b"),
                 _=>false
             };
         }
@@ -447,7 +451,7 @@ public static partial class Desktop
             _=>false
         };
     }
-    static bool SearchField(string name)=>Regex.IsMatch(Words(name),@"^(?:search|find|filter|type here to search|type to search)(?: box| field| text| input| bar| this page| in page| in document| by name| this folder| youtube| music| videos| settings| apps| files| messages| the web| library| history| tabs| results| bookmarks| all| in settings| for settings| in this folder)?$");
+    static bool SearchField(string name)=>Regex.IsMatch(Words(name),@"^(?:search|find|filter|type here to search|type to search)(?: box| field| text| input| bar| this page| in page| in document| by name| this folder| youtube| music| videos| settings| apps| files| messages| the web| library| history| tabs| results| bookmarks| mail| e mail| email| emails| inbox| mailbox| conversations| chats| contacts| people| photos| notes| documents| playlists| songs| products| store| this site| site| all| in settings| for settings| in this folder)?$");
     internal static bool SearchRequested(string name,string terms,string goal)
     {
         if(terms.Length is <2 or >180 || !SearchField(name) || Sensitive(terms) ||
@@ -529,7 +533,10 @@ public static partial class Desktop
             if(!(bounded && !pointed && NamedPress.Reversible(item.Kind,Named(item),goal,toggle,ProcessName(view.Pid),Browser(h) || PageApp(h))) &&
                !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
                !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
-               !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)))return false;
+               !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
+               !(!pointed && !toggle && (SortChoice(item.Kind,Shown(item),goal) || OnTheWay(item.Kind,Shown(item),goal,view.Items.Where(i=>i!=item).Select(Shown).ToArray()) ||
+                   item.Kind=="Hyperlink" && FirstAsked(goal,Shown(item),view.Items.Where(i=>i.Kind=="Hyperlink").OrderBy(i=>i.Rect.Y).ThenBy(i=>i.Rect.X).Select(Shown).ToArray()))) &&
+               !(!pointed && FilterTick(item.Kind,Shown(item),goal) && item.Element.TryGetCurrentPattern(TogglePattern.Pattern,out var box) && ((TogglePattern)box).Current.ToggleState==ToggleState.Off))return false;
             if(pointed)
             {
                 if(!GetCursorPos(out var location) || !item.Rect.Contains(location.X,location.Y))return false;
@@ -1088,11 +1095,14 @@ public static partial class Desktop
     internal static bool ClickComplete(string goal,string description)
     {
         string label=DirectLabel(goal);
+        bool place=label.Length==0 && NamedView(goal).Length>0;
         var match=Regex.Match(description,@"^Click \w+ “([^”]+)” in ");
         var nearby=NearbyMatch(goal);
         if(nearby.Success && match.Success && ControlName(nearby.Groups[1].Value)==ControlName(match.Groups[1].Value))return true;
         if(match.Success){
             string clicked=match.Groups[1].Value;
+            if(place)return ExactName(NamedView(goal),clicked);
+            if(label.Length==0 && !Operator.Sequence(goal) && SaidFit(goal,ControlName(clicked)))return true;
             string whole=label.Length>0?label:LiteralName(goal);
             if(whole.Length>0 && (whole==Words(clicked) || ExactName(whole,clicked)))return true;
             if(clicked.Length>70 && clicked.EndsWith('…') && whole.StartsWith(Words(clicked)+" ",StringComparison.Ordinal))return true;
