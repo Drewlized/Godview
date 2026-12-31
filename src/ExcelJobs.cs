@@ -26,6 +26,10 @@ internal interface ISheets
 {
     /// <summary>The name of the program, for the answers.</summary>
     string Program=>"Excel";
+    /// <summary>For a job this program does another way: what to say, or "" to leave it to other parts of the app. Null when it is done here.</summary>
+    string? Instead(SheetVerb verb)=>null;
+    /// <summary>Keeps the program at hand for several calls. What the person sees comes back only at the end.</summary>
+    IDisposable? Together()=>null;
     /// <summary>Why there is nothing to work with, or null: not installed, not running, no workbook.</summary>
     string? Missing();
     SheetView[] Open();
@@ -93,6 +97,15 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
 
     internal DirectStep Prepare(SheetJob job)
     {
+        using var all=excel.Together();
+        return Whole(Ready(job));
+    }
+    DirectStep Whole(DirectStep step)=>step with{
+        Run=step.Run is not {} run?null:gate=>{using var all=excel.Together();return run(gate);},
+        Yes=step.Yes is not {} yes?null:()=>{using var all=excel.Together();return Whole(yes());}};
+    DirectStep Ready(SheetJob job)
+    {
+        if(excel.Instead(job.Verb) is {} other)return other==""?DirectStep.Other:DirectStep.Say(other);
         // A new workbook needs Excel, but no open one.
         string? missing=excel.Missing();
         if(job.Verb==SheetVerb.New){
@@ -547,6 +560,7 @@ internal sealed partial class ExcelJobs(ISheets excel,nint front)
     /// <summary>Writes the old cells back, but only when nothing changed them since. Null when it worked.</summary>
     internal static string? PutBack(ISheets excel,JobChange change)
     {
+        using var all=excel.Together();
         if(change.Kind is not ("cells" or "clear" or "sort") || change.Before is not {} before)return "I kept no copy of the old cells";
         if(change.After is not {} after)return excel.Program+" was busy right after that change, so I can’t tell my change from a later one";
         int at=change.To.LastIndexOf('!');

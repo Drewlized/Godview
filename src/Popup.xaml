@@ -205,6 +205,7 @@
       <CheckBox x:Name="BeforeAfterSwitch" Content="Show before and after when much text changes" ToolTip="Works with “Edit text by talking”. Off: only a short answer. On: a short look at the old and the new text, and an answer to “what changed?”"/>
       <CheckBox x:Name="LongerJobsSwitch" Content="Drag, double-click, draw and longer jobs" ToolTip="Off: jobs of up to eight steps, without your mouse. On: up to 40 steps, and your mouse is used for a moment where nothing else works. Moving it stops the job."/>
       <CheckBox x:Name="LibreSwitch" Content="LibreOffice: “sort by Price”, “add a slide called Goals”" ToolTip="Off: Godview clicks and types there as before. On: it works directly in the document, sheet or presentation that is open."/>
+      <CheckBox x:Name="GoogleSwitch" Content="Google Sheets in the browser: “put 25 in B3”" ToolTip="Off: Godview clicks and types there as before. On: it chooses the cells itself, and reads back what it changed."/>
       <CheckBox x:Name="OfficeSwitch" Content="Microsoft Word and PowerPoint: “add a slide called Goals”" ToolTip="Off: Godview clicks and types there as before. On: it works directly in the open document or presentation. Not tried in the real programs yet."/>
       <CheckBox x:Name="OnlineReference" IsEnabled="False" Content="Saved references only" ToolTip="Local build. No automatic online lookup."/>
       <Button x:Name="SpeechSetupLink" Click="OpenSpeechSetup" Height="36" Margin="0,8,0,0" Foreground="#9DEFFF" AutomationProperties.LiveSetting="Polite" Content="Set up speech models"/>
