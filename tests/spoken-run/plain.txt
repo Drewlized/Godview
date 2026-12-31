@@ -1,0 +1,29 @@
+# What is said | what has to appear among the effects
+Open Notepad. | open:Notepad
+Open Google Chrome. | open:
+Scroll down. | down
+Open YouTube. | open:
+Turn the volume up. | sound
+Okay, open Chrome. | open:
+Can you open the calculator for me please? | open:Calculator
+Click the next button. | plan
+# The imitation window has no address bar, so this shows only that GODVIEW went for it (Ctrl and L).
+Search Google for the weather in Miami. | did:keys 17+76
+Can you hear me? |
+Hey, can you open my downloads? | Downloads
+# It closes when both readings agree, and asks when they do not.
+Close this tab. | asks or did:closed tab
+What is on my screen? |
+Go back. | did:went back
+Play some music on YouTube. |
+Open settings. | open:
+Come on, scroll down a little bit. | down
+New tab. | did:new tab
+Maximize this window. | did:window Maximized
+Open Spotify. | open:
+Godview, open Notepad. | open:Notepad
+Okay so what I want you to do is open Notepad and type hello. | plan
+Click the first video. | did:opened video 1
+Pause the video. |
+Minimize Chrome. | did:window Minimized
+Stop. | mic off

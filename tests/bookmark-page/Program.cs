@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
-// BookmarkPage <folder with DrewOrbit.dll> <chrome.exe or msedge.exe>
+// BookmarkPage <folder with Godview.dll> <chrome.exe or msedge.exe>
 // Real browser with a profile of its own. One page is ordinary, one catches every shortcut. Both must end up in the
 // browser's own bookmarks file. It presses keys, so it runs only on a computer made for tests.
 static class BookmarkPage
@@ -28,7 +28,7 @@ static class BookmarkPage
     {
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") { Console.WriteLine("Only on a computer made for tests: it presses keys."); return 2; }
         const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "DrewOrbit.dll")));
+        var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "Godview.dll")));
         var desktop = app.GetType("DrewOrbit.Desktop", true)!;
         var read = desktop.GetMethod("ReadKeyTarget", any)!; var bookmark = desktop.GetMethod("BookmarkPage", any)!;
         var make = bookmark.GetParameters()[0].ParameterType.GetConstructors(any).OrderByDescending(c => c.GetParameters().Length).First();

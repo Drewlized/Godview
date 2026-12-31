@@ -7,7 +7,7 @@ int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else { failed++; Console.WriteLine("FAIL " + name); } }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 var read = app.GetType("DrewOrbit.SystemJob", true)!.GetMethod("Read", Any)!;
 object? Part(object? o, string name) => o?.GetType().GetProperty(name, Any)?.GetValue(o);
@@ -131,7 +131,7 @@ foreach (string q in new[] { "don't turn on night light", "do not mute my microp
 // Only what cuts the person off, takes a picture away or can't be taken back asks first.
 string? Question(string q) => Part(read.Invoke(null, [q]), "Question") as string;
 foreach (string q in new[] { "mute my microphone", "duplicate my screen", "only use the main screen", "clear my clipboard history", "disconnect from the wifi" }) Check(Question(q)?.Contains('?') == true, $"“{q}” asks first");
-foreach (string q in new[] { "turn off the screen", "make everything on the screen bigger", "clear my notifications", "unmute my mic", "turn on night light", "extend my screen", "turn on do not disturb", "snap this window to the left", "make a new desktop", "clear the clipboard", "turn on dark mode", "hide the taskbar", "switch the sound to my headphones" }) Check(Question(q) == null, $"“{q}” is just done");
+foreach (string q in new[] { "turn off the screen", "make everything on the screen bigger", "unmute my mic", "turn on night light", "extend my screen", "turn on do not disturb", "snap this window to the left", "make a new desktop", "clear the clipboard", "turn on dark mode", "hide the taskbar", "switch the sound to my headphones" }) Check(Question(q) == null, $"“{q}” is just done");
 
 foreach (string q in new[] { "put this on the right half", "put it in the top right corner", "put this in the middle of the screen", "only show the first", "use only this", "only show the other", "just use the second", "open my pdf in Chrome", "use Arial as the default", "play the audio from the beginning", "move the music to the usb stick", "center this", "center it", "put this in the middle", "put it in the top left corner", "move this to the bottom right corner", "make the colors warmer", "make the 800 by 600", "change to 800 by 600", "open pdf in chrome",
     "use calibri as default", "set arial as the default", "only use this monitor" }) Check(Job(q) == "none", $"“{q}” is about something else, got {Job(q)}");

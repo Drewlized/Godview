@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
-// UnsavedTab <folder with DrewOrbit.dll> <chrome.exe or msedge.exe>
+// UnsavedTab <folder with Godview.dll> <chrome.exe or msedge.exe>
 // Real browser, own profile, a page of its own with typed text. "Close this tab" is asked several times.
 // The text must still be there. It presses keys, so it runs only on a computer made for tests.
 static class UnsavedTab
@@ -31,7 +31,7 @@ static class UnsavedTab
     static int Main(string[] args)
     {
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") { Console.WriteLine("Only on a computer made for tests: it types and closes tabs."); return 2; }
-        var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "DrewOrbit.dll")));
+        var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "Godview.dll")));
         var close = app.GetType("DrewOrbit.Desktop", true)!.GetMethod("CloseRequested", BindingFlags.Static | BindingFlags.NonPublic)!;
         using var port = new TcpListener(IPAddress.Loopback, 0); port.Start();
         string root = $"http://127.0.0.1:{((IPEndPoint)port.LocalEndpoint).Port}/"; port.Stop();

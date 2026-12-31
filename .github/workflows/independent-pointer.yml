@@ -39,7 +39,7 @@ jobs:
             $out = New-Item -ItemType Directory "$work/result"
             icacls.exe $out.FullName /grant "*$($account.SID.Value):(OI)(CI)M"
             if ($LASTEXITCODE) { throw 'Cannot prepare result directory' }
-            $start = [Diagnostics.ProcessStartInfo]::new("$work/app/DrewOrbit.exe")
+            $start = [Diagnostics.ProcessStartInfo]::new("$work/app/Godview.exe")
             $start.UseShellExecute = $false
             $start.LoadUserProfile = $true
             $start.UserName = $id

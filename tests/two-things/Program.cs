@@ -7,7 +7,7 @@ int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else failed++; if (!ok || args.Contains("-v")) Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 var things = app.GetType("DrewOrbit.SeveralThings", true)!;
 object? Get(object o, string name) => o.GetType().GetProperty(name, Any)!.GetValue(o);
@@ -46,6 +46,22 @@ void Splits(string q, params string[] expected)
     Check(string.Equals(got, want, StringComparison.OrdinalIgnoreCase), $"“{q}” is {want}" + (got == want ? "" : $"   got {got}"));
 }
 void Whole(string q) { string got = Show(Parts(q)); Check(got == "-", $"“{q}” stays one request" + (got == "-" ? "" : $"   got {got}")); }
+
+// ---- Switches of Windows itself: the verb is often said only once ----
+Splits("turn on night light and dark mode", "turn on night light", "turn on dark mode");
+Splits("turn off night light and dark mode", "turn off night light", "turn off dark mode");
+Splits("turn night light and do not disturb on", "turn on night light", "turn on do not disturb");
+Splits("turn off both night light and do not disturb", "turn off night light", "turn off do not disturb");
+Splits("turn on do not disturb, night light and dark mode", "turn on do not disturb", "turn on night light", "turn on dark mode");
+Splits("turn off night light and turn on dark mode", "turn off night light", "turn on dark mode");
+Splits("turn on do not disturb and mute the sound", "turn on do not disturb", "mute the sound");
+Splits("turn off bluetooth and night light", "turn off bluetooth", "turn off night light");
+Splits("show hidden files and file extensions", "show hidden files", "show file extensions");
+Splits("clear my notifications and turn on do not disturb", "clear my notifications", "turn on do not disturb");
+Splits("mute and turn off the screen", "mute", "turn off the screen");
+Splits("turn on night light and open sound settings", "turn on night light", "open sound settings");
+foreach (string q in new[] { "turn on night light and not dark mode", "don't turn on night light and dark mode", "turn on night light or dark mode", "search for night light and dark mode", "turn on dark mode and the lights",
+    "type do not disturb and turn on night light", "remind me to turn on do not disturb and night light", "turn off wifi and bluetooth", "open night light and dark mode", "open wifi and bluetooth settings" }) Whole(q);
 
 Splits("open Chrome, go to YouTube and make it louder", "open Chrome", "go to YouTube", "make it louder");
 Splits("open Chrome go to YouTube make it louder", "open Chrome", "go to YouTube", "make it louder");
@@ -313,6 +329,16 @@ Check(listType.GetMethod("Refuse", Any)!.Invoke(list, [(Func<string, bool>)(p =>
 text1 = After(list, "Opening Google Chrome.");
 Check(!Flag(list, "Ready") && text1 == "Opening Google Chrome. I left out the rest, as you said.", "and what follows it: " + text1);
 Check(listType.GetMethod("Refuse", Any)!.Invoke(Three(), [(Func<string, bool>)(p => p.Contains("Chrome"))]) is false, "A part that already runs is not taken off here");
+
+// "Yes, and close Word", when the yes led to another question: the second request waits for that answer.
+list = New(Part("delete these files", "Control"), Part("close Word", "Control"));
+text1 = After(list, "2 files can’t go to the Recycle Bin. Delete them for good?", question: true);
+Check(Flag(list, "Waiting") && text1.EndsWith("After that comes “close Word”."), "The rest waits for the open question: " + text1);
+After(list, "Deleted 2 files.");
+Check(Flag(list, "Ready"), "and goes on after its yes");
+list = New(Part("delete these files", "Control"), Part("close Word", "Control"));
+After(list, "Delete them for good?", question: true); listType.GetField("Declined", Any)!.SetValue(list, true);
+Check(After(list, "Okay. Nothing was changed.").Contains("didn’t do “close Word”") && !Flag(list, "Ready"), "but not after its no");
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

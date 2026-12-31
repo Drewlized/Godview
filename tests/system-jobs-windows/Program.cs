@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-// SystemJobsWindows <folder with DrewOrbit.dll>
+// SystemJobsWindows <folder with Godview.dll>
 // Changes real Windows settings and looks by itself whether the answer was true: the registry, the screen, the frames of
 // windows. Everything is put back. It still belongs only on a computer made for tests, never on somebody's own PC.
 static class SystemJobsWindows
@@ -15,6 +15,7 @@ static class SystemJobsWindows
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint h, int what, out Box box, int size);
     [DllImport("shell32.dll")] static extern nint SHAppBarMessage(int message, ref Bar bar);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, int data, nuint extra);
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
     [StructLayout(LayoutKind.Sequential)] struct Box { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] struct Bar { public int Size; public nint Window; public int Message, Edge; public Box Box; public nint State; }
@@ -55,7 +56,7 @@ static class SystemJobsWindows
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") { Console.WriteLine("Only on a computer made for tests: it changes Windows settings."); return 2; }
         bool trial = args is ["trial", _]; if (trial) args = args[1..];
         const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "DrewOrbit.dll")));
+        var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "Godview.dll")));
         var read = app.GetType("DrewOrbit.SystemJob", true)!.GetMethod("Read", any)!;
         Action free = () => { }; var none = CancellationToken.None;
         object Job(string words) => read.Invoke(null, [words]) ?? throw new Exception("not understood: " + words);
@@ -245,13 +246,42 @@ static class SystemJobsWindows
             else Check(said == "Your notifications are cleared." ? left == 0 : left > 0 && said.StartsWith("I "), $"notifications, {there} before and {left} after: {said}");
             Escape();
 
+            // ---- A part of the screen, dragged with the real mouse ----
+            SetForegroundWindow(a); Thread.Sleep(600);
+            var desk = app.GetType("DrewOrbit.Desktop", true)!; var pickType = app.GetType("DrewOrbit.AreaPick", true)!;
+            var shot = desk.GetMethod("AllScreens", any)!.Invoke(null, [none])!;
+            var screens = (Bitmap)shot.GetType().GetField("Item1")!.GetValue(shot)!; var place = (Rectangle)shot.GetType().GetField("Item2")!.GetValue(shot)!;
+            (Rectangle? Part, string Said, nint InFront) Picked(Action hands, CancellationToken token, int wait = 8000)
+            {
+                var task = (Task<Rectangle?>)pickType.GetMethod("Pick", any)!.Invoke(null, [screens, place, token, wait])!; nint front = 0;
+                var worker = Task.Run(() => { Thread.Sleep(900); front = GetForegroundWindow(); Photo("part"); hands(); });
+                for (long end = Environment.TickCount64 + 15000; !task.IsCompleted && Environment.TickCount64 < end;) { Application.DoEvents(); Thread.Sleep(5); }
+                worker.Wait(3000);
+                return task.IsCompletedSuccessfully ? (task.Result, "", front) : (null, task.IsCanceled ? "stopped" : task.IsCompleted ? "threw " + task.Exception!.InnerException!.Message : "still open", front);
+            }
+            void Go(int x, int y) { Cursor.Position = new(place.X + x, place.Y + y); Thread.Sleep(60); }
+            var picked = Picked(() => { Go(200, 150); mouse_event(2, 0, 0, 0, 0); Go(260, 220); Go(400, 300); Go(500, 400); mouse_event(4, 0, 0, 0, 0); }, none);
+            Check(picked.Part is { } got1 && Math.Abs(got1.X - 200) < 3 && Math.Abs(got1.Y - 150) < 3 && Math.Abs(got1.Width - 300) < 4 && Math.Abs(got1.Height - 250) < 4, $"part of the screen: {picked}");
+            Check(picked.InFront == a && GetForegroundWindow() == a, "the app stays in front while the part is picked: " + Front());
+            if (picked.Part is { } part1)
+            {
+                string file = (string)desk.GetMethod("SavePart", any)!.Invoke(null, [screens, part1])!;
+                using var saved = new Bitmap(file); int same = 0, all = 0;
+                for (int y = 0; y < saved.Height; y += 7) for (int x = 0; x < saved.Width; x += 7) { all++; if ((saved.GetPixel(x, y).ToArgb() & 0xFFFFFF) == (screens.GetPixel(part1.X + x, part1.Y + y).ToArgb() & 0xFFFFFF)) same++; }
+                Check(saved.Size == part1.Size && same == all, $"the saved picture is that part, {same} of {all} points, {file}");
+            }
+            var no = Picked(() => { Go(300, 300); mouse_event(8, 0, 0, 0, 0); mouse_event(16, 0, 0, 0, 0); }, none); Check(no.Part == null && no.Said == "", $"a right click calls it off: {no}");
+            using (var stop = new CancellationTokenSource()) { var ended = Picked(() => stop.Cancel(), stop.Token); Check(ended.Said == "stopped", $"“stop” closes it: {ended}"); }
+            var late = Picked(() => { Go(300, 300); mouse_event(2, 0, 0, 0, 0); mouse_event(4, 0, 0, 0, 0); }, none, 2500); Check(late.Part == null && late.Said == "", $"a click without a drag picks nothing, and it closes by itself: {late}");
+            Check(!Application.OpenForms.Cast<Form>().Any(f => f.Text == "Godview picture"), "nothing of it is left on the screen"); screens.Dispose();
+
             // ---- Panels ----
-            foreach (string words in new[] { "take a screenshot of part of the screen", "show my notifications", "open quick settings" })
+            foreach (string words in new[] { "show my notifications", "open quick settings" })
             {
                 SetForegroundWindow(a); Thread.Sleep(400);
-                object job = Job(words); string which = Text(job, "Kind") == "Shot" ? Text(job, "Action") : Text(job, "Action");
+                object job = Job(words); string which = Text(job, "Action");
                 said = Call("Desktop", "Panel", which, none, free);
-                Check(!said.StartsWith("threw") && (said.StartsWith("I asked") || which == "area" || GetForegroundWindow() != a), words + ": " + said);
+                Check(!said.StartsWith("threw") && (said.StartsWith("I asked") || GetForegroundWindow() != a), words + ": " + said);
                 if (said.StartsWith("I asked")) { Note($"not seen here: {words}, in front {Front()}, running: {string.Join(" ", Process.GetProcesses().Select(p => p.ProcessName).Where(n => n.Contains("nip") || n.Contains("lipping")))}"); Photo(which); }
                 Escape();
             }

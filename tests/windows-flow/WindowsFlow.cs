@@ -249,7 +249,7 @@ public partial class Popup
             Quiet();await Turn("Close Chrome in ten minutes.");Is(Effects=="" && !waiting.Any && Answer.Text.Contains("changed nothing"),"closing an app is not left waiting");
             Quiet();await Turn("Set a timer for ten minutes.");await Turn("Turn off Bluetooth.");await Turn("Cancel.");if(live==null)live=mic=new();Is(waiting.Items.Count==1 && Effects=="","cancel answers the open question and keeps the timer");
             await Arrive();Is(waiting.Items is [{State:WaitingState.Ringing}],"the timer rings");await Turn("Stop.");if(live==null)live=mic=new();Is(!waiting.Any,"stop silences it");
-            Quiet();log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
+            log.WriteLine(failed==0?"END OF FLOW":"FAIL "+failed+" checks");
         }catch(Exception e){log.WriteLine("FAIL harness "+e);Environment.ExitCode=1;}
     }
 }

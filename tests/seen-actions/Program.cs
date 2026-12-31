@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
-// SeenActions <folder with DrewOrbit.dll> <chrome.exe or msedge.exe>
+// SeenActions <folder with Godview.dll> <chrome.exe or msedge.exe>
 // Does GODVIEW say "done" only when it is done? One page is ordinary, one keeps every key for itself. The pages report their
 // own size and text, so each answer is held against the truth. It presses keys and minimizes windows, so it runs only on a
 // computer made for tests.
@@ -30,7 +30,7 @@ static class SeenActions
     {
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") { Console.WriteLine("Only on a computer made for tests: it presses keys."); return 2; }
         const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "DrewOrbit.dll")));
+        var app = Assembly.LoadFrom(Path.GetFullPath(Path.Combine(args[0], "Godview.dll")));
         var desktop = app.GetType("DrewOrbit.Desktop", true)!;
         var print = desktop.GetMethod("PrintPage", any)!;
         var make = print.GetParameters()[0].ParameterType.GetConstructors(any).OrderByDescending(c => c.GetParameters().Length).First();
@@ -101,9 +101,9 @@ static class SeenActions
                 Check(said == "The find box is open.", page + ", find: " + said);
                 Press(27); SetForegroundWindow(window); Thread.Sleep(300);
 
-                said = Call("FullScreen", Key("F11", 122, false), Seen(), false, now, free);
+                said = Call("ToFullScreen", Key("F11", 122, false), Seen(), false, now, free);
                 Check(Full() && said.Contains("is in full screen"), page + ", full screen: " + said); Thread.Sleep(1200);
-                said = Call("FullScreen", Key("F11", 122, false), Seen(), true, now, free);
+                said = Call("ToFullScreen", Key("F11", 122, false), Seen(), true, now, free);
                 Check(!Full() && said.Contains("is out of full screen"), page + ", out of full screen: " + said); Thread.Sleep(1200);
 
                 said = Call("PrintPage", Key("Ctrl+P", 'P', true), Seen(), now, free);

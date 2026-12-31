@@ -28,7 +28,7 @@ try {
     }
 }finally{
     # The launcher leaves its process behind after a timeout. Stop only ours.
-    Get-Process DrewOrbit -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq (Join-Path $work 'app/DrewOrbit.exe').Replace('/','\')} | ForEach-Object {Stop-Process -Id $_.Id}
+    Get-Process Godview -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq (Join-Path $work 'app/Godview.exe').Replace('/','\')} | ForEach-Object {Stop-Process -Id $_.Id}
     Remove-Item Env:GODVIEW_FAULT_PART,Env:GODVIEW_FAULT_SCALE,Env:GODVIEW_FAULT_ONLY -ErrorAction SilentlyContinue
     Pop-Location
 }

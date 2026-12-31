@@ -85,7 +85,7 @@ public partial class Popup
         Ask(new(null,0,null,false,Each:new(question,_=>{
             if(!trial.End())return Task.FromResult("The screen went back already. Ask again to try once more.");
             return Task.FromResult(keep()?"Kept.":"I couldn’t save it. It goes back when you restart.");
-        },No:()=>{if(trial.End())back();return "Okay. The screen goes back.";})),19);
+        },Back:()=>{if(trial.End())back();return "Okay. The screen goes back.";})),19);
         return question;
     }
 
@@ -103,7 +103,7 @@ public partial class Popup
     async Task<string> ShotJob(SystemJob job,IntPtr target,CancellationToken token)
     {
         switch(job.Action){
-            case "area":return await Task.Run(()=>Desktop.Panel("area",token,RequireReadyToDispatch),token);
+            case "area":return await PartOfScreen(target,token);
             case "record":return await Task.Run(()=>Desktop.Panel("record",token,RequireReadyToDispatch),token);
             case "folder" or "last":
                 string pictures=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
@@ -117,10 +117,25 @@ public partial class Popup
         string said=await Uncovered(target,token,()=>Desktop.Shot(job.Action=="window"?"window":job.What,target,token));
         if(job.What!="copy" || !said.StartsWith("Saved ",StringComparison.Ordinal))return said;
         string file=said[(said.IndexOf(" to ",StringComparison.Ordinal)+4)..];
+        return CopyPicture(file)?"Copied the screenshot. It’s also saved in "+Path.GetDirectoryName(file)+".":said+". The clipboard didn’t take it.";
+    }
+    async Task<string> PartOfScreen(IntPtr target,CancellationToken token)
+    {
+        var (screens,place)=await Uncovered(target,token,()=>Desktop.AllScreens(token));
+        using(screens){
+            Caption("Drag over the part you want.");
+            if(await AreaPick.Pick(screens,place,token) is not {} part)return "Okay. I didn’t take a picture.";
+            string file=await Task.Run(()=>Desktop.SavePart(screens,part),token),size=$"{part.Width} × {part.Height}",where=Path.GetDirectoryName(file)!;
+            return CopyPicture(file)?$"Copied that part, {size}. It’s also saved in {where}.":$"Saved that part, {size}, in {where}. The clipboard didn’t take it.";
+        }
+    }
+    static bool CopyPicture(string file)
+    {
         var picture=new System.Windows.Media.Imaging.BitmapImage();
         picture.BeginInit();picture.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;picture.UriSource=new(file);picture.EndInit();picture.Freeze();
-        System.Windows.Clipboard.SetImage(picture);
-        return System.Windows.Clipboard.ContainsImage()?"Copied the screenshot. It’s also saved in "+Path.GetDirectoryName(file)+".":said+". The clipboard didn’t take it.";
+        // Another program can hold the clipboard for a moment.
+        try{System.Windows.Clipboard.SetImage(picture);return System.Windows.Clipboard.ContainsImage();}
+        catch(System.Runtime.InteropServices.ExternalException){return false;}
     }
 }
 
@@ -263,19 +278,18 @@ public static partial class Desktop
             case "quick":WindowsKeys(ct,guard,0x5B,'A');break;
             case "clipboard":WindowsKeys(ct,guard,0x5B,'V');break;
             case "networks":Open("ms-availablenetworks:");break;
-            case "area":Open("ms-screenclip:");break;
             case "record":Open("ms-screenclip:?type=recording");break;
             default:Open("ms-settings:bluetooth");return "I can’t connect or disconnect a Bluetooth device by myself yet, so I opened the list. The button is next to its name, and Add device is for a new one.";
         }
         // The clipboard list leaves the keyboard where it was.
-        bool snip=name is "area" or "record";
+        bool snip=name=="record";
         bool Shown()=>snip?PanelWindow("snippingtool","screenclippinghost"):GetForegroundWindow() is var now && now!=0 && now!=before || name=="clipboard" && PanelWindow("textinputhost");
         // Its tool may have to start first.
         bool seen=Until(Shown,snip?6000:2500,ct);
         if(name=="clear notifications" && seen)return ClearNotes(GetForegroundWindow(),ct,guard);
         return (name,seen) switch{
             ("notifications",true)=>"Here are your notifications.",("quick",true)=>"Here are the quick settings.",("clipboard",true)=>"Here’s your clipboard history. Click one to paste it.",
-            ("networks",true)=>"Here are the networks. Type a password yourself.",("area",true)=>"Drag over the part you want. It goes to the clipboard.",("record",true)=>"Drag over the part to record, then press Start.",
+            ("networks",true)=>"Here are the networks. Type a password yourself.",("record",true)=>"Drag over the part to record, then press Start.",
             _=>"I asked Windows for it, but I didn’t see it open."};
     }
     // Windows gives no other program a direct way to clear them, so its own button is pressed.
@@ -297,7 +311,7 @@ public static partial class Desktop
             ((System.Windows.Automation.InvokePattern)found!.GetCurrentPattern(System.Windows.Automation.InvokePattern.Pattern)).Invoke();
             said=Until(()=>!IsWindowVisible(panel) || Button()==null,2000,ct)?"Your notifications are cleared.":"I pressed “Clear all”, but the notifications didn’t go away.";
         }
-        if(GetForegroundWindow()==panel)WindowsKeys(ct,guard,27);
+        if(GetForegroundWindow()==panel){guard();SendEscape(ct);}
         return said;
     }
     static bool PanelWindow(params string[] owners)

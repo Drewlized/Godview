@@ -225,7 +225,9 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
         // It may not be one of these after all: only a look at the open windows, the devices or the networks can tell.
         (Do.Sound,"use") when !SystemPick.NamesDevice(What)=>null,
         (Do.Pair,"named") or (Do.Wifi,"join")=>null,(Do.Snap,_) when What!=""=>null,(Do.Displays,"second")=>null,
-        (Do.Mode or Do.Panel or Do.Power,_) or (Do.Desktops,"view" or "carry") or (Do.Clipboard,"show") or (Do.Shot,"area" or "record" or "last" or "folder")=>null,
+        // The panel closes again by itself, and a dark screen wakes with the next key.
+        (Do.Panel,"clear notifications")=>PartKind.Windows,(Do.Power,"screen off")=>PartKind.Control,
+        (Do.Mode or Do.Panel or Do.Power,_) or (Do.Desktops,"view" or "carry") or (Do.Clipboard,"show") or (Do.Shot,"record" or "last" or "folder")=>null,
         (Do.Snap,_) when What==""=>PartKind.Front,
         // Another window can be in front after these.
         (Do.Snap or Do.Pair or Do.Desktops or Do.Displays or Do.Default or Do.Scale,_)=>PartKind.Windows,
@@ -236,6 +238,7 @@ internal sealed record SystemJob(SystemJob.Do Kind,string Action,string What="",
         (Do.Mic,"mute")=>"Mute the microphone for every app? Then I can’t hear you either, until you type “unmute my microphone”.",
         (Do.Displays,"duplicate")=>"Show the same picture on all screens? Windows can move your open windows.",
         (Do.Displays,"first")=>"Use only the main screen and turn the others off?",
+        (Do.Panel,"clear notifications")=>"Clear all your notifications? They can’t be brought back.",
         (Do.Clipboard,"clear all")=>"Clear the clipboard history? Pinned items stay. The rest can’t be brought back.",
         (Do.Wifi,"leave")=>"Disconnect from this Wi-Fi? Online AI stops until you are connected again.",
         _=>null};

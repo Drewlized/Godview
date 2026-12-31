@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs"/>
-    <Compile Include="../../src/DirectJobs.cs;../../src/DirectRequest.cs;../../src/DirectTurn.cs;../../src/DirectYes.cs;../../src/ExplorerRequest.cs;../../src/ExplorerJobs.cs;../../src/ExcelRequest.cs;../../src/ExcelJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs"/>
+    <Compile Include="../../src/DirectJobs.cs;../../src/DirectRequest.cs;../../src/DirectTurn.cs;../../src/DirectYes.cs;../../src/UndoRecord.cs;../../src/UndoFiles.cs;../../src/UndoRequest.cs;../../src/UndoTurn.cs;../../src/UndoDirect.cs;../../src/FileNumber.cs;../../src/RecycleOnly.cs;../../src/ExplorerRequest.cs;../../src/ExplorerJobs.cs;../../src/ExcelRequest.cs;../../src/ExcelJobs.cs;../../src/FileRequest.cs;../../src/FileFinder.cs;../../src/WindowsSettings.cs;../../src/WindowsControls.cs"/>
     <EmbeddedResource Include="../../src/settings.tsv" LogicalName="settings.tsv"/>
   </ItemGroup>
 </Project>

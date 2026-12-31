@@ -35,8 +35,6 @@ internal static class DirectYes
         var m=Regex.Match(reply.Trim(),@"^(?:(?:yes|yeah|yep|yup)[,. ]+)+(?:please[,. ]+)?and (?:then )?((?:open|close|quit|play|pause|turn (?:on|off|up|down)|mute|unmute|minimi[sz]e|maximi[sz]e) .+?)[.!]*$",RegexOptions.IgnoreCase);
         return m.Success && !Regex.IsMatch(m.Groups[1].Value,@"\b(?:it|its|them|that|this|these|those|one|ones|rest|others?|same|and|but|not|instead|only)\b",RegexOptions.IgnoreCase)?m.Groups[1].Value:null;
     }
-    /// <summary>"Undo that" straight after a job.</summary>
-    internal static bool TakeBack(string cmd)=>Regex.IsMatch(Plain(cmd),"^(?:(?:please|no|actually|wait|okay|ok|now) )*(?:undo(?: (?:that|it|this|the (?:last|whole) (?:job|thing|action|step)|everything))?|(?:put|move) (?:it|them|that|those|everything) back|take (?:it|that) back|reverse (?:it|that))(?: (?:please|now))*$");
     /// <summary>It begins with a yes, and then says more.</summary>
     internal static bool AndMore(string reply)=>Regex.IsMatch(Plain(reply),Lead+".");
 }

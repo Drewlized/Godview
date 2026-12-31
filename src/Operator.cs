@@ -20,6 +20,8 @@ internal sealed record Proposal(string Action, string Value, int X, int Y)
     internal bool Mouse=>Action is "double" or "right" or "drag";
     // The inspected view that owns a control ID. Execute refuses any other view.
     public object? View { get; init; }
+    // The model picked this control, from a reading that is seconds old by now.
+    public bool Chosen { get; init; }
 }
 internal static class Operator
 {
@@ -126,11 +128,16 @@ internal static class Operator
         if(w<8 || ht<8 || (long)w*ht>48000000) throw new InvalidOperationException("Resize that window and try again.");
         using var b=new Bitmap(w,ht,PixelFormat.Format24bppRgb);
         bool captured;
-        using(var g=Graphics.FromImage(b))
+        var drawn=WindowPicture.Drawn(h,b.Size);
+        using(var small=drawn==b.Size?null:new Bitmap(drawn.Width,drawn.Height,PixelFormat.Format24bppRgb))
         {
-            var dc=g.GetHdc();
-            try { captured=PrintWindow(h,dc,2); }
-            finally { g.ReleaseHdc(dc); }
+            using(var g=Graphics.FromImage(small??b))
+            {
+                var dc=g.GetHdc();
+                try { captured=PrintWindow(h,dc,2); }
+                finally { g.ReleaseHdc(dc); }
+            }
+            if(captured && small!=null)WindowPicture.Enlarge(small,b);
         }
         bool empty=!captured || Blank(b);
         bool partial=!empty && BlackAreas.Suspect(w,ht,(x,y)=>{var c=b.GetPixel(x,y);return (c.R|c.G|c.B)==0;}) && !ShowsThrough(h);
@@ -268,7 +275,14 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         // The mouse gestures are not offered while they are switched off.
         string rules=LongerJobs.On?Rules:Regex.Replace(Rules,@"(?m)^(?:double|right|drag): .*\r?\n","");
         if(LongerJobs.On)rules+="\nFor a job with several items, finish one item before the next, and compare the remaining items with attemptedActions. After a step where nothing visible changed, try another way or stop.";
-        var result=await brain.Plan(rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree),prompt,image,token,goal);
+        var result=await brain.Plan(rules+"\n"+policy+"\n"+(priorEvidence!=null?draftPolicy:"")+"\nOptional hints supported by the current controls: "+Guide(goal,tree)+SkillHint.Text,prompt,image,token,goal);
+        // The picture still shows what was left out, so the second plan goes without it.
+        if(priorEvidence==null && PlanAgain.Without(result,tree,goal) is string rest){
+            token.ThrowIfCancellationRequested();
+            var again=await brain.Plan(rules+"\n"+policy+"\n\nOptional hints supported by the current controls: "+Guide(goal,rest),
+                JsonSerializer.Serialize(new{userGoal=goal,currentView=rest,screenText=(string?)null,priorEvidence,installedApps=apps,attemptedActions=steps}),null,token,goal);
+            if(PlanAgain.Better(again))result=again;
+        }
         token.ThrowIfCancellationRequested();
         if(priorEvidence!=null){
             using var plan=JsonDocument.Parse(result);
@@ -431,7 +445,7 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         {
             var edits=Regex.Matches(observed.tree,@"(?m)^(\d+) Edit ([^\r\n]*)");
             if(edits.Count==1 && !edits[0].Value.Contains("[focused]"))
-                return new Proposal("click",edits[0].Groups[1].Value,0,0);
+                return new Proposal("click",edits[0].Groups[1].Value,0,0){Chosen=true};
         }
         if(!LongerJobs.On && action is ("double" or "right" or "drag") || action is not ("click" or "double" or "right" or "drag" or "type" or "key" or "scroll" or "switch" or "open" or "done" or "stop") || value.Length>800)
             throw new InvalidOperationException("No valid next step. Try naming the control.");
@@ -439,10 +453,10 @@ If a required value is missing, ask for it. Do not guess. Never save, submit, se
         {
             if(observed.image==null) throw new InvalidOperationException(("No image is available to review the click. "+observed.unseen).TrimEnd());
             var id=await Task.Run(()=>Desktop.GroundPoint(h,Num("x"),Num("y"),goal),token).WaitAsync(TimeSpan.FromSeconds(2),token);
-            if(id.Length>0)return new Proposal("click",id,0,0);
+            if(id.Length>0)return new Proposal("click",id,0,0){Chosen=true};
             return new Proposal(action,"",Num("x"),Num("y")){Image=observed.image};
         }
-        return new Proposal(action,value,Num("x"),Num("y")){To=action=="drag"?Get("to").TrimStart('#'):""};
+        return new Proposal(action,value,Num("x"),Num("y")){Chosen=true,To=action=="drag"?Get("to").TrimStart('#'):""};
     }
 }
 

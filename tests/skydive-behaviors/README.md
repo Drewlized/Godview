@@ -8,7 +8,7 @@ On Windows:
 
 ```
 dotnet build src/DrewOrbit.csproj -c Release
-dotnet run --project tests/skydive-behaviors -c Release -- <folder with DrewOrbit.dll>
+dotnet run --project tests/skydive-behaviors -c Release -- <folder with Godview.dll>
 ```
 
 - `FAIL` is a wrong rule. The exit code is 1.

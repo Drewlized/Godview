@@ -107,6 +107,15 @@ foreach (string x in new[]{"buy it never mind", "shut down the computer never mi
     "open mail, forget it, I'll do it myself", "open the folder scrap that", "click library, scrap that, photos, never mind"})
     Check(x, Kind.Withdrawn);
 Check("play jazz scrap that play rock", Kind.Rewritten, "play rock");
+// What gets rid of something is meant, and the rest is only the reason.
+Check("close this tab, I don't want it", Kind.Rewritten, "close this tab");
+Check("Close this tab. I don't want it anymore.", Kind.Rewritten, "Close this tab");
+Check("delete the file, I don't want it", Kind.Rewritten, "delete the file");
+foreach (string x in new[]{"undo that, it was a mistake", "undo that, that was a mistake", "mute it, I don't want that anymore", "please turn it off, I don't want it",
+    "turn off the music, I don't want it", "go back, I didn't mean that"})
+    Check(x, Kind.Same);
+foreach (string x in new[]{"open notepad, I don't want it", "close the window, I don't want that", "delete the file, that was a mistake", "click library, I didn't mean that", "close this tab, never mind, I don't want to", "close this tab, no, don't", "close this tab, scrap that"})
+    Check(x, Kind.Withdrawn);
 // Only another name comes after it.
 foreach (string back in new[]{"scrap that", "never mind", "forget it", "I changed my mind", "no, scrap that"})
 {

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The choices, the wording, the landing and the sounds of the openings and menu styles. Runs anywhere. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Openings.cs;../../src/OpeningScore.cs;../../src/OpeningPace.cs" />
+    <Compile Include="../../src/ReplyStyle.cs;../../src/ReplyText.cs;../../src/ReplyChoice.cs;../../src/ReplyChange.cs;../../src/ReplyDisplay.cs;../../src/ReplyPlace.cs;../../src/ReplyMotion.cs;../../src/ReplyHome.cs;../../src/ReplyTrip.cs" />
+  </ItemGroup>
+</Project>

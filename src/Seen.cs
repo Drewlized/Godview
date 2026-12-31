@@ -37,14 +37,6 @@ internal static class Outcome
 public static partial class Desktop
 {
     static bool Unreadable(Exception e)=>e is (ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException) and not InputTakeoverException;
-    static bool Until(Func<bool> seen,int most,CancellationToken ct)
-    {
-        for(long end=Environment.TickCount64+most;;){
-            try{if(seen())return true;}catch(Exception e)when(Unreadable(e)){}
-            if(Environment.TickCount64>=end)return false;
-            if(ct.WaitHandle.WaitOne(30))ct.ThrowIfCancellationRequested();
-        }
-    }
     static AutomationElement? Focused(){try{return AutomationElement.FocusedElement;}catch(Exception e)when(Unreadable(e)){return null;}}
 
     /// <summary>
@@ -113,7 +105,7 @@ public static partial class Desktop
     }
 
     /// <summary>F11 goes both ways, so it is pressed once.</summary>
-    internal static string FullScreen(KeyRequest key,KeyTarget seen,bool leave,CancellationToken ct,Action guard)
+    internal static string ToFullScreen(KeyRequest key,KeyTarget seen,bool leave,CancellationToken ct,Action guard)
     {
         nint h=seen.Handle;
         Focus(h);RequireFocus(h);ct.ThrowIfCancellationRequested();

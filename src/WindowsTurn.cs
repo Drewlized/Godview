@@ -19,7 +19,7 @@ public partial class Popup
     // One open question at a time. Run takes it at the start of every turn, whatever
     // that turn says, so a later "yes" to something else can never approve it.
     // Click: the reply came while another app played sound, so it can't approve by itself.
-    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null);
+    sealed record WindowsOpen(WindowsPlan? Ask,IntPtr Window,WindowsSettings.Page[]? Pages,bool Fix,NamedAsk? Named=null,FileList? Files=null,EverydayAsk? Each=null,bool CloseWhat=false,bool Click=false,DirectAsk? Direct=null,OwnQuestion? Own=null);
     static readonly WindowsOpen nothingOpen=new(null,0,null,false);
     WindowsOpen windowsOpen=nothingOpen;
     long windowsAskedAt,windowsOpenUntil,windowsFixUntil;
@@ -42,17 +42,17 @@ public partial class Popup
     }
     partial void DropWindowsQuestion(){windowsOpen=nothingOpen;heardOpen=null;DropPick(0);DropWaitingParts();}
     partial void DropWaitingParts();
+    /// <summary>"Yes, and close Chrome": keeps the second request until the first is through. False when nothing can keep it.</summary>
+    bool KeepRest(string first,string more){bool kept=false;KeepForAfter(first,more,ref kept);return kept;}
+    partial void KeepForAfter(string first,string more,ref bool kept);
     bool WindowsQuestionOpen=>windowsOpen!=nothingOpen && Now<windowsOpenUntil;
     // The request behind the open question, so "yeah, close it" can be told apart from a new request.
     string windowsRequest="",askedAbout="";
     void Ask(WindowsOpen open,int seconds){windowsOpen=open;askedAbout=windowsRequest;windowsAskedAt=Now;windowsOpenUntil=Now+seconds*1000;}
-    JobReport? seenJob,justDone;
     WindowsOpen TakeWindowsTurn()
     {
         var open=Now<windowsOpenUntil?windowsOpen:nothingOpen;
         windowsOpen=nothingOpen;windowsPrivate=false;
-        // The job of the turn before this one, for "undo that".
-        justDone=DirectTurns.Log.Last is {} job && job!=seenJob?job:null;seenJob=DirectTurns.Log.Last;
         return open;
     }
     // "Stop" and "cancel" drop an open question and close the list.
@@ -65,18 +65,22 @@ public partial class Popup
         open.Ask is {} plan?HeardRequest.Agrees(cmd,askedAbout,plan.Controls.Length+(plan.Page==null?0:1)==1?plan.Summary:"")?"yes":cmd:
         // Stricter, because one of the files can be named in the reply. The question itself holds other people's words.
         open.Direct is {YesNo:true} direct?DirectYes.Refuses(cmd)?"no":DirectYes.Agrees(cmd,direct.Asked,direct.Button,direct.Sends)?"yes":cmd:
-        open.Each is {} each && (HeardRequest.Agrees(cmd,askedAbout) || each.No!=null && HeardRequest.Keeps(cmd))?"yes":cmd;
+        // "Undo it" is a yes too, because that is all that may be left of "yeah, undo it".
+        open.Window==undoQuestion.Window?UndoRequest.Reply(cmd):
+        open.Each is {} each && (HeardRequest.Agrees(cmd,askedAbout) || each.Back!=null && HeardRequest.Keeps(cmd))?"yes":cmd;
 
     async Task<string?> WindowsTurn(string q,IntPtr target,WindowsOpen open,CancellationToken token)
     {
         // "Yes, and close Chrome" is a yes and a request of its own.
         if(open.Direct is {YesNo:true,Sends:false} && DirectYes.AndThen(q) is {} more){
             var before=DirectTurns.Log.Last;
+            string asked=askedAbout;
             string? first=await WindowsTurn("yes",target,open,token);
             if(first==null)return first;
-            if(WindowsQuestionOpen)return $"I left “{more}” alone for now. {first}";
+            if(WindowsQuestionOpen)return KeepRest(asked,more)?first:$"{first} I left “{more}” alone for now.";
             if(DirectTurns.Log.Last is {Complete:false} tried && !ReferenceEquals(tried,before))return $"{first} I left “{more}” alone, because that didn’t all work.";
-            return first+" "+(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token)??$"I left “{more}” alone for now.");
+            if(await WindowsTurn(more,target,nothingOpen with{Click=open.Click},token) is {} rest)return first+" "+rest;
+            return KeepRest(asked,more)?first:$"{first} I left “{more}” alone for now.";
         }
         string cmd=ReplyTo(open,Actions.CommandText(q));
         // "Okay" only repeats the question. It is still about the same request.
@@ -108,7 +112,9 @@ public partial class Popup
         if(open.Each is {} each){
             if(WindowsControl.Unclear(cmd)){Ask(open,45);return each.Question;}
             if(WindowsControl.YesNo(cmd) is bool agreed){
-                if(!agreed)return each.No?.Invoke()??"Okay. I left it alone.";
+                if(!agreed && each.Back is {} back)return back();
+                // "No" means the wrong task was guessed. "Not now", "skip it" and "no thanks" mean that nothing should happen.
+                if(!agreed)return each.No!=null && WindowsSettings.Words(cmd) is "no" or "nope" or "nah"?await each.No(token):"Okay. I left it alone.";
                 return await each.Run(token);
             }
         }
@@ -117,11 +123,6 @@ public partial class Popup
         // "Open Excel" instead of a file from the list is a request of its own, so the rest of the sentence isn't done.
         if(open.Files!=null)DropParts();
         if(await UndoReply(q,cmd,open,token) is string undone)return undone;
-        // Undo in File Explorer would take back something older, so say what changed instead of pressing it.
-        // With a folder in front that stays true for as long as the app is open.
-        if(DirectYes.TakeBack(cmd) && (justDone??(Desktop.FolderWindow(target)?DirectTurns.Log.Last:null)) is {Changes.Length:>0} job){
-            windowsPrivate=true;return "I can’t undo my own changes yet, so I left everything as it is. The last one: "+job.Text;
-        }
         if(await DirectTurn(q,cmd,target,open,token) is string direct)return direct;
         if(await EverydayTurn(q,target,token) is string everyday)return everyday;
         if(FileRequest.Read(q,Desktop.Browser(target),DateTime.Now) is {} wanted)return await FilesTurn(q,wanted,token);
@@ -152,11 +153,14 @@ public partial class Popup
             // An installed app with the same name keeps its own route.
             if(!settings.Named && await Task.Run(()=>Apps.AppRequest(cmd),token).WaitAsync(TimeSpan.FromSeconds(3),token)!=null)return null;
             await AllowWindowsStep(q,"Open "+settings.Page.Title+" in Settings?","Open",token);
-            windows.OpenPage(settings.Page.Uri);
+            // Two pages among several things.
+            if(parts is {At:>0} && !await PageSeen(settings.Page.Title,token))return "You’re using the page that is open, so I didn’t open "+settings.Page.Title+".";
+            windows.OpenPage(settings.Page.Uri);pageShown=Environment.TickCount64;
             return WindowsSettings.Opening(settings);
         }
         if(WindowsSettings.Several(cmd,browser) is {} several){
             // Opening a page changes nothing, so the first one opens and the rest wait for their name.
+            if(!System.Text.RegularExpressions.Regex.IsMatch(cmd,@"\bor\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase))return await ShowPages(q,several,token);
             await AllowWindowsStep(q,"Open "+several[0].Title+" in Settings?","Open",token);
             windows.OpenPage(several[0].Uri);
             Ask(new(null,0,several[1..],false),45);
@@ -166,7 +170,7 @@ public partial class Popup
             // "Bluetooth on?" asks about the state. "Can you turn it on?" is a request.
             if(control.Action!="read" && WindowsControl.OnlyAsks(q))return null;
             // The YouTube route knows its own player. Use Windows media controls elsewhere.
-            if(control.Kind=="media" && control.Scope=="" && VideoContext(target))return null;
+            if(control.Kind=="media" && control.Scope=="" && control.Action!="replay" && VideoContext(target))return null;
             return await OfferWindowsPlan(q,WindowsPlan.Of([control],null),target,token);
         }
         if(WindowsPlan.Parse(cmd,browser,Actions.SpokenNumber) is not {} plan)return await NamedWindowTurn(q,target,token);
@@ -181,7 +185,7 @@ public partial class Popup
         if(open==nothingOpen with{Click=true} || WindowsControl.YesNo(cmd)==false)return null;
         if(open.Direct is {} files)return DirectClick(files,cmd);
         if(open.Files!=null || open.CloseWhat || open.Fix || open.Pages!=null || open.Each is {OnlyWords:true})return null;
-        (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):null;
+        (string,string)? known=open.Ask is {} plan?(plan.Summary,plan.Button):open.Named is {} named?(named.Question,"Continue"):open.Each is {} each?(each.Question,"Continue"):open.Window==undoQuestion.Window?("Undo my last job?","Undo"):null;
         if(known==null)return ("Is this your answer? “"+cmd+"”","Continue");
         return WindowsControl.YesNo(cmd)==true && !WindowsControl.Unclear(cmd)?known:null;
     }
@@ -236,11 +240,43 @@ public partial class Popup
             await TaskCheckpoint(token);
             RequireReadyToDispatch();
             State(2,"Acting");
-            windows.OpenPage(page.Page.Uri);
-            results.Add(WindowsSettings.Opening(page));
-            if(plan.Next is {} next){Ask(new(null,0,[next],false),45);results.Add("Settings shows one page at a time. Say “"+next.Title+"” for the other one.");}
+            if(plan.Next is {} next)results.Add(await ShowPages("",[page.Page,next],token)+(page.Changes?" I haven’t changed anything. The controls are on those pages.":""));
+            else{windows.OpenPage(page.Page.Uri);results.Add(WindowsSettings.Opening(page));}
         }
         return string.Join(" ",results);
+    }
+    /// <summary>How long a page stays before the next one takes its place.</summary>
+    static int pageLook=4000;
+    long pageShown=long.MinValue/2;
+    /// <summary>Waits until the page before was there long enough. False when the person began to use it.</summary>
+    async Task<bool> PageSeen(string next,CancellationToken token)
+    {
+        if(Environment.TickCount64-pageShown<pageLook)Caption(next+" comes in a moment.");
+        // A key that was down before doesn't count, only a new press.
+        for(bool down=Desktop.InputHeld();Environment.TickCount64-pageShown<pageLook;){
+            await Task.Delay(30,token);
+            bool now=Desktop.InputHeld();
+            if(now && !down)return false;
+            down=now;
+        }
+        await TaskCheckpoint(token);RequireReadyToDispatch();
+        return true;
+    }
+    // Settings has one window, so the pages come one after the other. Who already works in one keeps it.
+    async Task<string> ShowPages(string q,WindowsSettings.Page[] pages,CancellationToken token)
+    {
+        // Without words, the plan has asked already.
+        if(q!="")await AllowWindowsStep(q,"Open "+string.Join(", then ",pages.Select(p=>p.Title))+" in Settings?","Open",token);
+        for(int i=0;i<pages.Length;i++){
+            if(i>0 && !await PageSeen(pages[i].Title,token)){
+                Ask(new(null,0,pages[i..],false),45);
+                return "Opened "+pages[i-1].Title+". You’re using it, so I left it open. Say “"+pages[i].Title+"” for the "+(i+1<pages.Length?"next":"other")+" one.";
+            }
+            State(2,"Acting");
+            windows.OpenPage(pages[i].Uri);pageShown=Environment.TickCount64;
+        }
+        Ask(new(null,0,pages[..^1],false),45);
+        return "Opened "+string.Join(", then ",pages.Select(p=>p.Title))+". Settings shows one page at a time. Say “"+pages[0].Title+"” to go back.";
     }
     async Task<string> RunFixTurn(string q,WindowsFix fix,FixTurn turn,string facts,CancellationToken token,bool click=false)
     {

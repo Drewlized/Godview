@@ -71,7 +71,7 @@ public partial class Popup
         return await Everyday(q,null,ask,"Continue",async ct=>{
             await TaskCheckpoint(ct);State(2,"Acting");
             if(wanted.Kind==CommonAction.Do.Bookmark)return await Task.Run(()=>Desktop.BookmarkPage(key,seen,ct,RequireReadyToDispatch),ct);
-            return await Task.Run(()=>wanted.Kind==CommonAction.Do.Print?Desktop.PrintPage(key,seen,ct,RequireReadyToDispatch):Desktop.FullScreen(key,seen,leave,ct,RequireReadyToDispatch),ct);
+            return await Task.Run(()=>wanted.Kind==CommonAction.Do.Print?Desktop.PrintPage(key,seen,ct,RequireReadyToDispatch):Desktop.ToFullScreen(key,seen,leave,ct,RequireReadyToDispatch),ct);
         },token);
     }
 }

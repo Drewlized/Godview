@@ -7,7 +7,7 @@ int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else failed++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 object? Call(string type, string name, params object?[] a)
 {
@@ -39,7 +39,7 @@ string? Not(string q, string where) => (string?)Call("CommonAction", "Read", q)!
 Check(new[] { "Chrome", "Edge", "Word", "Excel", "Notepad", "Photos", "Outlook", "Acrobat", "WordPad" }.All(a => Fits("print this", a)) && new[] { "File Explorer", "Discord", "Code", "Windowsterminal", "Spotify", "LibreOffice" }.All(a => !Fits("print this", a)), "printing only where Ctrl+P prints, elsewhere the ordinary way");
 Check(Fits("bookmark this", "Chrome") && new[] { "File Explorer", "Word", "Discord" }.All(a => !Fits("bookmark this", a)), "Ctrl+D only in a browser. In File Explorer it deletes");
 Check(new[] { "Budget - Google Sheets - Google Chrome", "Deck - Google Slides", "Book 3.xlsx - Google Chrome", "Book - Microsoft Excel Online - Google Chrome", "Untitled – Figma", "Poster - Canva - Google Chrome" }.All(t => (bool)Call("CommonAction", "OwnKeys", t)!) && new[] { "Best pizza dough - Google Chrome", "How to use Excel tables - YouTube", "Google Search", "" }.All(t => !(bool)Call("CommonAction", "OwnKeys", t)!), "Ctrl+D is something else in a web spreadsheet or drawing");
-Check(new[] { ("olk", "Outlook"), ("microsoft.photos", "Photos"), ("acrord32", "Acrobat"), ("wordpad", "WordPad") }.All(p => (string?)Call("Desktop", "AppLabel", p.Item1, "") == p.Item2), "names of apps that print");
+Check(new[] { ("olk", "Outlook"), ("microsoft.photos", "Photos"), ("acrord32", "Acrobat"), ("wordpad", "WordPad") }.All(p => (string?)Call("Desktop", "AppLabel", p.Item1, "", 0u) == p.Item2), "names of apps that print");
 Check(Not("make chrome full screen", "Edge") is { } other && other.Contains("Edge is in front, not Chrome") && Not("make the browser full screen", "Edge") == null, "the browser that was named");
 
 // Copying: words that name something on screen never replace the clipboard with themselves.
@@ -82,6 +82,15 @@ Check(!Names("word", "notepad", "word - Notepad"), "A note called word is not Wo
 Check(Names("spotify", "spotify", "Artist - Song"), "An app is found by its program name");
 Check(!Names("spotify", "chrome", "Playlist - Spotify", browser: true), "A web page is not the Spotify app");
 Check(!Names("file explorer", "explorer", "Program Manager", "Progman") && Names("file explorer", "explorer", "Downloads", "CabinetWClass"), "The desktop is not a File Explorer window");
+foreach (string q in new[] { "search steps for how to report a card lost", "search up how to tie a tie", "search for how to tie a tie" })
+    Check(Plan(q) is { Button: "Search" } p && !p.Text.Contains("\n\nup "), $"“{q}” asks the web");
+// A question goes to the web, a word to the page in front, and mail to neither.
+foreach (string q in new[] { "search steps for how to report a card lost", "search how to tie a tie", "search for what is the tallest building", "search up tips for better sleep", "search email for contact", "search mail from Anna", "search my inbox for Anna" })
+    Check(Call("Desktop", "PageQuery", Command(q)) == null, "not typed into the page: " + q);
+foreach (string q in new[] { "search for rainy days", "search shoes", "find red shoes", "search here for how to return an item", "search this site for how to return an item", "search where is my order", "search emails", "look for recipes" })
+    Check(Call("Desktop", "PageQuery", Command(q)) is string, "still asks the page: " + q);
+foreach (var (q, web) in new[] { ("steps for how to report a card lost", true), ("how to tie a tie", true), ("shoes", false), ("how to", false), ("where is my order", false), ("what", false) })
+    Check(Call("Actions", "AsksWeb", q) is bool b && b == web, "asks the web: " + q);
 Check(Call("Desktop", "CloseQuestion", "Word", 1, false) is "Close Word?", "Closing asks by name");
 Check(Call("Desktop", "CloseQuestion", "Google Chrome", 2, true) is string c2 && c2.Contains("2 are open") && c2.Contains("All tabs"), "Closing a browser says how many windows and that its tabs close");
 
