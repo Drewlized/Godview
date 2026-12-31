@@ -21,9 +21,10 @@ internal sealed record SkillSource(string Url,string Read);
 /// <param name="Source">A name from the file's list of sources.</param>
 /// <param name="Checked">"page": the maker's page names these keys or controls. "part": it confirms the feature, and a name or address comes from elsewhere. "other": only a page of someone else could be read.</param>
 /// <param name="Tested">none, github or pc: where the steps really ran.</param>
+/// <param name="Off">Written, but not switched on: the steps wait for a first run in the real program. Nothing of it is used, and no request is held back for it, unless ORBIT_SKILLS=1.</param>
 /// <param name="Mouse">A menu in a menu that only the real mouse keeps open. It then depends on the setting for using the mouse.</param>
 internal sealed record Skill(string Id,string Do,string[] Say,KnownStep[] Steps,string How,string Source,string Checked,
-    string Go="",string Needs="",string Wrong="",string Undo="",string Asks="",bool Anywhere=false,string Tested="none",bool Mouse=false)
+    string Go="",string Needs="",string Wrong="",string Undo="",string Asks="",bool Anywhere=false,string Tested="none",bool Mouse=false,bool Off=false)
 {
     [JsonIgnore] internal string[] Apps{get;init;}=[];
     [JsonIgnore] internal SkillSource? From{get;init;}
@@ -49,7 +50,7 @@ internal static class SkillBook
     /// </summary>
     internal static readonly bool Everything=Environment.GetEnvironmentVariable("ORBIT_SKILLS")=="1";
     internal static bool Ready(Skill skill,SkillMode mode)=>Everything || skill.Tested!="none" && mode!=SkillMode.Maybe;
-    static readonly Lazy<Skill[]> all=new(()=>{
+    static readonly Lazy<Skill[]> written=new(()=>{
         var assembly=typeof(SkillBook).Assembly;
         var skills=new List<Skill>();
         foreach(string name in assembly.GetManifestResourceNames().Where(n=>n.StartsWith("skills/",StringComparison.Ordinal)).Order(StringComparer.Ordinal)){
@@ -59,6 +60,10 @@ internal static class SkillBook
         }
         return skills.ToArray();
     });
+    static readonly Lazy<Skill[]> all=new(()=>Everything?Written:Written.Where(s=>!s.Off).ToArray());
+    /// <summary>Every skill in the files, also those that are off. For tests and trials.</summary>
+    internal static Skill[] Written=>written.Value;
+    /// <summary>What a request can find. A skill that is off is not there at all, so everything else goes as if it had not been written.</summary>
     internal static Skill[] All=>all.Value;
 
     internal static Skill[] Load(string json,string name,List<string> problems)
@@ -90,6 +95,7 @@ internal static class SkillBook
         if(s.From==null || !Uri.TryCreate(s.From.Url,UriKind.Absolute,out var u) || u.Scheme!="https" || !DateOnly.TryParseExact(s.From.Read,"yyyy-MM-dd",out _))found.Add("it needs a source with an https address and a date.");
         if(s.Checked is not ("page" or "part" or "other"))found.Add("“checked” is page, part or other.");
         if(s.Tested is not ("none" or "github" or "pc"))found.Add("“tested” is none, github or pc.");
+        if(s.Off && s.Tested!="none")found.Add("a skill that ran in the real program is not off. Take “off” away.");
         if(s.Steps==null || s.Say is not {Length:>0}){found.Add("it needs steps and ways to say it.");return found;}
         if(s.Steps.Length==0 && s.Go=="")found.Add("it has neither a page nor steps.");
         if(s.Steps.Length>0)found.AddRange(KnownSteps.Problems(s.Steps));

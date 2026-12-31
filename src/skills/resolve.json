@@ -660,6 +660,293 @@
       "how": "Press Ctrl+S.",
       "source": "keys",
       "checked": "part"
+    },
+    {
+      "id": "resolve.next-frame",
+      "do": "Go one frame on",
+      "say": [
+        "(go|jump|step|move) [forward] (one|a|1) frame [forward|on|ahead]",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] next frame",
+        "next frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Right.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open timeline",
+      "off": true
+    },
+    {
+      "id": "resolve.previous-frame",
+      "do": "Go one frame back",
+      "say": [
+        "(go|jump|step|move) back (one|a|1) frame",
+        "(go|jump|step|move) (one|a|1) frame back",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] previous frame",
+        "previous frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Left.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open timeline",
+      "off": true
+    },
+    {
+      "id": "resolve.trim-start",
+      "do": "Cut away everything before the playhead in this clip",
+      "say": [
+        "(cut|trim|remove|chop) [off|away] (everything|all|the part|the bit) before [here|this|the playhead]",
+        "(trim|cut|chop) [off] the (start|beginning) [of (this|the|my) clip] [to here|here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+[.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open timeline and no text being typed",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "resolve.trim-end",
+      "do": "Cut away everything after the playhead in this clip",
+      "say": [
+        "(cut|trim|remove|chop) [off|away] (everything|all|the part|the bit) after [here|this|the playhead]",
+        "(trim|cut|chop) [off] the end [of (this|the|my) clip] [to here|here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+].",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open timeline and no text being typed",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "resolve.mark-clip",
+      "do": "Mark the whole clip",
+      "say": [
+        "mark (this|the|my|the whole|the entire) clip",
+        "(set|put) [the] in and out [points] (around|on|to) (this|the|my) clip"
+      ],
+      "steps": [
+        {"do": "key", "key": "X", "then": {"unsure": true}}
+      ],
+      "how": "Press X.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open timeline and no text being typed",
+      "undo": "Alt+X",
+      "off": true
+    },
+    {
+      "id": "resolve.nudge-left",
+      "do": "Move the clip a frame earlier",
+      "say": [
+        "(nudge|move|push) (it|this|(this|the|my) clip) (one frame|a frame|a bit|a little) (earlier|left|to the left|back)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press the comma.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "undo": "The period",
+      "off": true
+    },
+    {
+      "id": "resolve.nudge-right",
+      "do": "Move the clip a frame later",
+      "say": [
+        "(nudge|move|push) (it|this|(this|the|my) clip) (one frame|a frame|a bit|a little) (later|right|to the right|forward)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Period", "then": {"unsure": true}}
+      ],
+      "how": "Press the period.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "undo": "The comma",
+      "off": true
+    },
+    {
+      "id": "resolve.import",
+      "do": "Import files",
+      "say": [
+        "import [some|a|the|my|more|an] (footage|clips|clip|files|file|video|videos|media|music|audio|picture|image|photo)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+I.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open project",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "resolve.parallel-node",
+      "do": "Add a parallel node",
+      "say": [
+        "(add|make|create|new|insert) [me] [a|an|another] [new] parallel node"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+P", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+P.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Color page",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "resolve.node-switch",
+      "do": "Switch the node on or off",
+      "say": [
+        "(turn on|turn off|enable|disable|toggle|hide|show|bypass) (this|the|my) [current|selected] node"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+D.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the Color page",
+      "undo": "Ctrl+D again.",
+      "off": true
+    },
+    {
+      "id": "resolve.select-all",
+      "do": "Select every clip",
+      "say": [
+        "select (all|everything|all [the] clips|every clip)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open timeline",
+      "undo": "Ctrl+Shift+A",
+      "off": true
+    },
+    {
+      "id": "resolve.deselect",
+      "do": "Select nothing",
+      "say": [
+        "!deselect [everything|all|it|this]",
+        "select nothing"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+A.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open timeline",
+      "off": true
+    },
+    {
+      "id": "resolve.freeze",
+      "do": "Freeze the picture of the clip",
+      "say": [
+        "(make|add|create|put in) [me] [a|an] freeze frame [here]",
+        "freeze (it|this|(this|the|my) (clip|frame|picture))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+R.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen clip",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "resolve.compound",
+      "do": "Put the clips into one",
+      "say": [
+        "(make|create|new) [a] compound clip",
+        "(put|turn|combine|merge) (these|the|my) clips into (one|a compound clip|one clip)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Clip"], "role": "MenuItem"},
+        {"do": "press", "name": ["New Compound Clip...", "New Compound Clip…", "New Compound Clip"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Clip menu, choose New Compound Clip.",
+      "source": "guide",
+      "checked": "part",
+      "needs": "the clips chosen",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "resolve.quick-export",
+      "do": "Open Quick Export",
+      "say": [
+        "+open((quick export|export window))",
+        "quick export [it|this|(this|the|my) (video|timeline|movie|project)]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Quick Export...", "Quick Export…", "Quick Export"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Quick Export.",
+      "source": "guide",
+      "checked": "part",
+      "needs": "an open timeline",
+      "wrong": "You choose the kind and the place, and press Export yourself.",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "resolve.save-as",
+      "do": "Open Save Project As",
+      "say": [
+        "save (it|this|(this|the|my) project) as [a] (new file|copy|another project|new project)",
+        "save (it|this|(this|the|my) project) under (a new|another|a different) name"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Save Project As...", "Save Project As…", "Save Project As"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Save Project As.",
+      "source": "guide",
+      "checked": "part",
+      "needs": "an open timeline",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "resolve.full-screen",
+      "do": "Fill the whole screen",
+      "say": [
+        "make (resolve|the [whole] window) full screen",
+        "(turn on|turn off|leave|exit|toggle) full screen window"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Workspace"], "role": "MenuItem"},
+        {"do": "press", "name": ["Full Screen Window"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Workspace menu, choose Full Screen Window.",
+      "source": "guide",
+      "checked": "part",
+      "undo": "The same again.",
+      "off": true
     }
   ]
 }

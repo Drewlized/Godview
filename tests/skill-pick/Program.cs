@@ -75,11 +75,13 @@ Check(r is {Asks:false,Skill:null,No:PickNo.Moved},"another window in front: no 
 // 6. Skills that need words from the person are never asked about.
 int slots=0;
 foreach(var app in SkillApps.All){
-    var all=SkillPick.List(app.Id);
+    // An app that waits for its first run has no list yet. Then what is written for it has to fit.
+    var book=app.Waits?SkillBook.Written:SkillBook.All;
+    var all=SkillPick.List(app.Id,book);
     Check(all.Length is >0 and <=120,app.Id+" fits in one list");
-    Check(all.Length==SkillBook.All.Count(s=>s.Apps.Contains(app.Id)),app.Id+": no skill is cut off");
+    Check(all.Length==book.Count(s=>s.Apps.Contains(app.Id)),app.Id+": no skill is cut off");
     for(int i=0;i<all.Length;i++){
-        var got=await SkillPick.Pick(request,[app.Id],Says((i+1).ToString(),"yes"),Still(),default);
+        var got=await SkillPick.Pick(request,[app.Id],Says((i+1).ToString(),"yes"),Still(),default,skills:book);
         bool needs=all[i].Say.Any(s=>s.Contains('{')) || all[i].Go.Contains('{') || all[i].Steps.Any(s=>s.ToString().Contains("{what}")||s.ToString().Contains("{who}"));
         if(needs){slots++;Check(got is {Asks:false,No:PickNo.NeedsWords} && got.Skill==all[i] && calls==1,all[i].Id+" needs words, so it is only a hint");}
         else Check(got.Asks && got.Skill==all[i],all[i].Id+" is the one with number "+(i+1));

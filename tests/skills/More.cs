@@ -4,21 +4,21 @@ using System.Text.RegularExpressions;
 /// <summary>Requests as people say them, requests that belong to nobody here, and files that try more than they may.</summary>
 static class More
 {
-    static string[] Front(string app)=>app switch{""=>[],"youtube" or "gmail" or "docs"=>[app,"chrome"],_=>[app]};
+    static string[] Front(string app)=>app switch{""=>[],"youtube" or "gmail" or "docs" or "canva" or "photopea"=>[app,"chrome"],_=>[app]};
 
     public static void Run(Action<bool,string> check,Skill[] skills,string root)
     {
         int asked=0,right=0;
-        foreach(string line in File.ReadLines(Path.Combine(root,"tests/skills/requests.tsv")).Where(l=>l.Length>0 && l[0]!='#')){
+        foreach(string line in new[]{"requests.tsv","creative.tsv"}.SelectMany(f=>File.ReadLines(Path.Combine(root,"tests/skills",f))).Where(l=>l.Length>0 && l[0]!='#')){
             var c=line.Split('\t');
-            var hit=SkillFinder.Find(c[1],Front(c[0]));
+            var hit=SkillFinder.Find(c[1],Front(c[0]),skills);
             bool good=(hit?.Skill.Id??"none")==c[2];
             asked++;if(good)right++;
-            check(hit==null || SkillFinder.Possible(c[1]),"the quick look keeps “"+c[1]+"”");
+            check(hit==null || SkillFinder.Possible(c[1],skills),"the quick look keeps “"+c[1]+"”");
             check(good,$"[{c[0]}] “{c[1]}” gave {hit?.Skill.Id??"none"} {hit?.Mode}, wanted {c[2]}");
             // The same words with another app in front never reach this skill, unless they name the app or Windows.
             if(c[2]!="none" && !skills.First(s=>s.Id==c[2]).Anywhere && c[0]!="" && !Regex.IsMatch(c[1],"(?i)excel|word,|outlook|discord|explorer|zoom|gmail|obs"))
-                check(SkillFinder.Find(c[1],["another-program"]) is null or {Skill.Anywhere:true},$"“{c[1]}” stays in its app");
+                check(SkillFinder.Find(c[1],["another-program"],skills) is null or {Skill.Anywhere:true},$"“{c[1]}” stays in its app");
         }
         Console.WriteLine($"requests as people say them: {right} of {asked}");
 
@@ -30,7 +30,7 @@ static class More
         foreach(string text in line.Split('\t')[2].Split("||"))
         foreach(string app in SkillApps.All.Select(a=>a.Id).Append("")){
             others++;
-            var hit=SkillFinder.Find(text.Trim(),Front(app));
+            var hit=SkillFinder.Find(text.Trim(),Front(app),skills);
             check(hit==null || allowed.Any(a=>hit.Skill.Id[(hit.Skill.Id.IndexOf('.')+1)..].StartsWith(a)),$"[{app}] “{text.Trim()}” gave {hit?.Skill.Id} {hit?.Mode}");
         }
         Console.WriteLine($"other requests of the app: {others}");
@@ -38,14 +38,14 @@ static class More
         // The example in an explanation is one that works.
         foreach(var s in skills){
             string example=SkillReply.Example(s).Replace("…",s.Id=="excel.goto"?"B12":s.Id=="word.goto"?"7":"Anna Berg");
-            check(SkillFinder.Find(example,Front(s.Apps[0])) is {Mode:SkillMode.Do} hit && hit.Skill.Id==s.Id,s.Id+": its own example works: "+example);
+            check(SkillFinder.Find(example,Front(s.Apps[0]),skills) is {Mode:SkillMode.Do} hit && hit.Skill.Id==s.Id,s.Id+": its own example works: "+example);
             string text=SkillReply.Explain(s,s.AppName);
             check(text.Length<700 && !text.Contains("..") && !text.Contains('{'),s.Id+": its explanation reads well: "+text);
         }
         Files(check);
         Addresses(check);
         Places(check);
-        Hostile(check);
+        Hostile(check,skills);
     }
 
     const string Start="""{"format":1,"apps":["excel"],"version":"x","language":"en-US","sources":{"a":{"url":"https://support.microsoft.com/x","read":"2026-12-30"}},"skills":[""";
@@ -106,12 +106,12 @@ static class More
         Is("olk","Mail","","outlook");
     }
 
-    static void Hostile(Action<bool,string> check)
+    static void Hostile(Action<bool,string> check,Skill[] skills)
     {
         string[] odd=["",".","a",new string('a',300),new string(' ',200),string.Join(' ',Enumerable.Repeat("go to the next",25)),"search for "+new string('x',280),"find\nemails from anna","🎵🎵🎵","(((","{what}","search for {what}","turn on "+string.Concat(Enumerable.Repeat("the ",60))];
         var clock=System.Diagnostics.Stopwatch.StartNew();
         foreach(string text in odd)foreach(var app in SkillApps.All){
-            var hit=SkillFinder.Find(text,Front(app.Id));
+            var hit=SkillFinder.Find(text,Front(app.Id),skills);
             check(hit==null || !hit.Values.Values.Any(v=>v.Contains('{') || v.Length>160),"odd text: "+text[..Math.Min(20,text.Length)]);
         }
         check(clock.ElapsedMilliseconds<4000,"odd texts take no time, took "+clock.ElapsedMilliseconds);
@@ -120,6 +120,6 @@ static class More
             var w=SkillWords.Read(text);
             check(w.Original.Length==w.Plain.Length && text.Contains(w.Original),"letters stay in place: "+text);
         }
-        check(SkillFinder.Find("Find emails from ANNA-Lena O’Neil?",Front("gmail"))?.Values["who"]=="ANNA-Lena O’Neil","a name keeps its spelling");
+        check(SkillFinder.Find("Find emails from ANNA-Lena O’Neil?",Front("gmail"),skills)?.Values["who"]=="ANNA-Lena O’Neil","a name keeps its spelling");
     }
 }

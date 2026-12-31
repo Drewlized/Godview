@@ -404,6 +404,619 @@
       "needs": "the mouse over the 3D view and nothing being typed",
       "undo": "Shift+Tab again",
       "wrong": "The same key does both, so look whether the magnet was blue before."
+    },
+    {
+      "id": "blender.move",
+      "do": "Start moving what is chosen",
+      "say": [
+        "(move|grab|drag|shift) (it|this|these|them|the selection|(this|the|my|that) (object|cube|mesh|model|part|shape|thing|face|faces)) [around]",
+        "(start moving|let me move) (it|this|these|them|the selection|(this|the|my|that) (object|cube|mesh|model|part|shape|thing|face|faces))"
+      ],
+      "steps": [
+        {"do": "key", "key": "G", "then": {"unsure": true}}
+      ],
+      "how": "Press G and move the mouse. Click to keep it.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc while it moves, or Ctrl+Z.",
+      "off": true
+    },
+    {
+      "id": "blender.rotate",
+      "do": "Start turning what is chosen",
+      "say": [
+        "(rotate|turn|spin) (it|this|these|them|the selection|(this|the|my|that) (object|cube|mesh|model|part|shape|thing|face|faces)) [around]"
+      ],
+      "steps": [
+        {"do": "key", "key": "R", "then": {"unsure": true}}
+      ],
+      "how": "Press R and move the mouse. Click to keep it.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc while it turns, or Ctrl+Z.",
+      "off": true
+    },
+    {
+      "id": "blender.scale",
+      "do": "Start changing the size of what is chosen",
+      "say": [
+        "(scale|resize) (it|this|these|them|the selection|(this|the|my|that) (object|cube|mesh|model|part|shape|thing|face|faces)) [up|down]",
+        "make (it|this|these|them|the selection|(this|the|my|that) (object|cube|mesh|model|part|shape|thing|face|faces)) [a bit|a little|a lot|much|way] (bigger|smaller|larger)"
+      ],
+      "steps": [
+        {"do": "key", "key": "S", "then": {"unsure": true}}
+      ],
+      "how": "Press S and move the mouse. Click to keep it.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc while it changes, or Ctrl+Z.",
+      "off": true
+    },
+    {
+      "id": "blender.duplicate",
+      "do": "Duplicate what is chosen",
+      "say": [
+        "(duplicate|copy|clone|double) (it|this|these|them|the selection|(this|the|my|that) (object|cube|mesh|model|part|shape|thing|face|faces))",
+        "make (a copy|another one) [of (it|this|these|them|the selection|(this|the|my|that) (object|cube|mesh|model|part|shape|thing|face|faces))]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+D and move the mouse. Click to keep it.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "blender.hide",
+      "do": "Hide what is chosen",
+      "say": [
+        "hide (it|this|these|them|the selection|(this|the|my|that) (object|cube|mesh|model|part|shape|thing|face|faces))"
+      ],
+      "steps": [
+        {"do": "key", "key": "H", "then": {"unsure": true}}
+      ],
+      "how": "Press H.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Alt+H",
+      "off": true
+    },
+    {
+      "id": "blender.hide-others",
+      "do": "Hide everything else",
+      "say": [
+        "hide (everything|all) (else|but this|except this)",
+        "hide [all] the (others|other objects|rest)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+H.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Alt+H",
+      "off": true
+    },
+    {
+      "id": "blender.show-all",
+      "do": "Show everything that was hidden",
+      "say": [
+        "(unhide|bring back) (all|everything|all [the] [hidden] objects|the hidden objects|what i hid) [again]",
+        "show (everything|all [the] objects) again",
+        "show [me] [the] hidden objects"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+H", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+H.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "blender.deselect",
+      "do": "Select nothing",
+      "say": [
+        "!deselect [everything|all|it|this]",
+        "select nothing"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+A.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "off": true
+    },
+    {
+      "id": "blender.invert-selection",
+      "do": "Select the opposite",
+      "say": [
+        "(invert|flip|reverse) (the|my|this) selection",
+        "select (the opposite|everything else)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+I.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Ctrl+I again.",
+      "off": true
+    },
+    {
+      "id": "blender.join",
+      "do": "Make one object of the chosen ones",
+      "say": [
+        "(join|merge|combine|connect) (these|them|the|my|the selected|these selected) [objects|meshes|parts] [together|into one]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+J.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "two or more meshes chosen in Object Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "blender.apply",
+      "do": "Open the Apply menu",
+      "say": [
+        "+open(apply menu)",
+        "apply [the|all|my] (scale|rotation|location|transform|transforms|all transforms)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an object chosen in Object Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc closes the menu.",
+      "off": true
+    },
+    {
+      "id": "blender.link",
+      "do": "Open the menu to link materials and data",
+      "say": [
+        "+open(link menu)",
+        "(link|copy) [the|my] (materials|material) [to (the others|these|the other objects)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "objects chosen in Object Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc closes the menu.",
+      "off": true
+    },
+    {
+      "id": "blender.extrude",
+      "do": "Extrude the chosen faces",
+      "say": [
+        "(extrude|pull out) (it|this|these|them|the selection|(this|the|these|my) (face|faces|edge|edges))"
+      ],
+      "steps": [
+        {"do": "key", "key": "E", "then": {"unsure": true}}
+      ],
+      "how": "Press E and move the mouse. Click to keep it.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Ctrl+Z, twice if you pressed Esc.",
+      "off": true
+    },
+    {
+      "id": "blender.bevel",
+      "do": "Bevel the chosen edges",
+      "say": [
+        "(bevel|round|round off|chamfer) (it|this|these|them|(this|the|these|my) (edge|edges|corner|corners))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+B and move the mouse. Click to keep it.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc while it changes, or Ctrl+Z.",
+      "off": true
+    },
+    {
+      "id": "blender.inset",
+      "do": "Inset the chosen faces",
+      "say": [
+        "inset (it|this|these|them|(this|the|these|my) (face|faces))"
+      ],
+      "steps": [
+        {"do": "key", "key": "I", "then": {"unsure": true}}
+      ],
+      "how": "Press I and move the mouse. Click to keep it.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc while it changes, or Ctrl+Z.",
+      "off": true
+    },
+    {
+      "id": "blender.loop-cut",
+      "do": "Start a loop cut",
+      "say": [
+        "(add|make|put in|insert) (a|an|another) (loop cut|edge loop|loop)",
+        "loop cut"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+R, point at an edge and click.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc while it shows, or Ctrl+Z.",
+      "off": true
+    },
+    {
+      "id": "blender.knife",
+      "do": "Take the knife",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] knife [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "K", "then": {"unsure": true}}
+      ],
+      "how": "Press K, cut with clicks and press Enter.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc leaves without a cut.",
+      "off": true
+    },
+    {
+      "id": "blender.merge",
+      "do": "Open the Merge menu",
+      "say": [
+        "+open(merge menu)",
+        "merge (these|the|my|the selected) (points|vertices|verts|dots)"
+      ],
+      "steps": [
+        {"do": "key", "key": "M", "then": {"unsure": true}}
+      ],
+      "how": "Press M.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc closes the menu.",
+      "off": true
+    },
+    {
+      "id": "blender.fill",
+      "do": "Fill the hole with a face",
+      "say": [
+        "(fill|close) (it|this|the|that) (hole|gap)",
+        "(make|add|create) a [new] face [here|between (these|them)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "F", "then": {"unsure": true}}
+      ],
+      "how": "Press F.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "blender.recalc-normals",
+      "do": "Turn the faces the right way out",
+      "say": [
+        "(fix|recalculate|correct) [the|my] normals",
+        "turn [the|my] normals (outside|outward|outwards)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+N.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode with everything chosen",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "blender.vertex-mode",
+      "do": "Choose points from now on",
+      "say": [
+        "(go to|switch to|use|enter) (vertex|vertices|point|points) (mode|select|select mode|selection)"
+      ],
+      "steps": [
+        {"do": "key", "key": "1", "then": {"unsure": true}}
+      ],
+      "how": "Press 1.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "off": true
+    },
+    {
+      "id": "blender.edge-mode",
+      "do": "Choose edges from now on",
+      "say": [
+        "(go to|switch to|use|enter) (edge|edges) (mode|select|select mode|selection)"
+      ],
+      "steps": [
+        {"do": "key", "key": "2", "then": {"unsure": true}}
+      ],
+      "how": "Press 2.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "off": true
+    },
+    {
+      "id": "blender.face-mode",
+      "do": "Choose faces from now on",
+      "say": [
+        "(go to|switch to|use|enter) (face|faces) (mode|select|select mode|selection)"
+      ],
+      "steps": [
+        {"do": "key", "key": "3", "then": {"unsure": true}}
+      ],
+      "how": "Press 3.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a mesh in Edit Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "off": true
+    },
+    {
+      "id": "blender.sidebar",
+      "do": "Show or hide the sidebar",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (sidebar|side bar|side panel|n panel|item panel)"
+      ],
+      "steps": [
+        {"do": "key", "key": "N", "then": {"unsure": true}}
+      ],
+      "how": "Press N.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "N again.",
+      "off": true
+    },
+    {
+      "id": "blender.toolbar",
+      "do": "Show or hide the toolbar",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (toolbar|tool bar|tools|tool panel|t panel)"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "T again.",
+      "off": true
+    },
+    {
+      "id": "blender.shading",
+      "do": "Open the ring to choose the view",
+      "say": [
+        "+open((shading menu|shading pie|view modes))",
+        "(change|switch) [the|my] (shading|view mode|viewport shading)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc closes it.",
+      "off": true
+    },
+    {
+      "id": "blender.snap-menu",
+      "do": "Open the Snap menu",
+      "say": [
+        "+open(snap menu)",
+        "(move|snap|put) the cursor to [the] (selected|selection|this)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+S.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc closes it.",
+      "off": true
+    },
+    {
+      "id": "blender.cursor-center",
+      "do": "Put the 3D cursor back in the middle",
+      "say": [
+        "(reset|center|centre) the [3d] cursor",
+        "(put|move) the [3d] cursor [back] (to|in) the (middle|center|centre|origin)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+C", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+C.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "off": true
+    },
+    {
+      "id": "blender.box-select",
+      "do": "Select with a box",
+      "say": [
+        "(use|start|give me) [a|the] box select",
+        "select with a (box|rectangle)"
+      ],
+      "steps": [
+        {"do": "key", "key": "B", "then": {"unsure": true}}
+      ],
+      "how": "Press B and draw a box.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc leaves without a selection.",
+      "off": true
+    },
+    {
+      "id": "blender.proportional",
+      "do": "Switch soft moving of neighbors on or off",
+      "say": [
+        "(turn on|turn off|switch on|switch off|toggle|enable|disable) [the] proportional editing"
+      ],
+      "steps": [
+        {"do": "key", "key": "O", "then": {"unsure": true}}
+      ],
+      "how": "Press O.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "O again.",
+      "off": true
+    },
+    {
+      "id": "blender.repeat",
+      "do": "Do the last step again",
+      "say": [
+        "(do|repeat) (that|the last (step|thing|action)) [again]",
+        "do that again"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+R.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "the 3D view and no text being typed",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "blender.rename",
+      "do": "Rename the object",
+      "say": [
+        "rename (it|this|(this|the|my) (object|mesh|cube|model))"
+      ],
+      "steps": [
+        {"do": "key", "key": "F2", "then": {"unsure": true}}
+      ],
+      "how": "Press F2 and type the name.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen object",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Esc leaves the old name.",
+      "off": true
+    },
+    {
+      "id": "blender.keyframe",
+      "do": "Set a keyframe",
+      "say": [
+        "(add|set|insert|make|put) [me] (a|an|another) [new] (keyframe|key frame) [here]",
+        "keyframe (it|this|(this|the) (object|position))"
+      ],
+      "steps": [
+        {"do": "key", "key": "I", "then": {"unsure": true}}
+      ],
+      "how": "Press I.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen object in Object Mode",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "undo": "Alt+I",
+      "off": true
+    },
+    {
+      "id": "blender.next-frame",
+      "do": "Go one frame on",
+      "say": [
+        "(go|jump|step|move) [forward] (one|a|1) frame [forward|on|ahead]",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] next frame",
+        "next frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Right.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open scene",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "off": true
+    },
+    {
+      "id": "blender.previous-frame",
+      "do": "Go one frame back",
+      "say": [
+        "(go|jump|step|move) back (one|a|1) frame",
+        "(go|jump|step|move) (one|a|1) frame back",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] previous frame",
+        "previous frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Left.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open scene",
+      "wrong": "The mouse has to be over the 3D view, because Blender gives a key to the area under it.",
+      "off": true
     }
   ]
 }

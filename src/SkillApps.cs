@@ -11,7 +11,8 @@ namespace DrewOrbit;
 /// <param name="Site">Its pages in a browser, matched against host and path. Null when there is none.</param>
 /// <param name="Launch">The name the app list knows it by. Empty when it can't be started that way.</param>
 /// <param name="Home">The address that opens the website.</param>
-internal sealed record SkillApp(string Id,string Name,string Said,string[] Process,string? Site,string Launch="",string Home="");
+/// <param name="Waits">All of its skills are off until a first run. Until then the app counts as one that GODVIEW does not know.</param>
+internal sealed record SkillApp(string Id,string Name,string Said,string[] Process,string? Site,string Launch="",string Home="",bool Waits=false);
 
 /// <summary>
 /// Where skills may act. This list is code on purpose: a skill file can name an entry here,
@@ -55,12 +56,19 @@ internal static class SkillApps
         new("resolve","DaVinci Resolve","da ?vinci resolve",["resolve"],null,"DaVinci Resolve"),
         new("blender","Blender","blender|blender 3d",["blender"],null,"Blender"),
         new("handbrake","HandBrake","hand ?brake",["handbrake"],null,"HandBrake"),
+        new("aftereffects","After Effects","(?:adobe )?after ?effects",["afterfx"],null,"Adobe After Effects",Waits:true),
+        new("krita","Krita","krita",["krita"],null,"Krita",Waits:true),
+        new("clipchamp","Clipchamp","(?:microsoft )?clip ?champ",["clipchamp"],@"^app\.clipchamp\.com(?:/|$)","Microsoft Clipchamp",Waits:true),
+        // Only an open design. The rest of the site is the account, the shop and other people's templates.
+        new("canva","Canva","canva",["canva"],@"^www\.canva\.com/design/","Canva",Waits:true),
+        new("photopea","Photopea","photo ?pea",[],@"^www\.photopea\.com/?$","","https://www.photopea.com/",Waits:true),
         new("gimp","GIMP","gimp",["gimp","gimp-3","gimp-3.0","gimp-3.2","gimp-2.10"],null,"GIMP"),
     ];
     internal static SkillApp? Find(string id)=>All.FirstOrDefault(a=>a.Id==id);
 
     /// <summary>What is in front, closest first: the website, then the browser that shows it.</summary>
-    internal static string[] InFront(string process,string title,string address)
+    /// <param name="all">Also apps that wait for their first run.</param>
+    internal static string[] InFront(string process,string title,string address,bool all=false)
     {
         process=process.ToLowerInvariant();
         var found=new List<string>();
@@ -71,8 +79,9 @@ internal static class SkillApps
         if(process=="applicationframehost" && title.Trim()=="Calculator")found.Add("calculator");
         if(process=="applicationframehost" && Regex.IsMatch(title.Trim(),@"^(?:.* - )?Media Player$"))found.Add("mediaplayer");
         found.AddRange(All.Where(a=>a.Process.Contains(process)).Select(a=>a.Id));
-        return found.ToArray();
+        return found.Where(id=>all || Everything || !Find(id)!.Waits).ToArray();
     }
+    static readonly bool Everything=Environment.GetEnvironmentVariable("ORBIT_SKILLS")=="1";
     static string? Place(string address)=>Uri.TryCreate(address,UriKind.Absolute,out var u) && u.Scheme=="https" && u.UserInfo=="" && u.IsDefaultPort?u.Host+u.AbsolutePath:null;
 
     // Pages that only show something. The one that makes a document is what the person asked for, and is not kept if left empty.

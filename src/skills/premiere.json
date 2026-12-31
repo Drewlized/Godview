@@ -17,6 +17,10 @@
     "list": {
       "url": "https://www.editorskeys.com/en-ae/blogs/news/premiere-pro-keyboard-shortcuts-pdf-cheat-sheet",
       "read": "2026-12-30"
+    },
+    "cc2": {
+      "url": "https://helpx.adobe.com/au/premiere-pro/using/default-keyboard-shortcuts-cc.chromeless.html",
+      "read": "2026-12-31"
     }
   },
   "skills": [
@@ -653,6 +657,323 @@
       "how": "Press Ctrl+S.",
       "source": "cs6",
       "checked": "part"
+    },
+    {
+      "id": "premiere.next-frame",
+      "do": "Go one frame on",
+      "say": [
+        "(go|jump|step|move) [forward] (one|a|1) frame [forward|on|ahead]",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] next frame",
+        "next frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Right.",
+      "source": "cc2",
+      "checked": "page",
+      "needs": "an open sequence",
+      "off": true
+    },
+    {
+      "id": "premiere.previous-frame",
+      "do": "Go one frame back",
+      "say": [
+        "(go|jump|step|move) back (one|a|1) frame",
+        "(go|jump|step|move) (one|a|1) frame back",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] previous frame",
+        "previous frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Left.",
+      "source": "cc2",
+      "checked": "page",
+      "needs": "an open sequence",
+      "off": true
+    },
+    {
+      "id": "premiere.trim-start",
+      "do": "Cut away everything before the playhead in this clip",
+      "say": [
+        "(cut|trim|remove|chop) [off|away] (everything|all|the part|the bit) before [here|this|the playhead]",
+        "(trim|cut|chop) [off] the (start|beginning) [of (this|the|my) clip] [to here|here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Q", "then": {"unsure": true}}
+      ],
+      "how": "Press Q.",
+      "source": "cc2",
+      "checked": "page",
+      "needs": "an open sequence and no text being typed",
+      "wrong": "The gap closes, so everything after it moves.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "premiere.trim-end",
+      "do": "Cut away everything after the playhead in this clip",
+      "say": [
+        "(cut|trim|remove|chop) [off|away] (everything|all|the part|the bit) after [here|this|the playhead]",
+        "(trim|cut|chop) [off] the end [of (this|the|my) clip] [to here|here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "W", "then": {"unsure": true}}
+      ],
+      "how": "Press W.",
+      "source": "cc2",
+      "checked": "page",
+      "needs": "an open sequence and no text being typed",
+      "wrong": "The gap closes, so everything after it moves.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "premiere.volume-up",
+      "do": "Make the clip a little louder",
+      "say": [
+        "(make|turn) (this|the|my) (clip|sound|audio|music) (a bit|a little|slightly) louder",
+        "turn up (this|the|my) (clip|clip volume)",
+        "(raise|increase) (the|my|this) clip volume"
+      ],
+      "steps": [
+        {"do": "key", "key": "RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the ] key.",
+      "source": "cc2",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "premiere.volume-down",
+      "do": "Make the clip a little quieter",
+      "say": [
+        "(make|turn) (this|the|my) (clip|sound|audio|music) (a bit|a little|slightly) (quieter|softer)",
+        "turn down (this|the|my) (clip|clip volume)",
+        "(lower|decrease|reduce) (the|my|this) clip volume"
+      ],
+      "steps": [
+        {"do": "key", "key": "LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the [ key.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "a chosen clip",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "premiere.select-all",
+      "do": "Select every clip",
+      "say": [
+        "select (all|everything|all [the] clips|every clip)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "an open sequence",
+      "undo": "Ctrl+Shift+A",
+      "off": true
+    },
+    {
+      "id": "premiere.deselect",
+      "do": "Select nothing",
+      "say": [
+        "!deselect [everything|all|it|this]",
+        "select nothing"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+A.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "an open sequence",
+      "off": true
+    },
+    {
+      "id": "premiere.save-as",
+      "do": "Open Save As",
+      "say": [
+        "save (it|this|(this|the|my) project) as [a] (new file|copy|another file|new project)",
+        "save (it|this|(this|the|my) project) under (a new|another|a different) name",
+        "+open(save as [window])"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+S.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "an open sequence",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "premiere.open",
+      "do": "Open a project",
+      "say": [
+        "open (a|another|my|an) (project|file|premiere project)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+O.",
+      "source": "cc2",
+      "checked": "other",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "premiere.type",
+      "do": "Take the Type tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (text|type|title) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "an open sequence and no text being typed",
+      "off": true
+    },
+    {
+      "id": "premiere.pen",
+      "do": "Take the Pen",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (pen) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "P", "then": {"unsure": true}}
+      ],
+      "how": "Press P.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "an open sequence and no text being typed",
+      "off": true
+    },
+    {
+      "id": "premiere.hand",
+      "do": "Take the Hand",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (hand|pan) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "H", "then": {"unsure": true}}
+      ],
+      "how": "Press H.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "an open sequence and no text being typed",
+      "off": true
+    },
+    {
+      "id": "premiere.slip",
+      "do": "Take the Slip tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (slip) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Y.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "an open sequence and no text being typed",
+      "off": true
+    },
+    {
+      "id": "premiere.rate",
+      "do": "Take the Rate Stretch tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (rate stretch) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "R", "then": {"unsure": true}}
+      ],
+      "how": "Press R.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "an open sequence and no text being typed",
+      "off": true
+    },
+    {
+      "id": "premiere.nest",
+      "do": "Put the clips into one",
+      "say": [
+        "nest (it|this|these|them|(these|the|my) clips)",
+        "(put|turn|combine|merge) (these|the|my) clips into (one|a nest|a nested sequence|one clip)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Clip"], "role": "MenuItem"},
+        {"do": "press", "name": ["Nest...", "Nest…", "Nest"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Clip menu, choose Nest.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "the clips chosen",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "premiere.render-preview",
+      "do": "Render the preview for smooth playback",
+      "say": [
+        "render [the|my] (preview|previews|effects|timeline)",
+        "make [the|my] (playback|preview|timeline) (smooth|smoother|play smoothly)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Sequence"], "role": "MenuItem"},
+        {"do": "press", "name": ["Render Effects In to Out"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Sequence menu, choose Render Effects In to Out.",
+      "source": "cc2",
+      "checked": "other",
+      "needs": "an open sequence",
+      "wrong": "This only makes previews. It is not the export.",
+      "off": true
+    },
+    {
+      "id": "premiere.lumetri",
+      "do": "Open the Lumetri Color panel",
+      "say": [
+        "+open((lumetri|lumetri color|color panel|colour panel|color grading|colour grading))",
+        "(change|fix|correct|adjust|grade) [the|my] (colors|colours|color|colour)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Lumetri Color"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Lumetri Color.",
+      "source": "cc2",
+      "checked": "other",
+      "undo": "The same again.",
+      "off": true
+    },
+    {
+      "id": "premiere.captions",
+      "do": "Open the Text panel for captions",
+      "say": [
+        "+open((text panel|captions panel|transcript))",
+        "(add|make|create|generate) [the|some] (captions|subtitles)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Text"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Text.",
+      "source": "cc2",
+      "checked": "other",
+      "wrong": "Create the transcript and the captions in that panel yourself.",
+      "off": true
     }
   ]
 }

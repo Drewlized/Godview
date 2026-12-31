@@ -1,0 +1,164 @@
+# Everyday requests in creative programs, first count 148 of 154. Then three answers were corrected: layers and export already had a skill, and another list keeps "make the picture smaller" open.
+# app in front	request	skill, or none
+photoshop	make it black and white	photoshop.black-white
+photoshop	new layer	photoshop.new-layer
+photoshop	make the brush bigger	photoshop.brush-bigger
+photoshop	hide the panels	photoshop.hide-panels
+photoshop	can you make my brush a lot smaller	photoshop.brush-smaller
+photoshop	I need a softer brush	photoshop.brush-softer
+photoshop	zoom in a bit	photoshop.zoom-in
+photoshop	blur this layer	photoshop.blur
+photoshop	flip the picture	photoshop.flip-horizontal
+photoshop	turn it upside down	photoshop.flip-vertical
+photoshop	rotate the image to the left	photoshop.rotate-left
+photoshop	save this as a png	photoshop.export
+photoshop	export it as jpg please	photoshop.export
+photoshop	the photo is too dark, brighten it	photoshop.brightness
+photoshop	make the picture a bit warmer	photoshop.color-balance
+photoshop	sharpen the photo	photoshop.sharpen
+photoshop	get rid of the noise in this photo	photoshop.noise
+photoshop	bring my last selection back	photoshop.reselect
+photoshop	crop to my selection	photoshop.crop-selection
+photoshop	where are the layers	photoshop.layers-panel
+photoshop	get rid of everything except the picture	photoshop.hide-panels
+photoshop	show me the history	photoshop.history-panel
+photoshop	give me the eraser	photoshop.eraser
+photoshop	don't flip the picture	none
+photoshop	delete this layer	none
+photoshop	make a new layer and then paint it red	none
+photoshop	draw a cat	none
+photopea	make it black and white	photopea.black-white
+photopea	add a new layer	photopea.new-layer
+photopea	make the brush a little bigger	photopea.brush-bigger
+photopea	save it as png	photopea.export-png
+photopea	remove the background	photopea.remove-background
+photopea	resize the image	photopea.image-size
+photopea	undo that	photopea.undo
+photopea	hide all the panels	photopea.hide-panels
+photopea	merge all layers	photopea.flatten
+photopea	upgrade to premium	none
+illustrator	bring it to the front	illustrator.bring-front
+illustrator	put this behind everything	illustrator.send-back
+illustrator	make it black and white	illustrator.grayscale
+illustrator	export this as svg	illustrator.export
+illustrator	show the grid	illustrator.grid
+illustrator	turn this photo into a vector	illustrator.trace
+illustrator	insert a picture	illustrator.place
+illustrator	hide the panels	illustrator.hide-panels
+illustrator	unlock everything	illustrator.unlock-all
+aftereffects	cut here	aftereffects.split
+aftereffects	split the layer	aftereffects.split
+aftereffects	play it	aftereffects.play
+aftereffects	go to the start	aftereffects.start
+aftereffects	next frame	aftereffects.next-frame
+aftereffects	add some text	aftereffects.text-layer
+aftereffects	make a new composition	aftereffects.new-comp
+aftereffects	add an adjustment layer	aftereffects.adjustment-layer
+aftereffects	render this video	aftereffects.render-queue
+aftereffects	make these keyframes smooth	aftereffects.easy-ease
+aftereffects	blur the clip	aftereffects.blur
+aftereffects	make it black and white	aftereffects.black-white
+aftereffects	change the opacity	aftereffects.opacity
+aftereffects	precompose these layers	aftereffects.precompose
+aftereffects	go to the next keyframe	aftereffects.next-keyframe
+aftereffects	remove the green screen	none
+premiere	cut here	premiere.cut
+premiere	split the clip	premiere.cut
+premiere	cut off the beginning of this clip	premiere.trim-start
+premiere	trim everything after the playhead	premiere.trim-end
+premiere	make this clip a bit louder	premiere.volume-up
+premiere	turn down the clip	premiere.volume-down
+premiere	go one frame back	premiere.previous-frame
+premiere	add subtitles	premiere.captions
+premiere	change the colors	premiere.lumetri
+premiere	select everything	premiere.select-all
+premiere	delete all the silent parts	none
+resolve	cut here	resolve.split
+resolve	freeze this frame	resolve.freeze
+resolve	export the video	resolve.deliver-page
+resolve	trim the start of the clip	resolve.trim-start
+resolve	go one frame forward	resolve.next-frame
+resolve	import some footage	resolve.import
+resolve	turn off this node	resolve.node-switch
+resolve	combine these clips into one	resolve.compound
+blender	duplicate this	blender.duplicate
+blender	make the cube bigger	blender.scale
+blender	rotate this object	blender.rotate
+blender	hide the cube	blender.hide
+blender	show everything again	blender.show-all
+blender	extrude this face	blender.extrude
+blender	add a loop cut	blender.loop-cut
+blender	round off these edges	blender.bevel
+blender	join these objects	blender.join
+blender	add a keyframe	blender.keyframe
+blender	hide the sidebar	blender.sidebar
+blender	make a donut	none
+blender	delete everything	none
+gimp	make it black and white	gimp.black-white
+gimp	add a new layer	gimp.new-layer
+gimp	make the brush bigger	gimp.brush-bigger
+gimp	hide the panels	gimp.hide-panels
+gimp	flip the image upside down	gimp.flip-vertical
+gimp	make the picture brighter	gimp.brightness
+gimp	do the last filter again	gimp.repeat-filter
+gimp	redo that	gimp.redo
+gimp	give me the pencil	gimp.pencil
+gimp	make the photo smaller	none
+krita	new layer	krita.new-layer
+krita	make the brush bigger	krita.brush-bigger
+krita	mirror the canvas view	krita.mirror-view
+krita	hide the panels	krita.hide-panels
+krita	give me the eraser	krita.eraser
+krita	make the color darker	krita.darker
+krita	undo	none
+krita	undo that	krita.undo
+krita	merge this layer down	krita.merge-down
+krita	fill tool	none
+krita	pick the fill tool	krita.fill
+krita	make it black and white	krita.black-white
+krita	export it as a png	krita.export
+krita	rename this layer	krita.rename-layer
+krita	make my brush more transparent	krita.opacity-down
+audacity	cut here	audacity.split-here
+audacity	play it	audacity.play
+audacity	select everything	audacity.select-all
+audacity	undo that	audacity.undo
+audacity	zoom in on the wave	audacity.zoom-in
+audacity	select everything before the cursor	audacity.select-before
+audacity	go to the end of the song	audacity.end
+audacity	start recording	none
+paint	make the brush bigger	paint.brush-bigger
+paint	zoom in	paint.zoom-in
+paint	make it black and white	paint.black-white
+paint	save it as a jpg	paint.save-as
+clipchamp	cut here	clipchamp.split
+clipchamp	split the video	clipchamp.split
+clipchamp	play the video	clipchamp.play
+clipchamp	add some music	clipchamp.music
+clipchamp	add a title	clipchamp.text
+clipchamp	speed up the clip	clipchamp.speed
+clipchamp	make it black and white	clipchamp.filters
+clipchamp	export my video	clipchamp.export
+clipchamp	zoom out on the timeline	clipchamp.zoom-out
+clipchamp	fade the clip out	clipchamp.fade
+clipchamp	put a transition here	clipchamp.transitions
+clipchamp	upgrade my plan	none
+canva	add a text box	canva.text
+canva	add a new page	canva.add-page
+canva	bring this forward	canva.forward
+canva	duplicate it	canva.duplicate
+canva	download it as pdf	canva.download
+canva	make the text bold	canva.bold
+canva	make the title bigger	canva.text-bigger
+canva	show my uploads	canva.uploads
+canva	show me the layers	canva.position
+canva	share this with Anna	none
+canva	order prints of this	none
+photoshop	flip this layer	none
+gimp	rotate this layer to the left	none
+krita	flip this layer	none
+premiere	stop	none
+aftereffects	stop	none
+clipchamp	pause	none
+clipchamp	stop it	none
+audacity	stop	none

@@ -60,6 +60,14 @@ It works only with `ORBIT_SKILLS=1`, with the local engine, and with the 8B mode
 
 A microphone or camera goes by the name of its button and never by its shortcut, because the shortcut would switch a muted microphone on.
 
+## Skills that are written but switched off
+
+`"off": true` keeps a skill out of the library: no phrase finds it, the model isn't shown it and the planner gets no hint from it. `ORBIT_SKILLS=1` brings all of them back, for a trial. A program that only has such skills carries `Waits:true` in `src/SkillApps.cs`, so without that switch GODVIEW treats it like any program it doesn't know.
+
+The creative programs came in this way: Photoshop, Premiere, After Effects, Illustrator, Blender, GIMP, Krita, DaVinci Resolve, Audacity, Paint, Clipchamp, Canva and Photopea. After a skill has worked in the real program, take `off` away and add `tested`. `tests/skills` refuses a skill that has both, and a `Waits` that is no longer true.
+
+No skill that is off may press Enter or Delete, or start a recording or a render. Export and "save as" only open the program's own window. The last press there is the person's.
+
 ## Checking
 
 `dotnet run -c Release --project tests/skills -- .` needs no Windows and about 20 seconds.

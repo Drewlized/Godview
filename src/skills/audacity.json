@@ -13,6 +13,30 @@
     "effects": {
       "url": "https://raw.githubusercontent.com/audacity/audacity/Audacity-3.7.5/resources/EffectsMenuDefaults.xml",
       "read": "2026-12-31"
+    },
+    "edit": {
+      "url": "https://raw.githubusercontent.com/audacity/audacity/Audacity-3.7.5/src/menus/EditMenus.cpp",
+      "read": "2026-12-31"
+    },
+    "view": {
+      "url": "https://raw.githubusercontent.com/audacity/audacity/Audacity-3.7.5/src/menus/ViewMenus.cpp",
+      "read": "2026-12-31"
+    },
+    "transport": {
+      "url": "https://raw.githubusercontent.com/audacity/audacity/Audacity-3.7.5/src/menus/TransportMenus.cpp",
+      "read": "2026-12-31"
+    },
+    "select": {
+      "url": "https://raw.githubusercontent.com/audacity/audacity/Audacity-3.7.5/src/menus/SelectMenus.cpp",
+      "read": "2026-12-31"
+    },
+    "file": {
+      "url": "https://raw.githubusercontent.com/audacity/audacity/Audacity-3.7.5/src/menus/FileMenus.cpp",
+      "read": "2026-12-31"
+    },
+    "labels": {
+      "url": "https://raw.githubusercontent.com/audacity/audacity/Audacity-3.7.5/src/menus/LabelMenus.cpp",
+      "read": "2026-12-31"
     }
   },
   "skills": [
@@ -1096,6 +1120,327 @@
       "how": "Choose Tools, Macro Manager.",
       "source": "menus",
       "checked": "page"
+    },
+    {
+      "id": "audacity.play",
+      "do": "Play or stop",
+      "say": [
+        "(play|preview) (it|this|the (video|timeline|preview|project|composition|animation|playback))",
+        "!play",
+        "start [the] (playback|preview)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Space", "then": {"unsure": true}}
+      ],
+      "how": "Press Space.",
+      "source": "transport",
+      "checked": "page",
+      "needs": "an open recording and no text being typed",
+      "undo": "The same key stops it.",
+      "off": true
+    },
+    {
+      "id": "audacity.loop",
+      "do": "Switch looping on or off",
+      "say": [
+        "(turn on|turn off|toggle|enable|disable|stop|start) [the] (loop|looping)",
+        "loop (it|this|(this|the|my) (part|selection|song|track))"
+      ],
+      "steps": [
+        {"do": "key", "key": "L", "then": {"unsure": true}}
+      ],
+      "how": "Press L.",
+      "source": "transport",
+      "checked": "page",
+      "needs": "an open recording and no text being typed",
+      "undo": "L again.",
+      "off": true
+    },
+    {
+      "id": "audacity.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit))",
+        "(take|put) that back",
+        "go back (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "edit",
+      "checked": "page",
+      "needs": "an open recording",
+      "off": true
+    },
+    {
+      "id": "audacity.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))",
+        "go forward (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Y.",
+      "source": "edit",
+      "checked": "page",
+      "needs": "an open recording",
+      "off": true
+    },
+    {
+      "id": "audacity.duplicate",
+      "do": "Copy the part to a new track",
+      "say": [
+        "(duplicate|double|clone) (it|this|(this|the|my) (part|selection|track|audio|clip))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+D.",
+      "source": "edit",
+      "checked": "page",
+      "needs": "a selected part of a track",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "audacity.split-here",
+      "do": "Cut the track at the cursor",
+      "say": [
+        "(cut|split) [right] here",
+        "(make|add|put) a cut [here|right here|at the cursor]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+I.",
+      "source": "edit",
+      "checked": "page",
+      "needs": "an open recording",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "audacity.zoom-in",
+      "do": "Zoom in",
+      "say": [
+        "zoom in [on (it|this|the (track|wave|timeline|waveform))] [a bit|a little|more|closer]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+1", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+1.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open recording",
+      "off": true
+    },
+    {
+      "id": "audacity.zoom-out",
+      "do": "Zoom out",
+      "say": [
+        "zoom out [of (it|this|the (track|wave|timeline|waveform))] [a bit|a little|more|further]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+3", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+3.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open recording",
+      "off": true
+    },
+    {
+      "id": "audacity.zoom-normal",
+      "do": "Go back to the normal zoom",
+      "say": [
+        "(reset|normal) [the] zoom",
+        "(go back to|set) [the] normal zoom"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+2", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+2.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open recording",
+      "off": true
+    },
+    {
+      "id": "audacity.collapse",
+      "do": "Make all tracks low",
+      "say": [
+        "(collapse|shrink|fold) all [the|my] tracks"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+C", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+C.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open recording",
+      "undo": "Ctrl+Shift+X",
+      "off": true
+    },
+    {
+      "id": "audacity.expand",
+      "do": "Open the low tracks again",
+      "say": [
+        "(expand|unfold|open up) all [the|my] tracks"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+X", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+X.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open recording",
+      "undo": "Ctrl+Shift+C",
+      "off": true
+    },
+    {
+      "id": "audacity.start",
+      "do": "Go to the start",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the|my] [very] (start|beginning) [of (the|this|my) (recording|project|song|track|audio)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Home", "then": {"unsure": true}}
+      ],
+      "how": "Press Home.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open recording",
+      "off": true
+    },
+    {
+      "id": "audacity.end",
+      "do": "Go to the end",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the|my] [very] end [of (the|this|my) (recording|project|song|track|audio)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "End", "then": {"unsure": true}}
+      ],
+      "how": "Press End.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open recording",
+      "off": true
+    },
+    {
+      "id": "audacity.select-all",
+      "do": "Select everything",
+      "say": [
+        "select (all|everything|the (whole|entire) (track|recording|song|project|thing)|all of it|all [the] tracks)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open recording",
+      "undo": "Ctrl+Shift+A",
+      "off": true
+    },
+    {
+      "id": "audacity.deselect",
+      "do": "Select nothing",
+      "say": [
+        "!deselect [everything|all|it|this]",
+        "select nothing"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+A.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open recording",
+      "off": true
+    },
+    {
+      "id": "audacity.select-before",
+      "do": "Select everything before the cursor",
+      "say": [
+        "select (everything|all|the part) before (here|the cursor|this)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+J.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open recording and no text being typed",
+      "off": true
+    },
+    {
+      "id": "audacity.select-after",
+      "do": "Select everything after the cursor",
+      "say": [
+        "select (everything|all|the part) after (here|the cursor|this)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+K", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+K.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open recording and no text being typed",
+      "off": true
+    },
+    {
+      "id": "audacity.new",
+      "do": "Make a new project",
+      "say": [
+        "+make((project|recording file|file))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N.",
+      "source": "file",
+      "checked": "page",
+      "undo": "Close the new window.",
+      "off": true
+    },
+    {
+      "id": "audacity.save",
+      "do": "Save the project",
+      "say": [
+        "save (it|this|(this|the|my) (project|work))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+S.",
+      "source": "file",
+      "checked": "page",
+      "needs": "an open recording",
+      "wrong": "This saves Audacity’s own project, not an MP3.",
+      "off": true
+    },
+    {
+      "id": "audacity.save-as",
+      "do": "Open Save Project As",
+      "say": [
+        "save (it|this|(this|the|my) project) as [a] (new file|copy|another project|new project)",
+        "save (it|this|(this|the|my) project) under (a new|another|a different) name"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Save Project"], "role": "MenuItem"},
+        {"do": "press", "name": ["Save Project As...", "Save Project As…", "Save Project As"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Save Project, then Save Project As.",
+      "source": "file",
+      "checked": "page",
+      "needs": "an open recording",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
     }
   ]
 }

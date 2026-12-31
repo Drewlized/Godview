@@ -1,0 +1,502 @@
+{
+  "format": 1,
+  "apps": [
+    "clipchamp"
+  ],
+  "version": "Microsoft Clipchamp for Windows and in the browser, 2026",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://support.microsoft.com/en-us/clipchamp/keyboard-shortcuts-for-clipchamp",
+      "read": "2026-12-31"
+    },
+    "names": {
+      "url": "https://support.microsoft.com/en-US/accessibility/clipchamp/use-a-screen-reader-to-explore-and-navigate-in-clipchamp-editor",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "clipchamp.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit))",
+        "(take|put) that back",
+        "go back (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))",
+        "go forward (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Y.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.play",
+      "do": "Play or stop",
+      "say": [
+        "(play|preview) (it|this|the (video|timeline|preview|project|composition|animation|playback))",
+        "!play",
+        "start [the] (playback|preview)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Space", "then": {"unsure": true}}
+      ],
+      "how": "Press Space.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video and no text being typed",
+      "undo": "The same key stops it.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.start",
+      "do": "Go to the start",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the|my] [very] (start|beginning) [of (the|this|my) (video|timeline|movie|project)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Left.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.end",
+      "do": "Go to the end",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the|my] [very] end [of (the|this|my) (video|timeline|movie|project)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Right.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.next-frame",
+      "do": "Go one frame on",
+      "say": [
+        "(go|jump|step|move) [forward] (one|a|1) frame [forward|on|ahead]",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] next frame",
+        "next frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Right", "then": {"unsure": true}}
+      ],
+      "how": "Press Right.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.previous-frame",
+      "do": "Go one frame back",
+      "say": [
+        "(go|jump|step|move) back (one|a|1) frame",
+        "(go|jump|step|move) (one|a|1) frame back",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] previous frame",
+        "previous frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "Left", "then": {"unsure": true}}
+      ],
+      "how": "Press Left.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.split",
+      "do": "Cut the clip at the playhead",
+      "say": [
+        "(cut|split|slice|chop|break) (it|this|the|my|that) [video|clip|layer|footage|audio|track|song|recording] [up] [in two|in half] [here|right here|at the playhead|at the cursor]",
+        "(make|add|put) a cut [here|right here|at the playhead]",
+        "(cut|split) [right] here"
+      ],
+      "steps": [
+        {"do": "key", "key": "S", "then": {"unsure": true}}
+      ],
+      "how": "Press S.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video and no text being typed",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "clipchamp.duplicate",
+      "do": "Duplicate the clip",
+      "say": [
+        "(duplicate|copy|clone|double) (it|this|(this|the|my) [selected] (clip|video|text|picture))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+D.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "clipchamp.zoom-in",
+      "do": "Zoom in on the timeline",
+      "say": [
+        "zoom in [on (the|my) timeline] [a bit|a little|more|closer]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Plus.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.zoom-out",
+      "do": "Zoom out of the timeline",
+      "say": [
+        "zoom out [(on|of) (the|my) timeline] [a bit|a little|more|further]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Minus.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.fit",
+      "do": "Fit the whole timeline",
+      "say": [
+        "(fit|squeeze) [the|my] [whole|entire] timeline [(in|into|on|to) [the|my] (window|screen|view)]",
+        "(show|see) [me] the (whole|entire) timeline"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+0.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.group",
+      "do": "Group the clips",
+      "say": [
+        "group (these|this|them|the|my|those) [selected] [clips|items] [together]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+G.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "undo": "Ctrl+Shift+G",
+      "off": true
+    },
+    {
+      "id": "clipchamp.ungroup",
+      "do": "Take the group apart",
+      "say": [
+        "ungroup (these|this|them|it|the|my) [selected] [clips|items|group]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+G.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "undo": "Ctrl+G",
+      "off": true
+    },
+    {
+      "id": "clipchamp.select-all",
+      "do": "Select everything",
+      "say": [
+        "select (all|everything|all [the] clips|every clip)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "undo": "Esc",
+      "off": true
+    },
+    {
+      "id": "clipchamp.deselect",
+      "do": "Select nothing",
+      "say": [
+        "!deselect [everything|all|it|this]",
+        "select nothing"
+      ],
+      "steps": [
+        {"do": "key", "key": "Esc", "then": {"unsure": true}}
+      ],
+      "how": "Press Esc.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "off": true
+    },
+    {
+      "id": "clipchamp.shortcuts",
+      "do": "Show the list of shortcuts",
+      "say": [
+        "+open((shortcuts|keyboard shortcuts|list of shortcuts))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+/.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open video",
+      "undo": "Esc",
+      "off": true
+    },
+    {
+      "id": "clipchamp.media",
+      "do": "Show my media",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (media|my media|media list|media files)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["My media", "Your media"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose My media.",
+      "source": "names",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.text",
+      "do": "Show the texts and titles",
+      "say": [
+        "(add|put in|insert|make|create) [me] [a|some|an] [new] (text|title|titles|words) [to (the|my|this) video]",
+        "+open((text tab|text list|titles))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Text"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Text.",
+      "source": "names",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.transitions",
+      "do": "Show the transitions",
+      "say": [
+        "(add|put|insert|apply) [in] [a|the|some] (transition|transitions) [here]",
+        "+open((transitions|transitions tab))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Transitions"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Transitions.",
+      "source": "names",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.music",
+      "do": "Show music and sounds",
+      "say": [
+        "(add|put in|insert) [me] [some|a|the] (music|sound|sound effect|background music|song) [to (the|my|this) video]",
+        "+open((music tab|sound effects|music list|stock music))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Music & SFX", "Content library"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Music & SFX.",
+      "source": "names",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.filters",
+      "do": "Show the filters",
+      "say": [
+        "+open((filters|filters tab))",
+        "(add|put on|apply) [a|some|the] filter [to (it|this|(this|the|my) (clip|video))]",
+        "(make|turn|change) (it|this|(this|the|my) (video|clip)) [into] (black and white|grayscale|greyscale)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filters"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Filters.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "wrong": "You choose the filter yourself, for example one of the black and white ones.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.colors",
+      "do": "Show the color settings",
+      "say": [
+        "(change|adjust|fix|correct) [the|my] (colors|colours|brightness|contrast|exposure|saturation) [of (this|the|my) (clip|video)]",
+        "make (it|this|(this|the|my) (video|clip)) [a bit|a little|a lot|much|way] (brighter|darker|warmer|cooler)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Adjust colors"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Adjust colors.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.speed",
+      "do": "Show the speed of the clip",
+      "say": [
+        "(change|set|adjust) [the|my] (speed|clip speed) [of (this|the|my) (clip|video)]",
+        "make (it|this|(this|the|my) (video|clip)) [a bit|a little|a lot|much|way] (faster|slower)",
+        "(speed up|slow down) (it|this|(this|the|my) (video|clip))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Speed"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Speed.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.fade",
+      "do": "Show fading in and out",
+      "say": [
+        "fade (it|this|(this|the|my) (video|clip)) (in|out)",
+        "(add|put in) a fade (in|out)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Fade"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Fade.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.audio",
+      "do": "Show the volume of the clip",
+      "say": [
+        "(change|set|adjust) [the|my] (volume|sound|clip volume) [of (this|the|my) (clip|video)]",
+        "make (this|the|my) (clip|video) [a bit|a little|a lot|much|way] (louder|quieter)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Audio"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Audio.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.effects",
+      "do": "Show the effects",
+      "say": [
+        "+open((effects|effects tab))",
+        "(add|put on|apply) (an|some|the) (effect|effects) [to (it|this|(this|the|my) (clip|video))]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effects"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Effects.",
+      "source": "names",
+      "checked": "page",
+      "needs": "a chosen clip",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.import",
+      "do": "Import files",
+      "say": [
+        "import [some|a|the|my|more|an] (footage|clips|clip|files|file|video|videos|media|music|audio|picture|image|photo)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Import media"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Import media.",
+      "source": "names",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "Clipchamp may name this differently in your version.",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "clipchamp.export",
+      "do": "Open the export choices",
+      "say": [
+        "+open((export|export menu|export choices))",
+        "(export|save|render) (it|this|(this|the|my) (video|movie|project)) [as (a|an) (video|mp4|file)]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Export"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Export.",
+      "source": "names",
+      "checked": "page",
+      "needs": "an open video",
+      "wrong": "You choose the quality yourself, and then it starts.",
+      "undo": "Esc closes the list.",
+      "off": true
+    }
+  ]
+}

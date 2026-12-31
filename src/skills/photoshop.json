@@ -21,6 +21,14 @@
     "list": {
       "url": "https://www.ionos.com/digitalguide/websites/web-design/the-most-useful-photoshop-shortcuts.md",
       "read": "2026-12-30"
+    },
+    "web": {
+      "url": "https://helpx.adobe.com/photoshop/using/keyboard-shortcuts-web.html",
+      "read": "2026-12-31"
+    },
+    "full": {
+      "url": "https://helpx.adobe.com/photoshop/using/default-keyboard-shortcuts.html",
+      "read": "2026-12-31"
     }
   },
   "skills": [
@@ -769,6 +777,915 @@
       "source": "keys",
       "checked": "page",
       "needs": "an open picture with the layer chosen"
+    },
+    {
+      "id": "photoshop.zoom-in",
+      "do": "Zoom in",
+      "say": [
+        "zoom in [on (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|closer]",
+        "(get|go) closer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Plus.",
+      "source": "web",
+      "checked": "part",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photoshop.zoom-out",
+      "do": "Zoom out",
+      "say": [
+        "zoom out [of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|further]",
+        "(get|go) further away"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Minus.",
+      "source": "web",
+      "checked": "part",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photoshop.select-all",
+      "do": "Select the whole picture",
+      "say": [
+        "select (all|everything|the (whole|entire) (picture|image|photo|pic|canvas|document|drawing|design)|all of it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "web",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+D",
+      "off": true
+    },
+    {
+      "id": "photoshop.reselect",
+      "do": "Bring the last selection back",
+      "say": [
+        "(bring back|restore|get back) [the|my] (last|old|previous) selection",
+        "!reselect [it|that]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+D.",
+      "source": "web",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+D",
+      "off": true
+    },
+    {
+      "id": "photoshop.bring-forward",
+      "do": "Move the layer one up",
+      "say": [
+        "(bring|move) (this|the|my) layer (forward|up|up one|in front)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+].",
+      "source": "web",
+      "checked": "part",
+      "needs": "a layer that is not locked",
+      "undo": "Ctrl+[",
+      "off": true
+    },
+    {
+      "id": "photoshop.send-backward",
+      "do": "Move the layer one down",
+      "say": [
+        "(send|move|push) (this|the|my) layer (backward|back|down|down one|behind)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+[.",
+      "source": "web",
+      "checked": "part",
+      "needs": "a layer that is not locked",
+      "undo": "Ctrl+]",
+      "off": true
+    },
+    {
+      "id": "photoshop.hide-layer",
+      "do": "Show or hide the layer",
+      "say": [
+        "(hide|show|toggle) (this|the|my) [current|selected] layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+comma.",
+      "source": "web",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "The same key again.",
+      "off": true
+    },
+    {
+      "id": "photoshop.preferences",
+      "do": "Open the preferences",
+      "say": [
+        "+open(([photoshop] preferences|[photoshop] settings|[photoshop] options))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+K", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+K.",
+      "source": "web",
+      "checked": "part",
+      "undo": "Esc leaves them as they were.",
+      "off": true
+    },
+    {
+      "id": "photoshop.gradient",
+      "do": "Take the Gradient or Paint Bucket",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (gradient|paint bucket|bucket|fill bucket) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "G", "then": {"unsure": true}}
+      ],
+      "how": "Press G.",
+      "source": "web",
+      "checked": "part",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photoshop.brush-bigger",
+      "do": "Make the brush bigger",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter)",
+        "(increase|raise|turn up|up) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the ] key.",
+      "source": "full",
+      "checked": "other",
+      "needs": "the Brush, Eraser or another painting tool chosen",
+      "undo": "The [ key",
+      "off": true
+    },
+    {
+      "id": "photoshop.brush-smaller",
+      "do": "Make the brush smaller",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer|tinier)",
+        "(decrease|reduce|lower|turn down) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the [ key.",
+      "source": "full",
+      "checked": "other",
+      "needs": "the Brush, Eraser or another painting tool chosen",
+      "undo": "The ] key",
+      "off": true
+    },
+    {
+      "id": "photoshop.brush-harder",
+      "do": "Make the edge of the brush harder",
+      "say": [
+        "make [the|my] (brush|brush edge|edge of the brush) [a bit|a little|a lot|much|way] (harder|sharper)",
+        "(increase|raise) [the|my] brush hardness",
+        "[a] harder brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+].",
+      "source": "full",
+      "checked": "other",
+      "needs": "a painting tool chosen",
+      "undo": "Shift+[",
+      "off": true
+    },
+    {
+      "id": "photoshop.brush-softer",
+      "do": "Make the edge of the brush softer",
+      "say": [
+        "make [the|my] (brush|brush edge|edge of the brush) [a bit|a little|a lot|much|way] (softer|smoother|fuzzier)",
+        "(decrease|lower|reduce) [the|my] brush hardness",
+        "[a] softer brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+[.",
+      "source": "full",
+      "checked": "other",
+      "needs": "a painting tool chosen",
+      "undo": "Shift+]",
+      "off": true
+    },
+    {
+      "id": "photoshop.hide-panels",
+      "do": "Show or hide all panels",
+      "say": [
+        "(show|hide|toggle|bring back|close|get rid of) [all] [the|my|these] (panels|palettes|side panels|toolbars|tools and panels|panels and tools)",
+        "(hide|get rid of|clear away) everything (but|except) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)",
+        "(show|give) me (just|only) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Tab", "then": {"unsure": true}}
+      ],
+      "how": "Press Tab The same key brings them back.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "undo": "The same key again.",
+      "off": true
+    },
+    {
+      "id": "photoshop.export",
+      "do": "Open Export As",
+      "say": [
+        "+open((export|export window|export as))",
+        "export (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [as (a|an) (png|jpg|jpeg|picture|image|webp)]",
+        "save (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) as (a|an) (png|jpg|jpeg|webp)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export As...", "Export As…", "Export As"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Export, then Export As.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture",
+      "wrong": "You choose the name and place yourself. Photoshop asks before it writes over a file.",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "photoshop.save-as",
+      "do": "Open Save As",
+      "say": [
+        "save (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) as [a|another|new] (new file|copy|psd|photoshop file)",
+        "save (it|this|(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))) under (a new|another|a different) name",
+        "+open(save as [window])"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+S.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "photoshop.open",
+      "do": "Open a picture",
+      "say": [
+        "open (a|another|my|an) (picture|image|photo|pic|canvas|document|drawing|design)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+O.",
+      "source": "full",
+      "checked": "other",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "photoshop.new",
+      "do": "Make a new document",
+      "say": [
+        "+make((document|canvas|picture|image|file))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N.",
+      "source": "full",
+      "checked": "other",
+      "undo": "Close leaves without a new document.",
+      "off": true
+    },
+    {
+      "id": "photoshop.feather",
+      "do": "Soften the edge of the selection",
+      "say": [
+        "feather (this|the|my) selection",
+        "(soften|smooth) (the|my|this) (selection|edge of (the|my) selection|selection edge)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F6", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F6.",
+      "source": "full",
+      "checked": "other",
+      "needs": "a selection",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.color-balance",
+      "do": "Open Color Balance",
+      "say": [
+        "+open((color balance|colour balance))",
+        "(fix|change|adjust|correct) [the|my] (color balance|colour balance|white balance)",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (warmer|cooler|colder)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+B.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.auto-color",
+      "do": "Correct the colors by itself",
+      "say": [
+        "(fix|correct|auto correct) [the|my] (colors|colours|color|colour) [automatically|by itself|for me]",
+        "auto (color|colour)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+B.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.copy-merged",
+      "do": "Copy everything that shows",
+      "say": [
+        "copy (all|everything) (visible|that shows|i see)",
+        "copy merged",
+        "copy all [the] layers [at once|together]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+C", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+C.",
+      "source": "full",
+      "checked": "other",
+      "needs": "a selection",
+      "off": true
+    },
+    {
+      "id": "photoshop.rulers",
+      "do": "Show or hide the rulers",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (rulers|ruler)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+R.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture",
+      "undo": "Ctrl+R again.",
+      "off": true
+    },
+    {
+      "id": "photoshop.pen",
+      "do": "Take the Pen",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (pen) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "P", "then": {"unsure": true}}
+      ],
+      "how": "Press P.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photoshop.hand",
+      "do": "Take the Hand",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (hand|grabber|pan) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "H", "then": {"unsure": true}}
+      ],
+      "how": "Press H.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photoshop.zoom-tool",
+      "do": "Take the Zoom tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (zoom|magnifier|magnifying glass) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Z.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photoshop.shape",
+      "do": "Take the Shape tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (shape|rectangle|ellipse|circle) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "U", "then": {"unsure": true}}
+      ],
+      "how": "Press U.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photoshop.dodge",
+      "do": "Take the Dodge or Burn tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (dodge|burn|dodge and burn) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "O", "then": {"unsure": true}}
+      ],
+      "how": "Press O.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photoshop.history-brush",
+      "do": "Take the History Brush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (history brush) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Y.",
+      "source": "full",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photoshop.auto-contrast",
+      "do": "Correct the contrast by itself",
+      "say": [
+        "(fix|correct|auto correct) [the|my] contrast [automatically|by itself|for me]",
+        "auto contrast"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Auto Contrast"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Auto Contrast.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.brightness",
+      "do": "Open Brightness/Contrast",
+      "say": [
+        "(brighten|darken|lighten) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (brighter|darker|lighter)",
+        "(change|adjust|raise|lower|increase|decrease|turn up|turn down) [the|my] (brightness|contrast|brightness and contrast)",
+        "(add|more|less) [some] contrast",
+        "(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) (is|looks) [way|much|a bit|a little] too (dark|bright) [so] (brighten|darken) it",
+        "+open((brightness|contrast|brightness and contrast|brightness contrast) [window|slider])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Brightness/Contrast...", "Brightness/Contrast…", "Brightness/Contrast"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Brightness/Contrast.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.vibrance",
+      "do": "Open Vibrance",
+      "say": [
+        "+open(vibrance)",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (more vibrant|livelier|more colorful|more colourful)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Vibrance...", "Vibrance…", "Vibrance"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Vibrance.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.shadows",
+      "do": "Open Shadows/Highlights",
+      "say": [
+        "(brighten|lift|open up|lighten) [the|my] shadows",
+        "(fix|recover|bring back|lower) [the|my] (highlights|shadows|shadows and highlights)",
+        "+open((shadows and highlights|shadows highlights))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Shadows/Highlights...", "Shadows/Highlights…", "Shadows/Highlights"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Shadows/Highlights.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.blur",
+      "do": "Open Gaussian Blur",
+      "say": [
+        "(blur|soften) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (blurry|blurrier|softer)",
+        "+open((gaussian blur|blur) [filter|window])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filter"], "role": "MenuItem"},
+        {"do": "press", "name": ["Blur"], "role": "MenuItem"},
+        {"do": "press", "name": ["Gaussian Blur...", "Gaussian Blur…", "Gaussian Blur"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filter menu, choose Blur, then Gaussian Blur.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.sharpen",
+      "do": "Open Unsharp Mask",
+      "say": [
+        "(sharpen) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (sharper|crisper|less blurry)",
+        "+open((sharpen|sharpening|unsharp mask) [filter|window])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filter"], "role": "MenuItem"},
+        {"do": "press", "name": ["Sharpen"], "role": "MenuItem"},
+        {"do": "press", "name": ["Unsharp Mask...", "Unsharp Mask…", "Unsharp Mask"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filter menu, choose Sharpen, then Unsharp Mask.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.noise",
+      "do": "Open Reduce Noise",
+      "say": [
+        "(remove|reduce|clean up|get rid of) [the|this|my] (noise|grain) [(from|in) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer)]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) less (noisy|grainy)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filter"], "role": "MenuItem"},
+        {"do": "press", "name": ["Noise"], "role": "MenuItem"},
+        {"do": "press", "name": ["Reduce Noise...", "Reduce Noise…", "Reduce Noise"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filter menu, choose Noise, then Reduce Noise.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.camera-raw",
+      "do": "Open the Camera Raw filter",
+      "say": [
+        "+open((camera raw|camera raw filter|raw editor))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filter"], "role": "MenuItem"},
+        {"do": "press", "name": ["Camera Raw Filter...", "Camera Raw Filter…", "Camera Raw Filter"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filter menu, choose Camera Raw Filter.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.select-mask",
+      "do": "Open Select and Mask",
+      "say": [
+        "+open(select and mask)",
+        "(refine|clean up|fix) [the|my] (edges|edge|selection edge|hair) [of (the|my) selection]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Select"], "role": "MenuItem"},
+        {"do": "press", "name": ["Select and Mask...", "Select and Mask…", "Select and Mask"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Select menu, choose Select and Mask.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.layer-mask",
+      "do": "Add a layer mask",
+      "say": [
+        "(add|make|create|put on|give me) [a] [layer] mask [(on|to|for) (this|the|my) layer]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["Layer Mask"], "role": "MenuItem"},
+        {"do": "press", "name": ["Reveal All"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose Layer Mask, then Reveal All.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.clipping-mask",
+      "do": "Clip the layer to the one below",
+      "say": [
+        "(make|create|add) [a] clipping mask",
+        "clip (this|the|my) layer [to the (one|layer) below]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["Create Clipping Mask"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose Create Clipping Mask.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.smart-object",
+      "do": "Turn the layer into a smart object",
+      "say": [
+        "(turn|convert|change|make) (it|this|(this|the|my) layer) [into|to] a smart object"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["Smart Objects"], "role": "MenuItem"},
+        {"do": "press", "name": ["Convert to Smart Object"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose Smart Objects, then Convert to Smart Object.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.trim",
+      "do": "Cut off the empty edges",
+      "say": [
+        "trim (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))",
+        "(cut|crop|take) off [the] (empty|blank|white|transparent) (edges|edge|border|space|borders)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Trim...", "Trim…", "Trim"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Trim.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photoshop.crop-selection",
+      "do": "Crop to the selection",
+      "say": [
+        "crop (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) to (the|my) selection",
+        "crop to (the|my) selection"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Crop"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Crop.",
+      "source": "full",
+      "checked": "part",
+      "needs": "a selection",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.flip-horizontal",
+      "do": "Flip the picture left to right",
+      "say": [
+        "(mirror|flip) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [horizontally|sideways|left to right]",
+        "(flip|mirror) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (around|the other way [around])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Image Rotation"], "role": "MenuItem"},
+        {"do": "press", "name": ["Flip Canvas Horizontal"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Image Rotation, then Flip Canvas Horizontal.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "wrong": "This turns the whole picture with all its layers.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.flip-vertical",
+      "do": "Flip the picture upside down",
+      "say": [
+        "(flip|mirror|turn) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (vertically|upside down|top to bottom)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Image Rotation"], "role": "MenuItem"},
+        {"do": "press", "name": ["Flip Canvas Vertical"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Image Rotation, then Flip Canvas Vertical.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "wrong": "This turns the whole picture with all its layers.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.rotate-right",
+      "do": "Turn the picture a quarter to the right",
+      "say": [
+        "(rotate|turn|spin) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [90 degrees|a quarter turn] [to the] (right|clockwise)",
+        "(rotate|turn) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (90 degrees|ninety degrees)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Image Rotation"], "role": "MenuItem"},
+        {"do": "press", "name": ["90° Clockwise", "90 Degrees Clockwise"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Image Rotation, then 90° Clockwise.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "wrong": "This turns the whole picture with all its layers.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.rotate-left",
+      "do": "Turn the picture a quarter to the left",
+      "say": [
+        "(rotate|turn|spin) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [90 degrees|a quarter turn] [to the] (left|counterclockwise|counter clockwise|anticlockwise)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Image Rotation"], "role": "MenuItem"},
+        {"do": "press", "name": ["90° Counter Clockwise", "90 Degrees Counter Clockwise"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Image Rotation, then 90° Counter Clockwise.",
+      "source": "full",
+      "checked": "part",
+      "needs": "an open picture",
+      "wrong": "This turns the whole picture with all its layers.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photoshop.history-panel",
+      "do": "Show or hide the History panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (history [panel|list]|list of steps)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["History"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose History.",
+      "source": "full",
+      "checked": "part",
+      "off": true
+    },
+    {
+      "id": "photoshop.properties-panel",
+      "do": "Show or hide the Properties panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (properties|properties panel)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Properties"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Properties.",
+      "source": "full",
+      "checked": "part",
+      "off": true
+    },
+    {
+      "id": "photoshop.adjustments-panel",
+      "do": "Show or hide the Adjustments panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (adjustments|adjustments panel)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Adjustments.",
+      "source": "full",
+      "checked": "part",
+      "off": true
+    },
+    {
+      "id": "photoshop.character-panel",
+      "do": "Show or hide the Character panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (character|character panel|font settings|font panel)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Character"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Character.",
+      "source": "full",
+      "checked": "part",
+      "off": true
+    },
+    {
+      "id": "photoshop.color-panel",
+      "do": "Show or hide the Color panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (color panel|colour panel|color wheel)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Color"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Color.",
+      "source": "full",
+      "checked": "part",
+      "off": true
+    },
+    {
+      "id": "photoshop.actions-panel",
+      "do": "Show or hide the Actions panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (actions|actions panel)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Actions"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Actions.",
+      "source": "full",
+      "checked": "part",
+      "off": true
     }
   ]
 }

@@ -9,6 +9,10 @@
     "names": {
       "url": "https://github.com/Drewlized/Godview/actions/runs/52876168204",
       "read": "2026-12-31"
+    },
+    "keys": {
+      "url": "https://winaero.com/the-full-list-of-keyboard-shortcut-for-microsoft-paint",
+      "read": "2026-12-31"
     }
   },
   "skills": [
@@ -405,6 +409,154 @@
       "source": "names",
       "checked": "other",
       "tested": "github"
+    },
+    {
+      "id": "paint.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit))",
+        "(take|put) that back",
+        "go back (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "keys",
+      "checked": "other",
+      "off": true
+    },
+    {
+      "id": "paint.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))",
+        "go forward (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Y.",
+      "source": "keys",
+      "checked": "other",
+      "off": true
+    },
+    {
+      "id": "paint.zoom-in",
+      "do": "Zoom in",
+      "say": [
+        "zoom in [on (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|closer]",
+        "(get|go) closer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Up.",
+      "source": "keys",
+      "checked": "other",
+      "off": true
+    },
+    {
+      "id": "paint.zoom-out",
+      "do": "Zoom out",
+      "say": [
+        "zoom out [of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|further]",
+        "(get|go) further away"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Down.",
+      "source": "keys",
+      "checked": "other",
+      "off": true
+    },
+    {
+      "id": "paint.brush-bigger",
+      "do": "Make the brush bigger",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter)",
+        "(increase|raise|turn up|up) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Plus.",
+      "source": "keys",
+      "checked": "other",
+      "needs": "a brush, the pencil, the eraser or a shape chosen",
+      "wrong": "One press changes it by one pixel.",
+      "undo": "Ctrl+minus",
+      "off": true
+    },
+    {
+      "id": "paint.brush-smaller",
+      "do": "Make the brush smaller",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer|tinier)",
+        "(decrease|reduce|lower|turn down) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Minus.",
+      "source": "keys",
+      "checked": "other",
+      "needs": "a brush, the pencil, the eraser or a shape chosen",
+      "wrong": "One press changes it by one pixel.",
+      "undo": "Ctrl+plus",
+      "off": true
+    },
+    {
+      "id": "paint.select-all",
+      "do": "Select the whole picture",
+      "say": [
+        "select (all|everything|the (whole|entire) (picture|image|photo|pic|canvas|document|drawing|design)|all of it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "keys",
+      "checked": "other",
+      "undo": "Esc",
+      "off": true
+    },
+    {
+      "id": "paint.save-as",
+      "do": "Open Save As",
+      "say": [
+        "save (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) as [a|another|new] (new file|copy|png|jpg|jpeg|bitmap|gif)",
+        "save (it|this|(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))) under (a new|another|a different) name",
+        "+open(save as [window])"
+      ],
+      "steps": [
+        {"do": "key", "key": "F12", "then": {"unsure": true}}
+      ],
+      "how": "Press F12.",
+      "source": "keys",
+      "checked": "other",
+      "wrong": "Paint asks before it writes over a file.",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "paint.black-white",
+      "do": "Open the properties, where black and white is",
+      "say": [
+        "(make|turn|change) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [into|to] (black and white|black n white|b and w|grayscale|greyscale|gray|grey|monochrome)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"see": ["Black and white"]}}
+      ],
+      "how": "Press Ctrl+E.",
+      "source": "keys",
+      "checked": "other",
+      "wrong": "Paint only knows pure black and pure white, without grays. The colors do not come back after saving.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
     }
   ]
 }

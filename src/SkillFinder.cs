@@ -99,7 +99,7 @@ internal static class SkillFinder
     /// <summary>False when no app has a skill for these words, whatever is in front.</summary>
     /// <summary>"How do I ..." about a task that a skill knows.</summary>
     internal static bool Asking(string text)=>text.Length is >=3 and <=300 && !text.Any(char.IsControl) && Ask.IsMatch(SkillWords.Read(text).Plain) && Possible(text);
-    internal static bool Possible(string text)=>Find(text,everywhere)!=null;
+    internal static bool Possible(string text,Skill[]? skills=null)=>Find(text,everywhere,skills)!=null;
 
     static SkillFound? Exact(Entry[] entries,string app,SkillWords said,bool asks)
     {

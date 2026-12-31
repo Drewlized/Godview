@@ -77,6 +77,30 @@
     "picker": {
       "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimpcolorpickertool.c",
       "read": "2026-12-30"
+    },
+    "tools": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/tools-actions.c",
+      "read": "2026-12-31"
+    },
+    "filters": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/filters-actions.c",
+      "read": "2026-12-31"
+    },
+    "menu": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/menus/image-menu.ui.in.in",
+      "read": "2026-12-31"
+    },
+    "windows": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/windows-actions.c",
+      "read": "2026-12-31"
+    },
+    "display": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/display/gimpdisplayshell-tool-events.c",
+      "read": "2026-12-31"
+    },
+    "toolkeys": {
+      "url": "https://gitlab.gnome.org/GNOME/gimp/-/tree/gimp-3-0/app/tools",
+      "read": "2026-12-31"
     }
   },
   "skills": [
@@ -480,6 +504,888 @@
       "checked": "page",
       "needs": "an open picture and no text being typed",
       "undo": "X again"
+    },
+    {
+      "id": "gimp.zoom-in",
+      "do": "Zoom in",
+      "say": [
+        "zoom in [on (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|closer]",
+        "(get|go) closer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press plus.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.zoom-out",
+      "do": "Zoom out",
+      "say": [
+        "zoom out [of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|further]",
+        "(get|go) further away"
+      ],
+      "steps": [
+        {"do": "key", "key": "Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press minus.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.fullscreen",
+      "do": "Fill the whole screen",
+      "say": [
+        "(go|make it|make (gimp|the window)) full screen",
+        "(turn on|turn off|leave|exit|toggle) full screen"
+      ],
+      "steps": [
+        {"do": "key", "key": "F11", "then": {"unsure": true}}
+      ],
+      "how": "Press F11.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "F11 again.",
+      "off": true
+    },
+    {
+      "id": "gimp.rulers",
+      "do": "Show or hide the rulers",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (rulers|ruler)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+R.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "gimp.hide-panels",
+      "do": "Show or hide all panels",
+      "say": [
+        "(show|hide|toggle|bring back|close|get rid of) [all] [the|my|these] (panels|palettes|side panels|toolbars|tools and panels|panels and tools)",
+        "(hide|get rid of|clear away) everything (but|except) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)",
+        "(show|give) me (just|only) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Tab", "then": {"unsure": true}}
+      ],
+      "how": "Press Tab The same key brings them back.",
+      "source": "display",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "The same key again.",
+      "off": true
+    },
+    {
+      "id": "gimp.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))",
+        "go forward (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Y.",
+      "source": "edit",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "gimp.fill",
+      "do": "Fill with the front color",
+      "say": [
+        "(fill|color|colour) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [with (the|my) [front|foreground] (color|colour)]",
+        "fill (the|my) selection"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+comma.",
+      "source": "edit",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "gimp.copy-visible",
+      "do": "Copy everything that shows",
+      "say": [
+        "copy (all|everything) (visible|that shows|i see)",
+        "copy all [the] layers [at once|together]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+C", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+C.",
+      "source": "edit",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "gimp.select-all",
+      "do": "Select the whole picture",
+      "say": [
+        "select (all|everything|the (whole|entire) (picture|image|photo|pic|canvas|document|drawing|design)|all of it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Shift+A",
+      "off": true
+    },
+    {
+      "id": "gimp.new-layer",
+      "do": "Add a new layer",
+      "say": [
+        "(add|make|create|insert|new|give me) [me] [a|an|another] [new|empty|blank] layer"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["New Layer...", "New Layer…", "New Layer"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose New Layer.",
+      "source": "layers",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "gimp.layer-up",
+      "do": "Choose the layer above",
+      "say": [
+        "(select|choose|go to|pick) the (layer above|previous layer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Page Up.",
+      "source": "layers",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "gimp.layer-down",
+      "do": "Choose the layer below",
+      "say": [
+        "(select|choose|go to|pick) the (layer below|next layer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Page Down.",
+      "source": "layers",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "gimp.save-as",
+      "do": "Open Save As",
+      "say": [
+        "save (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) as [a|another|new] (new file|copy|xcf|gimp file)",
+        "save (it|this|(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))) under (a new|another|a different) name",
+        "+open(save as [window])"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+S.",
+      "source": "file",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "gimp.default-colors",
+      "do": "Go back to black and white as the colors",
+      "say": [
+        "(reset|default) [the|my] (colors|colours|brush colors)",
+        "(set|put) [the|my] colors [back] to black and white"
+      ],
+      "steps": [
+        {"do": "key", "key": "D", "then": {"unsure": true}}
+      ],
+      "how": "Press D.",
+      "source": "context",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.brush-bigger",
+      "do": "Make the brush bigger",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter)",
+        "(increase|raise|turn up|up) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+].",
+      "source": "tools",
+      "checked": "page",
+      "needs": "the Paintbrush, Eraser or another painting tool chosen",
+      "undo": "Shift+[",
+      "off": true
+    },
+    {
+      "id": "gimp.brush-smaller",
+      "do": "Make the brush smaller",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer|tinier)",
+        "(decrease|reduce|lower|turn down) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+[.",
+      "source": "tools",
+      "checked": "page",
+      "needs": "the Paintbrush, Eraser or another painting tool chosen",
+      "undo": "Shift+]",
+      "off": true
+    },
+    {
+      "id": "gimp.move",
+      "do": "Take the Move tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (move|arrow) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "M", "then": {"unsure": true}}
+      ],
+      "how": "Press M.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.free-select",
+      "do": "Take the free selection",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (free select|lasso|freehand select) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "F", "then": {"unsure": true}}
+      ],
+      "how": "Press F.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.ellipse-select",
+      "do": "Take the round selection",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (ellipse select|circle select|round select|oval select) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "E", "then": {"unsure": true}}
+      ],
+      "how": "Press E.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.clone",
+      "do": "Take the Clone tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (clone|clone stamp|stamp) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "C", "then": {"unsure": true}}
+      ],
+      "how": "Press C.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.heal",
+      "do": "Take the Heal tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (heal|healing|healing brush|blemish) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "H", "then": {"unsure": true}}
+      ],
+      "how": "Press H.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.smudge",
+      "do": "Take the Smudge tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (smudge) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "S", "then": {"unsure": true}}
+      ],
+      "how": "Press S.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.blur-tool",
+      "do": "Take the Blur / Sharpen tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (blur brush|sharpen brush|blur and sharpen) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+U.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.dodge",
+      "do": "Take the Dodge / Burn tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (dodge|burn|dodge and burn) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+D.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.gradient",
+      "do": "Take the Gradient",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (gradient) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "G", "then": {"unsure": true}}
+      ],
+      "how": "Press G.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.pencil",
+      "do": "Take the Pencil",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (pencil) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "N", "then": {"unsure": true}}
+      ],
+      "how": "Press N.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.airbrush",
+      "do": "Take the Airbrush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (airbrush|spray|spray can) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "A", "then": {"unsure": true}}
+      ],
+      "how": "Press A.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.perspective",
+      "do": "Take the Perspective tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (perspective) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+P", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+P.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.flip-tool",
+      "do": "Take the Flip tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (flip|mirror) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.measure",
+      "do": "Take the Measure tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (measure|measuring|ruler) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+M.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.zoom-tool",
+      "do": "Take the Zoom tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (zoom|magnifier|magnifying glass) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Z.",
+      "source": "toolkeys",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "gimp.repeat-filter",
+      "do": "Do the last filter again",
+      "say": [
+        "(repeat|do|run|apply) (the|my) last filter [again]",
+        "(same|that) filter again"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "gimp.black-white",
+      "do": "Open Desaturate",
+      "say": [
+        "(make|turn|change) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [into|to] (black and white|black n white|b and w|grayscale|greyscale|gray|grey|monochrome)",
+        "(remove|take out|drain|strip|take away) [all] [the] (color|colour|colors|colours) [from (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer)]",
+        "[i want] (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) in black and white",
+        "+open((desaturate|desaturate window))",
+        "desaturate (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Colors"], "role": "MenuItem"},
+        {"do": "press", "name": ["Desaturate"], "role": "MenuItem"},
+        {"do": "press", "name": ["Desaturate...", "Desaturate…", "Desaturate"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Colors menu, choose Desaturate, then Desaturate.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.levels",
+      "do": "Open Levels",
+      "say": [
+        "+open((levels|levels window))",
+        "(adjust|change|fix|tweak) [the|my] levels"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Colors"], "role": "MenuItem"},
+        {"do": "press", "name": ["Levels...", "Levels…", "Levels"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Colors menu, choose Levels.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.curves",
+      "do": "Open Curves",
+      "say": [
+        "+open((curves|curves window))",
+        "(adjust|change|fix|tweak) [the|my] curves"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Colors"], "role": "MenuItem"},
+        {"do": "press", "name": ["Curves...", "Curves…", "Curves"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Colors menu, choose Curves.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.brightness",
+      "do": "Open Brightness-Contrast",
+      "say": [
+        "(brighten|darken|lighten) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (brighter|darker|lighter)",
+        "(change|adjust|raise|lower|increase|decrease|turn up|turn down) [the|my] (brightness|contrast|brightness and contrast)",
+        "(add|more|less) [some] contrast",
+        "(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) (is|looks) [way|much|a bit|a little] too (dark|bright) [so] (brighten|darken) it",
+        "+open((brightness|contrast|brightness and contrast|brightness contrast) [window|slider])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Colors"], "role": "MenuItem"},
+        {"do": "press", "name": ["Brightness-Contrast...", "Brightness-Contrast…", "Brightness-Contrast"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Colors menu, choose Brightness-Contrast.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.hue",
+      "do": "Open Hue-Saturation",
+      "say": [
+        "+open((hue|saturation|hue saturation|hue and saturation))",
+        "(change|adjust|tweak|raise|lower|turn up|turn down) [the|my] (hue|saturation|colors|colours)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Colors"], "role": "MenuItem"},
+        {"do": "press", "name": ["Hue-Saturation...", "Hue-Saturation…", "Hue-Saturation"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Colors menu, choose Hue-Saturation.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.color-balance",
+      "do": "Open Color Balance",
+      "say": [
+        "+open((color balance|colour balance))",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (warmer|cooler|colder)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Colors"], "role": "MenuItem"},
+        {"do": "press", "name": ["Color Balance...", "Color Balance…", "Color Balance"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Colors menu, choose Color Balance.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.shadows",
+      "do": "Open Shadows-Highlights",
+      "say": [
+        "(brighten|lift|open up|lighten) [the|my] shadows",
+        "(fix|recover|bring back|lower) [the|my] (highlights|shadows|shadows and highlights)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Colors"], "role": "MenuItem"},
+        {"do": "press", "name": ["Shadows-Highlights...", "Shadows-Highlights…", "Shadows-Highlights"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Colors menu, choose Shadows-Highlights.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.blur",
+      "do": "Open Gaussian Blur",
+      "say": [
+        "(blur|soften) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (blurry|blurrier|softer)",
+        "+open((gaussian blur|blur) [filter|window])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filters"], "role": "MenuItem"},
+        {"do": "press", "name": ["Blur"], "role": "MenuItem"},
+        {"do": "press", "name": ["Gaussian Blur...", "Gaussian Blur…", "Gaussian Blur"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filters menu, choose Blur, then Gaussian Blur.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.sharpen",
+      "do": "Open Sharpen",
+      "say": [
+        "(sharpen) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (sharper|crisper|less blurry)",
+        "+open((sharpen|sharpening|unsharp mask) [filter|window])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filters"], "role": "MenuItem"},
+        {"do": "press", "name": ["Enhance"], "role": "MenuItem"},
+        {"do": "press", "name": ["Sharpen (Unsharp Mask)...", "Sharpen (Unsharp Mask)…", "Sharpen (Unsharp Mask)"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filters menu, choose Enhance, then Sharpen (Unsharp Mask).",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.noise",
+      "do": "Open Noise Reduction",
+      "say": [
+        "(remove|reduce|clean up|get rid of) [the|this|my] (noise|grain) [(from|in) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer)]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) less (noisy|grainy)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filters"], "role": "MenuItem"},
+        {"do": "press", "name": ["Enhance"], "role": "MenuItem"},
+        {"do": "press", "name": ["Noise Reduction...", "Noise Reduction…", "Noise Reduction"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filters menu, choose Enhance, then Noise Reduction.",
+      "source": "filters",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.image-size",
+      "do": "Open Scale Image",
+      "say": [
+        "(resize|scale) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))",
+        "(change|set) [the|my] (image size|picture size|size of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Scale Image...", "Scale Image…", "Scale Image"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Scale Image.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.canvas-size",
+      "do": "Open Canvas Size",
+      "say": [
+        "(change|set|extend) [the|my] canvas size",
+        "+open(canvas size)",
+        "(add|make) [some|more] (space|room) around (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Canvas Size...", "Canvas Size…", "Canvas Size"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Canvas Size.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "gimp.flatten",
+      "do": "Make one layer of everything",
+      "say": [
+        "flatten (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Flatten Image"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Flatten Image.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "gimp.crop-selection",
+      "do": "Crop to the selection",
+      "say": [
+        "crop [it|this|(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] to (the|my) selection"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Crop to Selection"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Crop to Selection.",
+      "source": "image",
+      "checked": "page",
+      "needs": "a selection",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "gimp.trim",
+      "do": "Cut off the empty edges",
+      "say": [
+        "trim (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))",
+        "(cut|crop|take) off [the] (empty|blank|white|transparent) (edges|edge|border|space|borders)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Crop to Content"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Crop to Content.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "gimp.flip-horizontal",
+      "do": "Flip the picture left to right",
+      "say": [
+        "(mirror|flip) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [horizontally|sideways|left to right]",
+        "(flip|mirror) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (around|the other way [around])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Transform"], "role": "MenuItem"},
+        {"do": "press", "name": ["Flip Horizontally"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Transform, then Flip Horizontally.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "gimp.flip-vertical",
+      "do": "Flip the picture upside down",
+      "say": [
+        "(flip|mirror|turn) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (vertically|upside down|top to bottom)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Transform"], "role": "MenuItem"},
+        {"do": "press", "name": ["Flip Vertically"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Transform, then Flip Vertically.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "gimp.rotate-right",
+      "do": "Turn the picture a quarter to the right",
+      "say": [
+        "(rotate|turn|spin) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [90 degrees|a quarter turn] [to the] (right|clockwise)",
+        "(rotate|turn) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (90 degrees|ninety degrees)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Transform"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rotate 90° clockwise"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Transform, then Rotate 90° clockwise.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "gimp.rotate-left",
+      "do": "Turn the picture a quarter to the left",
+      "say": [
+        "(rotate|turn|spin) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [90 degrees|a quarter turn] [to the] (left|counterclockwise|counter clockwise|anticlockwise)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Transform"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rotate 90° counter-clockwise"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Transform, then Rotate 90° counter-clockwise.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "GIMP does not give Windows the names in its menus. When they can’t be found, GODVIEW looks for the way itself.",
+      "undo": "Ctrl+Z",
+      "off": true
     }
   ]
 }

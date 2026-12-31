@@ -1,0 +1,998 @@
+{
+  "format": 1,
+  "apps": [
+    "photopea"
+  ],
+  "version": "Photopea in the browser, 2026",
+  "language": "en-US",
+  "sources": {
+    "layers": {
+      "url": "https://www.photopea.com/learn/layers",
+      "read": "2026-12-31"
+    },
+    "adjust": {
+      "url": "https://www.photopea.com/learn/adjustments-filters",
+      "read": "2026-12-31"
+    },
+    "size": {
+      "url": "https://www.photopea.com/learn/image-size",
+      "read": "2026-12-31"
+    },
+    "files": {
+      "url": "https://www.photopea.com/learn/opening-saving",
+      "read": "2026-12-31"
+    },
+    "select": {
+      "url": "https://www.photopea.com/learn/selections",
+      "read": "2026-12-31"
+    },
+    "nav": {
+      "url": "https://www.photopea.com/learn/navigation",
+      "read": "2026-12-31"
+    },
+    "work": {
+      "url": "https://www.photopea.com/learn/workspace",
+      "read": "2026-12-31"
+    },
+    "brush": {
+      "url": "https://www.photopea.com/learn/brush-tools",
+      "read": "2026-12-31"
+    },
+    "list": {
+      "url": "https://tutorialtactic.com/blog/photopea-shortcuts/",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "photopea.open",
+      "do": "Open a picture",
+      "say": [
+        "open (a|another|my|an) (picture|image|photo|file|psd)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Open...", "Open…", "Open"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Open.",
+      "source": "files",
+      "checked": "page",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "photopea.save-psd",
+      "do": "Save a Photoshop file",
+      "say": [
+        "save (it|this|(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))) as [a] (psd|photoshop file)",
+        "save (my work|with [all] [the|my] layers)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Save as PSD"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Save as PSD.",
+      "source": "files",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "The browser puts it with your downloads, as a new file.",
+      "off": true
+    },
+    {
+      "id": "photopea.export-png",
+      "do": "Open the export as PNG",
+      "say": [
+        "(save|export|download) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) as (a|an) (png)",
+        "(export|save|download) [a] (png)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export As"], "role": "MenuItem"},
+        {"do": "press", "name": ["PNG"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Export As, then PNG.",
+      "source": "files",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "You press Save in that window yourself. The browser makes a new file.",
+      "undo": "Closing the window writes nothing.",
+      "off": true
+    },
+    {
+      "id": "photopea.export-jpg",
+      "do": "Open the export as JPG",
+      "say": [
+        "(save|export|download) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) as (a|an) (jpg|jpeg)",
+        "(export|save|download) [a] (jpg|jpeg)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export As"], "role": "MenuItem"},
+        {"do": "press", "name": ["JPG"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Export As, then JPG.",
+      "source": "files",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "You press Save in that window yourself. The browser makes a new file.",
+      "undo": "Closing the window writes nothing.",
+      "off": true
+    },
+    {
+      "id": "photopea.black-white",
+      "do": "Open Black & White",
+      "say": [
+        "(make|turn|change) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [into|to] (black and white|black n white|b and w|grayscale|greyscale|gray|grey|monochrome)",
+        "(remove|take out|drain|strip|take away) [all] [the] (color|colour|colors|colours) [from (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer)]",
+        "[i want] (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) in black and white",
+        "+open(black and white [adjustment])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Black & White...", "Black & White…", "Black & White"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Black & White.",
+      "source": "adjust",
+      "checked": "part",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.brightness",
+      "do": "Open Brightness/Contrast",
+      "say": [
+        "(brighten|darken|lighten) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (brighter|darker|lighter)",
+        "(change|adjust|raise|lower|increase|decrease|turn up|turn down) [the|my] (brightness|contrast|brightness and contrast)",
+        "(add|more|less) [some] contrast",
+        "(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) (is|looks) [way|much|a bit|a little] too (dark|bright) [so] (brighten|darken) it",
+        "+open((brightness|contrast|brightness and contrast|brightness contrast) [window|slider])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Brightness/Contrast...", "Brightness/Contrast…", "Brightness/Contrast"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Brightness/Contrast.",
+      "source": "adjust",
+      "checked": "part",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.levels",
+      "do": "Open Levels",
+      "say": [
+        "+open((levels|levels window))",
+        "(adjust|change|fix|tweak) [the|my] levels"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Levels...", "Levels…", "Levels"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Levels.",
+      "source": "adjust",
+      "checked": "page",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.curves",
+      "do": "Open Curves",
+      "say": [
+        "+open((curves|curves window))",
+        "(adjust|change|fix|tweak) [the|my] curves"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Curves...", "Curves…", "Curves"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Curves.",
+      "source": "adjust",
+      "checked": "page",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.hue",
+      "do": "Open Hue/Saturation",
+      "say": [
+        "+open((hue|saturation|hue saturation|hue and saturation))",
+        "(change|adjust|tweak|raise|lower|turn up|turn down) [the|my] (hue|saturation|colors|colours)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Hue/Saturation...", "Hue/Saturation…", "Hue/Saturation"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Hue/Saturation.",
+      "source": "adjust",
+      "checked": "page",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.invert",
+      "do": "Turn the colors around",
+      "say": [
+        "(invert|reverse) [the|my] (colors|colours) [of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer)]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a|into a] negative"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustments"], "role": "MenuItem"},
+        {"do": "press", "name": ["Invert"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Adjustments, then Invert.",
+      "source": "adjust",
+      "checked": "part",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.blur",
+      "do": "Open Gaussian Blur",
+      "say": [
+        "(blur|soften) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (blurry|blurrier|softer)",
+        "+open((gaussian blur|blur) [filter|window])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filter"], "role": "MenuItem"},
+        {"do": "press", "name": ["Blur"], "role": "MenuItem"},
+        {"do": "press", "name": ["Gaussian Blur...", "Gaussian Blur…", "Gaussian Blur"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filter menu, choose Blur, then Gaussian Blur.",
+      "source": "adjust",
+      "checked": "part",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.sharpen",
+      "do": "Open Unsharp Mask",
+      "say": [
+        "(sharpen) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (sharper|crisper|less blurry)",
+        "+open((sharpen|sharpening|unsharp mask) [filter|window])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filter"], "role": "MenuItem"},
+        {"do": "press", "name": ["Sharpen"], "role": "MenuItem"},
+        {"do": "press", "name": ["Unsharp Mask...", "Unsharp Mask…", "Unsharp Mask"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filter menu, choose Sharpen, then Unsharp Mask.",
+      "source": "adjust",
+      "checked": "part",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.image-size",
+      "do": "Open Image Size",
+      "say": [
+        "(resize|scale) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))",
+        "(change|set) [the|my] (image size|picture size|size of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))|resolution)",
+        "+open(image size)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Image Size...", "Image Size…", "Image Size"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Image Size.",
+      "source": "size",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.canvas-size",
+      "do": "Open Canvas Size",
+      "say": [
+        "(change|set|extend) [the|my] canvas size",
+        "+open(canvas size)",
+        "(add|make) [some|more] (space|room) around (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Canvas Size...", "Canvas Size…", "Canvas Size"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Canvas Size.",
+      "source": "size",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.flip-horizontal",
+      "do": "Flip the picture left to right",
+      "say": [
+        "(mirror|flip) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [horizontally|sideways|left to right]",
+        "(flip|mirror) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (around|the other way [around])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Transform"], "role": "MenuItem"},
+        {"do": "press", "name": ["Flip Horizontally"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Transform, then Flip Horizontally.",
+      "source": "size",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.flip-vertical",
+      "do": "Flip the picture upside down",
+      "say": [
+        "(flip|mirror|turn) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (vertically|upside down|top to bottom)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Transform"], "role": "MenuItem"},
+        {"do": "press", "name": ["Flip Vertically"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Transform, then Flip Vertically.",
+      "source": "size",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.rotate-right",
+      "do": "Turn the picture a quarter to the right",
+      "say": [
+        "(rotate|turn|spin) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [90 degrees|a quarter turn] [to the] (right|clockwise)",
+        "(rotate|turn) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (90 degrees|ninety degrees)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Transform"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rotate 90° CW", "Rotate 90° right"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Transform, then Rotate 90° CW.",
+      "source": "size",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.rotate-left",
+      "do": "Turn the picture a quarter to the left",
+      "say": [
+        "(rotate|turn|spin) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [90 degrees|a quarter turn] [to the] (left|counterclockwise|counter clockwise|anticlockwise)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Transform"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rotate 90° CCW", "Rotate 90° left"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Transform, then Rotate 90° CCW.",
+      "source": "size",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.new-layer",
+      "do": "Add a new layer",
+      "say": [
+        "(add|make|create|insert|new|give me) [me] [a|an|another] [new|empty|blank] layer"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Layer...", "Layer…", "Layer"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose New, then Layer.",
+      "source": "layers",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.duplicate-layer",
+      "do": "Duplicate the layer",
+      "say": [
+        "(duplicate|copy|clone|double) (this|the|my) [current|selected] layer"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["Duplicate Layer...", "Duplicate Layer…", "Duplicate Layer"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose Duplicate Layer.",
+      "source": "layers",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.merge-down",
+      "do": "Merge with the layer below",
+      "say": [
+        "merge (this|the|my) layer (down|with the (one|layer) below)",
+        "merge down"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["Merge Down"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose Merge Down.",
+      "source": "layers",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.flatten",
+      "do": "Make one layer of everything",
+      "say": [
+        "flatten (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))",
+        "(merge|combine|join) (all|everything|all [the|my] layers) [into one [layer]]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["Flatten Image"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose Flatten Image.",
+      "source": "layers",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.layer-mask",
+      "do": "Add a layer mask",
+      "say": [
+        "(add|make|create|give me) [a] [layer|raster] mask [(on|to|for) (this|the|my) layer]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["Raster Mask"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add (Reveal All)", "Reveal All"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose Raster Mask, then Add (Reveal All).",
+      "source": "layers",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.select-inverse",
+      "do": "Select the opposite",
+      "say": [
+        "(invert|inverse|flip|reverse) (this|the|my) selection",
+        "select (the opposite|everything else)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Select"], "role": "MenuItem"},
+        {"do": "press", "name": ["Inverse"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Select menu, choose Inverse.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "The same again.",
+      "off": true
+    },
+    {
+      "id": "photopea.deselect",
+      "do": "Drop the selection",
+      "say": [
+        "!deselect [everything|all|it|this|the selection]",
+        "(drop|remove|clear) (the|my) selection",
+        "select nothing"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Select"], "role": "MenuItem"},
+        {"do": "press", "name": ["Deselect"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Select menu, choose Deselect.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.feather",
+      "do": "Soften the edge of the selection",
+      "say": [
+        "feather (this|the|my) selection",
+        "(soften|smooth) (the|my|this) (selection|selection edge)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Select"], "role": "MenuItem"},
+        {"do": "press", "name": ["Modify"], "role": "MenuItem"},
+        {"do": "press", "name": ["Feather...", "Feather…", "Feather"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Select menu, choose Modify, then Feather.",
+      "source": "select",
+      "checked": "page",
+      "needs": "a selection",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "photopea.select-all",
+      "do": "Select the whole picture",
+      "say": [
+        "select (all|everything|the (whole|entire) (picture|image|photo|pic|canvas|document|drawing|design))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Select"], "role": "MenuItem"},
+        {"do": "press", "name": ["All"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Select menu, choose All.",
+      "source": "select",
+      "checked": "part",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photopea.select-subject",
+      "do": "Select the main subject",
+      "say": [
+        "select [the] [main] (subject|person|object)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Select"], "role": "MenuItem"},
+        {"do": "press", "name": ["Subject"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Select menu, choose Subject.",
+      "source": "select",
+      "checked": "part",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photopea.remove-background",
+      "do": "Remove the background",
+      "say": [
+        "(remove|erase|cut out|take out|delete|get rid of) [the|this|my] background",
+        "make the background (transparent|see through)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Select"], "role": "MenuItem"},
+        {"do": "press", "name": ["Remove BG"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Select menu, choose Remove BG.",
+      "source": "select",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "photopea.zoom-in",
+      "do": "Zoom in",
+      "say": [
+        "zoom in [on (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|closer]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Zoom In"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the View menu, choose Zoom In.",
+      "source": "nav",
+      "checked": "part",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photopea.zoom-out",
+      "do": "Zoom out",
+      "say": [
+        "zoom out [of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|further]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Zoom Out"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the View menu, choose Zoom Out.",
+      "source": "nav",
+      "checked": "part",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photopea.fit",
+      "do": "Fit the picture in the window",
+      "say": [
+        "fit (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (on|to|in|into) [the|my] (screen|window)",
+        "show me the (whole|entire) (picture|image|photo|pic|canvas|document|drawing|design)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Fit The Area", "Fit the Area", "Fit on Screen"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the View menu, choose Fit The Area.",
+      "source": "nav",
+      "checked": "part",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photopea.rulers",
+      "do": "Show or hide the rulers",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (rulers|ruler)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rulers"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the View menu, choose Rulers.",
+      "source": "nav",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photopea.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit))",
+        "(take|put) that back"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "nav",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photopea.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Step Forward"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Edit menu, choose Step Forward.",
+      "source": "nav",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "photopea.hide-panels",
+      "do": "Show or hide all panels",
+      "say": [
+        "(show|hide|toggle|bring back|close|get rid of) [all] [the|my|these] (panels|palettes|side panels|toolbars|tools and panels|panels and tools)",
+        "(hide|get rid of|clear away) everything (but|except) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)",
+        "(show|give) me (just|only) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Tab", "then": {"unsure": true}}
+      ],
+      "how": "Press Tab The same key brings them back.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "undo": "The same key again.",
+      "off": true
+    },
+    {
+      "id": "photopea.default-colors",
+      "do": "Go back to black and white as the colors",
+      "say": [
+        "(reset|default) [the|my] (colors|colours|brush colors)",
+        "(set|put) [the|my] colors [back] to black and white"
+      ],
+      "steps": [
+        {"do": "key", "key": "D", "then": {"unsure": true}}
+      ],
+      "how": "Press D.",
+      "source": "work",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "Ctrl+Z does not bring the old colors back.",
+      "off": true
+    },
+    {
+      "id": "photopea.swap-colors",
+      "do": "Swap the front and back color",
+      "say": [
+        "(swap|switch|exchange|flip) [the|my] [two] [foreground and background|brush] (colors|colours) [around]"
+      ],
+      "steps": [
+        {"do": "key", "key": "X", "then": {"unsure": true}}
+      ],
+      "how": "Press X.",
+      "source": "work",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "X again.",
+      "off": true
+    },
+    {
+      "id": "photopea.brush",
+      "do": "Take the Brush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (brush|paintbrush|paint brush) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "B", "then": {"unsure": true}}
+      ],
+      "how": "Press B.",
+      "source": "work",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.move",
+      "do": "Take the Move tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (move|arrow) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "V", "then": {"unsure": true}}
+      ],
+      "how": "Press V.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.marquee",
+      "do": "Take the rectangle selection",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (marquee|rectangle select|rectangular selection|selection box) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "M", "then": {"unsure": true}}
+      ],
+      "how": "Press M.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.lasso",
+      "do": "Take the Lasso",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (lasso) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "L", "then": {"unsure": true}}
+      ],
+      "how": "Press L.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.quick-select",
+      "do": "Take the Magic Wand or Quick Selection",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (magic wand|quick selection|quick select|wand) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "W", "then": {"unsure": true}}
+      ],
+      "how": "Press W.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.crop",
+      "do": "Take the Crop tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (crop|cropping) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "C", "then": {"unsure": true}}
+      ],
+      "how": "Press C.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.eyedropper",
+      "do": "Take the Eyedropper",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (eyedropper|color picker|colour picker|pipette) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "I", "then": {"unsure": true}}
+      ],
+      "how": "Press I.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.healing",
+      "do": "Take the Healing Brush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (healing|healing brush|spot healing|blemish) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "J", "then": {"unsure": true}}
+      ],
+      "how": "Press J.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.clone",
+      "do": "Take the Clone tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (clone|clone stamp|stamp) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "S", "then": {"unsure": true}}
+      ],
+      "how": "Press S.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.eraser",
+      "do": "Take the Eraser",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (eraser|rubber) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "E", "then": {"unsure": true}}
+      ],
+      "how": "Press E.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.gradient",
+      "do": "Take the Gradient or Paint Bucket",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (gradient|paint bucket|bucket) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "G", "then": {"unsure": true}}
+      ],
+      "how": "Press G.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.type",
+      "do": "Take the Type tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (text|type) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.pen",
+      "do": "Take the Pen",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (pen) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "P", "then": {"unsure": true}}
+      ],
+      "how": "Press P.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.shape",
+      "do": "Take the Shape tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (shape|rectangle|ellipse|circle) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "U", "then": {"unsure": true}}
+      ],
+      "how": "Press U.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.hand",
+      "do": "Take the Hand",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (hand|pan) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "H", "then": {"unsure": true}}
+      ],
+      "how": "Press H.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "photopea.brush-bigger",
+      "do": "Make the brush bigger",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter)",
+        "(increase|raise|turn up|up) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the ] key.",
+      "source": "list",
+      "checked": "other",
+      "needs": "the Brush, Eraser or another painting tool chosen",
+      "undo": "The [ key",
+      "off": true
+    },
+    {
+      "id": "photopea.brush-smaller",
+      "do": "Make the brush smaller",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer|tinier)",
+        "(decrease|reduce|lower|turn down) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the [ key.",
+      "source": "list",
+      "checked": "other",
+      "needs": "the Brush, Eraser or another painting tool chosen",
+      "undo": "The ] key",
+      "off": true
+    }
+  ]
+}

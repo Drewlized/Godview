@@ -419,6 +419,752 @@
       "source": "keys",
       "checked": "page",
       "needs": "an open document, with no text being typed"
+    },
+    {
+      "id": "illustrator.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit))",
+        "(take|put) that back",
+        "go back (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing",
+      "off": true
+    },
+    {
+      "id": "illustrator.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))",
+        "go forward (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing",
+      "off": true
+    },
+    {
+      "id": "illustrator.zoom-in",
+      "do": "Zoom in",
+      "say": [
+        "zoom in [on (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|closer]",
+        "(get|go) closer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Plus.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing",
+      "off": true
+    },
+    {
+      "id": "illustrator.zoom-out",
+      "do": "Zoom out",
+      "say": [
+        "zoom out [of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|further]",
+        "(get|go) further away"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Minus.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing",
+      "off": true
+    },
+    {
+      "id": "illustrator.select-all",
+      "do": "Select everything",
+      "say": [
+        "select (all|everything|all [the] objects|all of it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing",
+      "undo": "Ctrl+Shift+A",
+      "off": true
+    },
+    {
+      "id": "illustrator.open",
+      "do": "Open a drawing",
+      "say": [
+        "open (a|another|my|an) (file|drawing|artwork|illustration|document|picture|image)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+O.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "illustrator.new",
+      "do": "Make a new document",
+      "say": [
+        "+make((document|drawing|canvas))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Close leaves without a new document.",
+      "off": true
+    },
+    {
+      "id": "illustrator.save-as",
+      "do": "Open Save As",
+      "say": [
+        "save (it|this|(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))) as [a] (new file|copy|another file)",
+        "save (it|this) under (a new|another|a different) name",
+        "+open(save as [window])"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+S.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "illustrator.hide",
+      "do": "Hide what is selected",
+      "say": [
+        "hide (these|this|them|it|the selection|the objects|these objects|this object)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+3", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+3.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "something selected",
+      "undo": "Object, Show All.",
+      "off": true
+    },
+    {
+      "id": "illustrator.bring-front",
+      "do": "Bring it to the very front",
+      "say": [
+        "(bring|move|put) (it|this|these|them|the selection|this object) (to|in) [the] [very] front",
+        "(bring|move|put) (it|this|these|them|the selection|this object) on top"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+].",
+      "source": "keys",
+      "checked": "page",
+      "needs": "something selected",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.send-back",
+      "do": "Send it to the very back",
+      "say": [
+        "(send|move|push|put) (it|this|these|them|the selection|this object) (to|in) the [very] (back|bottom)",
+        "(send|put|push) (it|this|these|them|this object) behind everything"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+[.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "something selected",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.forward",
+      "do": "Bring it one step forward",
+      "say": [
+        "(bring|move) (it|this|these|them|the selection|this object) (forward|up one|one step forward)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+].",
+      "source": "keys",
+      "checked": "page",
+      "needs": "something selected",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.backward",
+      "do": "Send it one step back",
+      "say": [
+        "(send|move|push) (it|this|these|them|the selection|this object) (backward|backwards|down one|one step back)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+[.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "something selected",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.paste-front",
+      "do": "Paste right in front",
+      "say": [
+        "paste (it|this|that) (in|to the) front",
+        "paste in place"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.selection",
+      "do": "Take the black arrow",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (selection|arrow|black arrow|move|normal arrow) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "V", "then": {"unsure": true}}
+      ],
+      "how": "Press V.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.paintbrush",
+      "do": "Take the Paintbrush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (brush|paintbrush|paint brush) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "B", "then": {"unsure": true}}
+      ],
+      "how": "Press B.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.pencil",
+      "do": "Take the Pencil",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (pencil) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "N", "then": {"unsure": true}}
+      ],
+      "how": "Press N.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.blob",
+      "do": "Take the Blob Brush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (blob brush) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+B.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.eraser",
+      "do": "Take the Eraser",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (eraser|rubber) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+E.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.scissors",
+      "do": "Take the Scissors",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (scissors) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "C", "then": {"unsure": true}}
+      ],
+      "how": "Press C.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.rotate",
+      "do": "Take the Rotate tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (rotate|rotation) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "R", "then": {"unsure": true}}
+      ],
+      "how": "Press R.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.scale",
+      "do": "Take the Scale tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (scale|resize) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "S", "then": {"unsure": true}}
+      ],
+      "how": "Press S.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.gradient",
+      "do": "Take the Gradient tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (gradient) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "G", "then": {"unsure": true}}
+      ],
+      "how": "Press G.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.wand",
+      "do": "Take the Magic Wand",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (magic wand|wand) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Y.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.lasso",
+      "do": "Take the Lasso",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (lasso) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Q", "then": {"unsure": true}}
+      ],
+      "how": "Press Q.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.hand",
+      "do": "Take the Hand",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (hand|pan) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "H", "then": {"unsure": true}}
+      ],
+      "how": "Press H.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.zoom-tool",
+      "do": "Take the Zoom tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (zoom|magnifier|magnifying glass) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.artboard",
+      "do": "Take the Artboard tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (artboard) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+O.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "off": true
+    },
+    {
+      "id": "illustrator.swap-fill",
+      "do": "Swap the fill and the outline color",
+      "say": [
+        "(swap|switch|exchange|flip) [the|my] (fill and stroke|stroke and fill|fill and outline|outline and fill)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+X", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+X.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "undo": "Shift+X again.",
+      "off": true
+    },
+    {
+      "id": "illustrator.default-fill",
+      "do": "White fill and black outline",
+      "say": [
+        "(reset|default) [the|my] (fill and stroke|stroke and fill|colors)",
+        "(white fill and black (outline|stroke))"
+      ],
+      "steps": [
+        {"do": "key", "key": "D", "then": {"unsure": true}}
+      ],
+      "how": "Press D.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.screen-mode",
+      "do": "Change the screen mode",
+      "say": [
+        "(change|switch|next) [the] screen mode",
+        "(go|make it) full screen"
+      ],
+      "steps": [
+        {"do": "key", "key": "F", "then": {"unsure": true}}
+      ],
+      "how": "Press F.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open drawing and no text being typed",
+      "undo": "F again, until the menus are back.",
+      "off": true
+    },
+    {
+      "id": "illustrator.hide-panels",
+      "do": "Show or hide all panels",
+      "say": [
+        "(show|hide|toggle|bring back|close|get rid of) [all] [the|my|these] (panels|palettes|side panels|toolbars|tools and panels|panels and tools)",
+        "(hide|get rid of|clear away) everything (but|except) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)",
+        "(show|give) me (just|only) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Tab", "then": {"unsure": true}}
+      ],
+      "how": "Press Tab The same key brings them back.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open drawing and no text being typed",
+      "undo": "The same key again.",
+      "off": true
+    },
+    {
+      "id": "illustrator.brush-bigger",
+      "do": "Make the brush bigger",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter)",
+        "(increase|raise|turn up|up) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the ] key.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Paintbrush, Blob Brush or Eraser chosen",
+      "undo": "The [ key",
+      "off": true
+    },
+    {
+      "id": "illustrator.brush-smaller",
+      "do": "Make the brush smaller",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer|tinier)",
+        "(decrease|reduce|lower|turn down) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the [ key.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the Paintbrush, Blob Brush or Eraser chosen",
+      "undo": "The ] key",
+      "off": true
+    },
+    {
+      "id": "illustrator.fit",
+      "do": "Fit the artboard in the window",
+      "say": [
+        "fit (it|this|(this|the|my) (artboard|drawing|page|artwork)) (on|to|in|into) [the|my] (screen|window)",
+        "show me the (whole|entire) (artboard|drawing|page|artwork)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+0.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open drawing",
+      "off": true
+    },
+    {
+      "id": "illustrator.place",
+      "do": "Place a picture in the drawing",
+      "say": [
+        "(place|insert|import|add|put in) (a|an|another|my) (picture|image|photo|file|logo) [here]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Place...", "Place…", "Place"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Place.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open drawing",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "illustrator.export",
+      "do": "Open Export for Screens",
+      "say": [
+        "+open((export|export window|export for screens))",
+        "(export|save) (it|this|(this|the|my) (drawing|artwork|artboard|artboards|design)) [as (a|an) (png|jpg|jpeg|svg|pdf|picture)]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export for Screens...", "Export for Screens…", "Export for Screens"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Export, then Export for Screens.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open drawing",
+      "wrong": "You choose the place and press Export Artboard yourself.",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "illustrator.show-all",
+      "do": "Show everything that was hidden",
+      "say": [
+        "(show|unhide|bring back) (all|everything|all [the] [hidden] objects|the hidden objects|what i hid)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Object"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show All"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Object menu, choose Show All.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open drawing",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.unlock-all",
+      "do": "Unlock everything",
+      "say": [
+        "unlock (all|everything|all [the] [locked] objects)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Object"], "role": "MenuItem"},
+        {"do": "press", "name": ["Unlock All"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Object menu, choose Unlock All.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open drawing",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.release-clip",
+      "do": "Release the clipping mask",
+      "say": [
+        "(release|undo|remove|take off) [the|my|this] clipping mask"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Object"], "role": "MenuItem"},
+        {"do": "press", "name": ["Clipping Mask"], "role": "MenuItem"},
+        {"do": "press", "name": ["Release"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Object menu, choose Clipping Mask, then Release.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "the clipped group selected",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.grayscale",
+      "do": "Turn the selected colors gray",
+      "say": [
+        "(make|turn|change|convert) (it|this|these|them|the selection|(this|the|my) (drawing|artwork|design)) [into|to] (black and white|grayscale|greyscale|gray|grey)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Edit"], "role": "MenuItem"},
+        {"do": "press", "name": ["Edit Colors"], "role": "MenuItem"},
+        {"do": "press", "name": ["Convert to Grayscale"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Edit menu, choose Edit Colors, then Convert to Grayscale.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "something selected",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.trace",
+      "do": "Turn a picture into a drawing",
+      "say": [
+        "(trace|vectorize|vectorise) (it|this|(this|the|my) (picture|image|photo|logo))",
+        "(turn|convert|make) (it|this|(this|the|my) (picture|image|photo|logo)) into (a vector|vectors)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Object"], "role": "MenuItem"},
+        {"do": "press", "name": ["Image Trace"], "role": "MenuItem"},
+        {"do": "press", "name": ["Make"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Object menu, choose Image Trace, then Make.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "a placed picture selected",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "illustrator.grid",
+      "do": "Show or hide the grid",
+      "say": [
+        "(show|hide|toggle) [me] [the|a] grid"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show Grid", "Hide Grid"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the View menu, choose Show Grid.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open drawing",
+      "undo": "The same again.",
+      "off": true
+    },
+    {
+      "id": "illustrator.pathfinder",
+      "do": "Show or hide the Pathfinder panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (pathfinder|pathfinder panel|path finder)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Pathfinder"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Pathfinder.",
+      "source": "keys",
+      "checked": "part",
+      "off": true
+    },
+    {
+      "id": "illustrator.swatches",
+      "do": "Show or hide the Swatches panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (swatches|swatches panel|color swatches|colour swatches)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Swatches"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Swatches.",
+      "source": "keys",
+      "checked": "part",
+      "off": true
+    },
+    {
+      "id": "illustrator.stroke-panel",
+      "do": "Show or hide the Stroke panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (stroke panel|stroke options|line thickness)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Window"], "role": "MenuItem"},
+        {"do": "press", "name": ["Stroke"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Window menu, choose Stroke.",
+      "source": "keys",
+      "checked": "part",
+      "off": true
     }
   ]
 }

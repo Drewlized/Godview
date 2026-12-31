@@ -1,0 +1,400 @@
+{
+  "format": 1,
+  "apps": [
+    "canva"
+  ],
+  "version": "Canva in the browser and for Windows, 2026",
+  "language": "en-US",
+  "sources": {
+    "list": {
+      "url": "https://keyshortcuts.net/canva-shortcuts",
+      "read": "2026-12-31"
+    },
+    "share": {
+      "url": "https://www.canva.com/design-school/resources/sharing-collaborating-and-downloading/",
+      "read": "2026-12-31"
+    },
+    "start": {
+      "url": "https://www.canva.com/design-school/resources/how-to-start-creating-with-canva-guide/",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "canva.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit))",
+        "(take|put) that back",
+        "go back (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open design",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "off": true
+    },
+    {
+      "id": "canva.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))",
+        "go forward (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Z.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open design",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "off": true
+    },
+    {
+      "id": "canva.zoom-in",
+      "do": "Zoom in",
+      "say": [
+        "zoom in [on (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|closer]",
+        "(get|go) closer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Plus.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open design",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "off": true
+    },
+    {
+      "id": "canva.zoom-out",
+      "do": "Zoom out",
+      "say": [
+        "zoom out [of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|further]",
+        "(get|go) further away"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Minus.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open design",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "off": true
+    },
+    {
+      "id": "canva.text",
+      "do": "Add a text box",
+      "say": [
+        "(add|put in|insert|make|create|new) [me] [a|some|an] [new] (text|text box|title|heading|words) [here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open design and no text being typed",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "canva.duplicate",
+      "do": "Duplicate what is chosen",
+      "say": [
+        "(duplicate|copy|clone|double) (it|this|these|them|the selection|(this|the|my|that) (element|picture|image|photo|text|text box|shape|object))",
+        "make (a copy|another one) [of (it|this|these|them|the selection|(this|the|my|that) (element|picture|image|photo|text|text box|shape|object))]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+D.",
+      "source": "list",
+      "checked": "other",
+      "needs": "something chosen in the design",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "canva.group",
+      "do": "Group what is chosen",
+      "say": [
+        "group (these|this|them|the selection|the elements|these elements) [together]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+G.",
+      "source": "list",
+      "checked": "other",
+      "needs": "several things chosen",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "Ctrl+Shift+G",
+      "off": true
+    },
+    {
+      "id": "canva.ungroup",
+      "do": "Take the group apart",
+      "say": [
+        "ungroup (these|this|them|it|the selection|the group|this group)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+G.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen group",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "Ctrl+G",
+      "off": true
+    },
+    {
+      "id": "canva.forward",
+      "do": "Bring it one step forward",
+      "say": [
+        "(bring|move) (it|this|these|them|the selection|(this|the|my|that) (element|picture|image|photo|text|text box|shape|object)) (forward|up one|one step forward)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+].",
+      "source": "list",
+      "checked": "other",
+      "needs": "something chosen",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "Ctrl+[",
+      "off": true
+    },
+    {
+      "id": "canva.backward",
+      "do": "Send it one step back",
+      "say": [
+        "(send|move|push) (it|this|these|them|the selection|(this|the|my|that) (element|picture|image|photo|text|text box|shape|object)) (backward|backwards|down one|one step back)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+[.",
+      "source": "list",
+      "checked": "other",
+      "needs": "something chosen",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "Ctrl+]",
+      "off": true
+    },
+    {
+      "id": "canva.bold",
+      "do": "Make the text bold",
+      "say": [
+        "(make|set|turn) (it|this|(this|the|my) (text|title|heading|words)) [into|in|to] (bold)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+B.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen text",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "The same key again.",
+      "off": true
+    },
+    {
+      "id": "canva.italic",
+      "do": "Make the text italic",
+      "say": [
+        "(make|set|turn) (it|this|(this|the|my) (text|title|heading|words)) [into|in|to] (italic|italics)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+I.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen text",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "The same key again.",
+      "off": true
+    },
+    {
+      "id": "canva.underline",
+      "do": "Make the text underlined",
+      "say": [
+        "(make|set|turn) (it|this|(this|the|my) (text|title|heading|words)) [into|in|to] (underlined|underline)",
+        "underline (it|this|(this|the|my) (text|title|words))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+U.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen text",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "The same key again.",
+      "off": true
+    },
+    {
+      "id": "canva.text-bigger",
+      "do": "Make the text bigger",
+      "say": [
+        "make (this|the|my) (text|font|title|words) [a bit|a little|a lot|much|way] (bigger|larger)",
+        "(increase|raise) [the|my] font size"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Period", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+period.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen text",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "Ctrl+Shift+comma",
+      "off": true
+    },
+    {
+      "id": "canva.text-smaller",
+      "do": "Make the text smaller",
+      "say": [
+        "make (this|the|my) (text|font|title|words) [a bit|a little|a lot|much|way] smaller",
+        "(decrease|reduce|lower) [the|my] font size"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+comma.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen text",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "Ctrl+Shift+period",
+      "off": true
+    },
+    {
+      "id": "canva.select-all",
+      "do": "Select everything on the page",
+      "say": [
+        "select (all|everything|all [the] elements|all of it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open design",
+      "wrong": "The keys come from a list by someone else. Canva’s own list could not be read.",
+      "undo": "Esc",
+      "off": true
+    },
+    {
+      "id": "canva.download",
+      "do": "Open the download choices",
+      "say": [
+        "(download|export|save) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [as (a|an) (png|jpg|jpeg|pdf|picture|image|video|mp4)]",
+        "+open((download|download menu|export))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Share"], "role": "Button"},
+        {"do": "press", "name": ["Download"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Share, then Download.",
+      "source": "share",
+      "checked": "page",
+      "needs": "an open design",
+      "wrong": "You choose the kind of file and press Download yourself.",
+      "undo": "Esc closes the window.",
+      "asks": "GODVIEW may ask before Share, because other people can be invited in the same window.",
+      "off": true
+    },
+    {
+      "id": "canva.elements",
+      "do": "Show the elements",
+      "say": [
+        "(add|put in|insert) [me] [a|an|some] (element|elements|graphic|graphics|sticker|shape|shapes|icon)",
+        "+open((elements|elements tab|graphics|stickers))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Elements"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Elements.",
+      "source": "start",
+      "checked": "page",
+      "needs": "an open design",
+      "off": true
+    },
+    {
+      "id": "canva.uploads",
+      "do": "Show my uploads",
+      "say": [
+        "+open((uploads|my uploads|my pictures|my own pictures))",
+        "(add|put in|insert|upload) (my|a|my own|an) (picture|image|photo|file|logo)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Uploads"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Uploads.",
+      "source": "start",
+      "checked": "page",
+      "needs": "an open design",
+      "off": true
+    },
+    {
+      "id": "canva.design-tab",
+      "do": "Show the templates",
+      "say": [
+        "+open((templates|template list|design tab))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Design", "Templates"], "role": "TabItem", "then": {"unsure": true}}
+      ],
+      "how": "Choose Design.",
+      "source": "start",
+      "checked": "part",
+      "needs": "an open design",
+      "off": true
+    },
+    {
+      "id": "canva.position",
+      "do": "Show the position and the layers",
+      "say": [
+        "+open((position|layers|layer list|position panel))",
+        "(align|line up) (it|this|these|them|the selection|(this|the|my|that) (element|picture|image|photo|text|text box|shape|object))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Position"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Position.",
+      "source": "start",
+      "checked": "part",
+      "needs": "something chosen",
+      "off": true
+    },
+    {
+      "id": "canva.add-page",
+      "do": "Add a page",
+      "say": [
+        "(add|make|create|insert|new) [me] [a|an|another] [new|empty|blank] (page|slide)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Add page"], "role": "Button", "then": {"unsure": true}}
+      ],
+      "how": "Choose Add page.",
+      "source": "start",
+      "checked": "part",
+      "needs": "an open design",
+      "undo": "Ctrl+Z",
+      "off": true
+    }
+  ]
+}

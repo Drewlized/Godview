@@ -1,0 +1,1026 @@
+{
+  "format": 1,
+  "apps": [
+    "aftereffects"
+  ],
+  "version": "After Effects on Windows, 2026, with its own keyboard layout",
+  "language": "en-US",
+  "sources": {
+    "keys": {
+      "url": "https://helpx.adobe.com/after-effects/desktop/get-started/keyboard-shortcuts/keyboard-shortcuts-reference.html",
+      "read": "2026-12-31"
+    },
+    "older": {
+      "url": "https://helpx.adobe.com/hu/after-effects/using/keyboard-shortcuts-reference.html",
+      "read": "2026-12-31"
+    },
+    "list": {
+      "url": "https://www.logickeyboard.com/shortcut/AECC2018.pdf",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "aftereffects.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit))",
+        "(take|put) that back",
+        "go back (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))",
+        "go forward (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.play",
+      "do": "Play or stop",
+      "say": [
+        "(play|preview) (it|this|the (video|timeline|preview|project|composition|animation|playback))",
+        "!play",
+        "start [the] (playback|preview)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Space", "then": {"unsure": true}}
+      ],
+      "how": "Press Space.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "undo": "The same key stops it.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.start",
+      "do": "Go to the start",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the|my] [very] (start|beginning) [of (the|this|my) (composition|comp|video|timeline|layer)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Home", "then": {"unsure": true}}
+      ],
+      "how": "Press Home.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.end",
+      "do": "Go to the end",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the|my] [very] end [of (the|this|my) (composition|comp|video|timeline|layer)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "End", "then": {"unsure": true}}
+      ],
+      "how": "Press End.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.next-frame",
+      "do": "Go one frame on",
+      "say": [
+        "(go|jump|step|move) [forward] (one|a|1) frame [forward|on|ahead]",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] next frame",
+        "next frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Page Down.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.previous-frame",
+      "do": "Go one frame back",
+      "say": [
+        "(go|jump|step|move) back (one|a|1) frame",
+        "(go|jump|step|move) (one|a|1) frame back",
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] previous frame",
+        "previous frame"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Page Up.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.ten-on",
+      "do": "Go ten frames on",
+      "say": [
+        "(go|jump|skip|step|move) [forward] (ten|10) frames [forward|on|ahead]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+Page Down.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.ten-back",
+      "do": "Go ten frames back",
+      "say": [
+        "(go|jump|skip|step|move) back (ten|10) frames",
+        "(go|jump|skip|step|move) (ten|10) frames back"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+Page Up.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.layer-start",
+      "do": "Go to where the layer starts",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] (in point) of (the|this|my) layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "I", "then": {"unsure": true}}
+      ],
+      "how": "Press I.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen layer",
+      "off": true
+    },
+    {
+      "id": "aftereffects.layer-end",
+      "do": "Go to where the layer ends",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] out point of (the|this|my) layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "O", "then": {"unsure": true}}
+      ],
+      "how": "Press O.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen layer",
+      "off": true
+    },
+    {
+      "id": "aftereffects.next-keyframe",
+      "do": "Go to the next keyframe",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] next (keyframe|key frame|marker)"
+      ],
+      "steps": [
+        {"do": "key", "key": "K", "then": {"unsure": true}}
+      ],
+      "how": "Press K.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.previous-keyframe",
+      "do": "Go to the keyframe before",
+      "say": [
+        "(go|jump|hop|skip|move|take me|bring me|back) [back] to [the] previous (keyframe|key frame|marker)"
+      ],
+      "steps": [
+        {"do": "key", "key": "J", "then": {"unsure": true}}
+      ],
+      "how": "Press J.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.go-to-time",
+      "do": "Open Go to Time",
+      "say": [
+        "+open((go to time|time box))",
+        "(go|jump) to a [certain|specific|different] time"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+Alt+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+Alt+J.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "undo": "Esc leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.new-comp",
+      "do": "Make a new composition",
+      "say": [
+        "+make((composition|comp))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open project",
+      "undo": "Cancel leaves without one.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.comp-settings",
+      "do": "Open the composition settings",
+      "say": [
+        "+open((composition settings|comp settings))",
+        "+change((composition settings|comp settings|composition size|comp size|frame rate|composition length|comp length))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+K", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+K.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "undo": "Cancel leaves them as they were.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.open",
+      "do": "Open a project",
+      "say": [
+        "open (a|another|my|an) (project|file|after effects project)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+O.",
+      "source": "keys",
+      "checked": "page",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.duplicate",
+      "do": "Duplicate the layer",
+      "say": [
+        "(duplicate|copy|clone|double) (it|this|(this|the|my) [current|selected] layer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+D.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen layer",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "aftereffects.deselect",
+      "do": "Select nothing",
+      "say": [
+        "!deselect [everything|all|it|this]",
+        "select nothing"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+A.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.select-all",
+      "do": "Select every layer",
+      "say": [
+        "select (all|everything|all [the] layers|every layer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "undo": "Ctrl+Shift+A",
+      "off": true
+    },
+    {
+      "id": "aftereffects.work-start",
+      "do": "Start the work area here",
+      "say": [
+        "(start|begin) [the|my] work area here",
+        "(set|put) [the|my] work area start [here|to here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "B", "then": {"unsure": true}}
+      ],
+      "how": "Press B.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.work-end",
+      "do": "End the work area here",
+      "say": [
+        "(end|stop) [the|my] work area here",
+        "(set|put) [the|my] work area end [here|to here]"
+      ],
+      "steps": [
+        {"do": "key", "key": "N", "then": {"unsure": true}}
+      ],
+      "how": "Press N.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.trim-comp",
+      "do": "Cut the composition to the work area",
+      "say": [
+        "(trim|cut|crop) (the|this|my) (composition|comp) to [the|my] work area"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+X", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+X.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "aftereffects.project-panel",
+      "do": "Show or hide the Project panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (project panel|project files|project window)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+0.",
+      "source": "keys",
+      "checked": "page",
+      "off": true
+    },
+    {
+      "id": "aftereffects.effects-panel",
+      "do": "Show or hide Effects & Presets",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (effects and presets|effects panel|effects|effects list)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+5", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+5.",
+      "source": "keys",
+      "checked": "page",
+      "off": true
+    },
+    {
+      "id": "aftereffects.character-panel",
+      "do": "Show or hide the Character panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (character|character panel|font settings|font panel)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+6", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+6.",
+      "source": "keys",
+      "checked": "page",
+      "off": true
+    },
+    {
+      "id": "aftereffects.paragraph-panel",
+      "do": "Show or hide the Paragraph panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (paragraph|paragraph panel)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+7", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+7.",
+      "source": "keys",
+      "checked": "page",
+      "off": true
+    },
+    {
+      "id": "aftereffects.preview-panel",
+      "do": "Show or hide the Preview panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (preview panel|playback panel)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+3", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+3.",
+      "source": "keys",
+      "checked": "page",
+      "off": true
+    },
+    {
+      "id": "aftereffects.effect-controls",
+      "do": "Show the effects of the layer",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (effect controls|effect controls panel|effects of (this|the|my) layer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F3", "then": {"unsure": true}}
+      ],
+      "how": "Press F3.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "a chosen layer",
+      "off": true
+    },
+    {
+      "id": "aftereffects.selection",
+      "do": "Take the arrow",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (selection|arrow|move|normal arrow) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "V", "then": {"unsure": true}}
+      ],
+      "how": "Press V.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.hand",
+      "do": "Take the Hand",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (hand|pan) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "H", "then": {"unsure": true}}
+      ],
+      "how": "Press H.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.zoom-tool",
+      "do": "Take the Zoom tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (zoom|magnifier|magnifying glass) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Z.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.rotation",
+      "do": "Take the Rotation tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (rotation|rotate) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "W", "then": {"unsure": true}}
+      ],
+      "how": "Press W.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.roto",
+      "do": "Take the Roto Brush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (roto brush|rotobrush|roto) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Alt+W", "then": {"unsure": true}}
+      ],
+      "how": "Press Alt+W.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.pan-behind",
+      "do": "Take the Pan Behind tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (pan behind|anchor point) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Y.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.shape",
+      "do": "Take the mask and shape tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (shape|mask|rectangle|ellipse|circle) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Q", "then": {"unsure": true}}
+      ],
+      "how": "Press Q.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.type",
+      "do": "Take the Type tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (text|type) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+T", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+T.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.pen",
+      "do": "Take the Pen",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (pen) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "G", "then": {"unsure": true}}
+      ],
+      "how": "Press G.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.brush",
+      "do": "Take the Brush, Clone Stamp or Eraser",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (brush|clone stamp|eraser|paintbrush) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+B.",
+      "source": "keys",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.solid",
+      "do": "Add a solid layer",
+      "say": [
+        "(add|make|create|insert|new) [me] [a] [new] (solid|solid layer|color layer|colour layer|background layer|color solid)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Y", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Y.",
+      "source": "older",
+      "checked": "page",
+      "needs": "an open composition",
+      "undo": "Cancel leaves without one.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.next-layer",
+      "do": "Choose the layer below",
+      "say": [
+        "(select|choose|go to|pick) the (next layer|layer below)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Down", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Down.",
+      "source": "older",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.previous-layer",
+      "do": "Choose the layer above",
+      "say": [
+        "(select|choose|go to|pick) the (previous layer|layer above)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Up", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Up.",
+      "source": "older",
+      "checked": "page",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.split",
+      "do": "Cut the layer in two at this time",
+      "say": [
+        "(cut|split|slice|chop|break) (it|this|the|my|that) [video|clip|layer|footage|audio|track|song|recording] [up] [in two|in half] [here|right here|at the playhead|at the cursor]",
+        "(make|add|put) a cut [here|right here|at the playhead]",
+        "(cut|split) [right] here"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+D.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen layer",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "aftereffects.precompose",
+      "do": "Put the layers into their own composition",
+      "say": [
+        "(precompose|pre compose|precomp|pre comp) (it|this|these|them|(this|the|my|these) (layer|layers))",
+        "(put|turn|move) (it|this|these|them|(this|the|these) (layer|layers)) into [a|its own|their own|a new] (precomp|composition|comp)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+C", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+C.",
+      "source": "list",
+      "checked": "other",
+      "needs": "the layers chosen",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.import",
+      "do": "Import files",
+      "say": [
+        "import [some|a|the|my|more|an] (footage|clips|clip|files|file|video|videos|media|music|audio|picture|image|photo)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+I.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open project",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.save-as",
+      "do": "Open Save As",
+      "say": [
+        "save (it|this|(this|the|my) project) as [a] (new file|copy|another file|new project)",
+        "save (it|this|(this|the|my) project) under (a new|another|a different) name",
+        "+open(save as [window])"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+S.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open composition",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.render-queue",
+      "do": "Add the composition to the render queue",
+      "say": [
+        "(export|render) (it|this|(this|the|my) (video|composition|comp|animation|project))",
+        "(add|put|send) (it|this|(this|the|my) (composition|comp)) (to|in|into) the render queue",
+        "+open((export|export settings))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+M.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open composition",
+      "wrong": "Nothing is rendered yet. You choose the place, and press Render yourself.",
+      "undo": "Remove it from the list.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.position",
+      "do": "Show the position of the layer",
+      "say": [
+        "(show|open|bring up) [me] [the|my] (position|position property)"
+      ],
+      "steps": [
+        {"do": "key", "key": "P", "then": {"unsure": true}}
+      ],
+      "how": "Press P.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen layer",
+      "off": true
+    },
+    {
+      "id": "aftereffects.scale",
+      "do": "Show the size of the layer",
+      "say": [
+        "(show|open|bring up) [me] [the|my] (scale|scale property)"
+      ],
+      "steps": [
+        {"do": "key", "key": "S", "then": {"unsure": true}}
+      ],
+      "how": "Press S.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen layer",
+      "off": true
+    },
+    {
+      "id": "aftereffects.opacity",
+      "do": "Show the opacity of the layer",
+      "say": [
+        "(show|open|bring up) [me] [the|my] (opacity|transparency|opacity property)",
+        "(change|set|adjust) [the|my] (opacity|transparency) [of (this|the|my) layer]"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen layer",
+      "off": true
+    },
+    {
+      "id": "aftereffects.rotation-value",
+      "do": "Show the rotation of the layer",
+      "say": [
+        "(show|open|bring up) [me] [the|my] rotation [property]"
+      ],
+      "steps": [
+        {"do": "key", "key": "R", "then": {"unsure": true}}
+      ],
+      "how": "Press R.",
+      "source": "list",
+      "checked": "other",
+      "needs": "a chosen layer",
+      "off": true
+    },
+    {
+      "id": "aftereffects.easy-ease",
+      "do": "Make the keyframes ease",
+      "say": [
+        "(add|apply|put on|use) [an] easy ease",
+        "(ease|smooth) (it|this|these|them|(the|my|these) (keyframes|key frames|animation))",
+        "make (these|the|my) (keyframes|key frames|animation) [a bit|a little|a lot|much|way] (smooth|smoother)",
+        "easy ease (it|this|these|them|(the|my|these) keyframes)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F9", "then": {"unsure": true}}
+      ],
+      "how": "Press F9.",
+      "source": "list",
+      "checked": "other",
+      "needs": "the keyframes chosen",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "aftereffects.timeline-in",
+      "do": "Zoom in on the timeline",
+      "say": [
+        "zoom in [on (the|my) timeline] [a bit|a little|more|closer]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press plus.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.timeline-out",
+      "do": "Zoom out of the timeline",
+      "say": [
+        "zoom out [(on|of) (the|my) timeline] [a bit|a little|more|further]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press minus.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.view-in",
+      "do": "Zoom in on the picture",
+      "say": [
+        "zoom in on (it|the picture|the composition|the comp|the video|the preview)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Period", "then": {"unsure": true}}
+      ],
+      "how": "Press the period.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.view-out",
+      "do": "Zoom out of the picture",
+      "say": [
+        "zoom out (of|on) (it|the picture|the composition|the comp|the video|the preview)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Comma", "then": {"unsure": true}}
+      ],
+      "how": "Press the comma.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open composition and no text being typed",
+      "off": true
+    },
+    {
+      "id": "aftereffects.rulers",
+      "do": "Show or hide the rulers",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (rulers|ruler)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+R.",
+      "source": "list",
+      "checked": "other",
+      "needs": "an open composition",
+      "off": true
+    },
+    {
+      "id": "aftereffects.adjustment-layer",
+      "do": "Add an adjustment layer",
+      "say": [
+        "(add|make|create|insert|new) [me] [an|a] [new] adjustment layer"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Adjustment Layer"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose New, then Adjustment Layer.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open composition",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "aftereffects.null",
+      "do": "Add a null object",
+      "say": [
+        "(add|make|create|insert|new) [me] [a] [new] (null|null object|null layer)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Null Object"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose New, then Null Object.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open composition",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "aftereffects.text-layer",
+      "do": "Add a text layer",
+      "say": [
+        "(add|make|create|insert|new|put in) [me] [a|some|an] [new] (text|text layer|title|words)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Text"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose New, then Text.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open composition",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "aftereffects.camera",
+      "do": "Add a camera",
+      "say": [
+        "(add|make|create|insert|new) [me] [a] [new] (camera|camera layer)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Camera...", "Camera…", "Camera"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose New, then Camera.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "an open composition",
+      "undo": "Cancel leaves without one.",
+      "off": true
+    },
+    {
+      "id": "aftereffects.black-white",
+      "do": "Make the layer black and white",
+      "say": [
+        "(make|turn|change) (it|this|(this|the|my) (video|clip|layer|footage)) [into] (black and white|grayscale|greyscale|gray|grey)",
+        "(remove|take out|take away) [all] [the] (color|colour|colors) [from (it|this|(this|the|my) (video|clip|layer|footage))]"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Color Correction"], "role": "MenuItem"},
+        {"do": "press", "name": ["Black & White"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Effect menu, choose Color Correction, then Black & White.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "a chosen layer",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "aftereffects.blur",
+      "do": "Blur the layer",
+      "say": [
+        "(blur|soften) (it|this|(this|the|my) (video|clip|layer|footage))",
+        "(add|apply|put on) [a|the|some] (gaussian blur|blur)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Effect"], "role": "MenuItem"},
+        {"do": "press", "name": ["Blur & Sharpen"], "role": "MenuItem"},
+        {"do": "press", "name": ["Gaussian Blur"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Effect menu, choose Blur & Sharpen, then Gaussian Blur.",
+      "source": "keys",
+      "checked": "part",
+      "needs": "a chosen layer",
+      "undo": "Ctrl+Z",
+      "off": true
+    }
+  ]
+}

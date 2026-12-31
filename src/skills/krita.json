@@ -1,0 +1,1229 @@
+{
+  "format": 1,
+  "apps": [
+    "krita"
+  ],
+  "version": "Krita 5 for Windows, with its own shortcuts",
+  "language": "en-US",
+  "sources": {
+    "menus": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/krita/kritamenu.action",
+      "read": "2026-12-31"
+    },
+    "actions": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/krita/krita.action",
+      "read": "2026-12-31"
+    },
+    "layout": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/krita/krita5.xmlgui",
+      "read": "2026-12-31"
+    },
+    "brush": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/plugins/tools/basictools/kis_tool_brush.h",
+      "read": "2026-12-31"
+    },
+    "fill": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/plugins/tools/basictools/kis_tool_fill.h",
+      "read": "2026-12-31"
+    },
+    "gradient": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/plugins/tools/basictools/kis_tool_gradient.h",
+      "read": "2026-12-31"
+    },
+    "transform": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/plugins/tools/tool_transform2/kis_tool_transform.h",
+      "read": "2026-12-31"
+    },
+    "crop": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/plugins/tools/tool_crop/kis_tool_crop.h",
+      "read": "2026-12-31"
+    },
+    "sampler": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/plugins/tools/basictools/kis_tool_colorsampler.h",
+      "read": "2026-12-31"
+    },
+    "move": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/plugins/tools/basictools/kis_tool_move.h",
+      "read": "2026-12-31"
+    },
+    "rect": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/plugins/tools/selectiontools/kis_tool_select_rectangular.h",
+      "read": "2026-12-31"
+    },
+    "ellipse": {
+      "url": "https://raw.githubusercontent.com/KDE/krita/master/plugins/tools/selectiontools/kis_tool_select_elliptical.h",
+      "read": "2026-12-31"
+    }
+  },
+  "skills": [
+    {
+      "id": "krita.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing|edit))",
+        "(take|put) that back",
+        "go back (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.redo",
+      "do": "Do the undone step again",
+      "say": [
+        "redo (it|that|this|the last (step|change|thing|edit))",
+        "go forward (one|a) step"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+Z.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.zoom-in",
+      "do": "Zoom in",
+      "say": [
+        "zoom in [on (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|closer]",
+        "(get|go) closer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Plus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Plus.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.zoom-out",
+      "do": "Zoom out",
+      "say": [
+        "zoom out [of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] [a bit|a little|more|further]",
+        "(get|go) further away"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Minus", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Minus.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.hide-panels",
+      "do": "Show or hide all panels",
+      "say": [
+        "(show|hide|toggle|bring back|close|get rid of) [all] [the|my|these] (panels|palettes|side panels|toolbars|tools and panels|panels and tools)",
+        "(hide|get rid of|clear away) everything (but|except) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)",
+        "(show|give) me (just|only) [the|my] (picture|image|photo|pic|canvas|document|drawing|design)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Tab", "then": {"unsure": true}}
+      ],
+      "how": "Press Tab The same key brings them back.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "The same key again.",
+      "off": true
+    },
+    {
+      "id": "krita.open",
+      "do": "Open a picture",
+      "say": [
+        "open (a|another|my|an) (picture|image|photo|pic|canvas|document|drawing|design)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+O.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Cancel closes the window.",
+      "off": true
+    },
+    {
+      "id": "krita.new",
+      "do": "Make a new picture",
+      "say": [
+        "+make((document|canvas|picture|image|file|drawing))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Cancel leaves without one.",
+      "off": true
+    },
+    {
+      "id": "krita.save-as",
+      "do": "Open Save As",
+      "say": [
+        "save (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) as [a|another|new] (new file|copy|kra|krita file)",
+        "save (it|this|(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))) under (a new|another|a different) name",
+        "+open(save as [window])"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+S.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "krita.export",
+      "do": "Open Export",
+      "say": [
+        "+open((export|export window))",
+        "(export|save) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) as (a|an) (png|jpg|jpeg|picture|image|webp)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["File"], "role": "MenuItem"},
+        {"do": "press", "name": ["Export...", "Export…", "Export"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the File menu, choose Export.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "wrong": "You choose the name and the place yourself, and Krita asks before it writes over a file.",
+      "undo": "Cancel closes the window and nothing is written.",
+      "off": true
+    },
+    {
+      "id": "krita.fullscreen",
+      "do": "Fill the whole screen",
+      "say": [
+        "(go|make it|make (krita|the window)) full screen",
+        "(turn on|turn off|leave|exit|toggle) full screen"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+F.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Shift+F again.",
+      "off": true
+    },
+    {
+      "id": "krita.actual-size",
+      "do": "Show the picture at 100%",
+      "say": [
+        "(zoom|go|set [the] zoom) to (100%|100 percent|a hundred percent|actual size|real size)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+0", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+0.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.mirror-view",
+      "do": "Mirror the view",
+      "say": [
+        "(mirror|flip) (the|my) (view|canvas view|screen)",
+        "(check|see|show) [me] (it|this|the (picture|drawing)) mirrored"
+      ],
+      "steps": [
+        {"do": "key", "key": "M", "then": {"unsure": true}}
+      ],
+      "how": "Press M.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "M again. The picture itself is not changed.",
+      "off": true
+    },
+    {
+      "id": "krita.turn-view-right",
+      "do": "Turn the view to the right",
+      "say": [
+        "(rotate|turn) (the|my) (view|paper) [to the] (right|clockwise)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+].",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+[",
+      "off": true
+    },
+    {
+      "id": "krita.turn-view-left",
+      "do": "Turn the view to the left",
+      "say": [
+        "(rotate|turn) (the|my) (view|paper) [to the] left"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+[.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+]",
+      "off": true
+    },
+    {
+      "id": "krita.wrap",
+      "do": "Show the picture as a repeating pattern",
+      "say": [
+        "(turn on|turn off|toggle) wrap around [mode]",
+        "(show|see) [me] (it|this|the (picture|drawing|pattern)) (repeating|tiled|as a pattern)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+W", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+W.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "Shift+W again.",
+      "off": true
+    },
+    {
+      "id": "krita.select-all",
+      "do": "Select the whole picture",
+      "say": [
+        "select (all|everything|the (whole|entire) (picture|image|photo|pic|canvas|document|drawing|design)|all of it)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+A.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Shift+A",
+      "off": true
+    },
+    {
+      "id": "krita.deselect",
+      "do": "Drop the selection",
+      "say": [
+        "!deselect [everything|all|it|this|the selection]",
+        "(drop|remove|clear) (the|my) selection",
+        "select nothing"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+A.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Shift+D",
+      "off": true
+    },
+    {
+      "id": "krita.reselect",
+      "do": "Bring the last selection back",
+      "say": [
+        "(bring back|restore|get back) [the|my] (last|old|previous) selection",
+        "!reselect [it|that]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+D.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.feather",
+      "do": "Soften the edge of the selection",
+      "say": [
+        "feather (this|the|my) selection",
+        "(soften|smooth) (the|my|this) (selection|selection edge)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+F6", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+F6.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "a selection",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.repeat-filter",
+      "do": "Do the last filter again",
+      "say": [
+        "(repeat|do|run|apply) (the|my) last filter [again]",
+        "(same|that) filter again"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+F", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+F.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.copy-merged",
+      "do": "Copy everything that shows",
+      "say": [
+        "copy (all|everything) (visible|that shows|i see)",
+        "copy all [the] layers [at once|together]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+C", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+C.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.flip-horizontal",
+      "do": "Flip the picture left to right",
+      "say": [
+        "(mirror|flip) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [horizontally|sideways|left to right]",
+        "(flip|mirror) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (around|the other way [around])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mirror Image Horizontally"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Mirror Image Horizontally.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.flip-vertical",
+      "do": "Flip the picture upside down",
+      "say": [
+        "(flip|mirror|turn) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (vertically|upside down|top to bottom)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Mirror Image Vertically"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Mirror Image Vertically.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.rotate-right",
+      "do": "Turn the picture a quarter to the right",
+      "say": [
+        "(rotate|turn|spin) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [90 degrees|a quarter turn] [to the] (right|clockwise)",
+        "(rotate|turn) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) (90 degrees|ninety degrees)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rotate"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rotate Image 90° to the Right"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Rotate, then Rotate Image 90° to the Right.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.rotate-left",
+      "do": "Turn the picture a quarter to the left",
+      "say": [
+        "(rotate|turn|spin) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)) [90 degrees|a quarter turn] [to the] (left|counterclockwise|counter clockwise|anticlockwise)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rotate"], "role": "MenuItem"},
+        {"do": "press", "name": ["Rotate Image 90° to the Left"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Rotate, then Rotate Image 90° to the Left.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.image-size",
+      "do": "Open Scale Image",
+      "say": [
+        "(resize|scale) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))",
+        "(change|set) [the|my] (image size|picture size|size of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Scale Image To New Size...", "Scale Image To New Size…", "Scale Image To New Size"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Scale Image To New Size.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.canvas-size",
+      "do": "Open Resize Canvas",
+      "say": [
+        "(change|set|extend) [the|my] canvas size",
+        "+open(canvas size)",
+        "(add|make) [some|more] (space|room) around (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Resize Canvas...", "Resize Canvas…", "Resize Canvas"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Resize Canvas.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.crop-selection",
+      "do": "Crop to the selection",
+      "say": [
+        "(crop|trim) [it|this|(it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))] to (the|my) selection"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Image"], "role": "MenuItem"},
+        {"do": "press", "name": ["Trim to Selection"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Image menu, choose Trim to Selection.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "a selection",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.rulers",
+      "do": "Show or hide the rulers",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] (rulers|ruler)"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show Rulers"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the View menu, choose Show Rulers.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.grid",
+      "do": "Show or hide the grid",
+      "say": [
+        "(show|open|bring up|pull up|bring back|hide|close|toggle) [me] [the|my] grid"
+      ],
+      "steps": [
+        {"do": "press", "name": ["View"], "role": "MenuItem"},
+        {"do": "press", "name": ["Show Grid"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the View menu, choose Show Grid.",
+      "source": "menus",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.settings",
+      "do": "Open Krita’s settings",
+      "say": [
+        "+open(([krita] preferences|[krita] settings|[krita] options))"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Settings"], "role": "MenuItem"},
+        {"do": "press", "name": ["Configure Krita...", "Configure Krita…", "Configure Krita"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Settings menu, choose Configure Krita.",
+      "source": "menus",
+      "checked": "page",
+      "undo": "Cancel leaves them as they were.",
+      "off": true
+    },
+    {
+      "id": "krita.brush-bigger",
+      "do": "Make the brush bigger",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter)",
+        "(increase|raise|turn up|up) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (bigger|larger|thicker|wider|fatter) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "RightBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the ] key.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "The [ key",
+      "off": true
+    },
+    {
+      "id": "krita.brush-smaller",
+      "do": "Make the brush smaller",
+      "say": [
+        "(make|get) [the|my] (brush|brush size|brush tip|eraser) [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer|tinier)",
+        "(decrease|reduce|lower|turn down) [the|my] (brush size|size of (the|my) brush)",
+        "[a] [a bit|a little|a lot|much|way] (smaller|thinner|narrower|finer) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "LeftBracket", "then": {"unsure": true}}
+      ],
+      "how": "Press the [ key.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "The ] key",
+      "off": true
+    },
+    {
+      "id": "krita.eraser",
+      "do": "Switch the brush to erasing or back",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (eraser|rubber|eraser mode)",
+        "(turn on|turn off|toggle) [the] eraser [mode]"
+      ],
+      "steps": [
+        {"do": "key", "key": "E", "then": {"unsure": true}}
+      ],
+      "how": "Press E.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "E again.",
+      "off": true
+    },
+    {
+      "id": "krita.opacity-up",
+      "do": "Make the brush cover more",
+      "say": [
+        "make [the|my] brush [a bit|a little|a lot|much|way] (stronger|more opaque|heavier)",
+        "(increase|raise|turn up) [the|my] [brush] opacity"
+      ],
+      "steps": [
+        {"do": "key", "key": "O", "then": {"unsure": true}}
+      ],
+      "how": "Press O.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "I",
+      "off": true
+    },
+    {
+      "id": "krita.opacity-down",
+      "do": "Make the brush more see-through",
+      "say": [
+        "make [the|my] brush [a bit|a little|a lot|much|way] (weaker|more transparent|lighter)",
+        "(decrease|lower|reduce|turn down) [the|my] [brush] opacity"
+      ],
+      "steps": [
+        {"do": "key", "key": "I", "then": {"unsure": true}}
+      ],
+      "how": "Press I.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "O",
+      "off": true
+    },
+    {
+      "id": "krita.lighter",
+      "do": "Make the color a little lighter",
+      "say": [
+        "(make|get) [the|my] [brush] (color|colour) [a bit|a little|a lot|much|way] (lighter|brighter)"
+      ],
+      "steps": [
+        {"do": "key", "key": "L", "then": {"unsure": true}}
+      ],
+      "how": "Press L.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "K",
+      "off": true
+    },
+    {
+      "id": "krita.darker",
+      "do": "Make the color a little darker",
+      "say": [
+        "(make|get) [the|my] [brush] (color|colour) [a bit|a little|a lot|much|way] darker"
+      ],
+      "steps": [
+        {"do": "key", "key": "K", "then": {"unsure": true}}
+      ],
+      "how": "Press K.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "L",
+      "off": true
+    },
+    {
+      "id": "krita.swap-colors",
+      "do": "Swap the front and back color",
+      "say": [
+        "(swap|switch|exchange|flip) [the|my] [two] [foreground and background|brush] (colors|colours) [around]"
+      ],
+      "steps": [
+        {"do": "key", "key": "X", "then": {"unsure": true}}
+      ],
+      "how": "Press X.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "X again.",
+      "off": true
+    },
+    {
+      "id": "krita.default-colors",
+      "do": "Go back to black and white as the colors",
+      "say": [
+        "(reset|default) [the|my] (colors|colours|brush colors)",
+        "(set|put) [the|my] colors [back] to black and white"
+      ],
+      "steps": [
+        {"do": "key", "key": "D", "then": {"unsure": true}}
+      ],
+      "how": "Press D.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "krita.last-brush",
+      "do": "Take the brush before",
+      "say": [
+        "(go back to|give me|use) (the|my) (last|previous|old) brush"
+      ],
+      "steps": [
+        {"do": "key", "key": "Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press /.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "/ again.",
+      "off": true
+    },
+    {
+      "id": "krita.duplicate-layer",
+      "do": "Duplicate the layer",
+      "say": [
+        "(duplicate|copy|clone|double) (this|the|my) [current|selected] layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+J.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.merge-down",
+      "do": "Merge with the layer below",
+      "say": [
+        "merge (this|the|my) layer (down|with the (one|layer) below)",
+        "merge down"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+E.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.flatten",
+      "do": "Make one layer of everything",
+      "say": [
+        "flatten (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design))",
+        "(merge|combine|join) (all|everything|all [the|my] layers) [into one [layer]]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+E.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.group",
+      "do": "Group the layers",
+      "say": [
+        "group (these|this|them|the|my) [selected] [layers|layer] [together]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+G", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+G.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.layer-up",
+      "do": "Move the layer one up",
+      "say": [
+        "(bring|move) (this|the|my) layer (forward|up|up one)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Up.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Page Down",
+      "off": true
+    },
+    {
+      "id": "krita.layer-down",
+      "do": "Move the layer one down",
+      "say": [
+        "(send|move|push) (this|the|my) layer (backward|back|down|down one)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Page Down.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Page Up",
+      "off": true
+    },
+    {
+      "id": "krita.choose-above",
+      "do": "Choose the layer above",
+      "say": [
+        "(select|choose|go to|pick) the (layer above|next layer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageUp", "then": {"unsure": true}}
+      ],
+      "how": "Press Page Up.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.choose-below",
+      "do": "Choose the layer below",
+      "say": [
+        "(select|choose|go to|pick) the (layer below|previous layer)"
+      ],
+      "steps": [
+        {"do": "key", "key": "PageDown", "then": {"unsure": true}}
+      ],
+      "how": "Press Page Down.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.rename-layer",
+      "do": "Rename the layer",
+      "say": [
+        "rename (this|the|my) [current|selected] layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "F2", "then": {"unsure": true}}
+      ],
+      "how": "Press F2 and type the name.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Esc leaves the old name.",
+      "off": true
+    },
+    {
+      "id": "krita.layer-properties",
+      "do": "Open the layer’s properties",
+      "say": [
+        "+open((layer properties|properties of (this|the|my) layer))",
+        "(change|set|adjust) [the|my] layer (opacity|transparency)"
+      ],
+      "steps": [
+        {"do": "key", "key": "F3", "then": {"unsure": true}}
+      ],
+      "how": "Press F3.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.new-layer",
+      "do": "Add a new layer",
+      "say": [
+        "(add|make|create|insert|new|give me) [me] [a|an|another] [new|empty|blank] [paint] layer"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Layer"], "role": "MenuItem"},
+        {"do": "press", "name": ["New"], "role": "MenuItem"},
+        {"do": "press", "name": ["Add Paint Layer"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Layer menu, choose New, then Add Paint Layer.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z",
+      "off": true
+    },
+    {
+      "id": "krita.invert-selection",
+      "do": "Select the opposite",
+      "say": [
+        "(invert|inverse|flip|reverse) (this|the|my) selection",
+        "select (the opposite|everything else)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+I.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "The same again.",
+      "off": true
+    },
+    {
+      "id": "krita.black-white",
+      "do": "Open Desaturate",
+      "say": [
+        "(make|turn|change) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [into|to] (black and white|black n white|b and w|grayscale|greyscale|gray|grey|monochrome)",
+        "(remove|take out|drain|strip|take away) [all] [the] (color|colour|colors|colours) [from (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer)]",
+        "[i want] (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) in black and white",
+        "desaturate (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer)",
+        "+open(desaturate)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+U.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.levels",
+      "do": "Open Levels",
+      "say": [
+        "+open((levels|levels window))",
+        "(adjust|change|fix|tweak) [the|my] levels"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.curves",
+      "do": "Open the color curves",
+      "say": [
+        "+open((curves|color curves|color adjustment))",
+        "(adjust|change|fix|tweak) [the|my] curves",
+        "(brighten|darken|lighten) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (brighter|darker|lighter)",
+        "(change|adjust|raise|lower|increase|decrease|turn up|turn down) [the|my] (brightness|contrast|brightness and contrast)",
+        "(add|more|less) [some] contrast"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+M.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.color-balance",
+      "do": "Open Color Balance",
+      "say": [
+        "+open((color balance|colour balance))",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (warmer|cooler|colder)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+B.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.hue",
+      "do": "Open HSV Adjustment",
+      "say": [
+        "+open((hue|saturation|hsv|hue saturation|hue and saturation|hsv adjustment))",
+        "(change|adjust|tweak|raise|lower|turn up|turn down) [the|my] (hue|saturation|colors|colours)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+U", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+U.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.invert",
+      "do": "Turn the colors around",
+      "say": [
+        "(invert|reverse) [the|my] (colors|colours) [of (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer)]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a|into a] negative"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+I.",
+      "source": "actions",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+I again.",
+      "off": true
+    },
+    {
+      "id": "krita.blur",
+      "do": "Open Gaussian Blur",
+      "say": [
+        "(blur|soften) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (blurry|blurrier|softer)",
+        "+open((gaussian blur|blur) [filter|window])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filter"], "role": "MenuItem"},
+        {"do": "press", "name": ["Blur"], "role": "MenuItem"},
+        {"do": "press", "name": ["Gaussian Blur...", "Gaussian Blur…", "Gaussian Blur"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filter menu, choose Blur, then Gaussian Blur.",
+      "source": "actions",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.sharpen",
+      "do": "Open Unsharp Mask",
+      "say": [
+        "(sharpen) (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|more]",
+        "make (it|this|(this|the|my) (picture|image|photo|pic|canvas|document|drawing|design)|(this|the|my) layer) [a bit|a little|a lot|much|way] (sharper|crisper|less blurry)",
+        "+open((sharpen|sharpening|unsharp mask) [filter|window])"
+      ],
+      "steps": [
+        {"do": "press", "name": ["Filter"], "role": "MenuItem"},
+        {"do": "press", "name": ["Enhance"], "role": "MenuItem"},
+        {"do": "press", "name": ["Unsharp Mask...", "Unsharp Mask…", "Unsharp Mask"], "role": "MenuItem", "then": {"unsure": true}}
+      ],
+      "how": "In the Filter menu, choose Enhance, then Unsharp Mask.",
+      "source": "actions",
+      "checked": "part",
+      "needs": "an open picture",
+      "undo": "Cancel leaves it as it was.",
+      "off": true
+    },
+    {
+      "id": "krita.brush",
+      "do": "Take the Freehand Brush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (brush|paintbrush|paint brush|freehand brush) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "B", "then": {"unsure": true}}
+      ],
+      "how": "Press B.",
+      "source": "brush",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "krita.fill",
+      "do": "Take the Fill tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (fill|bucket|paint bucket|bucket fill) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "F", "then": {"unsure": true}}
+      ],
+      "how": "Press F.",
+      "source": "fill",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "krita.gradient",
+      "do": "Take the Gradient tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (gradient) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "G", "then": {"unsure": true}}
+      ],
+      "how": "Press G.",
+      "source": "gradient",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "krita.transform",
+      "do": "Take the Transform tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (transform|scale|rotate|resize) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+T", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+T.",
+      "source": "transform",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.crop",
+      "do": "Take the Crop tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (crop|cropping) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "C", "then": {"unsure": true}}
+      ],
+      "how": "Press C.",
+      "source": "crop",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "krita.eyedropper",
+      "do": "Take the Color Sampler",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (eyedropper|color picker|colour picker|color sampler|pipette) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "P", "then": {"unsure": true}}
+      ],
+      "how": "Press P.",
+      "source": "sampler",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "krita.move",
+      "do": "Take the Move tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (move|arrow) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T.",
+      "source": "move",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    },
+    {
+      "id": "krita.select-rectangle",
+      "do": "Take the rectangle selection",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (rectangle select|rectangular selection|selection box|rectangle selection) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+R.",
+      "source": "rect",
+      "checked": "page",
+      "needs": "an open picture",
+      "off": true
+    },
+    {
+      "id": "krita.select-ellipse",
+      "do": "Take the round selection",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|activate|pick up) [me] [the|a|an] (ellipse select|circle select|round select|oval select) [tool]"
+      ],
+      "steps": [
+        {"do": "key", "key": "J", "then": {"unsure": true}}
+      ],
+      "how": "Press J.",
+      "source": "ellipse",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "off": true
+    }
+  ]
+}
