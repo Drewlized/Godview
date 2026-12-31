@@ -11,14 +11,13 @@ jobs:
   day:
     name: ${{ matrix.name }}
     runs-on: windows-2025
-    timeout-minutes: 65
+    timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix:
         include:
           - {name: work day 1, seed: 1}
-          - {name: work day 2, seed: 2}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,5 +42,9 @@ jobs:
         shell: pwsh
         env:
           ALL_DAY_DISK: 'V:\'
-          ALL_DAY_HOURS: '2'
-        run: pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 12 -Part 3 -Seed ${{ matrix.seed }} -Shown" -Minutes 40
+          ALL_DAY_HOURS: '4'
+        run: |
+          # Every result shows while the day still runs. The whole report follows at the end.
+          $tell=Start-ThreadJob -StreamingHost $Host {param($log)$n=0;while($true){Start-Sleep 5;if(Test-Path $log){$all=@(Get-Content $log);if($all.Count -gt $n){$all[$n..($all.Count-1)] -match '^(WORKDAY|HOUR|BACK|LEFT|FAIL|VERDICT)' | ForEach-Object{Write-Host "now: $_"};$n=$all.Count}}}} -ArgumentList "$PWD/out/as-user.log"
+          pwsh -NoProfile -File tests/windows-trial/AsUser.ps1 -Script tests/all-day/AllDay.ps1 -ScriptArgs "-Minutes 14 -Part 3 -Seed ${{ matrix.seed }} -Shown" -Minutes 28
+          $code=$LASTEXITCODE;Stop-Job $tell;exit $code

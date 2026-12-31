@@ -154,7 +154,7 @@ public partial class Popup{
             await DayTyped("","cancel all timers",()=>!waiting.Any);
             saveBattery=!saveBattery;Keep();bool saved=await DayUntil(()=>WorkSaved()==saveBattery,4000);workBack.Stop();
             string[] parts=[..Directory.EnumerateFiles(Folder,"*",SearchOption.AllDirectories).Where(f=>f.EndsWith(".tmp") || f.EndsWith(".part")).Select(f=>Path.GetFileName(f)!)];
-            return (list && timer && typed && spoken && added && read && kept && newer && saved,
+            return (list && said.Contains("disk is full") && timer && typed && spoken && added && read && kept && newer && saved,
                 $"{left:0.0} MB left, list «{said}», timer {timer} «{timerSaid}», typed {typed}, spoken {spoken}, afterwards: old entry {kept}, new entry {newer}, settings saved {saved}, half files left {parts.Length} {string.Join(" ",parts.Take(3))}");
         });
         if(Day.Shown)yield return ("another display size",async()=>{
