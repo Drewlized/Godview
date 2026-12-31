@@ -36,6 +36,10 @@ void Press(string said,int want,bool browser,params string[] labels)=>Is(Hits(sa
 Press("add this to my wishlist",1,true,"Button:Add to your wishlist","Button:Add to Cart");Press("add this to my cart",1,true,"Hyperlink:Add to Cart");Press("go to the community",1,true,"Hyperlink:COMMUNITY","Hyperlink:STORE");
 Press("open cats",0,true,"Hyperlink:Cats");Press("community",0,true,"Hyperlink:Community");Press("save this song",0,true,"Button:Save");Press("add this",0,true,"Button:Add");
 Press("add a song to my playlist",0,true,"Button:Add to playlist");Press("share my screen",1,false,"Button:Share screen");Press("use the eraser",1,false,"Button:Eraser");
+foreach(string s in new[]{"put this playlist on shuffle","play my music on shuffle"}){Press(s,1,true,"Button:Enable shuffle","Button:Enable repeat");Press(s,1,true,"Button:Disable shuffle");Press(s,0,true,"Hyperlink:Shuffle");}
+Press("put the current song on repeat",1,true,"Button:Enable repeat","Button:Repeat after me");Press("put this song on my playlist",0,true,"Button:Repeat");Press("repeat the current song",1,false,"Button:Repeat");
+var tells=M("NamedPress","Tells");foreach(var (label,want) in new (string,string)[]{("Enable shuffle","False"),("Disable repeat","True"),("Enable repeat one","True"),("Shuffle",""),("Enable payments","")})Is(tells.Invoke(null,[label])?.ToString()??"",want,label+" tells its state");
+var back=M("NamedPress","Reversible");foreach(var (label,want) in new (string,string)[]{("Enable shuffle","True"),("Repeat","True"),("Enable payments","False"),("Shuffle and buy","False")})Is(back.Invoke(null,["Button",label,"click "+label.ToLowerInvariant(),false,"chrome",true])!.ToString()!,want,label+" on a page can be taken back");
 // Skills that never ran: only a press that can be taken back or opens something, by the shared rules
 var book=app.GetType("DrewOrbit.SkillBook",true)!;var one=M("OnePress","May");
 var skills=((IEnumerable)book.GetProperty("All",All)!.GetValue(null)!).Cast<object>().ToArray();var mode=app.GetType("DrewOrbit.SkillMode",true)!;

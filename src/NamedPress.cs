@@ -28,8 +28,11 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb,bool Place
         if(state.Success)
             return Name(state.Groups["name"].Value)?new([state.Groups["name"].Value],state.Groups["way"].Value is "on" or "enable",""):null;
         // "Loop this song" names Loop. "Repeat that" is said to a person, so the thing must be named.
-        var tune=Regex.Match(said,@"^(?:(?<name>loop|repeat|shuffle) (?:the |this |my )(?:song|track|music|playlist|album|video|file|queue)|(?<name>loop) it)$");
+        var tune=Regex.Match(said,@"^(?:(?<name>loop|repeat|shuffle) (?:the |this |my )(?:current )?(?:song|track|music|playlist|album|video|file|queue)|(?<name>loop) it)$");
         if(tune.Success)return new([tune.Groups["name"].Value],null,"");
+        // "Put this playlist on shuffle". The button may say what it would do next: "Enable shuffle".
+        var mode=Regex.Match(said,@"^(?:put|set|play) (?:the |this |my )(?:current )?(?:song|track|music|playlist|album|video|queue) (?:on|to|in) (?<name>loop|repeat|shuffle)$");
+        if(mode.Success){string m=mode.Groups["name"].Value;return new([m,"enable "+m,"turn on "+m,"disable "+m,"turn off "+m,"enable "+m+" one"],true,"");}
         var verb=Regex.Match(said,@"^(?<verb>open|show|bring up|go to|switch to|choose|pick|select|use|grab|get|take)(?: up)? (?:the |my )?(?<name>.+)$");
         if(!verb.Success)return Name(said)?new([said],null,""):null;
         string name=verb.Groups["name"].Value;
@@ -67,10 +70,16 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb,bool Place
 
     // Other people see or hear these programs, so recording there is not only the person's own business.
     static bool WithPeople(string process)=>Regex.IsMatch(process,@"(?i)teams|zoom|webex|slack|discord|skype|lync|meet|whatsapp|telegram|signal|viber|ringcentral|gotomeeting|jitsi|messenger|facetime|teamspeak|mumble|anydesk|teamviewer");
+    const string Tune="^(?:enable |disable |turn on |turn off )?(?:shuffle|repeat|loop)$";
+    /// <summary>"Enable shuffle" means that it is off now. Null when the name doesn't say.</summary>
+    internal static bool? Tells(string label)=>Desktop.PlainName(label)=="enable repeat one"?true:Regex.Match(Desktop.PlainName(label),Tune) is not {Success:true} m?null:
+        m.Value.StartsWith("enable ",StringComparison.Ordinal) || m.Value.StartsWith("turn on ",StringComparison.Ordinal)?false:m.Value.Contains(' ')?true:null;
     const string Recording=@"^(?:start|stop|pause|resume|unpause) (?:(?:screen|audio|video|voice|sound) )?(?:recording|replay buffer)$";
     /// <summary>A named command that can be taken back or only opens something, in a program on this PC that no one else is watching.</summary>
     internal static bool Reversible(string kind,string label,string goal,bool toggle,string process,bool web)
     {
+        // Changes only what plays next, on a page as well, and the same button changes it back.
+        if(kind=="Button" && Desktop.WholeName(goal,label) && Regex.IsMatch(Desktop.PlainName(label),Tune))return true;
         if(web || kind is not ("Button" or "MenuItem" or "RadioButton" or "CheckBox") || !Desktop.WholeName(goal,label) ||
            process is "applicationframehost" or "systemsettings" or "securityhealthhost" or "explorer")return false;
         string name=Desktop.PlainName(label);
@@ -151,7 +160,7 @@ public static partial class Desktop
             bool toggle=found.TryGetCurrentPattern(TogglePattern.Pattern,out _);
             bool plain=OrdinaryClick(kind,label,goal,false,toggle) || kind=="CheckBox" && !browser && !PageApp(h) && PlainTick(label,goal) ||
                 ClosedMenu(new(found,kind,label,default),goal) || NamedPress.Reversible(kind,label,goal,toggle,process,browser || PageApp(h));
-            return new(label,kind,found,IsOn(found,kind),hits.Length>1,plain);
+            return new(label,kind,found,IsOn(found,kind)??NamedPress.Tells(label),hits.Length>1,plain);
         }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException){return null;}
     }
     static string KindOf(ControlType type)=>type.ProgrammaticName.Replace("ControlType.","");
@@ -160,7 +169,7 @@ public static partial class Desktop
     {
         string name=control.Label;bool? on=control.On;
         for(int i=0;i<20;i++){
-            try{name=Clean(control.Element.Current.Name??"",300);on=IsOn(control.Element,control.Kind);}
+            try{name=Clean(control.Element.Current.Name??"",300);on=IsOn(control.Element,control.Kind)??NamedPress.Tells(name);}
             catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or System.Runtime.InteropServices.COMException){return (control.Label,null);}
             if(wanted!=null?on==wanted:name!=control.Label)break;
             if(token.WaitHandle.WaitOne(100))token.ThrowIfCancellationRequested();
@@ -189,9 +198,11 @@ public partial class Popup
         if(found==null)return null;
         Flow(traceId,"named control");
         string shown="“"+(found.Label.Length>60?found.Label[..59]+"…":found.Label)+"”";
+        // “Enable shuffle” is what the button would do. What is on or off is shuffle.
+        string mode=ask.On!=null && NamedPress.Tells(found.Label)!=null && Regex.Match(found.Label,"(?i)shuffle|repeat|loop") is {Success:true} m?char.ToUpperInvariant(m.Value[0])+m.Value[1..].ToLowerInvariant():shown;
         if(found.Many)return "I see more than one "+shown+" here. Say “show numbers” to choose.";
         if(ask.On is bool on){
-            if(found.On==on)return shown+" is already "+(on?"on.":"off.");
+            if(found.On==on)return mode+" is already "+(on?"on.":"off.");
             // Pressing a switch without knowing its state could do the opposite.
             if(found.On==null && !(on && found.Kind=="RadioButton"))return "I see "+shown+", but the program doesn’t say whether it’s on, so I left it alone.";
         }
@@ -206,7 +217,7 @@ public partial class Popup
         // "No sources. Start recording anyway?" The program waits for the person.
         if(answer.Contains("A message came up"))return answer;
         var now=await Task.Run(()=>Desktop.SettledState(found,ask.On,token),token);
-        if(ask.On is bool wanted)return now.On==wanted?shown+" is "+(wanted?"on.":"off."):"I pressed "+shown+", but couldn’t confirm that it’s "+(wanted?"on.":"off.");
+        if(ask.On is bool wanted)return now.On==wanted?mode+" is "+(wanted?"on.":"off."):"I pressed "+shown+", but couldn’t confirm that it’s "+(wanted?"on.":"off.");
         return now.Name!=found.Label && now.Name.Length>0?"Pressed "+shown+". The button now says “"+now.Name+"”.":"I pressed "+shown+", but the button didn’t change, so please check it.";
     }
 }
