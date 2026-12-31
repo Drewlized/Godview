@@ -46,7 +46,13 @@ internal sealed class WaitingBoard:Window
         handled=true;return 3; // A click works without making this the active window.
     }
     static SolidColorBrush Paint(string color){var brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));brush.Freeze();return brush;}
-    void Corner(){var area=SystemParameters.WorkArea;Left=area.Right-ActualWidth-14;Top=area.Bottom-ActualHeight-14;}
+    /// <summary>The menu and settings open in the same corner. The list goes beside them, never over their buttons.</summary>
+    internal Func<System.Drawing.Rectangle?[]>? Beside;
+    internal void Corner(){
+        if(OwnPlaces.Read(this) is not {} now || DockArea.At(System.Drawing.Point.Empty) is not {} main)return;
+        var good=OwnPlaces.Corner(now.Size,main.Work,(int)Math.Round(14*main.Scale),Beside?.Invoke()??[]);
+        if(good!=now)OwnPlaces.Move(this,good);
+    }
 
     internal void Update(IReadOnlyList<WaitingItem> items,DateTimeOffset now)
     {
