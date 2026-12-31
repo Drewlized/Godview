@@ -217,7 +217,7 @@ public partial class Popup : Window
         SetupDock();if(!check && !fieldMode)SetupPanel();SetupLooks();SetupOpenings();
         if(!trayStartup)Opacity=1;
         if(shortcutNotice!=null&&!trayStartup)Caption(shortcutNotice);
-        else if(speechSetupNeeded&&!trayStartup)Caption("Select ! to set up voice. Typing is available.");
+        BeginFirstStart();
         if(trayStartup){
             hidden=DateTime.UtcNow;
             Hide();
@@ -249,7 +249,10 @@ public partial class Popup : Window
         if(message==0x312 && !modal)
         {
             handled=true;
-            if(PanelOpen && panel!.WaitsForKeys){panel.StopKeys();return IntPtr.Zero;} // The keys it already has.
+            // The keys it already has. Id 2 is Esc while something runs: that always stops it too.
+            if(PanelOpen && panel!.WaitsForKeys){panel.StopKeys();if(w!=2)return IntPtr.Zero;}
+            // While it only listens, Esc in the open settings closes them. The next one stops the listening.
+            if(w==2 && PanelOpen && panel!.IsActive && session==null && mode is (0 or 1)){panel.Escape();return IntPtr.Zero;}
             if(Live || w==2 || (session!=null && mode is 2 or 4)) Cancel(this,new());
             else if(mode==1) voice.Finish();
             else Reveal(true);
@@ -635,7 +638,7 @@ public partial class Popup : Window
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
-        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;
+        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;if(fromMic || text==null)story.Understood(Now);
         bool spoken=text==null,recalling=false,noWords=false,needsAi=false,installedOpen=false;string? unclear=null;
         var speechTurn=new SpeechTurn(this,token);
         PartList? partList=null;
@@ -720,6 +723,10 @@ public partial class Popup : Window
                 }
                 if(lastReply!=null)lastReply.Passed=true;
             }
+            if(!check && !fieldMode && !conversationOnly && request!=1 && await SettingBack(q) is string restoredSetting){
+                predictions.Reset();TraceStep("setting put back");
+                Thread(q,restoredSetting);if(Live)Caption(restoredSetting);return;
+            }
             // Before the floating answer, but only for text that is selected or named: "make it bold", "delete the last sentence".
             if(!check && !fieldMode && !conversationOnly && request!=1 && TextEdit.On){
                 if(await EditTurn(q,fromMic || spoken,target,token) is string editReply){
@@ -727,10 +734,6 @@ public partial class Popup : Window
                     predictions.Reset();TraceStep("text edit");
                     Thread(q,editReply);if(Live)Caption(editReply);return;
                 }
-            }
-            if(!check && !fieldMode && !conversationOnly && request!=1 && await SettingBack(q) is string restoredSetting){
-                predictions.Reset();TraceStep("setting put back");
-                Thread(q,restoredSetting);if(Live)Caption(restoredSetting);return;
             }
             if(!check && !fieldMode){
                 if(!conversationOnly && request!=1 && OpeningTurn(q) is string opened){
