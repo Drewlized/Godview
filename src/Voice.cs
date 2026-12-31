@@ -790,7 +790,8 @@ public sealed class Voice : IDisposable
             using var stopped = ct.Register(() => ready.Dropped = true);
             // Made during the pause after the question. What isn't finished yet is waited for part by part.
             bool sounded = false;
-            foreach (var part in ready.Parts)
+            string[] words = QuickParts(text).ToArray();
+            foreach (var (part, said) in ready.Parts.Zip(words))
             {
                 byte[]? bytes;
                 try { bytes = part.Task.WaitAsync(ct).GetAwaiter().GetResult(); }
@@ -798,7 +799,9 @@ public sealed class Voice : IDisposable
                 ct.ThrowIfCancellationRequested();
                 if (bytes == null && !sounded) break;
                 if (bytes == null) throw new IOException("Kokoro could not synthesize this reply.");
+                reading?.Part(said);
                 append(bytes, bytes.Length);
+                reading?.PartDone();
                 if (!sounded) QuickSound?.Invoke();
                 sounded = true;
             }
