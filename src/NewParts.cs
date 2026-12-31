@@ -13,14 +13,16 @@ internal static class NewParts{
         TextEdit.On|=File.Exists(Of("edit-text"));
         BeforeAfter.On|=File.Exists(Of("before-and-after"));
         LongerJobs.On|=File.Exists(Of("mouse-and-longer-jobs"));
-        Office.Microsoft|=File.Exists(Of("word-and-powerpoint"));Office.Libre|=File.Exists(Of("libreoffice"));
+        Office.Microsoft|=File.Exists(Of("word-and-powerpoint"));
+        // This one is on until somebody switches it off.
+        Office.Libre&=!File.Exists(Of("libreoffice-off"));
     }
     // False when it could not be kept. It then counts only until Godview closes.
     internal static bool Save(){
         try{
             Keep("watch-for-something",Watch);Keep("edit-text",TextEdit.On);
             Keep("before-and-after",BeforeAfter.On);Keep("mouse-and-longer-jobs",LongerJobs.On);
-            Keep("word-and-powerpoint",Office.Microsoft);Keep("libreoffice",Office.Libre);
+            Keep("word-and-powerpoint",Office.Microsoft);Keep("libreoffice-off",!Office.Libre);
             return true;
         }catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException){return false;}
     }

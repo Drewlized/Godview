@@ -133,7 +133,7 @@ static class AcrossTalk
             Fresh("soffice.bin");Desktop.Open=["winword"];await p.Say("Put this table in my Word document.");check(doc.Text==text && p.Said=="(not mine)","Word is named and open: "+p.Said);
             Fresh("soffice.bin");Desktop.Open=["winword"];await p.Say("Put this table in my document.");check(doc.Text.Contains(cells),"Word is open and not named: "+p.Said);
             Desktop.Title="Letter.odt — LibreOffice Writer";Fresh("soffice.bin");Desktop.Open=["excel"];await p.Say("Put the table from my spreadsheet here.");check(doc.Text==text && p.Said=="(not mine)","Excel is open, so it isn't clear which sheet: "+p.Said);
-            Desktop.Open=[];Desktop.Title="";
-        }finally{Desktop.Open=[];Desktop.Title="";Office.On=was;DirectTurns.Excel=(_,_)=>new ExcelApp();UndoLog.Clear();}
+            Desktop.Open=[];LibreOffice.Installed=false;Fresh("excel");await p.Say("Put this table in my document.");check(doc.Text==text && p.Said=="(not mine)","without LibreOffice nothing changes: "+p.Said);LibreOffice.Installed=true;Desktop.Title="";
+        }finally{LibreOffice.Installed=true;Desktop.Open=[];Desktop.Title="";Office.On=was;DirectTurns.Excel=(_,_)=>new ExcelApp();UndoLog.Clear();}
     }
 }

@@ -21,7 +21,7 @@ static class Desktop
     internal static string App="explorer",Title="";internal static string Name(nint h)=>Title;
     internal static bool Browser(nint h)=>App=="chrome";internal static string AppOf(nint h)=>App;internal static bool FolderWindow(nint h)=>App=="explorer";internal static nint Target(nint h)=>h;internal static string[] Open=[];internal static nint[] WindowsOf(string app)=>Open.Contains(app)?[7]:[];
 }
-static class LibreOffice{internal static bool Writer(string t)=>t.EndsWith("LibreOffice Writer");internal static bool Calc(string t)=>t.EndsWith("LibreOffice Calc");internal static bool Impress(string t)=>t.EndsWith("LibreOffice Impress");internal static bool Presenting(string t)=>false;}
+static class LibreOffice{internal static bool Installed=true;internal static bool Writer(string t)=>t.EndsWith("LibreOffice Writer");internal static bool Calc(string t)=>t.EndsWith("LibreOffice Calc");internal static bool Impress(string t)=>t.EndsWith("LibreOffice Impress");internal static bool Presenting(string t)=>false;}
 static class Actions{/* The part of the shipped one that matters here. */internal static string CommandText(string q){string cmd=q.TrimEnd('.','?');return cmd.EndsWith(" on my desktop",StringComparison.OrdinalIgnoreCase) && !OnMyDesktop.Matters(cmd)?cmd[..^14]:cmd;}}
 static class Intent{internal static bool IsDiscussion(string q)=>q.StartsWith("how do I",StringComparison.OrdinalIgnoreCase);}
 sealed class Switch{internal bool? IsChecked=true;}
