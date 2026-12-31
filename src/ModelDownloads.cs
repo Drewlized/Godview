@@ -102,7 +102,9 @@ internal static class ModelDownloads
             var source=new CancellationTokenSource();
             jobs.Add(id,source);
             states[id]=new("Queued",initial.Bytes,Active:true);
-            _=Task.Run(()=>Run(id,source));
+            // The place in the line is taken here, so the files come in the order they were asked for, the small ones first.
+            var turn=slot.WaitAsync(source.Token);
+            _=Task.Run(()=>Run(id,source,turn));
         }
     }
     internal static void Cancel(string id)
@@ -117,7 +119,7 @@ internal static class ModelDownloads
         catch(ObjectDisposedException){ /* Completion won. */ }
         catch(AggregateException){ /* Callback failed, but cancellation is signaled. */ }
     }
-    static async Task Run(string id,CancellationTokenSource source)
+    static async Task Run(string id,CancellationTokenSource source,Task turn)
     {
         var token=source.Token;
         long size=ModelInstaller.ComponentBytes(id);
@@ -148,7 +150,7 @@ internal static class ModelDownloads
         try
         {
             SaveState(id,"Pending");
-            await slot.WaitAsync(token).ConfigureAwait(false);
+            await turn.ConfigureAwait(false);
             entered=true;
             token.ThrowIfCancellationRequested();
             lock(gate)states[id]=states[id] with {Stage="Checking",Fraction=-1};

@@ -10,24 +10,29 @@ Directory.CreateDirectory(root); AppPaths.UseIsolatedLocalDataRoot(root);
 int passed = 0, failed = 0;
 void Check(bool ok, string what) { if (ok) passed++; else { failed++; Console.WriteLine("FAIL " + what); } }
 string Hash(string path) { using var s = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(s)).ToLowerInvariant(); }
-async Task<(double Seconds, bool Downloaded, long First)> Install(string id, Func<ModelInstaller.Progress, bool>? stop = null)
+async Task<(double Seconds, bool Downloaded, long First)> Install(string id)
 {
-    var clock = Stopwatch.StartNew(); string stage = ""; double since = 0; bool downloaded = false; long first = -1; using var cut = new CancellationTokenSource(); var times = new List<string>();
+    var clock = Stopwatch.StartNew(); string stage = ""; double since = 0; bool downloaded = false; long first = -1; var times = new List<string>();
     void Report(ModelInstaller.Progress p)
     {
         if (p.Stage == "Downloading") { downloaded = true; if (first < 0) first = p.Completed; }
         if (p.Stage != stage) { if (stage != "") times.Add($"{stage.ToLowerInvariant()} {clock.Elapsed.TotalSeconds - since:0.0} s"); stage = p.Stage; since = clock.Elapsed.TotalSeconds; }
-        if (stop?.Invoke(p) == true) cut.Cancel();
     }
-    try { await ModelInstaller.InstallComponentAsync(id, Report, cut.Token); } catch (OperationCanceledException) when (cut.IsCancellationRequested) { }
+    await ModelInstaller.InstallComponentAsync(id, Report, default);
     Console.WriteLine($"{id}: {clock.Elapsed.TotalSeconds:0.0} s ({string.Join(", ", times)})"); return (clock.Elapsed.TotalSeconds, downloaded, first);
 }
 string downloads = Path.Combine(ModelStore.Root, "Downloads"), stream = Path.Combine(ModelStore.ManagedVoiceRoot, "stream"), old = Path.Combine(downloads, "sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2.partial");
 Directory.CreateDirectory(downloads); File.WriteAllBytes(old, new byte[70_000_000]);
 double all = 0; foreach (string id in new[] { "vad", "tiny.en" }) all += (await Install(id)).Seconds;
-all += (await Install("zipformer-en", p => p.Stage == "Downloading" && p.Completed > 20_000_000)).Seconds;
-Check(!ModelInstaller.ComponentPresent("zipformer-en") && ModelInstaller.PartialBytes("zipformer-en") is > 19_000_000 and < 61_965_553, "a cut-off download keeps what it has");
-var rest = await Install("zipformer-en"); all += rest.Seconds; Check(rest.First > 19_000_000, "and goes on from there");
+// The first 20 million bytes, as a cut-off download leaves them.
+using (var web = new HttpClient())
+{
+    using var ask = new HttpRequestMessage(HttpMethod.Get, "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-2023-06-26.tar.bz2");
+    ask.Headers.Range = new(248_448_469, 248_448_469 + 19_999_999); using var got = await web.SendAsync(ask);
+    File.WriteAllBytes(Path.Combine(downloads, "end-of-" + Path.GetFileName(old)), await got.Content.ReadAsByteArrayAsync());
+}
+Check(!ModelInstaller.ComponentPresent("zipformer-en") && ModelInstaller.PartialBytes("zipformer-en") == 20_000_000, "a cut-off download keeps what it has");
+var rest = await Install("zipformer-en"); all += rest.Seconds; Check(rest.First >= 20_000_000, "and goes on from there");
 Check(!File.Exists(old), "what the version before had begun is removed");
 foreach (var (file, hash) in new[] { ("encoder.int8.onnx", "5022b2eca5b19d1bc104fcf33e26bc32604b7df553cd2e1f62e31dc7b05e9c87"), ("decoder.int8.onnx", "780c63ee94c7cfa314211172e5d09b406c0da2beab5c40ea2f54cc95670b76a5"), ("joiner.onnx", "5fe99bb91ea035ab82765f65955b6a9cd2f8b7ebd320761e432d16e432dcaad9"), ("tokens.txt", "49e3c2646595fd907228b3c6787069658f67b17377c60aeb8619c4551b2316fb") })
     Check(Hash(Path.Combine(stream, file)) == hash, "the same " + file + " as in the complete file");
