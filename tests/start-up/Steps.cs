@@ -16,7 +16,7 @@ namespace DrewOrbit;
 internal static class StartSteps{
     static readonly string[] args=Environment.GetCommandLineArgs();
     static string Arg(int n)=>Array.IndexOf(args,"--start-steps") is var i and >=0 && i+n<args.Length?args[i+n]:"";
-    // What the first request is: none, time, app or spoken.
+    // What the first request is: none, time, app, later (the app after a second and a half) or spoken.
     internal static readonly string First=Arg(1);
     static readonly string file=Arg(2);
     internal static readonly bool On=First!="",Quiet=Environment.GetEnvironmentVariable("STEPS_QUIET")=="1";
@@ -34,6 +34,7 @@ internal static class StartSteps{
     // True when this start of the program is not the app itself.
     internal static bool Took(string[] a){
         if(a.Contains("--install-speech")){Install().GetAwaiter().GetResult();return true;}
+        if(a.Contains("--start-steps-control")){Environment.ExitCode=StartControl.Run();return true;}
         if(!On)return false;
         At("main: begins");
         AppPaths.UseIsolatedLocalDataRoot(Path.GetFullPath(Environment.GetEnvironmentVariable("STEPS_PROFILE")??"profile"));
@@ -70,11 +71,12 @@ public partial class Popup{
             await Dispatcher.InvokeAsync(()=>StartSteps.At("POINT window answers"),DispatcherPriority.Input);
             if(StartSteps.First=="spoken"){
                 await StepsUntil(()=>recognizer is {IsCompletedSuccessfully:true} && StepsMic.Opened);StartSteps.At("POINT hears");
-                await StepsUntil(()=>PillText.Text.Contains("time",StringComparison.OrdinalIgnoreCase));StartSteps.At("POINT first words shown");
-                await StepsUntil(()=>Answer.Text!="" && session==null);StartSteps.At("POINT first request done");
+                // The words can be there and gone again before the answer is.
+                await StepsUntil(()=>{if(heard!="")StartSteps.Once("POINT first words heard");return Answer.Text!="" && session==null;});StartSteps.At("POINT first request done");
             }else{
-                if(StartSteps.First is "time" or "app"){
-                    Answer.Text="";Run(StartSteps.First=="time"?"what time is it":"open notepad");
+                if(StartSteps.First is "time" or "app" or "later"){
+                    if(StartSteps.First=="later")await Task.Delay(1500); // Nobody types faster.
+                    Answer.Text="";StartSteps.At("request: asked");Run(StartSteps.First=="time"?"what time is it":"open notepad");
                     await StepsUntil(()=>Answer.Text!="" && session==null);StartSteps.At("POINT first request done");
                 }
                 await StepsUntil(()=>recognizer is {IsCompletedSuccessfully:true},speechSetupNeeded?0:15000);

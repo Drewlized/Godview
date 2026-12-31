@@ -1,11 +1,12 @@
 #Requires -Version 7
 # Every step of the start, and the first request: from the click until the window stands, until it hears, and until
-# "what time is it" and "open notepad" are done, typed at once or spoken. Warm is a start soon after another one. Cold is
+# "what time is it" and "open notepad" are done, typed at once, a moment later, or spoken. Warm is a start soon after another one. Cold is
 # a start after Windows gave up every file it had kept in memory, as after switching the PC on.
 # The microphone is made up and says one sentence. The speech models are the real ones. No AI model: these requests need none.
 # Only for a disposable GitHub computer: it starts Godview many times and installs speech models for this user.
+# -OwnPc also tries the hidden measurement for somebody's own PC (Control.cs), with the same copies.
 # -Before names a commit to compare with. -Kinds: now, before, compiled (compiled ahead), plain (without the running profile of .NET).
-param([int]$Warm=7,[int]$Cold=3,[string]$Before='',[string[]]$Kinds=@('now'),[string[]]$First=@('none','time','app','spoken'))
+param([int]$Warm=7,[int]$Cold=3,[string]$Before='',[string[]]$Kinds=@('now'),[string[]]$First=@('none','time','app','later','spoken'),[switch]$OwnPc)
 $ErrorActionPreference='Stop'
 if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Only for a disposable GitHub runner.'}
 $Kinds=@($Kinds -split ',');$First=@($First -split ',')
@@ -81,6 +82,16 @@ try{
         "BUSY $temper $kind, one start, the window's thread for 40 ms or more:"
         $runs[-1] | Where-Object{$_ -match '^WORK (\d+) (\d+) ' -and [int]$Matches[2] -ge 40} | Select-Object -First 25 | ForEach-Object{"  $_"}
     }}
+    if($OwnPc){
+        New-Item -ItemType Directory "$work/pc" | Out-Null
+        foreach($copy in 'before','now'){if(Test-Path "$work/$copy"){Copy-Item "$work/$copy" "$work/pc/$copy" -Recurse}}
+        foreach($name in 'STEPS_PROFILE','STEPS_MODELS','STEPS_WORDS','DOTNET_TieredPGO'){Remove-Item "env:$name" -ErrorAction SilentlyContinue}
+        $p=Start-Process "$work/pc/now/Godview.exe" --start-steps-control -PassThru;$seen=0
+        while(!$p.WaitForExit(200)){$seen=[Math]::Max($seen,(Get-Process Godview -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0).Count)}
+        "OWN PC: exit $($p.ExitCode), windows seen $seen, left running $(@(Get-Process Godview -ErrorAction SilentlyContinue).Count), work folder left $(Test-Path "$work/pc/work")"
+        Get-Content "$work/pc/result.txt" | ForEach-Object{"  $_"}
+        if($p.ExitCode -or $seen){$bad++}
+    }
     "END OF START-STEPS, $bad problems";$code=$bad ? 2 : 0
 }catch{$_ | Out-String | Write-Output}
 finally{

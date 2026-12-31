@@ -68,7 +68,7 @@ public partial class Popup
         soundTimer=new(_=>{
             ReadOtherSound(OtherSound.Playing);
             // It only matters while Godview listens. HearSoon starts it again.
-            lock(soundGate)if(!Hears)soundTimer?.Change(Timeout.Infinite,Timeout.Infinite);
+            lock(soundGate)if(!Hears){OtherSound.Rest();soundTimer?.Change(Timeout.Infinite,Timeout.Infinite);} // It can have stopped since the reading.
         },null,0,200);
         Closed+=(_,_)=>soundTimer.Dispose();
     }

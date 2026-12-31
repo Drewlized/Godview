@@ -22,4 +22,4 @@ jobs:
       - shell: pwsh
         run: |
           (New-Object -ComObject Shell.Application).MinimizeAll()
-          ./tests/start-up/StartSteps.ps1 -Warm 7 -Cold 3 -Kinds now,compiled,plain
+          ./tests/start-up/StartSteps.ps1 -Warm 5 -Cold 3 -Kinds before,now -Before 83b8cf11e939ed8bd170f614c31b35fac940a3dd -OwnPc

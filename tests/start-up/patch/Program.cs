@@ -46,6 +46,7 @@ Once("Streaming.cs","        decoder=new OnlineRecognizer(cfg);\n","        Star
 foreach(string file in new[]{"Streaming.cs","Voice.cs"})code[file]=code[file].Replace("using var mic=new WaveInEvent{","using var mic=new StepsMic{").Replace("using var mic = new WaveInEvent {","using var mic = new StepsMic {");
 At("Streaming.cs","new StepsMic{");At("Voice.cs","new StepsMic {");
 Stub("VoiceTrust.cs","internal static bool Within(long ms)","if(StartSteps.On)return false;");
+Stub("Popup.cs","    void Thread(string question,string answer)","StartSteps.At(\"request: the answer is known\");");
 // Its own settings and its own name. Models are only read.
 Once("AppPaths.cs","internal static string Models => Home.Models;","internal static string Models => StartSteps.Models ?? Home.Models;");
 Once("Edition.cs","@\"Local\\DrewOrbit.Main.2026\"","@\"Local\\Godview.StartSteps\"");
@@ -56,7 +57,12 @@ Stub("Voice.cs","public async Task SpeakAsync(","if(StartSteps.On){await Task.Co
 foreach(string file in code.Keys)if(file!="Brain.cs")code[file]=Regex.Replace(code[file],@"(?<![\w.])(?:System\.Diagnostics\.)?Process\.Start\(","StartSteps.NoStart(");
 // On somebody's own PC nothing of it may reach Windows: no key, no icon near the clock, no list on the taskbar.
 code["Popup.cs"]=Regex.Replace(code["Popup.cs"],@"(?<!extern bool )\bRegisterHotKey\(","!StartSteps.Quiet && RegisterHotKey(");
-Once("Popup.cs","Text=Edition.Name,Visible=true,","Text=Edition.Name,Visible=!StartSteps.Quiet,");
+// The older order of the start made the icon in Start.
+if(code.ContainsKey("StartOrder.cs"))Once("StartOrder.cs","made.Visible=true;","made.Visible=!StartSteps.Quiet;");
+else Once("Popup.cs","Text=Edition.Name,Visible=true,","Text=Edition.Name,Visible=!StartSteps.Quiet,");
+// No AI model and no engine there: this test is about the start, and the graphics card is left alone.
+Stub("Brain.cs","    Task Ensure(string? wanted)","if(StartSteps.Quiet)return Task.FromException(new IOException(\"The start test has no engine.\"));");
+if(code["Brain.cs"].Contains("internal async Task CheckAhead()"))Stub("Brain.cs","internal async Task CheckAhead()","if(StartSteps.Quiet)return;");
 Once("Live.cs","list.Apply();","if(!StartSteps.Quiet)list.Apply();");
 Once("Live.cs","JumpList.SetJumpList(Application.Current,list);","if(!StartSteps.Quiet)JumpList.SetJumpList(Application.Current,list);");
 if(args.Length==0){Console.WriteLine("PASS every replacement matches this version of the app");return 0;}
@@ -66,6 +72,6 @@ Directory.CreateDirectory(work);
 foreach(var (name,path) in files)if(code.TryGetValue(name,out var text))File.WriteAllText(Path.Combine(work,name),text);else File.Copy(path,Path.Combine(work,name));
 Directory.CreateDirectory(Path.Combine(work,"skills"));
 foreach(string file in Directory.GetFiles(Path.Combine(source,"skills")))File.Copy(file,Path.Combine(work,"skills",Path.GetFileName(file)));
-File.Copy(Path.Combine(here,"tests","start-up","Steps.cs"),Path.Combine(work,"Steps.cs"));
+foreach(string name in new[]{"Steps.cs","Control.cs"})File.Copy(Path.Combine(here,"tests","start-up",name),Path.Combine(work,name));
 Console.WriteLine("Copied to "+work);
 return 0;
