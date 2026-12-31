@@ -32,12 +32,20 @@ public static partial class Desktop
             var owner=GetWindow(h,4);
             if(owner==IntPtr.Zero || IsWindowEnabled(owner) || !IsWindowVisible(h) || Browser(h))return null;
             // What lies in a list, such as names of files, says nothing about the box.
-            var parts=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.Text,ControlType.Group,ControlType.CheckBox,ControlType.RadioButton,ControlType.ProgressBar,ControlType.Document,ControlType.Hyperlink);
-            if(parts.Length>400 || parts.Any(p=>p.Current.ControlType==ControlType.ProgressBar && !p.Current.IsOffscreen || p.Current.ControlType==ControlType.Document && Val(p).Contains("://")))return null;
+            var parts=Controls(AutomationElement.FromHandle(h),ControlType.Button,ControlType.Text,ControlType.Group,ControlType.CheckBox,ControlType.RadioButton,ControlType.ProgressBar,ControlType.Document,ControlType.Hyperlink,ControlType.Edit,ControlType.Custom);
+            if(parts.Length>600 || parts.Any(p=>p.Current.ControlType==ControlType.ProgressBar && !p.Current.IsOffscreen || p.Current.ControlType==ControlType.Document && Val(p).Contains("://")))return null;
             var cancel=parts.Where(CancelButton).ToArray();
+            var fields=parts.Where(p=>(p.Current.ControlType==ControlType.Edit || p.Current.ControlType==ControlType.Document) && !p.Current.IsOffscreen && !p.Current.IsPassword)
+                .Select(p=>new CancelField(p.Current.Name,Typed(p),p.TryGetCurrentPattern(ValuePattern.Pattern,out var v) && ((ValuePattern)v).Current.IsReadOnly)).ToArray();
+            // A grey OK is what a job that is still running shows.
             return cancel.Length==1 && CancelRule.OnlyClosesTheBox(Name(h),
-                parts.Where(p=>p.Current.ControlType==ControlType.Button && !p.Current.IsOffscreen).Select(p=>p.Current.Name).ToArray(),parts.Select(p=>p.Current.Name).ToArray())?cancel[0]:null;
+                parts.Where(p=>p.Current.ControlType==ControlType.Button && !p.Current.IsOffscreen && p.Current.IsEnabled).Select(p=>p.Current.Name).ToArray(),parts.Select(p=>p.Current.Name).ToArray(),fields)?cancel[0]:null;
         }catch(Exception e)when(TextGone(e)){return null;}
+    }
+    /// <summary>What stands in a field. Only as much as the rule needs.</summary>
+    static string Typed(AutomationElement a){
+        if(a.TryGetCurrentPattern(ValuePattern.Pattern,out var value) && ((ValuePattern)value).Current.Value is {Length:>0} text)return text;
+        return a.TryGetCurrentPattern(TextPattern.Pattern,out var words)?((TextPattern)words).DocumentRange.GetText(CancelRule.MuchText+50):"";
     }
     internal static bool CancelIsHarmless(IntPtr h){var look=Task.Run(()=>HarmlessCancel(h)!=null);return look.Wait(1500) && look.Result;}
     internal static string PressCancel(IntPtr h,Action ready,System.Threading.CancellationToken token)

@@ -953,7 +953,7 @@ public partial class Popup
         if(final && StopWords(cmd)){
             // Already stopped by the first sound of the same word.
             if(JustStopped)return;
-            if(session==null && CancelsBox(cmd)){heard="";int own=++phrase;StampTurn(own,samples);NotePhrase(own,samples);SubmitSpeech("click cancel",null,own);return;}
+            if(session==null && pendingTurns.Count==0 && speakerPending==0 && CancelsBox(cmd)){heard="";int own=++phrase;StampTurn(own,samples);NotePhrase(own,samples);SubmitSpeech("click cancel",null,own);return;}
             StopSaid(cmd);return;
         }
         if(mode==4){
@@ -1283,7 +1283,8 @@ public partial class Popup
             }
             if(StopWords(words) || StillOpen.Stopped(words)){
                 if(JustStopped)return;
-                if(session==null && CancelsBox(words))SubmitSpeech("click cancel",reference,id);else StopSaid(words);
+                // Another request that is still being read or waits in line has to end first. This sentence itself counts as one.
+                if(session==null && pendingTurns.Count==0 && speakerPending<=1 && CancelsBox(words))SubmitSpeech("click cancel",reference,id);else StopSaid(words);
                 return;
             }
             if(TakenBack(words,streaming,decoded,id) || AnswerHeard(words,id))return;
