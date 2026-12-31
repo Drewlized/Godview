@@ -11,6 +11,7 @@
     <Compile Include="../../src/PersonalMemory.cs" />
     <Compile Include="../../src/MemoryStore.cs" />
     <Compile Include="../../src/MemoryTurn.cs" />
+    <Compile Include="../../src/OwnQuestion.cs" />
   </ItemGroup>
   <!-- The real code that keeps the open question. The rest of that file needs Windows. -->
   <Target Name="OpenQuestion" BeforeTargets="CoreCompile">

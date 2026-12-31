@@ -6,9 +6,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace DrewOrbit;
@@ -28,6 +25,7 @@ public partial class Popup{
     IReadOnlyList<MemoryItem> known=[];
     (DateTime Time,long Size) knownStamp;
     IReadOnlyList<MemoryItem> Known(){
+        if(memoryOff)return [];
         lock(knownGate){
             try{
                 var file=new FileInfo(MemoryFile);
@@ -43,31 +41,29 @@ public partial class Popup{
     void ReadyMemory(){
         Brain.Memories=(request,planning)=>PersonalMemory.Context(Known(),request,planning,!strangerAsked);
         Intent.OpenSite=OpenInChosenBrowser;
-        Closed+=(_,_)=>DropWindowsQuestion();
     }
 
     // An untrained voice can be a video. It gets no saved facts unless someone at the PC clicks.
     volatile bool strangerAsked;
 
-    // The waiting question is a WindowsOpen, like every other question. Taking, replacing or
-    // dropping it closes the card, so a card on screen always belongs to the open question.
+    // Switched off in Settings or by "turn off your memory": nothing is saved and nothing saved is used.
+    // What was saved stays, and can still be shown and deleted.
+    bool memoryOff;
+    void UseMemory(bool on){memoryOff=!on;brain.Preferences=on?new ReplyMemory(MemoryFile):null;Keep();}
+
+    // The waiting question is an OwnQuestion, like the ones about settings. OwnTurn reads its
+    // answer, and only the button on the card can say yes.
     string? MemoryTurn(ref string request,bool byVoice,ref WindowsOpen open){
-        var card=open.Card;
-        // Any other reply is a new request, not an answer to look for further on.
-        open=open with{Card=null};
         // "Don't ..." with a pause before the rest. The usual guard answers it.
         if(byVoice && Now<negativeUntil && ReferenceEquals(live,negativeSession))return null;
-        string words=Actions.CommandText(request);
-        if(card!=null){
-            if(WindowsControl.YesNo(words)==false)return "Okay. Nothing was changed.";
-            if(WindowsControl.YesNo(words)==true || WindowsControl.Heard(words)){
-                AskCard(card);
-                return "Please click the button on the card. I can’t take a yes in words for this.";
-            }
-        }
         // Without a trained voice, anyone in the room or in a video could be speaking.
         bool sure=!byVoice || SpeakerFilter.Enabled;
         strangerAsked=!sure;
+        if(open.Own is {} own){
+            if(own.Read(Actions.CommandText(request),askedAbout,open.Click)!=OwnQuestion.Reply.Other)return null;
+            // Any other words are a new request, and its card goes.
+            open=open with{Own=null};ClearCard();
+        }
         var command=PersonalMemory.Parse(request);
         // After any other request, "undo that" is about the other request.
         if(command==null){lastMemory=null;return null;}
@@ -79,6 +75,7 @@ public partial class Popup{
                     return command.Text;
                 case MemoryOp.Clarify:return command.Text;
                 case MemoryOp.Remember:
+                    if(memoryOff)return "My memory is off, so I saved nothing. Say “turn on your memory” first.";
                     if(sure)return SaveMemory(command);
                     AskMemory("Remember this?",command.Text,"Remember",()=>SaveMemory(command));
                     return "Click Remember to save it. Train your voice in Settings and I won’t need the click.";
@@ -156,30 +153,15 @@ public partial class Popup{
         return "Click Forget to remove it.";
     }
 
-    void AskMemory(string title,string text,string button,Func<string> run){
-        MemoryCard? card=null;
-        void Show(bool show){
-            var old=card;card=null;old?.Close();
-            if(!show)return;
-            MemoryCard? next=null;
-            next=card=new MemoryCard(title,text,button,CardSeconds,()=>{if(card==next)Accept();});
-            // Declined, or the time is up: the question goes with its card.
-            next.Closed+=(_,_)=>{if(card==next){card=null;windowsOpen=nothingOpen;}};
-            next.Show();
-        }
-        void Accept(){
-            DropWindowsQuestion();
-            string reply;
-            try{reply=run();}
-            catch(Exception ex) when(StorageProblem(ex)){reply=MemoryTrouble;}
-            catch(InvalidOperationException ex){reply=ex.Message;}
-            // A running task keeps its own words on screen.
-            if(session==null)Thread(title.TrimEnd('?'),reply);else Caption(reply);
-        }
-        AskCard(Show);
-    }
-    const int CardSeconds=60;
-    void AskCard(Action<bool> card){Ask(nothingOpen with{Card=card},CardSeconds);card(true);}
+    void AskMemory(string title,string text,string button,Func<string> run)=>AskOwn(new(title+" "+text,button,true,()=>{
+        string reply;
+        try{reply=run();}
+        catch(Exception ex) when(StorageProblem(ex)){reply=MemoryTrouble;}
+        catch(InvalidOperationException ex){reply=ex.Message;}
+        // A running task keeps its own words on screen.
+        if(session==null)Thread(title.TrimEnd('?'),reply);
+        return reply;
+    }));
 
     // "Open my editor" becomes "open Notepad", which then passes every normal check.
     string KnownName(string q){
@@ -232,26 +214,5 @@ public partial class Popup{
             using(Process.Start(start)){}
             return true;
         }catch(Exception ex) when(ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or System.Security.SecurityException){return false;}
-    }
-}
-
-// A click is the one answer that a voice in the room or in a video can't give.
-sealed class MemoryCard : Window{
-    internal MemoryCard(string title,string text,string button,int seconds,Action accept){
-        Title=title;Width=360;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;
-        WindowStyle=WindowStyle.ToolWindow;Topmost=true;ShowActivated=false;ShowInTaskbar=false;
-        var yes=new Button{Content=button,Padding=new Thickness(14,6,14,6),Margin=new Thickness(0,0,8,0)};
-        var no=new Button{Content="Don’t",Padding=new Thickness(14,6,14,6)};
-        yes.Click+=(_,_)=>accept();no.Click+=(_,_)=>Close();
-        var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,12,0,0)};
-        row.Children.Add(yes);row.Children.Add(no);
-        var panel=new StackPanel{Margin=new Thickness(16)};
-        panel.Children.Add(new TextBlock{Text=title,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,6)});
-        panel.Children.Add(new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap});
-        panel.Children.Add(row);
-        Content=panel;
-        Loaded+=(_,_)=>{var area=SystemParameters.WorkArea;Left=area.Right-ActualWidth-16;Top=area.Bottom-ActualHeight-16;};
-        var limit=new DispatcherTimer{Interval=TimeSpan.FromSeconds(seconds)};
-        limit.Tick+=(_,_)=>Close();Closed+=(_,_)=>limit.Stop();limit.Start();
     }
 }

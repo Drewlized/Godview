@@ -7,8 +7,9 @@
 | "What do you remember?", "what's my project folder?" | Shows it. It is not read aloud. |
 | "Forget that", "forget my project folder" | Deletes one entry. |
 | "Forget everything" | Asks for a click, then deletes all facts and rules. |
+| "Turn off your memory", "turn on your memory" | Off: nothing new is kept and nothing kept is used. Entries stay, and can be shown and deleted. |
 
-Settings, **Memory and rules**, shows every entry and can add, change, delete or clear them.
+Settings, More, **Memory and rules**, shows every entry and can add, change, delete or clear them.
 
 ## What a saved entry can do
 
@@ -24,8 +25,8 @@ With an online provider, "open my ..." uses a saved name only for something that
 
 - Typed words, and speech that matched the trained voice, save at once.
 - Without a trained voice, "what do you remember?" shows its answer only after a click, and the local model gets no facts for the reply. A video could be asking.
-- Without a trained voice, a small card asks for a click. A "yes" in words is never enough, even from the trained voice. The card closes after 60 seconds, on "no", on stop and on the next request.
-- The waiting question is kept in `WindowsOpen` with the others, so stop, a new request or another question closes its card.
+- Without a trained voice, the card on the bar asks for a click. A "yes" in words is never enough, even from the trained voice. The question closes after 45 seconds, on "no", on stop and on the next request.
+- The waiting question is an `OwnQuestion`, asked and answered like the ones about settings, so stop, a new request or another question closes its card.
 - Text from the screen, model replies and resumed tasks never reach the code that saves.
 
 Passwords, codes, keys and payment details are refused by word and by shape, also in Settings. The list of words can miss an unusual wording.
