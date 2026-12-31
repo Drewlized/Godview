@@ -606,6 +606,9 @@ partial class Popup{
         Hear(Room.Playing);var plain=Open();await plain.Say("turn on wi-fi");Is(plain.Done.Contains("wifi on"),"an ordinary request still runs");
         await WhileLoading();
         await OneReader();
+        Is(HeardRequest.AfterName("And then God View, then open notepad.")=="Godview open notepad." && HeardRequest.AfterName("AND GOD'S VIEW OPEN NOTE PAD")=="Godview OPEN NOTE PAD" && HeardRequest.AfterName("AND GOD VIEW OPEN NOTE PAD")=="Godview OPEN NOTE PAD","the request begins after the name");
+        foreach(string s in new[]{"Don't, God View, open notepad.","If you ask God View to open notepad.","Godview, open notepad.","And then we open God View."})Is(HeardRequest.AfterName(s)==s,"stays: "+s);
+        Is(HeardRequest.Chrome("Minimize crow.")=="Minimize Chrome." && HeardRequest.Chrome("Search for crow.")=="Search for crow." && HeardRequest.Chrome("Close crow.")=="Close crow." && HeardRequest.Chrome("Open crow pictures.")=="Open crow pictures.","crow is Chrome");
         // A second reading without what a video left around the words.
         Is(HeardRequest.OnlyInFront("You can open Google Chrome.","Open Google Chrome.") && !HeardRequest.OnlyInFront("I will never ever just open Chrome.","Open Chrome.") && !HeardRequest.OnlyInFront("Godview, open Chrome.","Open Chrome."),"a few words in front");
         Is(HeardRequest.OnlyBehind("Scroll down. Yes.","Scroll down.") && !HeardRequest.OnlyBehind("Scroll up.","Scroll down."),"a few words behind");

@@ -1192,10 +1192,14 @@ public partial class Popup
                     precomputed==null || precomputed.Matches(LivePlanner.Key(streaming))?null:early=>!NeedsCompleteSpeech(early) && SpeechDraft.Covers(early,streaming));}
                 finally{precomputed?.Release();}
                 if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,refined,id))return;
+                if(voice.Language=="en"){
+                    refined=HeardRequest.Chrome(refined);
+                    if(owner==null && readFull==null && NearVoice.StoodOut(samples)){refined=HeardRequest.AfterName(refined);streaming=words=HeardRequest.AfterName(streaming);}
+                }
                 // A video behind the person leaves sounds too soft to be words in front of the first one. The reader may still make
                 // some: "really open Chrome". Without them it reads again, when this is no request that GODVIEW knows.
                 if(owner==null && readFull==null && voice.Language=="en" && !AnswerExpected && NearVoice.StoodOut(samples) && !Plainly(refined) && NearVoice.Closer(samples) is {} closer){
-                    string again=await Refine(closer,token);
+                    string again=HeardRequest.AfterName(await Refine(closer,token));
                     if(!StillOwned(owner,epoch,token))return;
                     if((Plainly(again) && !Regex.IsMatch(again,@"[.?!]\s+\p{L}") || HeardRequest.OnlyInFront(refined,again) || HeardRequest.OnlyBehind(refined,again) && StillOpen.Wait(again)==0) && !HeardRequest.LosesNo(refined+" "+streaming,again+" "+again) && !HeardRequest.LosesSense(refined,streaming,again)){Flow(id,"read again without what was in front");refined=again;streaming=words=HeardRequest.WithoutFront(streaming,again);}
                     // Neither is a request that it knows, but the live words are, and they sound nearly the same: "new talent" for "new tab".
