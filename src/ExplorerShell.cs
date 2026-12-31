@@ -149,7 +149,9 @@ internal sealed class ExplorerShell:IExplorer
         // 1 is the same window. Asked by its address, File Explorer shows a search in another one.
         try{return Browser(view).BrowseObject(list,1)>=0;}catch(Exception e)when(Com(e)){return false;}finally{Marshal.FreeCoTaskMem(list);}
     }
-    public string? Search(ExplorerView view,string words)
+    /// <summary>A title with exactly these words, not one from an earlier search such as "pancakes" for "cake".</summary>
+    internal static bool TitleOf(string title,string words)=>title.Equals(words,StringComparison.OrdinalIgnoreCase) || title.Contains("“"+words+"”",StringComparison.OrdinalIgnoreCase) || title.StartsWith(words+" - ",StringComparison.OrdinalIgnoreCase);
+    public (string? Why,bool Nothing) Search(ExplorerView view,string words)
     {
         var at=Searched(view)==view.Folder?view with{Folder=""}:view;
         dynamic tab=Find(at);string address=SearchAddress(view.Folder,words);
@@ -160,12 +162,16 @@ internal sealed class ExplorerShell:IExplorer
         for(long end=began+6000;Environment.TickCount64<end;System.Threading.Tasks.Task.Delay(150).Wait()){
             if(here && Environment.TickCount64-began>2000){here=false;tab.Navigate(address);}
             // The same window, or a new one when Windows prefers that. Results have no ordinary folder.
-            var shown=Tabs().FirstOrDefault(t=>Real(t.Folder)=="" && t.Title.Contains(words,StringComparison.OrdinalIgnoreCase) && (t.Window==view.Window || !before.Contains(t.Window)));
+            var shown=Tabs().FirstOrDefault(t=>Real(t.Folder)=="" && TitleOf(t.Title,words) && (t.Window==view.Window || !before.Contains(t.Window)));
             if(shown.Window==0)continue;
             searches[shown.Window]=(view.Folder,new FoundFile(shown.Title,default,default).Name);
-            return shown.Window==view.Window || Desktop.WatchShow(shown.Window)?null:"The results are open, behind your other windows.";
+            if(shown.Window!=view.Window && !Desktop.WatchShow(shown.Window))return ("The results are open, behind your other windows.",false);
+            // Results come in one after another. Without one in this time, the person hears it, and the search goes on.
+            for(long wait=Environment.TickCount64+2500;Environment.TickCount64<wait;System.Threading.Tasks.Task.Delay(150).Wait())
+                try{if((int)((dynamic)shown.Browser).Document.Folder.Items().Count>0)return (null,false);}catch(Exception e)when(Com(e)){}
+            return (null,true);
         }
-        return "I asked File Explorer to search, but I can’t see the results yet.";
+        return ("I asked File Explorer to search, but I can’t see the results yet.",false);
     }
     public string? Properties(ExplorerView view,string? path)
     {

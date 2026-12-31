@@ -210,15 +210,16 @@ internal static class ExplorerRequest
     {
         const string here=@"(?:this|the|that|the current|the open) folder|here|in here|this window";
         var m=M(q,$@"^(?:do a )?(?:search|look)(?: (?:in |inside |through )?(?<here>{here}))? for (?<what>.+)$");
-        bool sure=m.Groups["here"].Success;
         if(!m.Success && !(m=M(q,$@"^(?:search|look|find)(?: for)? (?<what>.+?) (?:(?:in|inside) (?<here>{here})|(?<here>here))$")).Success)return null;
-        string what=m.Groups["what"].Value.Trim();
-        if(M(what,$@"^(?<what>.+?) (?:(?:in|inside) (?:{here})|here)$") is {Success:true} end){what=end.Groups["what"].Value;sure=true;}
+        string what=m.Groups["what"].Value.Trim(),place=m.Groups["here"].Value;
+        if(M(what,$@"^(?<what>.+?) (?:(?:in|inside) (?<here>{here})|(?<here>here))$") is {Success:true} end){what=end.Groups["what"].Value;place=end.Groups["here"].Value;}
+        // "Here" and "anything with" are about the window in front. Only the words folder and file mean a folder from anywhere.
+        bool plain=place=="",sure=place.EndsWith("folder",StringComparison.OrdinalIgnoreCase);
         bool quoted=M(what,"^[\"“][^\"“”]+[\"”]$").Success;
-        var named=M(what,@"^(?:(?:the|a|an|any|all(?: the)?|my|some) )?(?:files?|folders?|items?|anything|everything|something)(?: (?:that (?:is|are) )?(?:called|named|with)| (?:that )?(?:contain(?:s|ing)?|ha(?:s|ve))) (?:the (?:word|name) )?(?<what>.+)$");
-        if(named.Success){what=named.Groups["what"].Value;sure=true;}
-        if(!quoted && !sure){
-            if(M(what,@"\b(?:online|google|bing|youtube|wikipedia|amazon|reddit|ebay|netflix|spotify|(?:the|this) (?:web|internet|net|page|site|website|store|screen)|\w+\.(?:com|org|net|io))\b|\b(?:on|in|with|using) (?:the |my )?(?:chrome|edge|firefox|browser|settings|start menu|pc|computer|laptop|c drive|app store|microsoft store|maps|gmail|email|inbox|outlook)$|^(?:how|what|why|who|when|where|which|is|are|can|does|do)\b|\b(?:tomorrow|tonight|later)$|\b(?:near me|weather|flights?|news|price of)\b").Success)return null;
+        var named=M(what,@"^(?:(?:the|a|an|any|all(?: the)?|my|some) )?(?:(?<file>files?|folders?)|items?|anything|everything|something)(?: (?:that (?:is|are) )?(?:called|named|with)| (?:that )?(?:contain(?:s|ing)?|ha(?:s|ve))) (?:the (?:word|name) )?(?<what>.+)$");
+        if(named.Success){what=named.Groups["what"].Value;plain=false;sure|=named.Groups["file"].Success;}
+        if(!quoted && plain){
+            if(M(what,@"\b(?:online|google|bing|youtube|wikipedia|amazon|reddit|ebay|netflix|spotify|(?:the|this) (?:web|internet|net|page|site|website|store|screen)|\w+\.(?:com|org|net|io))\b|\b(?:on|in|with|using) (?:the |my )?(?:chrome|edge|firefox|browser|settings|start menu|pc|computer|laptop|c drive|app store|microsoft store|maps|gmail|email|inbox|outlook)$|^(?:how|what|why|who|when|where|which|is|are|can|does|do)\b|\b(?:tomorrow|tonight|later)$|\b(?:near me|weather|flights?|news|price of)\b|\bapp$|^(?:the )?(?:settings|control panel|task manager)$").Success)return null;
             // "The PDF I saved yesterday" describes a file, and GODVIEW's own file search understands that.
             if(FileRequest.Read(q,false,now)!=null)return null;
         }

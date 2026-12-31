@@ -24,7 +24,7 @@ internal interface IExplorer
     string Recycle(string path);
     string? Place(string name);
     /// <summary>Shows what fits the words in this folder, in the same window. Null when the results are in view.</summary>
-    string? Search(ExplorerView view,string words)=>"I can’t search folders here.";
+    (string? Why,bool Nothing) Search(ExplorerView view,string words)=>("I can’t search folders here.",false);
     /// <summary>The folder whose search results are in view, or "".</summary>
     string Searched(ExplorerView view)=>"";
     /// <summary>Opens the Properties window of Windows for the folder in view, or for one item in it.</summary>
@@ -185,9 +185,10 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
     {
         string folder=view.Folder!=""?view.Folder:explorer.Searched(view);
         if(folder=="")return DirectStep.Say($"I can’t search “{view.Title}” itself. Open an ordinary folder first, or say “on Google” to search the web.");
-        string words=Show(job.Names[0]);
+        string words=Show(job.Names[0]);bool nothing=false;
         return new(){Summary=$"Search {Label(folder)} for {words}?",Button="Search",
-            Run=gate=>One("search for "+words,gate,Label(folder),()=>explorer.Search(view with{Folder=folder},job.Names[0]),$"Searched {Label(folder)} for {words}.")};
+            Run=gate=>One("search for "+words,gate,Label(folder),()=>{var (why,none)=explorer.Search(view with{Folder=folder},job.Names[0]);nothing=none;return why;},
+                ()=>$"Searched {Label(folder)} for {words}"+(nothing?" and found nothing so far. Say “on Google” to search the web.":"."))};
     }
     DirectStep Properties(FileJob job,ExplorerView view)
     {
@@ -200,11 +201,12 @@ internal sealed partial class ExplorerJobs(IExplorer explorer,nint front)
     }
     DirectStep Properties(ExplorerView? view,string path)=>view==null?DirectStep.Say("Open that folder in File Explorer first, then ask again."):new(){Summary=$"Open the properties of {Show(path)}?",Button="Open",
         Run=gate=>One("properties",gate,Show(path),()=>explorer.Properties(view,path),$"Here are the properties of {Show(path)}.")};
-    static (JobReport,Exception?) One(string asked,Action gate,string name,Func<string?> act,string done)
+    static (JobReport,Exception?) One(string asked,Action gate,string name,Func<string?> act,string done)=>One(asked,gate,name,act,()=>done);
+    static (JobReport,Exception?) One(string asked,Action gate,string name,Func<string?> act,Func<string> done)
     {
         var run=new JobRun(asked,gate);
         if(run.Next(name)){if(act() is {} why)run.Failed(name,why);else run.Done(name);}
-        return (run.Report(r=>r.Stopped?"Stopped. Nothing was changed.":r.Failed>0?r.Items[0].Why:done),run.Reason);
+        return (run.Report(r=>r.Stopped?"Stopped. Nothing was changed.":r.Failed>0?r.Items[0].Why:done()),run.Reason);
     }
     DirectStep Mark(FileJob job,ExplorerView view)
     {
