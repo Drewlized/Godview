@@ -28,7 +28,13 @@ internal static class LibreOffice
     internal static bool Presenting(string title)=>title!="" && Windows().Any(w=>Impress(w.Title) && w.Title!=title && Named(w.Title) is {Length:>0} name && title.EndsWith(name,StringComparison.Ordinal));
     static string Named(string title)=>title.LastIndexOf(" LibreOffice ",StringComparison.Ordinal) is >1 and var at?title[..(at-1)].TrimEnd():"";
     /// <summary>The window of the running show of a document with this title, or 0 when that isn't clear.</summary>
-    internal static nint ShowOf(string name)=>Windows().Where(w=>name!="" && Named(w.Title)=="" && w.Title!=name && w.Title.EndsWith(name,StringComparison.Ordinal)).ToArray() is [var only]?only.Window:0;
+    internal static nint ShowOf(string name)
+    {
+        var all=Windows();
+        // "Presenting: My Talk.odp" also ends with "Talk.odp", so a longer name that is open comes first.
+        var longer=all.Select(w=>Named(w.Title)).Where(n=>n.Length>name.Length && n.EndsWith(name,StringComparison.Ordinal)).ToArray();
+        return name=="" || all.Where(w=>Named(w.Title)=="" && w.Title!=name && w.Title.EndsWith(name,StringComparison.Ordinal) && !longer.Any(n=>w.Title.EndsWith(n,StringComparison.Ordinal))).ToArray() is not [var only]?0:only.Window;
+    }
     internal static nint[] WindowsOf(Func<string,bool> kind)=>Windows().Where(w=>kind(w.Title)).Select(w=>w.Window).ToArray();
     internal static dynamic Manager()=>Entry?.Invoke()??LibreLink.Wrap(Activator.CreateInstance(Type.GetTypeFromProgID(Id,true)!))!;
     internal static dynamic Desk()=>Manager().createInstance("com.sun.star.frame.Desktop");
