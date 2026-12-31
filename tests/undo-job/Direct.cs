@@ -17,7 +17,7 @@ static class Direct{
         DirectTurns.Raise(new("tidy up",[],made.ToArray(),true,""));
         var job=UndoLog.Newest().Job!;
         check(job.Steps.Length==8 && job.Title=="tidy up","a File Explorer and Excel job joins the request");
-        check(UndoRequest.Cannot(job.Steps)=="I can’t put back: made Sheet1!A1:B9 a table in Budget.xlsx (Convert to Range in Excel turns it back), deleted c.txt (it is in the Recycle Bin).","it says what stays: "+UndoRequest.Cannot(job.Steps));
+        check(UndoRequest.Cannot(job.Steps)=="I can’t put back: made Sheet1!A1:B9 a table in Budget.xlsx (the cells themselves are as they were), deleted c.txt (it is in the Recycle Bin).","it says what stays: "+UndoRequest.Cannot(job.Steps));
         var r=await undo();
         check(r.Left.Count==0 && r.Done.Count==6 && tree()=="a.txt b.txt","files that moved twice go all the way back");
         check(DirectTurns.Put.Single() is {To:"Sheet1!B2:B9"} put && put.Before==was,"cells go back through Excel");

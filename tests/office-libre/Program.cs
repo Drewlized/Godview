@@ -26,7 +26,7 @@ void Run()
         foreach(object one in LibreOffice.Each((object)LibreOffice.Desk().getComponents())){
             string title=(string)((dynamic)one).getCurrentController().getFrame().getTitle();
             if(!numbers.TryGetValue(title,out var n))numbers[title]=n=100+numbers.Count;
-            titles.Add((n,title));
+            if(!titles.Contains((n,title)))titles.Add((n,title));
         }
         return titles.ToArray();
     };

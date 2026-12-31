@@ -45,8 +45,9 @@ internal sealed record Sheetful(string What,string[][] Cells,bool Titled)
 /// <summary>What the readers and planners of the programs share.</summary>
 internal static partial class Office
 {
-    /// <summary>Off until a PC with Office has proved it. The box in Settings or ORBIT_OFFICE=1 switches it on.</summary>
-    internal static bool On=Environment.GetEnvironmentVariable("ORBIT_OFFICE")=="1";
+    /// <summary>LibreOffice has run on real Windows. Microsoft's programs have not, so they have a box of their own in Settings.</summary>
+    internal static bool Libre=Environment.GetEnvironmentVariable("ORBIT_OFFICE")=="1",Microsoft=Libre;
+    internal static bool On{get=>Libre || Microsoft;set=>Libre=Microsoft=value;}
     internal static OfficeJob? Read(string cmd,FrontApp front)=>!On?null:
         WordRequest.Read(cmd,front) as OfficeJob??SlideRequest.Read(cmd,front) as OfficeJob;
     /// <summary>One change, or a few that belong together. The act does the work and gives the change for the undo list.</summary>

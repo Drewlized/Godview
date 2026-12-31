@@ -58,11 +58,13 @@ internal static class LibreOffice
     /// <summary>The open documents of one kind, each with its window. The window is 0 when two of them have the same title.</summary>
     internal static List<(nint Window,object Doc)> Docs(string service,Func<string,bool> kind)
     {
-        var windows=Windows().Where(w=>kind(w.Title)).ToArray();var found=new List<(string Title,object Doc)>();
+        var windows=Windows().Where(w=>kind(w.Title)).ToArray();var found=new List<(string Title,object Doc)>();var known=new HashSet<string>();
         foreach(object one in Each(Desk().getComponents())){
             dynamic doc=one;
             // Help and the Basic editor are in this list too.
             if(!Yes((object?)Try(()=>doc.supportsService(service))))continue;
+            // A document with two windows is in the list twice. A running slide show is such a second window.
+            if(Text((object?)Try(()=>doc.getPropertyValue("RuntimeUID"))) is {Length:>0} id && !known.Add(id))continue;
             string title=Text(Try(()=>doc.getCurrentController().getFrame().getTitle()));
             // While a slide show runs, the document answers with the show, with nothing, or with "Talk : 2", which no window has.
             if(!windows.Any(w=>w.Title==title) && Text((object?)Try(()=>doc.getTitle())) is {Length:>0} name && windows.Where(w=>Named(w.Title)==name).ToArray() is [var behind])title=behind.Title;
