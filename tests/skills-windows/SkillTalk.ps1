@@ -18,7 +18,7 @@ function Set-Once($file,$old,$new){
 }
 Set-Once 'Popup.cs' 'await TypedPaint();' 'await TalkFlow();'
 Set-Once 'Live.cs' 'string streaming=words,decoded="";' 'string streaming=words,decoded=words;'
-Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio)=>' 'static bool SoundWithin(float[] audio)=>false;static bool RealSoundWithin(float[] audio)=>'
+Set-Once 'VoiceTrust.cs' 'static bool SoundWithin(float[] audio,int late=0)=>' 'static bool SoundWithin(float[] audio,int late=0)=>false;static bool RealSoundWithin(float[] audio,int late=0)=>'
 Set-Once 'Desktop.cs' 'public static IntPtr Target(IntPtr previous)' 'public static IntPtr Target(IntPtr previous)=>TalkProbe.Window; static IntPtr RealTarget(IntPtr previous)'
 Set-Once 'Brain.cs' 'public Task Prepare()=>' 'public Task Prepare()=>Task.CompletedTask;Task RealPrepare()=>'
 Set-Once 'SkillTurn.cs' 'Flow(traceId,"skill "+skill.Id);' 'Flow(traceId,"skill "+skill.Id);TalkProbe.Skill=skill.Id;'
