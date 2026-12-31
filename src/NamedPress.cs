@@ -12,7 +12,8 @@ namespace DrewOrbit;
 /// <param name="Names">What the control may be called, most literal first.</param>
 /// <param name="On">Whether it must end up on or off. Null when that was not said.</param>
 /// <param name="Verb">The first word when it asks for the control, such as "use". Empty when only the name was said.</param>
-internal sealed record NamedPress(string[] Names,bool? On,string Verb)
+/// <param name="Own">The request in the person's own words, when the idea counts and not the name.</param>
+internal sealed record NamedPress(string[] Names,bool? On,string Verb,string Own="")
 {
     const string Polite=@"(?i)(?:[,. ]+(?:please|for me|now|right now|thanks|thank you))+$";
     // Talk, answers and questions. A dialog's "Yes" is never pressed because somebody said yes.
@@ -49,6 +50,7 @@ internal sealed record NamedPress(string[] Names,bool? On,string Verb)
     /// <summary>The places of the controls with the wanted name. More than one means it must be asked.</summary>
     internal static int[] Find(NamedPress ask,IReadOnlyList<(string Kind,string Label)> seen,bool browser)
     {
+        if(ask.Own!="")return Enumerable.Range(0,seen.Count).Where(i=>seen[i].Kind is "Button" or "MenuItem" or "CheckBox" or "RadioButton" && EntryWords.Same(ask.Own,seen[i].Label)).ToArray();
         foreach(string name in ask.Names){
             var hits=Enumerable.Range(0,seen.Count).Where(i=>ask.Fits(seen[i].Kind,browser) && Desktop.CalledExactly(name,seen[i].Label)).ToArray();
             if(hits.Length>0)return hits;
@@ -168,14 +170,16 @@ public static partial class Desktop
 public partial class Popup
 {
     /// <summary>Null when nothing visible has exactly that name, so the request goes on as before.</summary>
-    async Task<string?> PressNamed(string q,IntPtr target,CancellationToken token,int traceId)
+    async Task<string?> PressNamed(string q,IntPtr target,CancellationToken token,int traceId,NamedPress? meant=null)
     {
-        if(target==0 || NamedPress.Read(q) is not {} ask || Desktop.Destination(q)!=null)return null;
+        if(target==0 || (meant??NamedPress.Read(q)) is not {} ask || Desktop.Destination(q)!=null)return null;
         Desktop.NamedControl? found;
         // A window that answers slowly is left to the next route.
         try{found=await Task.Run(()=>Desktop.FindNamed(target,ask,token),token).WaitAsync(TimeSpan.FromMilliseconds(700),token);}
         catch(TimeoutException){return null;}
-        if(found==null)return null;
+        // Meant in own words, several that fit are left to the AI model, which sees more.
+        if(found==null || meant!=null && found.Many)return null;
+        if(meant!=null && EntryWords.Asks(meant.Own,found.Label))found=found with{Plain=false};
         Flow(traceId,"named control");
         string shown="“"+(found.Label.Length>60?found.Label[..59]+"…":found.Label)+"”";
         if(found.Many)return "I see more than one "+shown+" here. Say “show numbers” to choose.";

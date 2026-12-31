@@ -153,6 +153,8 @@ public static partial class Desktop{
     // An id is a programmer's word, so only the plainest words for a lasting step count in one.
     static readonly Regex riskyId=PlainRule(@"buy|purchase|checkout|cart|basket|pay|payment|(?<!sort |tab |z |display |reading |word |byte |column |row )order|subscribe|donate|bid|bet|send|submit|post|publish|reply|share|invite|call|dial|delete|remove|erase|install|uninstall|sign|login|signin|signup|password|confirm|accept|agree|transfer|withdraw|deposit|book|reserve");
 
+    /// <summary>The name says that something is changed, stored, started or ended.</summary>
+    internal static bool SaysChange(string name)=>changeWords.IsMatch(PlainFlat(name));
     // Words run together count as their parts: "QuickOrder", "btnBuyNow".
     static string PlainFlat(string text)=>Words(Regex.Replace(text,@"(?<=\p{Ll})(?=\p{Lu})"," "));
     // "" when nothing in the text points to a risk, else what it points to.

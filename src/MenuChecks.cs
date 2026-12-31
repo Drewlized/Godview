@@ -14,8 +14,8 @@ internal sealed record MenuThing(string Name,string Mark,System.Drawing.Point? A
 internal static class MenuCheck
 {
     /// <summary>The question names the thing, because "Choose Delete?" can be answered with another file in mind.</summary>
-    internal static string Question(string entry,MenuThing thing,string where="")=>
-        $"Choose “{entry}”{where}"+(thing.Mark.StartsWith(Window,StringComparison.Ordinal)?"?":thing.Count>1?$" for {thing.Count} selected items"+(thing.Name==""?"":$", “{thing.Name}” among them")+"?":thing.Name==""?"? I can’t see what it is for.":$" for “{thing.Name}”?");
+    internal static string Question(string entry,MenuThing thing,string where="",bool lasts=true)=>
+        $"Choose “{entry}”{where}"+(thing.Mark.StartsWith(Window,StringComparison.Ordinal)?"?":thing.Count>1?$" for {thing.Count} selected items"+(thing.Name==""?"":$", “{thing.Name}” among them")+"?":thing.Name==""?(lasts?"? I can’t see what it is for.":"?"):$" for “{thing.Name}”?");
     /// <summary>These are about the whole document or window, whatever is selected in it.</summary>
     internal const string Window="window ";
     internal static bool Whole(string label)=>Regex.IsMatch(MenuRequest.Label(label),"^(?:save(?: (?:as|all|a copy|a copy as|copy as))?|(?:quick )?print(?: .+)?|export(?: .+)?|share|publish(?: .+)?|close(?: (?:all|window|tab|file|document))?|exit|quit|(?:sign|log) ?out|go live|make (?:it )?public)$");

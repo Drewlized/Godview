@@ -100,6 +100,17 @@ public static partial class Desktop
         }
         return $"I pressed the bookmark keys in {seen.App}, but I didn’t see its bookmark box. The page may not be saved.";
     }
+    /// <summary>A shortcut that is meant for the browser. The page would get it first, so the keyboard goes to the address bar before that.</summary>
+    internal static string? PressInBrowser(KeyRequest key,nint h,CancellationToken ct,Action guard)
+    {
+        Focus(h);RequireFocus(h);ct.ThrowIfCancellationRequested();
+        bool bar=ToAddress(h,ct);
+        if(!bar && CommonAction.OwnKeys(Name(h)))return "Those keys do something else on this page, so I pressed nothing.";
+        return PressKey(key,ReadKeyTarget(h),false,ct,()=>{
+            guard();
+            if(bar && !InBrowser(h,true))throw Error("The keyboard left the address bar, so I pressed nothing.");
+        });
+    }
     // Chrome, Edge, Brave and Opera, then Firefox.
     static bool IsAddress(AutomationElement a)=>a.Current.ClassName=="OmniboxViewViews" || a.Current.AutomationId=="urlbar-input";
     // The keyboard is in the browser itself, not in the page: in its address bar, or in anything else there.

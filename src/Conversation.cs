@@ -286,6 +286,8 @@ internal sealed class Conversation
             return ([],"Which one do you mean, "+Either(others)+"?");
         }
         if(Subject(pc) is {} it)return ([it.Now],null);
+        // "This window" is the one that the person looks at. A page that is still on its way doesn't change that.
+        if(things.Count>0 && things[0].Window==0 && pc.Front!=null && Regex.IsMatch(word,"^this (?:window|app|program)$"))return null;
         return things.Count>0?([],Gone(things[0])):null;
     }
 
