@@ -30,7 +30,7 @@ sealed class App
     internal static object? Get(object o, string name) => o.GetType().GetProperty(name, Any)?.GetValue(o) ?? o.GetType().GetField(name, Any)?.GetValue(o);
 
     /// <summary>A real Brain that believes its engine is the test server, so prompts, limits and formats are the app's own.</summary>
-    internal object Brain(string address, string model)
+    internal object Brain(string address, string model, HttpMessageHandler? engine = null)
     {
         var type = T("Brain");
         var brain = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public, null, null, null)!;
@@ -41,7 +41,7 @@ sealed class App
         }
         ((Task)T("GraphicsGuard").GetProperty("Started", Any)!.GetValue(null)!).Wait();
         Set("Profile", "Manual"); Set("Model", model); Set("ActiveModel", model);
-        Set("client", new HttpClient(new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromMinutes(5) });
+        Set("client", new HttpClient(engine ?? new HttpClientHandler { UseProxy = false }) { BaseAddress = new Uri(address), Timeout = TimeSpan.FromMinutes(5) });
         Set("process", Process.GetCurrentProcess());
         Set("startup", Task.CompletedTask);
         return brain;

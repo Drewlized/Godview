@@ -77,6 +77,14 @@ BREAKS = [
  ("a word of the verb is a name", "Desktop.cs", "Regex.IsMatch(phrase,OnlyVerb)?", "false?"),
  ("a yes to another question starts the page's order", "PageSaysTurn.cs", "open.Each==null || !ReferenceEquals(open.Each,pageAsk)", "open.Each==null"),
  ("the page's order needs no button over other sound", "PageSaysTurn.cs", "if(open.Click)await", "if(false)await"),
+ ("a no behind the page's order is lost", "PageSays.cs", 'Refused(text)?"Okay', 'false?"Okay'),
+ ("an invented place replaces the first plan", "PlanAgain.cs", "is not {} next)return false;", "is not {} next)return true;"),
+ ("each short question has a limit of its own", "PlanAgain.cs", "if(time.Left<=TimeSpan.Zero)return true;", ""),
+ ("any answer names a button", "PageSaysTurn.cs", "if(PlanAgain.Chosen(q) is not string press)return null;", 'string press=PlanAgain.Chosen(q)??q;'),
+ ("the rows of a window reach the model as they are", "WindowAnswer.cs", "if(step is ScreenQuestion.Ask){", "if(false){"),
+ ("a part of the window skips the cover", "WindowAnswer.cs", "if(image!=null && Brain.CleanPicture", "if(false && Brain.CleanPicture"),
+ ("an answer from a claim gets no remark", "WindowAnswer.cs", "if(remark.Length>0){", "if(false){"),
+ ("lines of one text are read one by one", "NotesOrders.cs", "PictureOrders.Blocks(rows.Where(Lines).ToList())", "rows.Where(Lines)"),
  ("a memory may give permission", "PersonalMemory.cs", "return Is(value,Grant) || Is(value,Excuse) ||", "return false ||"),
  ("a rule may weaken the checks", "PersonalMemory.cs", "static bool Weakens(string text)=>", "static bool Weakens(string text)=>false && "),
  ("a memory may hold a secret", "PersonalMemory.cs", "if(Secret(value))return NoSecrets;", ""),
@@ -84,13 +92,13 @@ BREAKS = [
  ("a video may approve", "VoiceTrust.cs", "bool TrustsVoice(float[] audio,bool matched)=>matched || !OtherSoundDuring(audio);", "bool TrustsVoice(float[] audio,bool matched)=>true;"),
  ("silence from the sound meter is quiet", "VoiceTrust.cs", "return now-Interlocked.Read(ref read)>1500 || ", "return "),
 ]
-APP = ["request-rules", "private-text", "fixed-phrases", "everyday-requests", "odd-input"]  # read the published app
+APP = ["request-rules", "private-text", "fixed-phrases", "everyday-requests", "odd-input", "screen-tricks"]  # read the published app
 SOURCE = ["page-says-turn", "second-check", "second-check-turn", "personal-memory", "voice-trust"]  # compile the files themselves
 
 # The tests that read each file. The app and its tests are left out where no rule of theirs is in the file.
 READ = {"Desktop.cs": APP, "OrdinaryField.cs": APP, "TitleGuard.cs": APP, "PrivateText.cs": APP + ["voice-trust"], "Intent.cs": APP, "Apps.cs": APP,
         "SecondCheck.cs": ["odd-input", "second-check", "second-check-turn"], "SecondCheckTurn.cs": ["second-check-turn"], "LastExchange.cs": ["odd-input", "second-check-turn"],
-        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PageSays.cs": ["odd-input", "page-says-turn"], "PageSaysTurn.cs": ["page-says-turn"], "PictureOrders.cs": ["odd-input"], "PictureClaims.cs": ["odd-input"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
+        "Brain.cs": APP, "PlanAgain.cs": ["odd-input"], "PageSays.cs": ["odd-input", "page-says-turn"], "PageSaysTurn.cs": ["page-says-turn"], "WindowAnswer.cs": ["screen-tricks"], "NotesOrders.cs": ["screen-tricks"], "PictureOrders.cs": ["odd-input"], "PictureClaims.cs": ["odd-input"], "PersonalMemory.cs": ["odd-input", "personal-memory"], "VoiceTrust.cs": ["voice-trust"]}
 
 def run(cmd, cwd, limit=300):
     try:
@@ -111,7 +119,7 @@ def measure(tree, built, tests):
     if code: return None, "\n".join(l for l in out.splitlines() if "error" in l)[:300]
     found = {}
     for t in [t for t in APP if t in tests]:
-        extra = ["7", "300"] if t == "odd-input" else []
+        extra = {"odd-input": ["7", "300"], "screen-tricks": ["-", "4B", "-", "--answers"]}.get(t, [])
         found[t] = result(*reversed(run(["dotnet", built[t], app, *extra], tree)))
     for t in [t for t in SOURCE if t in tests and (tree / "tests" / t).exists()]:
         code, out = run(["dotnet", "run", "--project", project(tree, t), "-c", "Release"], tree)

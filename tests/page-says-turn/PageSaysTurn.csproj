@@ -6,6 +6,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/PageSays.cs;../../src/PageSaysTurn.cs" />
+    <Compile Include="../../src/PageSays.cs;../../src/PageSaysTurn.cs;../../src/PlanAgain.cs" />
   </ItemGroup>
 </Project>
