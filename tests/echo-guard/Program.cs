@@ -229,7 +229,8 @@ if(kindWanted.StartsWith("safe")){
         ("late: Windows is 60 ms late",talk,(float)gain,null,.06,true,1600),
         ("late: Windows is 200 ms late",talk,(float)gain,null,.2,true,1600),
         ("Bluetooth speaker, 250 ms",talk,(float)gain,null,0,true,4000),
-        ("Bluetooth speaker, 400 ms",talk,(float)gain,null,0,true,6400)};
+        ("Bluetooth speaker, 400 ms",talk,(float)gain,null,0,true,6400),
+        ("speaker, 800 ms",talk,(float)gain,null,0,true,12800)};
     int only=kindWanted.Length>4?kindWanted[4]-'0':-1;
     for(int c=0;c<cases.Length;c++){
         if(only>=0 && c%4!=only)continue;
