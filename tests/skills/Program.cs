@@ -71,6 +71,19 @@ Console.WriteLine($"proven {skills.Count(s=>s.Tested!="none")} of {skills.Length
 
 string[] Front(string app)=>app switch{"youtube" or "gmail" or "docs"=>[app,"chrome"],"settings"=>["settings"],_=>[app]};
 string Capital(string s)=>char.ToUpperInvariant(s[0])+s[1..];
+// The quick look at the words may only leave out phrases that can't fit. It is compared with every phrase itself.
+{
+    var fresh=skills.SelectMany(s=>s.Say).Distinct().Select(SkillPhrase.Read).ToArray();
+    var all=typeof(SkillPhrase).GetField("whole",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
+    string[] said=[..File.ReadLines(Path.Combine(root,"tests/skills/requests.tsv")).Where(l=>l.Length>0 && l[0]!='#').Select(l=>l.Split('\t')[1]).Where((_,i)=>i%3==0),..fresh.Where((_,i)=>i%5==0).SelectMany(p=>p.Texts(2)).Select(t=>t.Replace("{","").Replace("}","")),"don't","rock 'n' roll"];
+    var took=System.Diagnostics.Stopwatch.StartNew();
+    int kept=0;foreach(string t in said.Take(200)){var w=SkillWords.Read(t);kept+=fresh.Count(p=>p.CanFit(w));}
+    Console.WriteLine($"quick look: {fresh.Length} phrases, {kept/200.0:F1} left for each request, {took.Elapsed.TotalMilliseconds/200:F2} ms");
+    Check(kept/200.0<fresh.Length/20.0,"the quick look leaves few phrases");
+    int wrong=0;
+    foreach(string t in said){var w=SkillWords.Read(t);foreach(var p in fresh)if(((Lazy<Regex>)all.GetValue(p)!).Value.IsMatch(" "+w.Plain) && !p.CanFit(w))if(wrong++<5)Console.WriteLine($"FAIL “{t}” fits “{p.Text}” and was left out");}
+    Check(wrong==0,$"{said.Length} requests and {fresh.Length} phrases: nothing that fits is left out");
+}
 if(args.Contains("--ways"))return Done();
 More.Run(Check,skills,root);
 return Done();
