@@ -70,7 +70,7 @@ internal static class CloseName
             var rest=words[(at+1)..];
             // What is left of the video may still follow the name.
             var full=rest;while(rest.Length>1 && Tail.Contains(rest[^1]))rest=rest[..^1];
-            if(rest.Length>4 || Article.Contains(rest[0]))return text;
+            if(rest.Length>4 || Article.Contains(rest[0]) || rest.Any(Place.Contains) || rest.Length==1 && Maker.Contains(rest[0]))return text;
             var heard=new HashSet<string>{string.Concat(rest),string.Concat(full)};
             if(verb!="open" && verb!="launch")foreach(string h in heard.ToArray())heard.Add("s"+h);
             string? best=null;double most=0,second=0;
@@ -80,7 +80,7 @@ internal static class CloseName
                 if(near>most){second=most;most=near;best=app.First();}else if(near>second)second=near;
             }
             if(most>.99 && called && verb=="open")return text;
-            return best!=null && most>=.7 && most-second>=.1 && opens?.Invoke(best)!=false?(named?"Godview, open ":"Open ")+best:text;
+            return best!=null && most>=(named || at==0 || verb!="open"?.7:.8) && most-second>=.1 && opens?.Invoke(best)!=false?(named?"Godview, open ":"Open ")+best:text;
         }
         return text;
     }
@@ -99,6 +99,8 @@ internal static class CloseName
         (app.StartsWith(heard.TrimEnd('s'),StringComparison.Ordinal) || Share(heard,app)>=.6);
     static bool Called(string first)=>first.Length is >5 and <13 && (first.Contains("godv") || first.StartsWith("god") && first.Length<9 || first[0] is 'g' or 'k' or 'c' && Near(first,"godview")>=.64);
     static readonly Regex Risky=new(@"\b(?:not|never|no|don.?t|stop|cancel|wait|close|quit|exit|delete|remove|send|buy|pay|install|uninstall|if|because|when)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+    // "WhatsApp web" is the page and not the app, and a maker's name alone is no app.
+    static readonly HashSet<string> Place=["web","website","site","online","page","tab","folder","file","dot","com"],Maker=["microsoft","google","adobe","windows","nvidia","apple"];
     static readonly HashSet<string> Stray=["what","with","and","then","just","yes","yeah","well","oh","its","the","in"],
         Tail=["it","for","you","though","please","now","anyway","then"],
         Article=["the","a","an","my","your","his","her","our","their","its","this","that","these","those","it","up","to","for","with","and","all","every","some","any","new","me","us","in","on","at","of","as","about","so","are","is","was"];
