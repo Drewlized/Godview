@@ -67,20 +67,7 @@ public static partial class Desktop{
     // The window that would receive a click at p, with Godview's own bar out of the way.
     internal static nint TopAt(Point p){
         var top=GetAncestor(WindowFromPoint(p),2);
-        if(Undrawn(top))top=DrawnAt(p);
         return OwnBar.StepAside(OwnBar.Over(p) is not 0 and var bar?bar:top)?GetAncestor(WindowFromPoint(p),2):top;
-    }
-    // Windows keeps some windows of its own over the whole screen without drawing them. They cover nothing.
-    static bool Undrawn(nint h)=>h!=0 && DwmGetWindowAttribute(h,14,out int hidden,4)==0 && hidden!=0;
-    static nint DrawnAt(Point p){
-        nint found=0;
-        EnumWindows((w,_)=>{
-            if(!IsWindowVisible(w) || !GetWindowRect(w,out var r) || !new Rectangle(r.Left,r.Top,r.Right-r.Left,r.Bottom-r.Top).Contains(p) || Undrawn(w))return true;
-            // Lets every click through.
-            if((NativeStyle(w,-20)&0x20)!=0)return true;
-            found=w;return false;
-        },0);
-        return found;
     }
     // Browsers can answer a hit test from before the last change. Reading again is safe,
     // because every try repeats the whole check and nothing has been clicked yet.

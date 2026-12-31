@@ -1,7 +1,7 @@
 #Requires -Version 7
 # Runs app skills in the real programs. ONLY for a disposable GitHub computer: it uses the visible desktop, the
 # keyboard and the mouse position, closes File Explorer, Settings, Chrome, Edge and OBS, and changes their settings.
-param([switch]$DisposableSession,[Parameter(Mandatory)][string]$Plan,[switch]$Show)
+param([switch]$DisposableSession,[Parameter(Mandatory)][string]$Plan,[switch]$Show,[switch]$New)
 $ErrorActionPreference='Stop'
 if(!$DisposableSession -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or ![Environment]::UserInteractive){throw 'Only for a disposable GitHub computer'}
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -60,7 +60,7 @@ if($Plan -in 'vlc','audacity','win11','win11b'){
     $second=[byte[]](0..7999|ForEach-Object{128+[int](20*[Math]::Sin($_*0.35))});for($i=0;$i -lt 300;$i++){$w.Write($second)};$w.Close()
 }
 Add-Type -AssemblyName System.Drawing;$b=[Drawing.Bitmap]::new(400,300);$b.SetPixel(50,50,[Drawing.Color]::Red);$b.Save("$files/made-up.png");$b.Dispose()
-$env:SKILL_PLAN="$PSScriptRoot/$Plan.tsv";$env:SKILL_FILES=$files;$env:ORBIT_SKILLS='1';$env:SKILL_SHOW=if($Show){'1'}else{'0'}
+$env:SKILL_PLAN="$PSScriptRoot/$Plan.tsv";$env:SKILL_FILES=$files;$env:ORBIT_SKILLS='1';$env:SKILL_SHOW=if($Show){'1'}else{'0'};$env:SKILL_NEW=if($New){'1'}else{'0'} # New: only skills without a mark
 Push-Location $out
 try{
     $p=Start-Process "$work/app/DrewOrbit.exe" -PassThru -WindowStyle Hidden

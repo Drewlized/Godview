@@ -27,7 +27,8 @@
       ],
       "how": "Press Ctrl+T.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.reopen-tab",
@@ -44,7 +45,8 @@
       ],
       "how": "Press Ctrl+Shift+T.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.next-tab",
@@ -57,7 +59,8 @@
       ],
       "how": "Press Ctrl+PageDown.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.previous-tab",
@@ -71,7 +74,8 @@
       ],
       "how": "Press Ctrl+PageUp.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.last-tab",
@@ -84,7 +88,8 @@
       ],
       "how": "Press Ctrl+9.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-1",
@@ -99,7 +104,8 @@
       ],
       "how": "Press Ctrl+1.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-2",
@@ -114,7 +120,8 @@
       ],
       "how": "Press Ctrl+2.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-3",
@@ -129,7 +136,8 @@
       ],
       "how": "Press Ctrl+3.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-4",
@@ -144,7 +152,8 @@
       ],
       "how": "Press Ctrl+4.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-5",
@@ -159,7 +168,8 @@
       ],
       "how": "Press Ctrl+5.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-6",
@@ -174,7 +184,8 @@
       ],
       "how": "Press Ctrl+6.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-7",
@@ -189,7 +200,8 @@
       ],
       "how": "Press Ctrl+7.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-8",
@@ -204,7 +216,8 @@
       ],
       "how": "Press Ctrl+8.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-left",
@@ -217,7 +230,8 @@
       ],
       "how": "Press Ctrl+Shift+PageUp.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-right",
@@ -230,7 +244,8 @@
       ],
       "how": "Press Ctrl+Shift+PageDown.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.new-window",
@@ -243,7 +258,8 @@
       ],
       "how": "Press Ctrl+N.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.bookmark",
@@ -258,7 +274,8 @@
       ],
       "how": "Press Ctrl+D.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.bookmark-all",
@@ -298,7 +315,8 @@
       ],
       "how": "Press Ctrl+Shift+O.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.history",
@@ -313,7 +331,8 @@
       ],
       "how": "Press Ctrl+Shift+H.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.downloads",
@@ -342,7 +361,8 @@
       ],
       "how": "Press Ctrl+F.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.find-next",
@@ -355,7 +375,8 @@
       ],
       "how": "Press Ctrl+G.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.find-previous",
@@ -368,7 +389,8 @@
       ],
       "how": "Press Ctrl+Shift+G.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.zoom-in",
@@ -399,7 +421,8 @@
       ],
       "how": "Press Ctrl+-.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.zoom-reset",
@@ -413,7 +436,8 @@
       ],
       "how": "Press Ctrl+0.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.full-screen",
@@ -427,7 +451,8 @@
       ],
       "how": "Press F11.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.reload",
@@ -441,7 +466,8 @@
       ],
       "how": "Press F5.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.reload-hard",
@@ -455,7 +481,8 @@
       ],
       "how": "Press Ctrl+Shift+R.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.address-bar",
@@ -468,7 +495,8 @@
       ],
       "how": "Press Ctrl+L.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.home",
@@ -481,7 +509,8 @@
       ],
       "how": "Press Alt+Home.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.save-page",
@@ -494,7 +523,8 @@
       ],
       "how": "Press Ctrl+S.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.source",
@@ -507,7 +537,8 @@
       ],
       "how": "Press Ctrl+U.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.developer-tools",
@@ -520,7 +551,8 @@
       ],
       "how": "Press F12.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.open-file",
@@ -533,7 +565,8 @@
       ],
       "how": "Press Ctrl+O.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.top",
@@ -547,7 +580,8 @@
       ],
       "how": "Press Home.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.bottom",
@@ -561,7 +595,8 @@
       ],
       "how": "Press End.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.caret",
@@ -588,7 +623,8 @@
       ],
       "how": "Press Alt+Left.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.page-forward",
@@ -601,7 +637,8 @@
       ],
       "how": "Press Alt+Right.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.find-what",
@@ -616,7 +653,8 @@
       ],
       "how": "Press Ctrl+F and type it. Enter goes to the next place.",
       "source": "keys",
-      "checked": "part"
+      "checked": "part",
+      "tested": "github"
     },
     {
       "id": "firefox.bookmarks-side",
@@ -630,7 +668,8 @@
       ],
       "how": "Press Ctrl+B.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.history-side",
@@ -644,7 +683,8 @@
       ],
       "how": "Press Ctrl+H.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.reader",
@@ -690,7 +730,8 @@
       ],
       "how": "Press Ctrl+I.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.screenshot",
@@ -704,7 +745,8 @@
       ],
       "how": "Press Ctrl+Shift+S and choose the part or the whole page.",
       "source": "keys",
-      "checked": "page"
+      "checked": "page",
+      "tested": "github"
     },
     {
       "id": "firefox.tab-search",
@@ -728,7 +770,7 @@
         "+change(([firefox] settings|browser settings))"
       ],
       "steps": [
-        {"do": "press", "name": ["Open application menu"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
         {"do": "press", "name": ["Settings"], "role": "Button", "then": {"title": ["Settings"]}}
       ],
       "how": "Open the menu at the top right and choose Settings.",
@@ -743,7 +785,7 @@
         "(manage|remove|delete|uninstall|see|change) [my|the|an] (extension|extensions|addons|add ons)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open application menu"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
         {"do": "press", "name": ["Extensions", "Extensions and Themes", "Extensions and themes"], "role": "Button", "then": {"title": ["Add-ons Manager"]}}
       ],
       "how": "Open the menu at the top right and choose Extensions.",
@@ -757,7 +799,7 @@
         "(customize|customise|change|edit|rearrange) [the|my] (toolbar|toolbars|toolbar buttons|buttons at the top)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open application menu"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
         {"do": "press", "name": ["More tools"], "role": "Button"},
         {"do": "press", "name": ["Customize toolbar…", "Customize Toolbar…"], "role": "Button", "then": {"title": ["Customize"]}}
       ],
@@ -773,7 +815,7 @@
         "(which|what) tab (uses|is using|takes|is taking) [the] most (memory|ram|power|processor)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open application menu"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
         {"do": "press", "name": ["More tools"], "role": "Button"},
         {"do": "press", "name": ["Task manager", "Task Manager"], "role": "Button", "then": {"title": ["Task Manager", "Process Manager"]}}
       ],
@@ -789,7 +831,7 @@
         "(put|show|read) this page in (english|my language)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open application menu"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
+        {"do": "press", "name": ["Open application menu", "Firefox"], "role": "Button", "then": {"see": ["More tools", "Settings"]}},
         {"do": "press", "name": ["Translate page…", "Translate Page…"], "role": "Button", "then": {"see": ["Translate"]}}
       ],
       "how": "Open the menu and choose Translate page.",
