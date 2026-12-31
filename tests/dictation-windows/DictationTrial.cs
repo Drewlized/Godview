@@ -136,6 +136,26 @@ public partial class Popup
             // Google Docs doesn't tell what stands in front of the cursor, so there is no telling whether a space is missing.
             if(!app.Contains("Google Docs") && app!="Writer")await One("behind what was there","Dear Anna,","Dear Anna, I will be late. “Sorry” is the word…","I will be late.","“Sorry” is the word…");
             await One("long text","",string.Join(" ",Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.")),Enumerable.Range(0,many).Select(i=>$"This is sentence {(char)('A'+i)} of a long letter.").ToArray());
+            // What the person typed or selected stays, whatever is corrected after it.
+            async Task Theirs(string name,string want,Action act,bool behind=false){
+                for(bool once=true;once;)try{
+                    once=false;await set("");Bring(h);await Task.Delay(150);other="";watched=h;await Begin();
+                    // At once behind GODVIEW's own keys, or when they are all there.
+                    var did=new TaskCompletionSource();
+                    if(behind)Desktop.DictationField.Typing=()=>{Desktop.DictationField.Typing=null;_=Task.Run(()=>{Pause.Sleep(40);act();did.TrySetResult();});};
+                    await Say("We meet on Monday.",false);await Flush();
+                    if(behind)await Task.WhenAny(did.Task,Task.Delay(5000));
+                    else{if(between)for(int i=0;i<60 && !(await get()).Contains("We meet on Monday.");i++)await Task.Delay(250);else await Task.Delay(1500);await Task.Delay(300);act();}
+                    await Task.Delay(300);await Say("No, I meant Tuesday.");await Flush();await Task.Delay(400);string caption=Regex.Replace(PillText.Text,@"\s+"," ");await Done();await Task.Delay(400);
+                    string got=await get();if(got!=want && Disturbed(name)){once=true;continue;}
+                    Check(Regex.IsMatch(got.Replace('\u00a0',' '),want,RegexOptions.IgnoreCase),app+": "+name,"["+got+"] "+caption);
+                }catch(Exception e){Check(false,app+": "+name,e.GetType().Name+": "+e.Message);}
+                finally{Desktop.DictationField.Typing=null;watched=0;DropDictation();dropRest=false;}
+            }
+            await Theirs("a blank of the person stays",@"^We meet on Monday\. ?\s*$",()=>Tap(32));
+            await Theirs("letters right behind its own stay",@"^We meet on Monday\.ab\s*$",()=>{Tap(65);Tap(66);},true);
+            await Theirs("selected text stays",@"^We meet on Monday\.\s*$",()=>{keybd_event(17,0,0,0);Tap(65);keybd_event(17,0,2,0);});
+            await Theirs("a moved cursor takes nothing back",@"^We meet on Monday\.\s*$",()=>{for(int i=0;i<5;i++)Tap(37);});
             if(!between)return; // Reading this app takes keys.
             // As fast as a person talks: three words a second.
             pace=330;await One("at the speed of a person","","This is sentence A of a letter. We need 25 chairs on Friday. Everybody is happy with that.","This is sentence A of a letter.","We need twenty five chairs on Friday.","Everybody is happy with that.");pace=45;

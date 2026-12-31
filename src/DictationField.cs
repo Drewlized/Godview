@@ -16,7 +16,7 @@ internal sealed class DictationLeft(string why):Exception(why);
 // and the same box has the cursor. It never presses Enter alone in an app that could send with it.
 public static partial class Desktop
 {
-    internal sealed class DictationField:IDictationBox
+    internal sealed class DictationField:IDictationBox,IDisposable
     {
         const string Moved="You left the box, so I stopped writing.";
         static readonly Regex editors=new(@"^(?:notepad|winword|wordpad|soffice(?:\.bin)?)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
@@ -50,7 +50,8 @@ public static partial class Desktop
             lines=editor || native && (Style(c.NativeWindowHandle,-16)&4)==4 || WebLines();
             plainEnter=editor;
             writer=Page(window,process,box);
-            Draws=writer || !editor && (c.Name=="Document content" || Name(window).Contains(" - Google Docs",StringComparison.Ordinal));
+            // The address, the title and the Share box of that page tell their text. They hold one line.
+            Draws=writer || !editor && (c.Name=="Document content" || Name(window).Contains(" - Google Docs",StringComparison.Ordinal) && lines && Before(1) is null or "");
             // Only boxes that are known to take text this way. Word and others have their own.
             if(c.NativeWindowHandle!=0 && Regex.IsMatch(c.ClassName??"",@"^(?:RichEditD2DPT|RICHEDIT\d+W|RichEdit20\w*|Edit|WindowsForms\d+\.(?:EDIT|RichEdit\w*)\..*|T(?:Edit|Memo|RichEdit))$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)){
                 this.native=c.NativeWindowHandle;rich=c.ClassName!.Contains("rich",StringComparison.OrdinalIgnoreCase);
@@ -127,7 +128,21 @@ public static partial class Desktop
             for(int i=1;i<there.Length;i++)if(all.StartsWith(there[i..],StringComparison.Ordinal)){spills=true;return there[i..];}
             return there;
         }
-        public bool Touched(){uint now=Measure().At;bool other=now!=input;input=now;return other;}
+        // What the person did since the last look. Without the counter only the time of the last input is known, and that
+        // doesn't tell whose it was: then it counts as the person's.
+        DictationKeys? keys;bool asked;int looked;
+        DictationKeys? Keys(){if(!asked){asked=true;keys=DictationKeys.Start();if(keys!=null)looked=keys.Count;}return keys;}
+        public bool Touched(){
+            if(Keys() is {} k){int n=k.Count;bool did=n!=looked;looked=n;return did;}
+            uint now=Measure().At;bool other=now!=input || Draws;input=now;return other;
+        }
+        public void Dispose()=>keys?.Dispose();
+        public bool? Selected{get{
+            if(native!=0){var (from,to)=Chosen();return from!=to;}
+            if(Draws)return false; // Only the person's keys and clicks select something there, and those are counted.
+            try{return texts==null?null:texts.GetSelection() is {Length:>0} all?all.Any(r=>r.CompareEndpoints(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End)!=0):null;}
+            catch(Exception e)when(Gone(e)){Texts();return null;}
+        }}
 
         /// <summary>Throws when the person went somewhere else. Looking at the window alone is much faster.</summary>
         internal void Require(bool all=true){
@@ -161,43 +176,48 @@ public static partial class Desktop
         System.Windows.Rect place;string name="";
         internal static Action? Typing{get;set;} // Only a test listens.
 
-        public void Write(string gone,string words){
+        public bool Write(string gone,string words){
+            Keys();
             // A key that is held down would turn letters into shortcuts.
             for(int i=0;i<80 && new[]{16,17,18,91,92}.Any(k=>GetAsyncKeyState(k)<0);i++)Thread.Sleep(25);
             Require();RequireFocus(window);
             try{place=box.Current.BoundingRectangle;name=box.Current.Name??"";}catch(Exception e)when(Gone(e)){}
-            if(native!=0){WriteText(gone,words);return;}
+            if(native!=0)return WriteText(gone,words);
             int back=gone.Length;
-            var keys=new List<Input>();
+            var typed=new List<Input>();
             // Typing over selected text would delete it.
-            if(back==0 && Selected()){keys.Add(Key(39,1));keys.Add(Key(39,3));}
-            for(int i=0;i<back;i++){keys.Add(Key(8));keys.Add(Key(8,2));}
+            if(back==0 && Selected==true){typed.Add(Key(39,1));typed.Add(Key(39,3));}
+            if(back>0 && Selected!=false)return false;
+            for(int i=0;i<back;i++){typed.Add(Key(8));typed.Add(Key(8,2));}
             foreach(char ch in words){
-                if(ch!='\n'){keys.Add(Key(0,4,ch));keys.Add(Key(0,6,ch));continue;}
-                if(!lines){keys.Add(Key(0,4,' '));keys.Add(Key(0,6,' '));continue;}
-                if(!plainEnter)keys.Add(Key(16));
-                keys.Add(Key(13));keys.Add(Key(13,2));
-                if(!plainEnter)keys.Add(Key(16,2));
+                if(ch!='\n'){typed.Add(Key(0,4,ch));typed.Add(Key(0,6,ch));continue;}
+                if(!lines){typed.Add(Key(0,4,' '));typed.Add(Key(0,6,' '));continue;}
+                if(!plainEnter)typed.Add(Key(16));
+                typed.Add(Key(13));typed.Add(Key(13,2));
+                if(!plainEnter)typed.Add(Key(16,2));
             }
-            if(keys.Count==0)return;
+            if(typed.Count==0)return true;
             Typing?.Invoke();
             if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
-            Send(keys.ToArray()); // One call, so nothing of the person's can land in between.
-            input=Measure().At;
+            if(back>0 && Keys() is {} person && person.Count!=looked)return false;
+            var all=typed.ToArray();for(int i=0;i<all.Length;i++)all[i].Extra=(nint)DictationKeys.Mark;
+            Send(all); // One call, so nothing of the person's can land in between.
+            input=Measure().At;return true;
         }
         // Windows' own boxes take text as one message, without keys. Windows 11's Notepad can lose letters when many keys
         // come at once, and in other apps Enter or Shift+Enter can press the Send button of the form.
-        void WriteText(string gone,string words){
+        bool WriteText(string gone,string words){
             string End(string t)=>!lines || rich?t.Replace('\n',' '):t.Replace("\n","\r\n");
             if(!lines)words=words.Replace('\n',' ');
             var (from,to)=Chosen();
-            // Text that the person selected stays. The new words go behind it.
+            // Text that the person selected stays. New words go behind it.
+            if(gone!="" && (from!=to || Keys() is {} person && person.Count!=looked))return false;
             int start=from==to?Math.Max(0,to-End(gone).Length):to;
             Typing?.Invoke();
             if(GetForegroundWindow()!=window)throw new DictationLeft("You went to another window, so I stopped writing.");
             if(start!=to || from!=to)Ask(0xB1,start,to);
             if(SendMessageTimeout(native,0xC2,1,lines?words.Replace("\n","\r\n"):words,2,1500,out _)==0)throw new DictationLeft("I couldn’t go on writing there.");
-            input=Measure().At;
+            input=Measure().At;return true;
         }
         (int From,int To) Chosen(){
             int from=0,to=0;
@@ -207,9 +227,6 @@ public static partial class Desktop
         [DllImport("user32.dll",CharSet=CharSet.Unicode,EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,nint undo,string text,uint how,uint wait,out nint result);
         [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,ref int from,ref int to,uint how,uint wait,out nint result);
         [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern nint SendMessageTimeout(nint h,uint message,nint a,nint b,uint how,uint wait,out nint result);
-        bool Selected(){
-            try{return texts!=null && texts.GetSelection().Any(r=>r.GetText(1).Length>0);}catch(Exception e)when(Gone(e)){return false;}
-        }
 
         [DllImport("user32.dll",EntryPoint="GetWindowLongW")] static extern int Style(IntPtr h,int which);
         // Browsers say whether a box holds several lines only in this property, which the .NET library leaves out.
