@@ -70,6 +70,20 @@ public partial class Popup
             : "";
         Examples.Text="Live voice sees all displays. Esc stops capture.";
         AudioSetup.Restore(voice);
+        if(!persistenceCloseGuardAttached)
+        {
+            Closing+=(_,args)=>{
+                if(loaded && !check && !fieldMode && !Save())
+                {
+                    args.Cancel=true;
+                    if(!Options.IsVisible)Settings(this,new RoutedEventArgs());
+                }
+            };
+            persistenceCloseGuardAttached=true;
+        }
+        RestorePace(p);RestoreReply(p);RestoreOpening(p);RestoreShortcut(p);RestoreCalls(p);RestorePower(p);voice.Loudness=p.VoiceLoudness;SetLook();GlowButtons(); SoundIcon();
+        // Everything above sets controls too. Only what the person changes from here on may replace a damaged file.
+        preferencesRecoveryAuthorized=false;
         if(preferencesLoadFailed && !preferencesRecoveryTrackingAttached)
         {
             // Track actual user changes after Restore has populated controls. Navigation and Done
@@ -86,18 +100,6 @@ public partial class Popup
                 (RoutedPropertyChangedEventHandler<double>)AuthorizePreferenceRecovery, true);
             preferencesRecoveryTrackingAttached=true;
         }
-        if(!persistenceCloseGuardAttached)
-        {
-            Closing+=(_,args)=>{
-                if(loaded && !check && !fieldMode && !Save())
-                {
-                    args.Cancel=true;
-                    if(!Options.IsVisible)Settings(this,new RoutedEventArgs());
-                }
-            };
-            persistenceCloseGuardAttached=true;
-        }
-        RestorePace(p);RestoreReply(p);RestoreOpening(p);RestoreShortcut(p);RestoreCalls(p);RestorePower(p);voice.Loudness=p.VoiceLoudness;SetLook();GlowButtons(); SoundIcon();
     }
     static string SavedModel(Pref p)=>p.Version<4 && p.Model=="2B"?"8B":
         p.Model is "2B" or "4B" or "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu?p.Model:"8B";
