@@ -73,7 +73,7 @@ internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Rela
         ("toofar",Is+@"(?:"+Small+@" )?too (?:far|much)|(?:that|it) (?:s|is|was) (?:"+Small+@" )?much|(?:you |it |we )?(?:overshot|passed|missed|went (?:"+Small+@" )?(?:past|over|too far))(?: (?:it|that|the mark))?(?: "+Small+")?"),
         ("too",Is+@"(?:still )?(?:"+Small+" |"+Big+@" )?too (?<too>loud|quiet|soft|big|small|high|low|bright|dark)"),
         ("slower",Lead+@"(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?(?:slower|gentler|more (?:slowly|gently|gradually))(?: (?<small>"+Small+@"))?|slow(?: it)? down(?: (?:(?<small>"+Small+")|(?<big>"+Big+@")))?|slowly|gently|(?:ease (?:off|up)|slow it|take it (?:easy|slow(?:ly)?)|easy does it)(?: (?<small>"+Small+"))?|"+Is+@"(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?too (?:fast|quick)|not (?:so|that|too|as) (?:fast|quick(?:ly)?)|easy|(?:i )?can t keep up|you re (?:flying|racing|rushing)|creep it along"),
-        ("faster",Lead+@"(?:(?:up|along|down) )?(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?(?:faster|quicker|more quickly)(?: than (?:that|this))?(?: (?<small>"+Small+@"))?|(?:i read|i m) faster than (?:that|this)|speed(?: it| things)? up(?: (?:(?<small>"+Small+")|(?<big>"+Big+@")))?|hurry(?: (?:it )?(?:up|along))?|pick (?:up the (?:pace|speed)|it up)|(?:move|step|get) (?:it|this) (?:along|moving)|step on it|come on|"+Is+@"(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?(?:too slow|crawling|dragging)|not (?:so|that|too) slow(?:ly)?|(?:don t )?take all day(?: (?:with|on) it)?"),
+        ("faster",Lead+@"(?:(?:up|along|down) )?(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?(?:faster|quicker|more quickly)(?: than (?:that|this))?(?: (?<small>"+Small+@"))?|(?:i read|i m) faster than (?:that|this)|speed(?: it| things)? up(?: (?:(?<small>"+Small+")|(?<big>"+Big+@")))?|hurry(?: (?:it )?(?:up|along))?|pick (?:up the (?:pace|speed)|it up)|(?:move|step|get) (?:it|this) (?:along|moving)|step on it|"+Is+@"(?:(?<small>"+Small+")|(?<big>"+Big+@"))? ?(?:too slow|crawling|dragging)|not (?:so|that|too) slow(?:ly)?|(?:don t )?take all day(?: (?:with|on) it)?"),
         ("nudgeback",Lead+@"back(?:wards)? (?:"+Small+")|"+Lead+Small+@" back(?:wards)?"),
         ("nudge",Lead+@"(?:"+Small+@") (?:more|further|farther)|one more(?: (?:notch|step|bit|line))?"),
         ("nudgeway",Lead+"(?:"+Small+@") (?:more )?(?:to the )?(?<dir>"+Dirs+")|"+Lead+"(?:to the )?(?<dir>"+Dirs+") (?:"+Small+")"),
@@ -99,6 +99,8 @@ internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Rela
                 // The longest one counts, so "slow down" isn't "down". Of two equal ones the first in the list.
                 if(m.Success && (hit==null || m.Length>hit.Length)){hit=m;what=w;}
             }
+            // "There" is where a slider should stay. While reading it is only a word.
+            if(what=="wait" && kind!="slider" && hit!.Value=="there")hit=null;
             if(hit==null || kind=="scroll" && what is "way" or "nudgeway" && hit.Groups["dir"].Value is not ("" or "up" or "down" or "lower" or "higher" or "top" or "bottom" or "end" or "start" or "beginning")){
                 if(!final && (any && !rest.Contains(' ') || Opening.IsMatch(rest)))return all;
                 return null;
@@ -113,7 +115,7 @@ internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Rela
     // While something moves, only a few words are likely. So a short sentence that sounds like one of them is taken for it.
     static readonly (Regex Heard,string Meant)[] Sounds=new (string,string)[]{
         ("(?:[bvpfm]ast(?:er|a|o|ers)|bastard|foster|pastor|fast her)","faster"),("(?:slow|slur|solo)(?:er|her|ers|wer)","slower"),("(?:flow|slowed|snow|slow) down","slow down"),
-        ("(?:wade|weight|way?t|weit)","wait"),("(?:st[oa]b(?: it)?|snob|stopped|stops|stopper|stoop|step|stock)","stop"),("(?:quiet her|quite her|quieters)","quieter"),("loud her","louder")
+        ("(?:wade|weight|way?t|weit)","wait"),("(?:st[oa]b(?: it)?|snob|stopped|stops)","stop"),("(?:quiet her|quite her|quieters)","quieter"),("loud her","louder")
     }.Select(f=>(new Regex(@"(?<=^|^(?:a|a bit|a little|much|a lot|bit) )"+f.Item1+@"(?= please$|$)",RegexOptions.CultureInvariant),f.Item2)).ToArray();
     /// <summary>Only for a sentence that has ended. The first word of a longer one may sound like anything.</summary>
     internal static string Meant(string words,string kind){
@@ -132,7 +134,7 @@ internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Rela
         switch(what){
             case "stop":return this with{Stop=true};
             // A page has no place where it is right. "That's good" may mean the speed, but it may also mean enough.
-            case "done":return kind=="scroll"?this with{Moves=false}:this with{Done=true};
+            case "done":return kind!="scroll"?this with{Done=true}:Regex.IsMatch(m.Value,"^(?:that|it|this) (?:s|is) (?:just |pretty |really )?(?:good|enough)")?this with{Moves=false}:this;
             case "wait":return this with{Moves=false};
             case "go":case "more":return this with{Moves=true};
             case "faster":return this with{Speed=Speed*By(1.7),Moves=true};
@@ -152,44 +154,54 @@ internal sealed record GlideSteer(double Speed=1,int Way=0,int Nudge=0,bool Rela
 
 /// <summary>
 /// Joins the ways the same words arrive: the ordinary one, and the quick one that reads a short order the moment the voice falls
-/// quiet. "Stop" is the one word that must never be missed. So everything short that isn't clearly another order makes it wait.
-/// A wrong pause costs little: "keep going" goes on, and a sentence that goes on as ordinary talk does so by itself.
+/// quiet. "Stop" is the one word that must never be missed, so everything that sounds like it makes it wait. A wrong pause costs
+/// little: "keep going" goes on, and a sentence that goes on as ordinary talk does so by itself.
 /// </summary>
 internal sealed class GlideWords(string kind)
 {
-    /// <summary>What the quick way says when a short sound was no word at all.</summary>
+    /// <summary>A short sound that could have been anything. Nobody could read it, so it counts as "wait".</summary>
     internal const string Unknown="?";
     const string Pause="wait";
-    // What speech models write for "stop", "wait", "enough", "hold on" and "that's good" when the voice is quiet or something plays.
-    const string Like=@"(?:un)?st[aou][bmp]*(?:it|er|ed|ing|s)?|s?top|snob|snub|stock|step|stuff|star|storm|wait\w*|wade|weight|way|white|wayt|pause\w*|paws|enough|enuf|nuff|in half|hold\w*|cold on|old on|hol on|halt\w*|cancel|quit|quiet|no|good|that good|freeze|whoa|woah";
-    static readonly Regex Whole=new(@"^(?:(?:please|okay|ok|hey|no|oh|uh|um|now|just|and|the|a|i|it|that|that s|is|so|god ?view) ){0,3}(?:"+Like+@")(?: (?:it|that|this|now|please|there|on|a|second|moment|here)){0,3}$",RegexOptions.CultureInvariant);
+    // What speech models write for "stop", "wait", "enough", "hold on" and "that's good". Words that are common in ordinary talk aren't here.
+    const string Like=@"(?:un)?st[ao][bp]+(?:it|er|ed|ing|s)?|stu[bmp]*|sto|snob|snub|daub|wait|wade|weight|pause|paws|enough|enuf|hold on|cold on|old on|halt|cancel|quit|that s good|that s enough|that good|freeze|whoa|woah";
+    static readonly Regex Whole=new(@"^(?:(?:please|okay|ok|hey|no|oh|uh|um|now|just|but|and|the|a|i|it|he|god ?view) ){0,3}(?:"+Like+@")(?: (?:it|that|this|now|please|there|on|a|second|moment|here)){0,3}$",RegexOptions.CultureInvariant);
     static readonly Regex Tail=new(@"(?:^| )(?:st[ao]p+(?: it| now| please)?|wait|enough|hold on|pause|that s good|that s enough)$",RegexOptions.CultureInvariant);
     static readonly Regex Other=new(@"\b(?:don t|do not|not|never|can t|won t|didn t|doesn t|without|how|when|where|why|if|until|who|let|bus|train|next|last|full|non|to|the|a) (?:\w+ )?$",RegexOptions.CultureInvariant);
+    static readonly string[] Kinds=["scroll","zoom","slider","volume"];
     string quick="";bool halted;
     static string Plain(string words)=>Regex.Replace(SpokenOrder.Plain(words),@"^(?:o k(?:ay)?|o|kay|k)(?= )","okay");
     static bool Stops(string plain)=>Whole.IsMatch(plain);
     static bool EndsWithStop(string plain)=>Tail.Match(plain) is {Success:true} m && !Other.IsMatch(plain[..m.Index]+" ");
+    static int Count(string plain)=>plain==""?0:plain.Split(' ').Length;
+    static bool Orders(string words,string kind)=>GlideSteer.Read(words,true,kind) is {} g && g!=GlideSteer.Nothing;
     /// <summary>Clearly "stop" or one of the others at the end, for sound that is read over music, again and again.</summary>
     internal static bool Halts(string words)=>EndsWithStop(Plain(words));
-    bool Orders(string words)=>GlideSteer.Read(words,true,kind) is {} g && g!=GlideSteer.Nothing;
+    /// <summary>Clear enough to act on. Anything else that is short is worth a second, more careful reading.</summary>
+    internal static bool Clear(string words)=>Plain(words) is var plain && (Stops(plain) || EndsWithStop(plain) || Kinds.Any(k=>Orders(GlideSteer.Meant(plain,k),k)));
+    /// <summary>One word that begins like "stop", or is close to "wait".</summary>
+    internal static bool Near(string words)=>Plain(words) is var one && Regex.IsMatch(one,"^(?:s(?:t[aeiou]|c[aou]|l[ao]p|n[aou])[a-z]{1,3}|white|way|wave)$") && !Stops(one) && !Kinds.Any(k=>Orders(GlideSteer.Meant(one,k),k));
+    /// <summary>No word at all, or one that sounds a little like "stop".</summary>
+    internal static bool Doubtful(string words)=>Plain(words).Replace(" ","") is var one && (one.Length<=1 || Count(Plain(words))==1 && Regex.IsMatch(one,"^(?:s[tcpkn]|[sdt]h?[aou][mnpbf])"));
+    internal static bool Short(string words)=>Count(Plain(words))<=4;
     /// <summary>The words that count now, or null when they bring nothing new.</summary>
     internal string? Take(string words,bool final,bool early){
+        if(words==Unknown){halted=true;return quick=Pause;}
         string plain=Plain(words),meant=GlideSteer.Meant(plain,kind);
         if(early){
-            if(Orders(meant)){halted=GlideSteer.Read(meant,true,kind) is {Moves:false} or {Stop:true} or {Done:true};return quick=meant;}
-            if(words==Unknown || plain.Split(' ').Length<=3 || EndsWithStop(plain)){halted|=Stops(plain) || EndsWithStop(plain);return quick==""?quick=Pause:null;}
-            return null;
+            if(Orders(meant,kind)){halted=GlideSteer.Read(meant,true,kind) is {Moves:false} or {Stop:true} or {Done:true};return quick=meant;}
+            if(!Stops(plain) && !EndsWithStop(plain))return null;
+            halted=true;return quick=Pause;
         }
         string now=final?meant:plain;
         if(quick!=""){
             // The ordinary way is a little behind, and says the same words again from their beginning.
             if(!final && quick.StartsWith(plain,StringComparison.Ordinal))return null;
             // It may also have heard a short order less well. A longer sentence was no order, and takes it back.
-            if((halted || EndsWithStop(plain) || plain.Split(' ').Length<=(quick==Pause?4:Math.Max(2,quick.Split(' ').Length))) && !Orders(now))now=quick;
+            if((EndsWithStop(plain) || Count(plain)<=(halted?5:Math.Max(2,Count(quick)))) && !Orders(now,kind))now=quick;
             // One bare word at the end of something like "stop" is no order to go on. "Keep going" is.
-            else if((halted || quick==Pause) && Regex.IsMatch(plain,"^(?:go|more|again|on|start|got|top)$"))now=quick;
+            else if(halted && Regex.IsMatch(plain,"^(?:go|more|again|on|start|got|top)$"))now=quick;
         }
-        else if(!Orders(now) && (Stops(plain) || final && (EndsWithStop(plain) || plain!="" && plain.Split(' ').Length<=4 && GlideSteer.Read(now,true,kind)==null)))now=Pause;
+        else if(!Orders(now,kind) && (Stops(plain) || final && EndsWithStop(plain)))now=Pause;
         if(final){quick="";halted=false;}
         return now;
     }

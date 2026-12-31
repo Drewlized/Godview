@@ -68,6 +68,8 @@ static class Stops
         c.ModelConfig.NumThreads=1;c.EnableEndpoint=1;c.Rule1MinTrailingSilence=2.2f;c.Rule2MinTrailingSilence=.43f;c.Rule3MinUtteranceLength=24;
         using var hear=new OnlineRecognizer(c);
         int n=0;
+        if(which=="flow"){foreach(string file in Directory.GetFiles(folder,"*.wav").Order())if(n++%parts==part)Flow(hear,Wav(file),Path.GetFileNameWithoutExtension(file));return;}
+        if(which is "words-learn" or "words-test"){Words(hear,folder,which[6..],part,parts,real);return;}
         if(real!=null){
             foreach(string file in Directory.GetFiles(real,"*.wav").Order()){
                 if(n++%parts!=part)continue;var clip=Wav(file);double k=.09/Math.Max(1e-6,Loud(clip));
@@ -86,11 +88,67 @@ static class Stops
             Console.WriteLine($"SAID\t{room.Name}\t{words}\t{voice}\t"+Play(hear,sound,words=="zoom out"?"zoom":"scroll",before+a,before+b));
         }
     }
+    /// <summary>
+    /// Long recordings in which nobody says stop: talk, a video, music. Counts what the movement did by mistake. A pause that is still
+    /// there after two seconds counts as one that needs "keep going", which is then given.
+    /// </summary>
+    static void Flow(OnlineRecognizer hear,float[] sound,string name){
+        using var s=hear.CreateStream();var quick=new QuickWord(hear,Careful);var join=new GlideWords("scroll");string last="";
+        bool moves=true,before=true;int since=0;int lasting=0,blips=0,ends=0,changes=0;double speed=1,stood=0;string why="";var log=new List<string>();
+        void Told(string? told,int now,string way,string heard){
+            if(told==null)return;var g=GlideSteer.Read(told,true,"scroll");bool old=moves;
+            if(g==null){moves=before;if(speed!=1){speed=1;}}
+            else if(g.Stop){ends++;log.Add($"{now/16000.0:0.0}{way} ENDS {heard.ToLowerInvariant()}");moves=before=true;join=new("scroll");hear.Reset(s);last="";return;}
+            else{moves=g.Moves??before;if(g.Speed!=1 || g.Way!=0 || g.Nudge!=0){if(speed==1){changes++;log.Add($"{now/16000.0:0.0}{way} CHANGES {heard.ToLowerInvariant()}");}speed=2;}}
+            if(old && !moves){since=now;why=way+" "+heard.ToLowerInvariant();}
+            if(!old && moves){blips++;log.Add($"{since/16000.0:0.0} blip {(now-since)/16} ms {why}");}
+        }
+        for(int i=0;i+512<=sound.Length;i+=512){
+            var x=sound[i..(i+512)];int now=i+512;
+            s.AcceptWaveform(16000,x);while(hear.IsReady(s))hear.Decode(s);
+            string text=hear.GetResult(s).Text.Trim();
+            foreach(string soon in quick.Push(x))Told(join.Take(soon,false,true),now,"q",soon);
+            if(text!="" && text!=last){last=text;Told(join.Take(text,false,false),now,"p",text);}
+            if(hear.IsEndpoint(s)){if(last!=""){quick.Ended(last);Told(join.Take(last,true,false),now,"f",last);before=moves;speed=1;}last="";hear.Reset(s);}
+            if(!moves){stood+=.032;if(now-since>32000){lasting++;log.Add($"{since/16000.0:0.0} LASTS {why}");moves=before=true;join=new("scroll");}}
+        }
+        Console.WriteLine($"FLOW\t{name}\t{sound.Length/960000.0:0.00}\t{lasting}\t{ends}\t{blips}\t{changes}\t{stood:0.0}\t{string.Join(" | ",log)}\t{Heard()}");
+    }
+    /// <summary>One-second recordings of real people who each say one word.</summary>
+    static void Words(OnlineRecognizer hear,string folder,string which,int part,int parts,string? musicFolder){
+        int n=0;var songs=musicFolder==null?[]:Directory.GetFiles(musicFolder,"music-*.wav").Order().Select(Wav).ToArray();
+        foreach(string word in new[]{"stop","go","no","up","down","left","right","yes","on","off","_unknown_"}){
+            int k=0;
+            foreach(string file in Directory.GetFiles(Path.Combine(folder,word),"*.wav").Order()){
+                k++;if(k%2!=(which=="learn"?0:1) || k/2>=(word=="stop"?200:20))continue;
+                foreach(string room in word=="stop"?new[]{"normal","quiet","music 5 dB under"}:new[]{"normal"}){
+                    if(n++%parts!=part)continue;
+                    var clip=Wav(file);double g=(room=="quiet"?.018:.09)/Math.Max(1e-5,Loud(clip));var sound=Noise(24000+clip.Length+32000,n);
+                    for(int i=0;i<clip.Length;i++)sound[24000+i]+=(float)(clip[i]*g);
+                    if(room.StartsWith("music")){var y=songs[n%songs.Length];int o=n*7919%(y.Length-sound.Length);double q=.0506/Math.Max(1e-5,Loud(y[o..(o+sound.Length)]));for(int i=0;i<sound.Length;i++)sound[i]+=(float)(y[o+i]*q);}
+                    Console.WriteLine($"WORD\t{room}\t{word}\t{Path.GetFileNameWithoutExtension(file)}\t"+Play(hear,sound,"scroll",24000,24000+clip.Length));
+                }
+            }
+        }
+    }
+    // The app's careful reader. Here it answers at once, so its own time has to be added.
+    static readonly List<string> careful=new();static OfflineRecognizer? reader;static double took;static int reads;
+    static Task<string> Careful(float[] sound){
+        if(reader==null){
+            var c=new OfflineRecognizerConfig();string at=Environment.GetEnvironmentVariable("CAREFUL")!;
+            c.ModelConfig.Transducer.Encoder=at+"/encoder.int8.onnx";c.ModelConfig.Transducer.Decoder=at+"/decoder.int8.onnx";c.ModelConfig.Transducer.Joiner=at+"/joiner.int8.onnx";
+            c.ModelConfig.Tokens=at+"/tokens.txt";c.ModelConfig.ModelType="nemo_transducer";c.ModelConfig.NumThreads=1;reader=new(c);
+        }
+        long t=Stopwatch.GetTimestamp();using var s=reader.CreateStream();s.AcceptWaveform(16000,sound);reader.Decode(s);
+        took+=Stopwatch.GetElapsedTime(t).TotalMilliseconds;reads++;string text=s.Result.Text.Trim();careful.Add(text.ToLowerInvariant());return Task.FromResult(text);
+    }
+    static string Heard(){string all=string.Join(" / ",careful);careful.Clear();return all;}
+    internal static void Cost(){if(reads>0)Console.WriteLine($"COST\t{reads}\t{took/reads:0}");}
     static float[] Noise(int n,int seed){var r=new Random(seed);var x=new float[n];double low=0;for(int i=0;i<n;i++){low+=((r.NextDouble()-.5)*.012-low)*.3;x[i]=(float)low;}return x;}
     /// <summary>One recording in pieces of 32 ms, as the app hears it. Gives what the movement did and when.</summary>
     static string Play(OnlineRecognizer hear,float[] sound,string kind,int from,int to){
-        using var s=hear.CreateStream();var quick=new QuickWord(hear);var join=new GlideWords(kind);string last="";
-        bool moves=true,before=true,ended=false,did=false;double speed=1,at=-1;var log=new List<string>();double stood=0;
+        using var s=hear.CreateStream();var quick=new QuickWord(hear,Careful);var join=new GlideWords(kind);string last="";
+        bool moves=true,before=true,ended=false,did=false;double speed=1,at=-1;var log=new List<string>();var raw=new List<string>();double stood=0;
         void Told(string? told,int now,string way){
             if(told==null || ended)return;
             var g=GlideSteer.Read(told,true,kind);bool old=moves;
@@ -105,11 +163,11 @@ static class Stops
             var x=sound[i..(i+Piece)];int now=i+Piece;
             s.AcceptWaveform(16000,x);while(hear.IsReady(s))hear.Decode(s);
             string text=hear.GetResult(s).Text.Trim();
-            foreach(string soon in quick.Push(x))Told(join.Take(soon,false,true),now,"q");
+            foreach(string soon in quick.Push(x)){raw.Add(soon.ToLowerInvariant());Told(join.Take(soon,false,true),now,"q");}
             if(text!="" && text!=last){last=text;Told(join.Take(text,false,false),now,"p");}
-            if(hear.IsEndpoint(s)){if(last!=""){Told(join.Take(last,true,false),now,"f");before=moves;}last="";hear.Reset(s);}
+            if(hear.IsEndpoint(s)){if(last!=""){quick.Ended(last);raw.Add("="+last.ToLowerInvariant());Told(join.Take(last,true,false),now,"f");before=moves;}last="";hear.Reset(s);}
             if(!moves)stood+=.032;
         }
-        return $"{(ended?"stop":!moves?"pause":did?"other":"none")}\t{at:0}\t{stood:0.0}\t{string.Join(" | ",log.TakeLast(9))}";
+        return $"{(ended?"stop":!moves?"pause":did?"other":"none")}\t{at:0}\t{stood:0.0}\t{string.Join(" | ",log.TakeLast(9))}\t{string.Join(" / ",raw)}\t{Heard()}";
     }
 }

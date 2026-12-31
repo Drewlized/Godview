@@ -17,6 +17,8 @@ internal sealed class Streaming : IDisposable
     internal volatile MicHealth? Health;
     internal int CaptureRate {get;private set;}
     internal static Func<bool>? PartialVoice;
+    /// <summary>The better, slower reader, for a short sound that was no clear order.</summary>
+    static Task<string> Careful(float[] sound)=>Task.Run(()=>Voice.FinalSpeech(sound,default));
     /// <summary>While this says yes, a short order is read the moment the voice falls quiet, and goes to QuickSaid.</summary>
     internal Func<bool>? QuickOn;internal Action<string>? QuickSaid;
     readonly OnlineRecognizer decoder;
@@ -104,7 +106,7 @@ internal sealed class Streaming : IDisposable
         {
             recorded.AddRange(buffer);
             if(owner.QuickOn?.Invoke()!=true)quick=null;
-            else foreach(string said in (quick??=new(decoder)).Push(buffer))owner.QuickSaid?.Invoke(said);
+            else foreach(string said in (quick??=new(decoder,Careful)).Push(buffer))owner.QuickSaid?.Invoke(said);
             WatchPause(buffer);
             if(recorded.Count>16000*28)recorded.RemoveRange(0,16000);
             stream.AcceptWaveform(16000,buffer);
@@ -127,7 +129,7 @@ internal sealed class Streaming : IDisposable
             bool noiseTimeout=recorded.Count-endpoint>=16000;
             if(!silent && !noiseTimeout && recorded.Count<24*16000)return;
             if(!Speech(true)){Suppressed++;pause?.Invoke(null);}
-            else if(pendingText!="")update(pendingText,true,recorded.ToArray());
+            else if(pendingText!=""){quick?.Ended(pendingText);update(pendingText,true,recorded.ToArray());}
             else if(voiced>=3072 && recorded.Count>=8000 && quiet>=6400){
                 // A missed short utterance gets a second chance via offline ASR.
                 update("",true,recorded.ToArray());

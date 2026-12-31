@@ -5,7 +5,7 @@ using SherpaOnnx;
 // How long after a word is said does the movement change? Computer voices say the words, GODVIEW's live speech model hears them in the
 // same small pieces as from a microphone, and the rules decide.
 //   dotnet run -c Release -- <folder of the live speech model> <folder of the Kokoro voices>
-if(args[0]=="stops"){Stops.Run(args[1],args[2],args[3],int.Parse(args[4]),int.Parse(args[5]),args.Length>6?args[6]:null);return;}
+if(args[0]=="stops"){Stops.Run(args[1],args[2],args[3],int.Parse(args[4]),int.Parse(args[5]),args.Length>6?args[6]:null);Stops.Cost();return;}
 bool make=args[0]=="make";if(make)args=args[1..];
 string stream=args[0],kokoro=args[1];
 var tts=new OfflineTtsConfig();

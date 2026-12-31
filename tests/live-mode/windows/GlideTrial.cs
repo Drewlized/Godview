@@ -100,7 +100,10 @@ static partial class LiveTrial
         SetCursorPos(400,500);Check(Front(other),"The test's own window is in front");
         other.Say("middle");Thread.Sleep(300);
         using(var g=new Going(h,"drag the contrast slider up until it looks right")){
-            Thread.Sleep(1200);g.Say("wait");Thread.Sleep(250);double a=Value("slider");Thread.Sleep(500);double b=Value("slider");
+            // The first start on a computer that has just been switched on can take a second or two, so its time is a check of its own.
+            var first=System.Diagnostics.Stopwatch.StartNew();while(double.IsNaN(Value("slider")) && first.ElapsedMilliseconds<8000)Thread.Sleep(10);
+            Check(first.ElapsedMilliseconds<3000,"The very first movement begins within 3 seconds",$"{first.ElapsedMilliseconds} ms");
+            Thread.Sleep(1000);g.Say("wait");Thread.Sleep(250);double a=Value("slider");Thread.Sleep(500);double b=Value("slider");
             g.Say("a bit more");Thread.Sleep(700);double c=Value("slider");g.Say("back a little");Thread.Sleep(700);double d=Value("slider");g.Say("that looks right");string end=g.Ended();
             Check(a>33 && a==b && c-b is >2 and <4 && c-d is >2 and <4 && end.Contains("left it"),"The slider: moves, waits, a bit more, back a little, stays",$"30, {a:0.0}, {b:0.0}, {c:0.0}, {d:0.0}, {end}");
         }

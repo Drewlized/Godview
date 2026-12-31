@@ -47,15 +47,19 @@ static class GlideChecks
             var w=new GlideWords("scroll");
             check(w.Take("FASTER",false,true)=="faster" && w.Take("FAS",false,false)==null && w.Take("FASTER",false,false)==null,"the quick way comes first, and the ordinary way doesn't say it twice");
             check(w.Take("bastard",true,false)=="faster","a short order heard less well at the end stays as it was");
-            check(w.Take("bastard",true,false)=="faster" && w.Take("bastard file",true,false)=="wait" && w.Take("bastard file of the old king",true,false) is {} five && GlideSteer.Read(five,true,"scroll")==null,"a short sentence that sounds like an order is one, a longer one isn't");
+            check(w.Take("bastard",true,false)=="faster" && GlideSteer.Read(w.Take("bastard file",true,false)??"",true,"scroll")==null && w.Take("bastard file of the old king",true,false) is {} five && GlideSteer.Read(five,true,"scroll")==null,"a short sentence that sounds like an order is one, a longer one isn't");
             w.Take("faster",false,true);string? longer=w.Take("faster than anyone expected the river rose",true,false);
             check(longer!=null && GlideSteer.Read(longer,true,"scroll")==null,"a sentence that only begins like an order takes it back");
             check(w.Take("the river rose above the bridge",false,true)==null,"other words don't come through the quick way");
-            check(new GlideWords("zoom").Take("ZUM OUT",false,true)=="zoom out" && new GlideWords("scroll").Take("ZUM OUT",false,true)=="wait","“zoom out” is only guessed while zooming");
+            check(new GlideWords("zoom").Take("ZUM OUT",false,true)=="zoom out" && new GlideWords("scroll").Take("ZUM OUT",false,true)==null,"“zoom out” is only guessed while zooming");
             foreach(string s in new[]{"o k stop","SNOB","stab it","please stob","o kay king stop","weight","cold on","that's good",GlideWords.Unknown,"daub"})foreach(bool early in new[]{true,false})
                 if(early || s!=GlideWords.Unknown)check(GlideSteer.Read(new GlideWords("scroll").Take(s,!early,early)??"",true,"scroll") is {Moves:false} or {Stop:true},$"could be “stop”, so it waits: {s} ({(early?"quick":"ordinary")})");
             w=new("scroll");w.Take(GlideWords.Unknown,false,true);
             check(w.Take("go",false,false)=="wait" && w.Take("keep going",true,false)=="keep going","after a pause one bare “go” isn't enough, “keep going” is");
+            foreach(string s in new[]{"there","so","yeah, we're good.","That's okay.","look here","the river","come on","good","no","step"})
+                check(new GlideWords("scroll").Take(s,false,true)==null,"ordinary words don't pause it by themselves: "+s);
+            foreach(string s in new[]{"","s","staff","Dumb.","sc"})check(GlideWords.Doubtful(s),$"no real word, so by itself it may have been “stop”: “{s}”");
+            foreach(string s in new[]{"no.","on","yes","that is right","left"})check(!GlideWords.Doubtful(s),"a real word: "+s);
             w=new("scroll");w.Take(GlideWords.Unknown,false,true);
             check(w.Take("the river rose above the old bridge",false,false) is {} talk && GlideSteer.Read(talk,false,"scroll")==null,"a pause for the first words of other talk is taken back");
             check(GlideWords.Halts("she never said so okay stop") && !GlideWords.Halts("where is the bus stop") && !GlideWords.Halts("please don't stop"),"over music only a clear “stop” at the end counts");
