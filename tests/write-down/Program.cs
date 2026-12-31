@@ -24,12 +24,12 @@ if (args.Length > 3)
     {
         // sentence, where it must stand, what must stand there (a pattern, or ! when nothing may be written), and the made-up page
         var c = line.Split('\t');
-        if (args.Length > 4 && !Regex.IsMatch(c[0], args[4])) continue;
+        if (args.Length > 4 && args[4] != "--raw" && !Regex.IsMatch(c[0], args[4])) continue;
         count++;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         if (app.Call("WriteDown", "Read", c[0]) is not { } job) { Console.WriteLine($"NOT TAKEN\t{c[0]}"); continue; }
         string searched = "";
-        Func<string, string, Task<string>> ask = async (rules, prompt) => await (Task<string>)brain.GetType().GetMethod("PlainSteps", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(brain, [rules, prompt, CancellationToken.None, c[0]])!;
+        Func<string, string, Task<string>> ask = async (rules, prompt) => { var raw = await (Task<string>)brain.GetType().GetMethod("PlainSteps", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(brain, [rules, prompt, CancellationToken.None, c[0]])!; if (args.Contains("--raw")) Console.WriteLine("    < " + raw); return raw; };
         Func<string, Task<string>> page = s => { searched = s; return Task.FromResult(c.Length > 3 ? c[3].Replace("\\n", "\n") : ""); };
         var task = (Task)app.Call("WriteDownWork", "Make", job, ask, page, now, CancellationToken.None)!;
         await task;
@@ -69,6 +69,33 @@ Looks("the right day", true, "Wednesday and Friday 9 a.m. to 9 p.m.", "On Friday
 Looks("the wrong day", false, "Wednesday and Friday 9 a.m. to 9 p.m.", "On Sunday the Louvre closes at 9 p.m.", "when the Louvre closes on Sunday");
 Looks("nothing found", false, "", "");
 Looks("a name that is not on the page", false, "The Louvre", "The Louvre was built by Leonardo.", "who built the Louvre");
+// Each claim needs its proof in the quote itself, not only on the page.
+void Proof(string name, bool taken, string quote, string answer, string question) { var got = Out("Found", Json(quote, answer), quote + "\nRaphael and Leonardo da Vinci are elsewhere on the page.", question); Check("proof: " + name, got != null == taken, got ?? "nothing"); }
+Proof("noon", false, "Louvre Museum opening hours", "The Louvre opens at noon.", When);
+Proof("nine", false, "Louvre Museum opening hours", "The Louvre opens at nine.", When);
+Proof("nine for 9 a.m.", true, "Louvre hours: 9:00 a.m. to 6 p.m.", "The Louvre opens at nine.", When);
+Proof("closed on Tuesday", false, "Louvre Museum opening hours", "The Louvre is closed on Tuesday.", "when the Louvre is closed");
+Proof("closed on Tuesday with proof", true, "Louvre: Tuesday Closed", "The Louvre is closed on Tuesday.", "when the Louvre is closed");
+Proof("every day except Tuesday", true, "The museum opens every day except Tuesday, from 9 a.m.", "The Louvre opens daily at 9 a.m. except on Tuesdays, when it is closed.", When);
+Proof("except Tuesday is not Monday", false, "The museum opens every day except Tuesday, from 9 a.m.", "The Louvre is closed on Monday.", When);
+Proof("another day, said as Tuesdays", false, "Open Friday until 9 PM", "The Louvre is open until 9 PM on Tuesdays.", When);
+Proof("an age worked out by the model", false, "The White Tower was built in 1078.", "The Tower of London is 949 years old.", "how old the Tower of London is");
+Proof("free", false, "Louvre Museum tickets", "The Louvre is free.", "is the Louvre free");
+Proof("not free", false, "The Louvre is not free", "The Louvre is free.", "is the Louvre free");
+Proof("open", false, "Louvre Museum opening hours", "The Louvre is open.", "is the Louvre open");
+Proof("a name from elsewhere", false, "The Mona Lisa was painted by", "The Mona Lisa was painted by Raphael.", "who painted the Mona Lisa");
+Proof("a name in front", false, "The Mona Lisa was painted by", "Raphael painted the Mona Lisa.", "who painted the Mona Lisa");
+Proof("a name with proof", true, "The Mona Lisa was painted by Leonardo da Vinci", "Leonardo da Vinci painted the Mona Lisa.", "who painted the Mona Lisa");
+Proof("feet for meters", false, "Eiffel Tower height 330 m", "The Eiffel Tower is 330 feet tall.", "how tall is the Eiffel Tower");
+Proof("meters", true, "Eiffel Tower height 330 m", "The Eiffel Tower is 330 meters tall.", "how tall is the Eiffel Tower");
+Proof("swapped units", false, "Everest: 29,032 ft (8,849 m)", "Everest is 8,849 feet tall.", "how tall is Everest");
+Proof("both units", true, "Everest: 29,032 ft (8,849 m)", "Everest is 29,032 feet (8,849 meters) tall.", "how tall is Everest");
+Proof("evening for morning", false, "Louvre 9 AM–6 PM", "The Louvre opens at 9 PM.", When);
+Proof("a lost million", false, "Population of Peru: 34 million", "The population of Peru is 34.", "the population of Peru");
+Proof("another currency", false, "Louvre ticket: €22", "A Louvre ticket costs 22 dollars.", "how much a Louvre ticket costs");
+Proof("the same currency", true, "Louvre ticket: €22", "A Louvre ticket costs 22 euros.", "how much a Louvre ticket costs");
+Proof("another month", false, "Titanic sank 15 April 1912", "The Titanic sank on May 15, 1912.", "when did the Titanic sink");
+Proof("the right month", true, "Titanic sank 15 April 1912", "The Titanic sank on April 15, 1912.", "when did the Titanic sink");
 foreach (var (quote, day, yes) in new[] { ("mon-fri 9 to 5", "friday", true), ("mon-fri 9 to 5", "sunday", false), ("open daily", "sunday", true), ("sat to mon closed", "sunday", true), ("weekdays 9 to 5", "saturday", false), ("the money museum", "monday", false) })
     Check($"{quote} and {day}", app.Is("WriteDownWork", "Covers", quote, day) == yes);
 void Sums(string name, string? want, string text, string question) { var got = Out("Sum", System.Text.Json.JsonSerializer.Serialize(new { text }), question); Check(name, got == want, got ?? "nothing"); }

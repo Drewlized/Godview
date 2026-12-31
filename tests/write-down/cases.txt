@@ -98,3 +98,33 @@ Sum Note	work out how many hours are in 3 weeks and add it to my notes
 Sum Note	how many days are left until March 1st? write that down for me in Notepad
 Sum Note	how many days is it until Christmas, note that down
 Sum Word	work out how many weeks there are left until July 4th and put it in a Word document
+# asked about the open document: nothing is searched and nothing is written there
+-	tell me what is in this document
+-	tell me what's wrong in this document
+-	tell me who is mentioned in the document
+-	tell me how many pages are in the document
+-	tell me when the meeting is in the note
+-	get the date in the document
+-	tell me how to add a table in Word
+-	write down who is mentioned in the document
+-	tell me who is mentioned in the document and write it in a note
+-	find out when the meeting is in the note and write it down
+-	tell me a good font in Word
+-	explain the ribbon in Word
+# about a text that nobody read
+-	write a summary in the document
+-	write a conclusion in the document
+-	write a title in the document
+-	write an introduction in this document
+-	write a caption here
+-	write a summary of the document in a new note
+-	write a summary in Notepad
+-	write another paragraph in the document
+Made Word	write a summary of the French Revolution in a new Word document
+Made Here	write a paragraph about whales in this document
+Made Word	give me ten facts about whales in a Word doc
+Look Here	look up the capital of Mongolia and type it in the document
+-	look up the date in the document and write it down
+-	take the date in the document
+Sum Here	type the date in the document
+Look Note	find out when the Louvre opens and write it in a note

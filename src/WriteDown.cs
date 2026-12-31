@@ -68,7 +68,7 @@ internal sealed record WriteDown(WriteFrom From,string Ask,WriteTo To,string Sha
         if(elsewhere.IsMatch(q) || Is(q,@"\b(?:don't|do not|never|unless|instead of|every (?:day|time|week|hour|morning)|whenever)\b"))return null;
         // A story about work that somebody did.
         if(DrewOrbit.Asked.Of(sentence)==DrewOrbit.Asked.Kind.Told)return null;
-        WriteTo? to=null;string shape="";
+        WriteTo? to=null;string shape="";bool inDoc=false,fresh1=false,textOnly=false;
         if(starts.Match(q) is {Success:true} opened){
             to=opened.Groups["doc"].Success?WriteTo.Word:WriteTo.Note;q=opened.Groups["rest"].Value;
         }
@@ -80,6 +80,9 @@ internal sealed record WriteDown(WriteFrom From,string Ask,WriteTo To,string Sha
             var at=Place(m);
             if(at==null || to!=null && at!=to && at!=WriteTo.Here)return null;
             string rest=q[(m.Index+m.Length)..].Trim(' ',',','.');
+            // "Find out when the meeting is in the note and write it down": the note is where to look.
+            if(at==WriteTo.Here && m.Index>0 && Is(rest,"^(?:and|then)\\b"))return null;
+            inDoc=at==WriteTo.Here;fresh1=m.Groups["fresh"].Value!="" || Is(m.Groups["mine"].Value,"^an?$");
             to??=at;
             q=(q[..m.Index].TrimEnd(' ',',')+(rest=="" || m.Index==0?rest:Is(rest,"^(?:and|then)\\b")?" "+rest:", "+rest)).Trim();
         }
@@ -96,14 +99,24 @@ internal sealed record WriteDown(WriteFrom From,string Ask,WriteTo To,string Sha
             // "Split 245 between four people and note what each one pays": the second half says what the number means.
             if(Is(thing,@"^(?:what|how|when|where|who|which)\b") && !Is(thing,@"^what(?:ever)? you\b"))shape=(shape+" (wanted: "+thing+")").Trim();
         }
+        // "Get the date in the document" only asks. "Type the date in the document" writes.
+        else if(to==WriteTo.Here && Is(q,"^(?:get|take) ") && !Is(q,"^take .*note of\\b"))return null;
         else if(to!=null && leads.Match(q) is {Success:true} first && !New(first.Groups["ask"].Value))ask=first.Groups["ask"].Value;
         else if(leads.Match(q) is {Success:true} down && Is(q,@"^(?:write|jot|note|put)(?: me)? down\b|^(?:make|take)\b.* note of\b") && (New(down.Groups["ask"].Value) && fresh.IsMatch(down.Groups["ask"].Value) || asks.IsMatch(down.Groups["ask"].Value) || sums.IsMatch(down.Groups["ask"].Value))){ask=down.Groups["ask"].Value;if(fresh.IsMatch(ask))ask="write "+ask;to=WriteTo.Note;}
-        else if(to!=null && makes.IsMatch(Regex.Replace(q,Polite,"",Loose)))ask=q;
+        // One half alone needs a word for writing: "tell me who is mentioned in the document" and "get the date in the document" only ask.
+        // "Give me ten facts in a new document" names a new one, so there it is as clear.
+        else if(to!=null && Regex.Replace(q,Polite,"",Loose) is var whole && (Is(whole,"^"+Writing+"\\b") || fresh1 && Is(whole,"^(?:give me|i need|i want|i'd like|suggest|think of|get me) ")) && makes.IsMatch(whole)){ask=q;textOnly=true;}
         else return null;
         ask=Regex.Replace(ask.Trim(' ',',','.',';'),Polite,"",Loose);
         ask=Regex.Replace(ask,@"^(?:the (?:answer|result|solution) (?:to|of|for) )","",Loose);
         if(ask.Length<4 || ask.Length>300 || vague.IsMatch(ask) || Several(ask))return null;
         if(Source(ask) is not {} from)return null;
+        if(textOnly && from!=WriteFrom.Made)return null;
+        // "Write down who is mentioned in the document": the place belongs to the question.
+        if(from==WriteFrom.Look && inDoc && !Is(q,@"(?:[,;.!?]|\b(?:and|then))\s+(?:(?:then|also|please|just|and) )*"+Puts+@"\b"))return null;
+        // A summary or a title is about a text that is already there, and nobody here reads that one.
+        if(from==WriteFrom.Made && Is(ask,@"\b(?:summar(?:y|ies)|conclusions?|introductions?|intros?|titles?|headlines?|headings?|captions?|abstracts?|overviews?|endings?|outlines?|table of contents|(?:next|last|first|another|closing|opening|final) (?:paragraph|sentence|line|chapter|part)|paragraphs?|sentences?)\b") &&
+            (to==WriteTo.Here && !Is(ask,@"\b(?:paragraphs?|sentences?) (?:about|on)\b") || !Is(ask,@"\b(?:about|of|for|on|explaining|describing)\b")))return null;
         // "Give me a list of places in the document" asks about the document.
         if(from==WriteFrom.Made && to==WriteTo.Here && !Is(ask,"^(?:write|draft|compose|type)\\b") || from==WriteFrom.Made && to==WriteTo.Here && Is(ask,@"\b(?:reply|comment|message|e-?mail|post|answer|review)\b"))return null;
         return new(from,ask,to.Value,shape);
@@ -123,8 +136,12 @@ internal sealed record WriteDown(WriteFrom From,string Ask,WriteTo To,string Sha
     }
     // A second job in the first half: "open Spotify and look up …". Then the parts are done one after the other.
     static bool Several(string ask)=>Is(ask,@"\b(?:and|then)\s+(?:then |also )?(?:open|play|send|delete|remove|close|buy|order|save|print|email|call|text|post|start|stop|turn|scroll|click|press|download)\b|^(?:open|play|send|delete|remove|close|buy|order|print|call|post|start|stop|turn|scroll|click|press|download|go to|copy|move|rename)\b");
+    const string Writing=@"(?:write|draft|compose|type|put together|come up with|make|create|list|brainstorm|prepare|plan|outline|sketch out|jot down|invent|generate|design)";
+    // What stands in something that is open. Neither the web nor the model knows it.
+    static readonly Regex opened=new(@"\b(?:the|this|that|these|those|my) (?:open |current |whole |entire )?(?:documents?|docs?|notes?|pages?|files?|texts?|articles?|pdfs?|e-?mails?|letters?|sheets?|web ?sites?|sites?|windows?|screen|paragraphs?|selection|selected text)\b",Loose);
     static WriteFrom? Source(string ask)
     {
+        if(opened.IsMatch(ask))return null;
         string cmd=Actions.CommandText(ask);
         if(!makes.IsMatch(ask) && sums.IsMatch(ask) && Regex.Matches(ask,number.ToString(),Loose).Count>1 && Quick(cmd)==null)return PrivateAsk(ask)?null:WriteFrom.Sum;
         bool made=makes.Match(ask) is {Success:true} m && ((Is(ask,"^(?:write|draft|compose|type|jot|come up|think|put together|prepare|brainstorm|invent|generate) ")?New(m.Groups["what"].Value):New(m.Groups["what"].Value) && fresh.IsMatch(m.Groups["what"].Value)) || Is(ask,"^(?:list|brainstorm|suggest|come up with|think (?:of|up)|explain|describe|plan|outline) ")) || New(ask);
