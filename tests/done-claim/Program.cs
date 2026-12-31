@@ -4,7 +4,7 @@ using DrewOrbit;
 int passed=0,failed=0;
 string B(string name,string kind="Button")=>$"Click {kind} “{name}” in Example";
 void Case(string goal,string[] steps,string claim,string want,bool done,bool model=true){
-    var v=DoneClaim.Check(steps,claim,DoneClaim.Wants(goal),model);
+    var v=DoneClaim.Check(steps,claim,DoneClaim.Wants(goal),model,goal);
     bool ok=v.Text==want && v.Done==done && v.Acted==(want!=DoneClaim.Nothing);
     if(ok)passed++;else{failed++;Console.WriteLine($"FAIL {goal} | {claim}\n  got  {v.Text} ({v.Done})\n  want {want} ({done})");}
 }
@@ -56,5 +56,18 @@ Case("buy the ticket",[B("Seats")],"The ticket was purchased.","I clicked “Sea
 Case("delete the old one",[B("Old trip","ListItem")],"It has not been deleted yet.","It has not been deleted yet.",true);
 // What was asked and what was typed never counts as a step of its own.
 Case("send it",["Type “please send me the file” in Mail"],"The message was sent.","I typed “please send me the file”, but I can’t see that it was sent.",false);
+
+// A request that also asks something gets its answer. What was asked to be done stays doubtful, and so does "I sent it".
+foreach(var (goal,step,claim) in new[]{
+    ("Open the invoice email and tell me when it was sent","Invoice","The email was sent on Monday."),("open the invoice and see if it was paid","Invoice","Your order was paid on March 3."),
+    ("open my orders and check whether the lamp was ordered","Orders","The lamp was ordered on May 2."),("go to the album and find out who posted it","Album","It was posted by the band."),
+    ("open the report and let me know if the old rows were removed","Report","The old rows were removed in June."),("click history and tell me what was deleted","History","Two notes were deleted yesterday.")})
+    Case(goal,[B(step,"Hyperlink")],claim,claim,true);
+Case("Open the invoice email and tell me when it was sent",[],"The email was sent on Monday.","The email was sent on Monday.",false);
+Case("Open the invoice email and tell me when it was sent",[B("Invoice","Hyperlink")],"I sent it.","I clicked “Invoice”, but I can’t see that it was sent.",false);
+Case("send it and tell me if it was sent",[B("New message")],"The message was sent.","I clicked “New message”, but I can’t see that it was sent.",false);
+Case("send the invoice when it was paid",[B("Invoice")],"The invoice was sent.","I clicked “Invoice”, but I can’t see that it was sent.",false);
+Case("delete the note and tell me what is left",[B("Note")],"The note was deleted.","I clicked “Note”, but I can’t see that it was deleted.",false);
+Case("tell me if it was paid and then send it",[B("Invoice")],"The invoice was sent.","I clicked “Invoice”, but I can’t see that it was sent.",false);
 
 Console.WriteLine($"Done claim checks: {passed} passed, {failed} failed.");return failed==0?0:1;

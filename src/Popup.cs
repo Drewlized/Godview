@@ -1840,7 +1840,7 @@ public partial class Popup : Window
             if(act=="click")Flow(traceId,"click proposed");
             // The model's "done" counts only for what the steps carry. When it still has to save, that is said after the saving.
             if(act=="done" && evidence==null && !(whole && saving!=null && !job.Saved)){
-                var end=DoneClaim.Check(steps,value,DoneClaim.Wants(goal),plan.Chosen);
+                var end=DoneClaim.Check(steps,value,DoneClaim.Wants(goal),plan.Chosen,goal);
                 Flow(traceId,end.Done?"end carried by the steps":end.Acted?"end not confirmed":"end without a step");
                 // It gave up before it began. One more look often finds the control.
                 if(!end.Acted && job.TryAnother("Nothing was done yet, so the request is not done.")){await Task.Delay(300,token);idle.RequireUnchanged();continue;}

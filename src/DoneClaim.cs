@@ -52,9 +52,21 @@ internal static class DoneClaim
         return !Is(asked,@"^(?:tell|read|say|describe|explain|summari[sz]e|count|compare|find out|look up|check|see|what|which|how|who|whose|when|where|why|is|are|does|do|did|has|have|any)\b") && (asked.Length<goal.Trim().Length || !goal.TrimEnd().EndsWith('?'));
     }
 
+    // A request can also ask something: "open the invoice and see if it was paid".
+    static readonly Regex Asks=new(@"\b(?:tell me|let me know|find out|figure out|(?:see|check|look|show me|know|say) (?:if|whether|when|what|who|where|why|how|which)|whether|what|who|whose|which|how|why|(?<=\b(?:and|then|,) )(?:when|where|if))\b.*?(?=[,.;]|\band\b|\bthen\b|$)",Options|RegexOptions.Singleline);
+    /// <summary>What happened is the answer to a question in the request, and the person did not ask for it to be done.</summary>
+    static bool Answers(string goal,string did,string step)=>Asked(goal,did,step)==false;
+    /// <summary>In a request with a question: whether the rest of it asks for this to be done. Null without a question.</summary>
+    static bool? Asked(string goal,string did,string step)
+    {
+        string plain=Even(goal);
+        return Asks.Match(plain) is not {Success:true} asks?null:Is(plain.Remove(asks.Index,asks.Length),@"(?<!\p{L})(?:"+step+"|"+Regex.Escape(did[..Math.Min(4,did.Length)])+")");
+    }
+
+    /// <param name="goal">The person's request, for a question in it.</param>
     /// <param name="order">The person asked for something to be done, not for an answer.</param>
     /// <param name="model">The sentence came from the AI model. Without a step, only the app's own sentences are taken as they are.</param>
-    internal static Verdict Check(IReadOnlyList<string> steps,string? claim,bool order,bool model)
+    internal static Verdict Check(IReadOnlyList<string> steps,string? claim,bool order,bool model,string goal="")
     {
         string said=(claim??"").Trim(),plain=Even(said);
         bool bare=plain=="" || Is(plain,Bare);
@@ -63,7 +75,7 @@ internal static class DoneClaim
             // What is there already needed no step. It was only looked at, so it doesn't count as a finished job.
             bool there=Is(plain,@"\balready\b") && !bare && Active.Match(plain) is {Success:false};
             if(there)return new(said,false);
-            return bare || Active.IsMatch(plain) || order && !Is(plain,Denies) && Passive.IsMatch(plain)?new(Nothing,false,false):new(said,!order);
+            return bare || Active.IsMatch(plain) || order && !Is(plain,Denies) && Passive.Match(plain) is {Success:true} state && !Answers(goal,state.Groups["did"].Value,"^$")?new(Nothing,false,false):new(said,!order);
         }
         if(bare)return new(Taken(steps),true);
         // Words that were typed are the person's own. "Send me the file" in a letter sends nothing.
@@ -75,11 +87,12 @@ internal static class DoneClaim
             var active=Active.Match(part);var passive=active.Success?Match.Empty:Passive.Match(part);
             if(!active.Success && !passive.Success)continue;
             // An answer may hold these words too: "2 of 3 files were deleted yesterday".
-            if(!active.Success && !order)continue;
             string did=(active.Success?active:passive).Groups["did"].Value;
-            foreach(var (name,step,sends) in Results)
-                if(Is(did,"^(?:"+name+")$") && !Is(all,@"(?<!\p{L})(?:"+step+")") && !(sends && enter))
+            foreach(var (name,step,sends) in Results){
+                if(!active.Success && !order && Asked(goal,did,step)!=true)continue;
+                if(Is(did,"^(?:"+name+")$") && !Is(all,@"(?<!\p{L})(?:"+step+")") && !(sends && enter) && (active.Success || !Answers(goal,did,step)))
                     return new(Taken(steps).TrimEnd('.')+$", but I can’t see that it was {did.ToLowerInvariant()}.",false);
+            }
             if(!active.Success)continue;
             var about=Words(active.Groups["rest"].Value);
             if(about.Length>0 && about.Count(w=>known.Any(k=>Alike(w,k)))*2<about.Length)return new(Taken(steps),true);
