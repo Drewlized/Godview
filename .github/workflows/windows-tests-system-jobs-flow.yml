@@ -1,0 +1,29 @@
+name: Whole requests with the settings jobs
+on:
+  push:
+    branches: [windows-tests/system-jobs-flow]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-system-jobs-flow
+  cancel-in-progress: true
+jobs:
+  flow:
+    name: ${{ matrix.test }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [tests/spoken-intent/SpokenIntent.ps1, tests/windows-flow/WindowsFlow.ps1, windows-flow phrases]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - shell: pwsh
+        run: |
+          if ('${{ matrix.test }}' -eq 'windows-flow phrases') { ./tests/spoken-intent/SpokenIntent.ps1 -Phrases tests/windows-flow/phrases.tsv } else { & './${{ matrix.test }}' }
+          exit $LASTEXITCODE
