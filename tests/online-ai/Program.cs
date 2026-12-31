@@ -24,21 +24,23 @@ const string secret="sk-test-0123456789";
 object Remote(bool windows,string model="gpt-6.1-terra",string provider="OpenAI",bool talks=true)=>Activator.CreateInstance(remoteType,provider,model,true,windows,secret,talks)!;
 var online=new Line("online");var local=new Line("local");
 remoteType.GetField("Wire",any)!.SetValue(null,(Func<HttpMessageHandler>)(()=>new Pass(online)));
+List<nint> judged=[],hidden=[];
 void Start(object? remote,bool? share){
     online.Seen.Clear();local.Seen.Clear();online.Status=HttpStatusCode.OK;
     Set("client",new HttpClient(new Pass(local)){BaseAddress=new("http://local.test/")});Set("startup",Task.CompletedTask);Set("process",Process.GetCurrentProcess());
     brainType.GetProperty("ActiveModel",any)!.SetValue(brain,"8B");brainType.GetProperty("Model",any)!.SetValue(brain,"8B");
     brainType.GetMethod("Use",any)!.Invoke(brain,[remote]);
-    Set("MayShare",share==null?null:(Func<bool,CancellationToken,Task<bool>>)((_,_)=>Task.FromResult(share.Value)));
+    Set("MayShare",share==null?null:(Func<nint,bool,CancellationToken,Task<bool>>)((h,_,_)=>{judged.Add(h);return Task.FromResult(share.Value && !hidden.Contains(h));}));
 }
 async Task<string?> Run(string name,params object?[] given){
     var m=brainType.GetMethods(any).Single(x=>x.Name==name);
     var all=m.GetParameters().Select((p,i)=>i<given.Length?given[i]:p.HasDefaultValue?p.DefaultValue:default(CancellationToken)).ToArray();
     try{return await (Task<string>)m.Invoke(brain,all)!;}catch(Exception e){return e.GetType().Name+": "+e.Message;}
 }
+object? Seen(nint window=1)=>brainType.GetMethod("Judge",any)!.Invoke(brain,[window,false,CancellationToken.None]);
 Action<string> quiet=_=>{};string picture=Convert.ToBase64String([255,216,255,217]);
 Task<string?> Talk(string q="Tell me about Paris")=>Run("Ask",q,null,quiet);
-Task<string?> Look()=>Run("Ask","What is in this window?",picture,quiet);
+Task<string?> Look()=>Run("Ask","What is in this window?",picture,quiet,CancellationToken.None,Seen());
 Task<string?> Plan()=>Run("Plan","Return JSON.","Window: Secret letter",null);
 
 Start(null,true);
@@ -52,7 +54,8 @@ using(var body=JsonDocument.Parse(online.Seen[0].Body)){
     Check(b.GetProperty("model").GetString()=="gpt-6.1-terra" && b.GetProperty("reasoning_effort").GetString()=="none" && !b.GetProperty("store").GetBoolean() && b.TryGetProperty("max_completion_tokens",out _) && !b.TryGetProperty("max_tokens",out _),"Terra gets the settings it knows");
 }
 CancellationTokenSource request=new();
-Task<string?> Help()=>Run("Help","Return JSON.","Window: Secret letter",picture,request.Token);
+string about="Open the letter";
+Task<string?> Help()=>Run("Help","Return JSON.","Window: Secret letter",picture,request.Token,about,Seen());
 Start(Remote(false),true);
 Check(await Look()=="local" && online.Seen.Count==0,"without the second switch a picture stays here");
 Check(await Help()==null && online.Seen.Count==0,"without the second switch a stuck step stays here");
@@ -99,6 +102,41 @@ bool Stuck(string json,string[] steps,bool? changed,bool missing=false)=>(bool)T
 const string click="{\"action\":\"click\",\"value\":\"4\"}";
 Check(!Stuck(click,[],null) && !Stuck(click,["Click 3"],true) && !Stuck("{\"action\":\"done\"}",["Click 3"],false),"a plain next step isn't stuck");
 Check(Stuck("{\"action\":\"stop\",\"value\":\"no\"}",[],null) && Stuck("nonsense",[],null) && Stuck(click,[],null,true) && Stuck(click,["Click 4"],true) && Stuck(click,["Click 3"],false),"nothing fits, not in the list, the same again, or nothing changed: stuck");
+budget.GetMethod("SetLimit",any)!.Invoke(null,[5d]);
+// A password in the question or the request.
+foreach(string words in new[]{"My password is hunter2horse. Is that strong?","my pin is 4471, is it easy to guess","Is sk-proj-abcdefghijklmnop1234 a valid key?","my card number is 4111 1111 1111 1111"}){
+    Start(Remote(true),true);about=words;
+    Check(await Talk(words)=="local" && await Run("Ask",words,picture,quiet,CancellationToken.None,Seen())=="local" && await Run("InspectDisplays","Screens.\nUser question: "+words,picture,quiet,CancellationToken.None,words,Seen())=="local" && await Help()==null && online.Seen.Count==0,"stays here: "+words);
+    await Talk("And now?");Check(online.Seen.Count==1 && !online.Seen[0].Body.Contains(words[^12..]),"and it isn't told later either");
+}
+about="Open the letter";
+Start(Remote(true),true);
+Check(await Talk("How do I pick a strong password?")=="online" && await Run("InspectDisplays","Order 12345678 on screen.\nUser question: What is this?",picture,quiet,CancellationToken.None,"What is this?",Seen())=="online","an ordinary question still goes out");
+// The window in the picture counts, not the one in front later.
+Start(Remote(true),true);hidden=[7];var secretView=Seen(7);var plainView=Seen(1);
+Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,secretView)=="local" && online.Seen.Count==0,"a private window in the picture stays here");
+hidden=[];Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,secretView)=="local" && online.Seen.Count==0,"also when it is no longer private at sending");
+hidden=[1];Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,plainView)=="local" && online.Seen.Count==0,"a window that became private before sending stays here");
+hidden=[];judged.Clear();Check(await Run("Ask","What is this?",picture,quiet,CancellationToken.None,Seen(5))=="online" && judged.SequenceEqual([5,5]),"judged when the picture is taken and again before sending");
+Check(await Run("Ask","What is this?",picture,quiet)=="local","a picture nobody judged stays here");
+// What the helper gets of a job over several windows.
+var job=Activator.CreateInstance(T("LongTask"),any|BindingFlags.CreateInstance|BindingFlags.OptionalParamBinding,null,[Type.Missing],null)!;
+void On(nint window,string did){T("LongTask").GetMethod("Shown",any)!.Invoke(job,["Target: x",window]);T("LongTask").GetMethod("Did",any)!.Invoke(job,["type",did]);}
+On(1,"Type “salary 5100”");On(2,"Click “New”");
+var log=(List<string>)T("LongTask").GetMethod("LogOf",any)!.Invoke(job,[(nint)2])!;
+Check(log.Count==2 && log[0]=="1 earlier step in other windows, done." && log[1]=="Click “New”","steps in other windows are only counted");
+Check(!((string)T("Operator").GetMethod("OnlyThis",any)!.Invoke(null,["Target: Note\r\nOpen windows: Bank | Diary\r\n1 Button Save"])!).Contains("Bank"),"the titles of other windows are left out");
+// A spending file that can't be read.
+string ledger=Directory.GetFiles(data,"online-spending.json",SearchOption.AllDirectories).Single();
+foreach(string broken in new[]{"{\"Month\":\"20","","null","{\"Limit\":5}","{\"Month\":\"2026-12\",\"Limit\":5}"}){
+    File.WriteAllText(ledger,broken);budget.GetField("book",any)!.SetValue(null,null);Start(Remote(true),true);
+    Check(await Talk()=="local" && await Help()==null && online.Seen.Count==0 && File.ReadAllText(ledger)==broken,"nothing costs money after a damaged file: "+broken);
+    Check((string?)brainType.GetField("CloudNotice",any)!.GetValue(brain)=="set your monthly limit again","and it says what to do");
+}
+budget.GetMethod("SetLimit",any)!.Invoke(null,[1d]);Check(await Talk()=="online","with a new limit it goes on");
+File.Delete(ledger);budget.GetField("book",any)!.SetValue(null,null);Check(await Talk()=="online","without a file it begins as new");
+string old=Path.Combine(Path.GetDirectoryName(ledger)!,"provider.dat");File.WriteAllText(old,"x");
+remoteType.GetMethod("Forget",any)!.Invoke(null,["OpenAI"]);Check(!File.Exists(old),"the key file of older versions goes too");
 Directory.Delete(data,true);
 Check(!Remote(true).ToString()!.Contains(secret),"the key is in no text about the connection");
 Console.WriteLine($"{passed} passed, {failed} failed.");

@@ -226,7 +226,8 @@ public partial class Popup
                 catch(Exception)when(intent.Kind=="chat" && !token.IsCancellationRequested){}
             }
         }
-        Task<string> Asked(CancellationToken stop)=>brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){LookBegan();Answer.Text=s;Caption(s);spoken.Push(s);}},stop);
+        var looked=picture==null?null:brain.Judge(target,false,token);
+        Task<string> Asked(CancellationToken stop)=>brain.Ask(q,picture,s=>{if(!token.IsCancellationRequested){LookBegan();Answer.Text=s;Caption(s);spoken.Push(s);}},stop,looked);
         string told=await Looking(q,true,Asked,s=>s,token,screen:picture!=null);
         return picture==null && request==0?await OrLookUp(q,told,token):told;
     }

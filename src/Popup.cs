@@ -1135,7 +1135,7 @@ public partial class Popup : Window
                         !ReferenceEquals(provider,brain.OnlineVision?brain.Online:null) || !Desktop.Current(frame))
                         throw new InvalidOperationException("The view or provider changed. Please point again.");
                     Thread(q,provider==null?"Reading the marked window locally…":"Sharing the marked window with "+provider.Model+"…");
-                    answer=await brain.Ask(q+"\n"+Desktop.PointerHint(point),marked,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token);
+                    answer=await brain.Ask(q+"\n"+Desktop.PointerHint(point),marked,s=>{if(!token.IsCancellationRequested){Answer.Text=s;Caption(s);speechTurn.Push(s);}},token,brain.Judge(frame.Window,false,token));
                 }
             }
             else if(request==1 && !conversationOnly){answer=await Understand(q,target,1,speechTurn,token,point,traceId);}
@@ -1412,9 +1412,12 @@ public partial class Popup : Window
             else if(fullView){
                 var displayProvider=brain.OnlineVision?brain.Online:null;
                 Thread(q,displayProvider==null?"Reading the requested display context locally…":"Sharing the requested display context with "+displayProvider.Model+"…");
+                // Reading several screens takes seconds, so a private window may close or open in between. Both looks have to say yes.
+                bool clear=brain.Judge(0,true,token) is {} early && await early.Clear;
                 var view=await Task.Run(()=>Desktop.FullView(q,target,token),token);
+                var looked=clear?brain.Judge(0,true,token):null;
                 if(!ReferenceEquals(displayProvider,brain.OnlineVision?brain.Online:null))throw new OperationCanceledException("Provider changed.");
-                answer=await Looking(q,true,stop=>brain.InspectDisplays(view.info+"\nUser question: "+q,view.image,s=>{if(!token.IsCancellationRequested){LookBegan();Answer.Text=s;Caption(s);speechTurn.Push(s);}},stop,q),s=>s,token);
+                answer=await Looking(q,true,stop=>brain.InspectDisplays(view.info+Brain.Question+q,view.image,s=>{if(!token.IsCancellationRequested){LookBegan();Answer.Text=s;Caption(s);speechTurn.Push(s);}},stop,q,looked),s=>s,token);
             }
             else if(TextRequest(cmd)){
                 answer=await ReadVisible(cmd,target,token);read=!cmd.StartsWith("copy");

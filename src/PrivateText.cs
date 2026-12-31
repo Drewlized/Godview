@@ -22,6 +22,7 @@ internal static class PrivateText{
     // Text that should not stay in Windows clipboard history or reach other devices.
     // A key or a code often stands alone, without a word that says what it is.
     static readonly Regex Key=new(@"(?<![\w-])(?:sk|pk|rk|ghp|gho|ghs|github_pat|glpat|xox[abprs]|AKIA|AIza|hf|eyJ)[\w-]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\A\s*(?=\S*\d)(?=\S*[A-Za-z])(?!\S*(?:://|[\\/]))\S{12,}\s*\z|\A\s*(?!(?:19|20)\d\d\s*\z)(?:\d[ -]?){4,8}\s*\z",RegexOptions.CultureInvariant);
+    internal static bool IsKey(string text)=>Key.IsMatch(text);
     internal static bool KeepOffClipboardHistory(string text)=>Mentions(text) || Key.IsMatch(text);
 
     // Subjects that say something about a person: health, law, money and relationships.

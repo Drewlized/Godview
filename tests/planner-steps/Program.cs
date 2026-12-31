@@ -79,7 +79,7 @@ namespace DrewOrbit{
         internal List<string>? Taken=null;internal string? Picture;internal string Opened="";internal bool Automatic=false;internal List<string> Notes=[];internal bool Late(string mark)=>false;
         internal void Shown(string tree,nint h){}internal void Read(nint h,string title,string tree,Func<string,string>? clean=null,string goal=""){}internal string? Earlier(nint h)=>null;
         internal void Saw(string mark){}internal bool? Changed=>null;internal bool NeedsProof=>false;
-        internal List<string> Log()=>[];internal bool Doubt(string s)=>false;internal bool MayRepeat(string a,string b,string c)=>false;
+        internal List<string> Log()=>[];internal List<string> LogOf(nint h)=>[];internal bool Doubt(string s)=>false;internal bool MayRepeat(string a,string b,string c)=>false;
     }
     sealed record MouseWords(string Act,bool Whole){internal static MouseWords? Read(string s)=>null;internal static bool Several(string s)=>false;}
     static class Took{internal static void Note(string s){}}
@@ -109,7 +109,7 @@ namespace DrewOrbit{
         internal static Task<bool> OutOfPlace(Brain b,string goal,string label,CancellationToken t,Time time)=>Task.FromResult(false);
         internal static bool Uninvited(string a,string b)=>false;internal static string Whole(string plan,string tree,string goal,List<string> steps)=>plan;
     }
-    public sealed class Brain{public bool OnlineVision=>false;public Task<string?> Help(string rules,string prompt,string? image,CancellationToken t)=>Task.FromResult<string?>(null);internal object? Online=>null;internal Task<string> Short(string q,string? p,string g,int n,CancellationToken t,string r)=>Task.FromResult("");public Task<string> Plan(string rules,string prompt,string? image,CancellationToken t,string goal){Fake.Plans++;return Task.FromResult("{\"action\":\"stop\",\"value\":\"planner\"}");}}
+    public sealed class Brain{public bool OnlineVision=>false;internal sealed record Looked;internal Looked? Judge(nint h,bool all,CancellationToken t)=>null;internal Task<string?> Help(string rules,string prompt,string? image,CancellationToken t,string about,Looked? view)=>Task.FromResult<string?>(null);internal object? Online=>null;internal Task<string> Short(string q,string? p,string g,int n,CancellationToken t,string r)=>Task.FromResult("");public Task<string> Plan(string rules,string prompt,string? image,CancellationToken t,string goal){Fake.Plans++;return Task.FromResult("{\"action\":\"stop\",\"value\":\"planner\"}");}}
     public sealed class DraftEvidence{public string? Context;public void Observe(string s){}internal static string Filter(string s)=>s;internal string? Value(string s)=>null;}
     static class Intent{internal static bool IsDiscussion(string s)=>false;}
     static class Actions{internal static string CommandText(string s)=>s;}

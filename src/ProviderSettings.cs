@@ -28,7 +28,7 @@ public partial class Popup
         RefreshModels.Visibility=VisibleIf(router); BillingOff.Visibility=VisibleIf(chosen==Remote.Google);
         BillingOff.IsChecked=false;ShareScreen.IsChecked=false;TalkOnline.IsChecked=true;
         LimitRow.Visibility=VisibleIf(paid);
-        if(paid){var spent=check?new("",0,OnlineBudget.Usual):OnlineBudget.Read();SpendLimit.Text=spent.Limit.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);SpendSoFar.Text=System.FormattableString.Invariant($"about ${spent.Spent:0.00} used so far");}
+        if(paid){var spent=check?new("",0,OnlineBudget.Usual):OnlineBudget.Read();SpendLimit.Text=spent.Limit.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);SpendSoFar.Text=System.FormattableString.Invariant($"about ${spent.Spent:0.00} used so far");if(!check && OnlineBudget.Lost){SpendLimit.Clear();SpendSoFar.Text="I can’t read what was used. Type your limit again.";}}
         Disclosure.Text="The AI on this PC does everything first. Your questions go to "+chosen+" as text, never your sound. When it is stuck on a step, a picture of the window in front and its texts go there, at most three times for one request. Private browser windows and windows with a password box never do.";
         ForgetKey.Visibility=VisibleIf(!check && Remote.Restore(chosen)!=null);
         CloudStatus.Text=(brain.Online is {} on?"On: "+on+(brain.OnlineVision?", with windows.":", words only."):"Off. The AI on this PC answers.")+

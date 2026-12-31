@@ -9,12 +9,20 @@ using System.Windows.Automation;
 
 namespace DrewOrbit;
 
+/// <summary>Words that never go to the online AI, whichever switch is on.</summary>
+internal static class OnlineShare
+{
+    internal static bool Secret(string text)=>PrivateText.Details(text) || PrivateText.IsKey(text) || Desktop.NamesOwnSecret(text);
+}
+
 // What a window shows leaves this PC only with the second switch in Models, and only when this says so. No clear answer means no.
 public static partial class Desktop
 {
     static readonly BoundedReader sharing=new();
+    /// <param name="target">The window in the picture, not whichever is in front by now.</param>
     /// <param name="all">Every screen is in the picture, so every window counts, not only the one in front.</param>
     internal static async Task<bool> MayLeave(IntPtr target,bool all,CancellationToken token){
+        if(!all && (target==IntPtr.Zero || IsIconic(target)))return false;
         IntPtr front=OwnFront()?IntPtr.Zero:Front();
         var windows=(all?Windows():[target,front]).Where(h=>h!=IntPtr.Zero && !IsIconic(h)).Distinct().ToArray();
         if(windows.Length==0)return false;

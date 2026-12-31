@@ -28,11 +28,13 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         }catch{}
         return null;
     }
-    public static void Forget(string provider)=>File.Delete(PathName(provider));
+    // Older versions kept one key for all services in provider.dat. Nothing reads it any more.
+    public static void Forget(string provider){File.Delete(PathName(provider));File.Delete(AppPaths.Data("provider.dat"));}
     public static void Save(Remote r)
     {
         if(!r.Valid)throw new InvalidDataException("Select a supported model ID.");
         File.WriteAllBytes(PathName(r.Provider),ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(r),null,DataProtectionScope.CurrentUser));
+        File.Delete(AppPaths.Data("provider.dat"));
     }
     public override string ToString()=>Provider+" / "+Model;
     public static IEnumerable<(string Id,bool Vision)> Bundled(){

@@ -393,8 +393,13 @@ internal sealed class Brain : IDisposable
     public Remote? Online {get;private set;}
     public bool OnlineVision=>Online is {Vision:true,AllowWindow:true};
     public string? CloudNotice;
-    /// <summary>May what the window shows go to the online AI? All is true when every screen is in it. Without an answer it stays here.</summary>
-    internal Func<bool,CancellationToken,Task<bool>>? MayShare;
+    /// <summary>May what this window shows go to the online AI? True for the second value when every screen is in it. Without an answer it stays here.</summary>
+    internal Func<nint,bool,CancellationToken,Task<bool>>? MayShare;
+    /// <summary>The window that is in a picture, and whether it could leave this PC when the picture was taken.</summary>
+    internal sealed record Looked(nint Window,bool All,Task<bool> Clear);
+    /// <summary>Call it as soon as the picture is taken. Whoever switches to another window afterwards doesn't change the answer. Null when nothing can go out anyway.</summary>
+    internal Looked? Judge(nint window,bool all,CancellationToken token)=>OnlineVision && MayShare is {} may?new(window,all,may(window,all,token)):null;
+    async Task<bool> Leaves(Looked? view,CancellationToken token)=>OnlineVision && view!=null && MayShare is {} may && await view.Clear && await may(view.Window,view.All,token);
     public void Use(Remote? next){Online=next;CloudNotice=null;history.Clear();cloudHistory.Clear();seenTurns=0;PlainAnswer=null;}
     readonly List<(string q,string a)> cloudHistory=new();
     public string ResponseStyle {get;set;}="";
@@ -695,12 +700,12 @@ internal sealed class Brain : IDisposable
     internal HonestTalk.Why Replaced {get;private set;}
     string remembered="";   // What the person had it remember, as the last answer got it.
 
-    public async Task<string> Ask(string prompt, string? picture, Action<string> stream, CancellationToken token)
+    public async Task<string> Ask(string prompt, string? picture, Action<string> stream, CancellationToken token,Looked? view=null)
     {
         string shown="",told="";Replaced=HonestTalk.Why.None;remembered="";
         foreach(var past in new[]{history,cloudHistory})lock(past)told+=string.Join("\n",past.Select(x=>x.q+"\n"+x.a))+"\n";
         bool seen=picture!=null;
-        string answer=await Generate(prompt,picture,s=>{if(HonestTalk.Shown(prompt,AnswerLeak.Without(s,UserWords(prompt,seen),false),false,seen,told+remembered) is {} now && now.Length>shown.Length)stream(shown=now);},token,null);
+        string answer=await Generate(prompt,picture,s=>{if(HonestTalk.Shown(prompt,AnswerLeak.Without(s,UserWords(prompt,seen),false),false,seen,told+remembered) is {} now && now.Length>shown.Length)stream(shown=now);},token,null,view:view);
         string honest=HonestTalk.Shown(prompt,AnswerLeak.Without(answer,UserWords(prompt,seen),true),true,out var why,seen,told+remembered);Replaced=why;
         if(honest==answer)return answer;
         // The next answer must not build on something that never happened.
@@ -709,12 +714,12 @@ internal sealed class Brain : IDisposable
         return honest;
     }
 
-    public async Task<string> InspectDisplays(string prompt,string? picture,Action<string> stream,CancellationToken token,string asked="")
+    public async Task<string> InspectDisplays(string prompt,string? picture,Action<string> stream,CancellationToken token,string asked="",Looked? view=null)
     {
         string shown="";
         // The words on a screen may be read out as they stand. Only a request to do something gets the check for claims.
         string Clear(string s,bool finished){s=AnswerLeak.Without(s,asked,finished);return HonestTalk.IsOrder(asked)?HonestTalk.Shown(asked,s,finished,true):s;}
-        return Clear(await Generate(prompt,picture,s=>{if(Clear(s,false) is {} now && now.Length>shown.Length)stream(shown=now);},token,null,false,true),true);
+        return Clear(await Generate(prompt,picture,s=>{if(Clear(s,false) is {} now && now.Length>shown.Length)stream(shown=now);},token,null,false,true,view:view),true);
     }
 
     public Task<string> Plan(string instructions,string prompt,string? picture,CancellationToken token,string goal="")
@@ -762,29 +767,35 @@ internal sealed class Brain : IDisposable
     // Screen answers belong to the conversation, like any other reply. In memory only.
     internal void RememberScreen(string question,string answer)=>Remember(history,question,answer);
 
+    internal const string Question="\nUser question: ";
     internal const int MostHelp=3;
     CancellationToken helping;int helped;
     static bool NoAnswer(Exception e)=>e is IOException or HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException or OperationCanceledException;
     /// <summary>One next step from the online AI, after the one on this PC got stuck. At most three for each request, and only with the
     /// switch for windows. Null means it wasn't asked or didn't answer, and everything goes on as without it.</summary>
-    internal async Task<string?> Help(string instructions,string prompt,string? picture,CancellationToken token){
+    /// <param name="about">The request and what was typed for it. A password in there keeps the step on this PC.</param>
+    internal async Task<string?> Help(string instructions,string prompt,string? picture,CancellationToken token,string about,Looked? view){
         if(!OnlineVision || Online is not {} remote)return null;
         if(token!=helping){helping=token;helped=0;}
         if(helped>=MostHelp)return null;
-        if(!OnlineBudget.Room(remote)){CloudNotice="monthly limit reached";return null;}
-        if(!(MayShare is {} may && await may(false,token))){CloudNotice="stayed on this PC";return null;}
+        if(!OnlineBudget.Room(remote)){CloudNotice=OnlineBudget.Why;return null;}
+        if(OnlineShare.Secret(about) || !await Leaves(view,token)){CloudNotice="stayed on this PC";return null;}
         helped++;
         try{return await GenerateCore(remote,prompt,picture,_=>{},token,instructions,false,false,remote.Model);}
         catch(Exception e)when(!token.IsCancellationRequested && NoAnswer(e)){Debug.WriteLine(e.GetType().Name);return null;}
     }
 
-    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,AnswerShape? shape=null,bool pick=false,bool small=false,bool live=false,bool here=false)
+    async Task<string> Generate(string prompt, string? picture, Action<string> stream, CancellationToken token, string? planner,bool route=false,bool localFrame=false,string goal="",bool offlineOnly=false,bool windows=false,AnswerShape? shape=null,bool pick=false,bool small=false,bool live=false,bool here=false,Looked? view=null)
     {
         // The AI on this PC sorts, picks and plans first, whatever else is chosen. The online one answers questions, and Help asks it
         // when a step is stuck.
         var remote=here || offlineOnly || planner!=null || shape!=null?null:Online is {Talks:true} talks?talks:null;
-        if(remote!=null && !OnlineBudget.Room(remote)){CloudNotice="monthly limit reached";remote=null;}
-        if(remote!=null && (picture!=null || localFrame) && !(OnlineVision && MayShare is {} may && await may(localFrame,token))){
+        if(remote!=null && !OnlineBudget.Room(remote)){CloudNotice=OnlineBudget.Why;remote=null;}
+        // The person's own password or code in the question stays here. What a screen shows has its own rule below.
+        if(remote!=null && OnlineShare.Secret(localFrame && prompt.LastIndexOf(Question,StringComparison.Ordinal) is >=0 and var asks?prompt[(asks+Question.Length)..]:UserWords(prompt,picture!=null))){
+            CloudNotice="stayed on this PC";remote=null;
+        }
+        if(remote!=null && (picture!=null || localFrame) && !await Leaves(view,token)){
             if(OnlineVision)CloudNotice="stayed on this PC";
             remote=null;
         }

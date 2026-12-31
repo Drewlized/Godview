@@ -30,7 +30,8 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
     internal const int Still=3;
     internal const long LongestMs=10*60_000;
 
-    sealed class Step(string text,string act,string before){
+    sealed class Step(string text,string act,string before,nint window){
+        internal readonly nint Window=window;
         internal readonly string Text=text,Act=act,Before=before;
         internal bool? Changed;
     }
@@ -85,7 +86,7 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
         if(mark!=Unread && steps.LastOrDefault() is {Changed:false} last && Part(last.Before,last.Act)!=Part(mark,last.Act)){last.Changed=true;view=mark;}
         return Changed!=false;
     }
-    internal void Did(string act,string text){told="";steps.Add(new(text,act,view));}
+    internal void Did(string act,string text){told="";steps.Add(new(text,act,view,shownIn));}
 
     /// <summary>Why the next step may not be taken, or null.</summary>
     internal string? Refuse(string act,string text){
@@ -182,6 +183,12 @@ internal sealed class LongTask(Func<long>? clock=null,bool? longer=null)
         var log=steps.Select(s=>s.Text+(s.Changed==false && s.Act!="type" && on?" (nothing visible changed)":"")).ToList();
         if(told.Length>0)log.Add(told);
         if(doubt.Length>0)log.Add("Check of the whole job: not finished yet. "+doubt);
+        return log;
+    }
+    /// <summary>The steps that were made in this window. Of the others only how many there were.</summary>
+    internal List<string> LogOf(nint window){
+        var log=steps.Where(s=>s.Window==window).Select(s=>s.Text+(s.Changed==false && s.Act!="type"?" (nothing visible changed)":"")).ToList();
+        if(steps.Count-log.Count is >0 and var others)log.Insert(0,$"{others} earlier {(others==1?"step":"steps")} in other windows, done.");
         return log;
     }
     /// <summary>A long job is asked once more whether all of it is done. After the second doubt it ends, and says so.</summary>
