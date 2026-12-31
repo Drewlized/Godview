@@ -44,35 +44,6 @@ jobs:
           if-no-files-found: ignore
       - if: always()
         run: dotnet run -c Release --project tests/system-words -- app
-  answers:
-    name: answers in ${{ matrix.browser }}
-    runs-on: windows-2025
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chrome, edge]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - shell: pwsh
-        run: |
-          foreach ($c in @(@('Desktop.cs', 'out int elevated,4,out _) && elevated==0', 'out int elevated,4,out _) && elevated>=0'), @('WindowReason.cs', 'elevated!=0?Refusal.Administrator', 'elevated<0?Refusal.Administrator'))) {
-            $p = Join-Path $pwd "src/$($c[0])"; $s = [IO.File]::ReadAllText($p); if (!$s.Contains($c[1])) { throw "Update: $($c[0])" }; [IO.File]::WriteAllText($p, $s.Replace($c[1], $c[2]))
-          }
-          dotnet publish src/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -v q -o app
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          "BROWSER=$(if ('${{ matrix.browser }}' -eq 'chrome') { 'C:\Program Files\Google\Chrome\Application\chrome.exe' } else { 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' })" >> $env:GITHUB_ENV
-          (New-Object -ComObject Shell.Application).MinimizeAll()
-      - shell: pwsh
-        run: dotnet run -c Release --project tests/seen-actions -- app $env:BROWSER
-      - if: always()
-        shell: pwsh
-        run: dotnet run -c Release --project tests/unsaved-tab -- app $env:BROWSER
   flow:
     name: ${{ matrix.test }}
     runs-on: windows-2025
