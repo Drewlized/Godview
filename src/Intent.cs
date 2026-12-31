@@ -95,7 +95,9 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
 """;
     public static async Task<Intent> Resolve(Brain brain,string text,string recent,string window,CancellationToken token,bool partial=false)
     {
-        if(MicCheck(text)||IsDiscussion(text)||Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
+        // "Why don't you open the calculator" sounds like talk and is a request.
+        bool asks=SpokenRepair.AsksAnyway(text);
+        if(MicCheck(text)||IsDiscussion(text) && !asks||!asks && Regex.IsMatch(text,@"(?i)\b(remember|recall|what (?:did|word|name|number|color|was|were) (?:i|we|you|did)|you said|we discussed|our conversation)\b"))return new("chat");
         // A complete destination request has stronger evidence than a guessed
         // app name. Never project a partial or a longer workflow onto a site.
         if(!partial && Desktop.Destination(text) is string destination)return new("site",destination);
@@ -114,7 +116,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         if(partial && kind!="app")return new("chat");
         // A question about an action, or a report of one, never performs it.
         if(kind is not ("chat" or "see" or "search") && !(kind=="system" && value.ToLowerInvariant() is "time" or "date") &&
-           (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)))return new("chat");
+           !asks && (SpokenRepair.IsConversation(text) || PlainSpeech.Talk(text)))return new("chat");
         // Reuse the checked view executor. The model can nominate descriptive
         // words, never a destination URL, an element ID or click coordinates.
         if(kind=="link")return new("view","visible-link:"+Desktop.SupportedTitle(text,value));
