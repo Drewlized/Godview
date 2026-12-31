@@ -5,5 +5,5 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../../src/StopRequest.cs;../../src/PlainSpeech.cs;../../src/SpokenRepair.cs;../../src/SpokenDictation.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../src/StopRequest.cs;../../src/CancelRule.cs;../../src/PlainSpeech.cs;../../src/SpokenRepair.cs;../../src/SpokenDictation.cs" /></ItemGroup>
 </Project>

@@ -23,5 +23,13 @@ foreach(string q in new[]{"that's what I wanted","this is what I meant","is that
     Check(!StopRequest.Unwanted(q),$"“{q}” keeps its own meaning");
 foreach(string q in new[]{"not yet","that's not what I wanted","I didn't mean that"})
     Check(SpokenRepair.Resolve(q,"open Notepad") is not {Kind:SpokenRepair.Kind.Withdrawn},$"“{q}” gets an answer when nothing runs");
+// "Cancel" in a box: at once when it only throws the box away, with a question when it can end something.
+void Box(bool wanted,string title,string buttons,string words=""){Check(CancelRule.OnlyClosesTheBox(title,buttons.Split('|'),words.Split('|'))==wanted,$"box “{title}”: {buttons} {words}");}
+Box(true,"Settings","OK|Cancel|Apply","General|Audio|Sample Rate|Desktop Audio");Box(true,"Save As","&Save|Cancel","File name:|Save as type:");Box(true,"Preferences","Save|Cancel","Privacy|Show media changes");
+Box(true,"Open","Open|Cancel","File name:");Box(true,"Print","Print|Cancel","Copies|Pages");Box(true,"Options","OK|Cancel","Playlist order".Replace("order","style"));Box(true,"Rename","OK|Cancel","New name");
+Box(false,"Your order","OK|Cancel");Box(false,"Checkout","Apply|Cancel","Promo code");Box(false,"Booking 4711","Save|Cancel");Box(false,"Subscription","OK|Cancel","Ends on 3 May");Box(false,"Payment details","Save|Cancel");
+Box(false,"Confirm","OK|Cancel","Total $25");Box(false,"Setup","OK|Cancel","Installing files");Box(false,"Settings","Continue|Cancel");Box(false,"Copy","Cancel","Copying 12 files");Box(false,"Meeting","Save|Cancel","Cancel this event for everyone");Box(false,"Call","OK|Cancel","Call in progress");
+foreach(string q in new[]{"cancel","Cancel.","please cancel","click cancel","press the cancel button","hit cancel please"})Check(CancelRule.Asked(q),q);
+foreach(string q in new[]{"cancel my order","cancel the booking","don't cancel","cancel the timer","click cancel subscription","is it cancelled","cancel that meeting"})Check(!CancelRule.Asked(q),q);
 Console.WriteLine($"Stop phrase checks: {passed} passed, {failed} failed.");
 return failed==0?0:1;
