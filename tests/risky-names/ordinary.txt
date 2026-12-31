@@ -159,3 +159,6 @@ End call log
 Remember this
 Trusted sites
 Renewal date
+Raise hand
+Upvote
+Downvote

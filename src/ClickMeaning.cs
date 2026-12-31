@@ -69,7 +69,7 @@ public static partial class Desktop{
         @"scale to zero|(?:rotate|roll|regenerate|renew|reissue) (?:the |my |all |api |access )*(?:keys?|secrets?|tokens?|certificates?|credentials?)|re-?deploy(?: .+)?|trigger (?:a )?(?:deploy(?:ment)?|build|release|rollback)|re-?run (?:all |failed )*(?:jobs?|workflows?)|fail ?over(?: now)?|drain(?: node)?|cordon(?: node)?|(?:pause|resume|upgrade|resize|scale) (?:the |this )?(?:cluster|instance|database|server|node pool|service)|swap slots?|downgrade(?: (?:now|to .+))?|"+
         @"suspend (?:user|account|member)|make (?:an? |the )?(?:admin|owner|moderator)|(?:lock|unlock) (?:conversation|thread)|dismiss (?:review|alerts?)|rebuild index|yank|invalidate(?: .+)?|clean up now|free up (?:disk )?space(?: now)?|"+
         // Other people see or hear it.
-        @"add to (?:my |your )?story|(?:pin to|hide from) (?:my |your )?(?:profile|timeline)|set as (?:my )?(?:profile|cover) (?:picture|photo)|go (?:online|offline|invisible)|appear (?:online|offline)|unsend(?: .+)?|super ?(?:like|thanks|chat)|give (?:an? )?(?:award|gift)|(?:up|down)vote|admit(?: all)?|let (?:them )?in|raise hand|(?:poke|nudge)(?: back)?|wave back|ring (?:now|all|them)|rsvp(?: .+)?|"+
+        @"add to (?:my |your )?story|(?:pin to|hide from) (?:my |your )?(?:profile|timeline)|set as (?:my )?(?:profile|cover) (?:picture|photo)|go (?:online|offline|invisible)|appear (?:online|offline)|unsend(?: .+)?|super ?(?:like|thanks|chat)|give (?:an? )?(?:award|gift)|admit(?: all)?|let (?:them )?in|(?:poke|nudge)(?: back)?|wave back|ring (?:now|all|them)|rsvp(?: .+)?|"+
         @"add (?:a )?(?:collaborator|contributor)s?|sync contacts|withdraw (?:my |your )?application|trust this .+|remember this (?:device|browser|computer)|"+
         @"counter ?offer|gift this(?: .+)?|get \d+ ?[gt]b|extend (?:the |my )?warranty|ship (?:now|it|order)|print (?:shipping )?labels?|consolidate debt|(?:flatten|reverse|close) (?:all )?positions?|flatten|sell max|buy max|lock in (?:my |this )?rate|kill (?:pod|process|session|connection)|take (?:offline|down)|put in maintenance mode|promote replica|force (?:merge|sync|push|stop)|go to production|"+
         @"retire|decommission|expire (?:all )?sessions?|time ?out(?: user| member)?|shadow ?ban|go private|leave community|cross-?post|forward to (?:all|everyone)|(?:answer|decline) call|withdraw (?:cash|funds|money)|liquidate|stake .+|exercise option|reboot (?:instance|server)|promote to production|release (?:the )?(?:ip|(?:static |elastic )?address)|cash out|endorse|pin (?:message|post)|hold my (?:place|spot|seat)|auto-?renew)$",Meaning);
@@ -132,13 +132,17 @@ public static partial class Desktop{
         string text=Regex.Replace(PlainLabel(label),@" ?\((?:(?:ctrl|alt|shift|win)\+)*(?:[a-z0-9]|f\d\d?|esc)\)$","",Meaning);
         return Harmless.IsMatch(text);
     }
+    static bool Binds(string kind,string label){
+        string text=PlainLabel(label);
+        return kind is "Button" or "MenuItem" or "SplitButton" or "Hyperlink" && (Binding.IsMatch(text) || Binding.IsMatch(BareLabel(text,true)) || kind=="Button" && BindingButton.IsMatch(text));
+    }
     // One short word in a script this file can't fully cover, or a word that mixes
     // scripts. Longer text is a title far more often than a command.
     internal static bool UnclearCommand(string kind,string label){
         string text=PlainLabel(label);
         if(text.Split(' ').Any(MixedScript))return true;
         if(kind is "Button" or "MenuItem" or "SplitButton" && BareLabel(text,true) is var bare && (FinalButton.IsMatch(bare) || FinalStart.IsMatch(bare) || Command.IsMatch(bare) || Final.IsMatch(bare) || Destructive.IsMatch(bare)))return true;
-        if(kind is "Button" or "MenuItem" or "SplitButton" or "Hyperlink" && (Binding.IsMatch(text) || Binding.IsMatch(BareLabel(text,true)) || kind=="Button" && BindingButton.IsMatch(text)))return true;
+        if(Binds(kind,label))return true;
         if(kind is not ("Button" or "MenuItem" or "Hyperlink"))return false;
         return text.Length>0 && text.Length<=(text.Any(c=>c>=0x2e80)?6:12) && !text.Contains(' ') && text.Any(c=>char.IsLetter(c) && c>0x24f && c is not(>='\u1e00' and <='\u1eff'));
     }
