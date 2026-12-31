@@ -213,6 +213,8 @@ public static partial class Desktop
             if(left.H==right.H)return "Those are the same window, so I moved nothing.";
             (a,b)=(left,right);
         }
+        // Both or none: one of them can be a window that I may not touch.
+        Check(a.H);Check(b.H);
         var work=System.Windows.Forms.Screen.FromHandle(a.H).WorkingArea;
         if(PutAt(b.H,work,"right",ct,guard) is {} second)return second;
         if(PutAt(a.H,work,"left",ct,guard) is {} first)return first;
