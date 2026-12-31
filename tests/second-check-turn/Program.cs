@@ -32,6 +32,7 @@ namespace DrewOrbit
     }
     public partial class Popup
     {
+        readonly RequestMoment moment=new(()=>0);
         sealed class Part { internal string Text = ""; internal object? Content; internal Visibility Visibility = Visibility.Collapsed; internal bool? IsChecked; internal void Hide() { } }
         readonly Part CodeHint = new(), Approve = new(), ConfirmRow = new(), Navigate = new() { IsChecked = true }, floatingWords = new();
         sealed class Plans { internal void Reset() { } }

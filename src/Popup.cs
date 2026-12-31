@@ -356,6 +356,7 @@ public partial class Popup : Window
         }
         if(next==4)liveCapture.Invalidate();
         if(next==2){floating?.HideCross();if(label=="Acting"){replyActed=true;replyChanged=replyTold=false;}}
+        if(next==2 && label is ("Acting" or "Opening" or "Navigating" or "Drawing"))moment.Step();
         mode=Orb.Mode=SmallOrb.Mode=next;stage=label??"";
         SyncEdges();
         SmallOrb.Acting=Orb.Acting=next==2 && label=="Acting";
@@ -488,6 +489,7 @@ public partial class Popup : Window
         ConfirmRow.Visibility=Visibility.Visible;
         consent=new(TaskCreationOptions.RunContinuationsAsynchronously);
         await consent.Task.WaitAsync(token);
+        moment.Renew();
         token.ThrowIfCancellationRequested();
         consent=null;reviewCode=0;CodeHint.Text="";
         ClearTarget();
@@ -616,7 +618,7 @@ public partial class Popup : Window
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
-        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;
+        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;moment.Begin(turn,fromMic);
         bool spoken=text==null,recalling=false,noWords=false,needsAi=false,installedOpen=false;string? unclear=null;
         var speechTurn=new SpeechTurn(this,token);
         PartList? partList=null;
@@ -644,6 +646,7 @@ public partial class Popup : Window
             ReferenceLink.Visibility=Visibility.Collapsed;ReferenceLink.Tag=null;
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
+            moment.Require(); // Before anything at all. Most requests need no model.
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
             bool presses=!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
@@ -1329,7 +1332,7 @@ public partial class Popup : Window
         {
             // It was meant for another moment. Nothing was done yet, so one yes is enough to do it now.
             EndWhy(true);TraceStep("late request");HistoryEnded(traceId,TaskOutcome.Stopped);
-            bool whole=!late.Begun && partList==null && text is {Length:>0};
+            bool whole=!moment.Stepped && partList==null && text is {Length:>0};
             string message=whole?LateQuestion(late.Why,text!):partList?.Broken(late.Message)??late.Message;
             Thread(text??"Voice input",message);BarAnswers(message);
             if(whole && session==current)AskLate(message,text!);
@@ -1353,6 +1356,7 @@ public partial class Popup : Window
                 TraceStep("end");PartsEnded(partList);await FinishWithSpeech(current);
             }
             if(session==null){
+                moment.End();
                 BarEnds();
                 if(noWords)NotHeard(HearReason.NoWords);
                 else if(unclear!=null)NotHeard(HearReason.Unclear,unclear);

@@ -53,4 +53,8 @@ Check(await p.Final(Words)==Words+" #1" && Desktop.Reads==1 && !Intent.Asked[0].
 
 p=Start();p.Say(Words,true);await Answered();Popup.Now+=700;p.Observe();
 Check(await p.Final(Words)==Words+" #1" && Asked()==1,"a newer list that reads the same keeps the answer");
+
+p=Start();Intent.Slept=true;p.Say(Words,true);await Answered();
+bool late=false;try{await p.Final(Words);}catch(LateRequestException){late=true;}
+Check(late && Asked()==1,"an early answer that the PC slept through ends the request, and the model isn't asked again");
 Console.WriteLine(passed+" checks passed.");

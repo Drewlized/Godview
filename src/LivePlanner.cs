@@ -43,7 +43,8 @@ internal sealed class LivePlanner
                 var choice=await resolve(ct);
                 ct.ThrowIfCancellationRequested();
                 return choice;
-            }catch{return null;}
+            }catch(LateRequestException){throw;} // Asking again would forget how old the words are.
+            catch{return null;}
         }
     }
     // What the model was asked for an early answer. The same question needs no second one.

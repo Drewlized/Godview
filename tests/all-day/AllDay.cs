@@ -223,6 +223,18 @@ public partial class Popup{
             foreach(int page in new[]{1,2,3,0}){Switch(page);await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);}
             CloseOptions();SetMini(true);DayResult("settings",panelShown && panelGone && open && !Options.IsVisible && mini,$"panel opened {panelShown}, closed {panelGone}, older pages {open}, small bar {mini}");
         });
+        yield return ("the PC slept",2,async()=>{
+            // It sleeps after the words and before anything is done. Setting the volume needs no model.
+            long night=0;var real=EngineRest.AsleepMs;EngineRest.AsleepMs=()=>Interlocked.Read(ref night);
+            try{
+                string ask=DayOther("set the volume to 15 percent","set the volume to 25 percent");
+                await DayUntil(DayIdle);dayAsked=ask;Answer.Text="";Run(ask);bool started=session!=null;
+                Interlocked.Add(ref night,3_600_000);
+                bool asks=await DayUntil(()=>session==null && Answer.Text.Contains("Should I still do it?"),4000);
+                int acts=Day.Acts;bool answered=await DayTyped("","no",()=>!Answer.Text.Contains("Should I still"));
+                DayResult("the PC slept",!started || asks && answered && Day.Acts==acts,$"asked {asks}, answered {answered}: «{Answer.Text}»");
+            }finally{EngineRest.AsleepMs=real;}
+        });
         yield return ("engine after a rest",2,async()=>{
             StandIn.Behave("resting");Brain.RestAfterMs=0;
             try{await DayTyped("engine after a rest",DayQuestion(),DayAnswered);}finally{Brain.RestAfterMs=170_000;StandIn.Behave("ok");}
