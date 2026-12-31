@@ -38,6 +38,17 @@ internal static class PlayerNames
         return titled.Success?titled.Groups[1].Value.ToLowerInvariant():"";
     }
 
+    static readonly HashSet<string> full=Set("full screen|fullscreen|enter full screen|enter fullscreen|go full screen|go fullscreen|view full screen|view fullscreen|open full screen|full screen mode|fullscreen mode|toggle full screen|toggle fullscreen|"+
+        "vollbild|vollbildmodus|vollbildmodus aktivieren|pantalla completa|plein écran|schermo intero|tela cheia|tela inteira|ecrã inteiro|volledig scherm|pełny ekran|во весь экран|полноэкранный режим|tam ekran|全画面|全画面表示|전체 화면|전체화면|全屏|全螢幕|helskärm|fuld skærm|fullskjerm|koko näyttö|celá obrazovka|teljes képernyő|ecran complet|πλήρης οθόνη|повний екран|ملء الشاشة|מסך מלא|layar penuh|toàn màn hình|เต็มหน้าจอ|पूर्ण स्क्रीन");
+    static readonly HashSet<string> leave=Set("exit full screen|exit fullscreen|leave full screen|leave fullscreen|close full screen|exit full screen mode|exit fullscreen mode|vollbildmodus beenden|vollbild beenden|salir de pantalla completa|salir de la pantalla completa|quitter le plein écran|quitter le mode plein écran|esci da schermo intero|sair da tela cheia|sair do ecrã inteiro|volledig scherm sluiten|выход из полноэкранного режима|全画面表示を終了|전체 화면 종료|退出全屏");
+    /// <summary>"full" for a button that fills the screen, "leave" for the one that ends it, or "".</summary>
+    internal static string Fills(string? label)
+    {
+        if(string.IsNullOrWhiteSpace(label) || label.Length>80)return "";
+        string name=Regex.Replace(Desktop.Words(Regex.Replace(label.Trim(),@"\s*[\(（][^()（）]{1,14}[\)）]\s*$","")),@" (?:(?:keyboard )?shortcut )?f$","");
+        return full.Contains(name)?"full":leave.Contains(name)?"leave":"";
+    }
+
     internal sealed record Found(string Says,Rectangle Box,Rectangle Player,bool Seen);
     /// <summary>Which button to press, as a place in the list. -1 when there is none. Of several players: the one under the mouse, the one used last, or the largest that can be seen.</summary>
     internal static int Choose(IReadOnlyList<Found> all,string action,Point? mouse,Rectangle last)
@@ -100,7 +111,7 @@ public static partial class Desktop
         }
         return box;
     }
-    static List<(AutomationElement Node,PlayerNames.Found Seen)> PlayerButtons(AutomationElement page){
+    static List<(AutomationElement Node,PlayerNames.Found Seen)> PlayerButtons(AutomationElement page,Func<string?,string>? read=null){
         var cache=new CacheRequest();
         foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty,AutomationElement.BoundingRectangleProperty})cache.Add(p);
         AutomationElement[] all;
@@ -109,7 +120,7 @@ public static partial class Desktop
         var view=Whole(page.Current.BoundingRectangle);var list=new List<(AutomationElement,PlayerNames.Found)>();
         bool? video=null;
         foreach(var b in all){
-            string says=PlayerNames.Read(b.Cached.Name);var box=Whole(b.Cached.BoundingRectangle);
+            string says=(read??PlayerNames.Read)(b.Cached.Name);var box=Whole(b.Cached.BoundingRectangle);
             if(says=="" || !b.Cached.IsEnabled || box.Width<2 || box.Height<2)continue;
             if(PlayerNames.General(b.Cached.Name) && !(video??=Films(page).Any()))continue;
             try{list.Add((b,new(says,box,PlayerBox(b,box),!b.Cached.IsOffscreen && view.Contains(box.Left+box.Width/2,box.Top+box.Height/2))));}
@@ -175,6 +186,30 @@ public static partial class Desktop
         }catch(Exception e)when(e is ElementNotAvailableException or COMException or InvalidOperationException){return (null,"");}
         try{return (TurnOver(h,page,all,one,action,ct,()=>{guard();ct.ThrowIfCancellationRequested();}),action);}
         catch(Exception e)when(e is ElementNotAvailableException or COMException){return (null,"");}
+    }
+    /// <summary>Presses the full screen button of the video that was played, once. True only when a video fills the screen afterwards. Null when the page has no such button.</summary>
+    internal static bool? FillWithPlayer(nint h,CancellationToken ct,Action guard){
+        try{
+            Focus(h);
+            var page=WebPage(h);bool before=FillsScreen(h);
+            // F11 fills the screen with the page, not with the video. The button or the picture tells which it is.
+            bool Filled(){
+                if(!FillsScreen(h))return false;
+                if(!before)return true;
+                var now=WebPage(h);var screen=System.Windows.Forms.Screen.FromHandle(h).Bounds;
+                return PlayerButtons(now,PlayerNames.Fills).Any(x=>x.Seen.Says=="leave" && x.Seen.Seen) || Pictures(now).Any(r=>r.Width>=screen.Width*0.95 && r.Height>=screen.Height*0.5 || r.Height>=screen.Height*0.95);
+            }
+            if(before && Filled())return true;
+            var all=PlayerButtons(page,PlayerNames.Fills);
+            Point? mouse=GetCursorPos(out var at) && TopAt(at)==h?at:null;
+            var last=lastPlayer.Window==h && Environment.TickCount64-lastPlayer.At<600000?lastPlayer.Player:Rectangle.Empty;
+            int one=PlayerNames.Choose(all.Select(x=>x.Seen).ToArray(),"full",mouse,last);
+            if(one<0 || !all[one].Node.TryGetCurrentPattern(InvokePattern.Pattern,out _))return null;
+            guard();ct.ThrowIfCancellationRequested();RequireFocus(h);
+            if(PlayerNames.Fills(all[one].Node.Current.Name)!="full")return null;
+            Press(all[one].Node);
+            return Until(()=>{try{return Filled();}catch(Exception e)when(e is ElementNotAvailableException or COMException or InvalidOperationException){return false;}},3000,ct);
+        }catch(Exception e)when(e is ElementNotAvailableException or COMException){return null;}
     }
     // Chrome and Edge call a video only "group". Without the browser's own buttons it has no name and nothing inside, so its shape tells it.
     static List<Rectangle> Pictures(AutomationElement page){

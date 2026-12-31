@@ -63,6 +63,19 @@ internal static class CarryOn
         // "Play the song", "play a video": which one is not said when nothing is loaded. The caller looks at that.
         return ("play",Has("unpause","resume","continue","playing","back","again") || !Has("it","this","that"));
     }
+    /// <summary>"Play the video in full screen", "make it full screen and play it": the same request without its full screen, or null. Full screen alone is another request.</summary>
+    internal static string? InFull(string text)
+    {
+        string q=string.Join(' ',Words(text));
+        var full=Regex.Match(q,@"\b(?:(?:make|put|get|turn) (?:it|this|that) |go |fill(?:ing)? )?(?:(?:in|into|to|on|across|over) )?(?:the |a )?(?:full ?screen|(?:whole|entire) screen|(?<=fill(?:ing)? (?:the )?)screen)(?: mode| view)?\b");
+        if(!full.Success)return null;
+        string rest=Regex.Replace(q.Remove(full.Index,full.Length),@"\bwatch\b","play");
+        return !Regex.IsMatch(rest,@"\b(?:was|were)\b") && Player(rest) is {Action:"play"}?rest.Trim():null;
+    }
+    /// <param name="filled">Whether the video fills the screen now. Null when the page has no button for it.</param>
+    internal static string SaidInFull(string played,bool? filled)=>
+        filled==true?played=="Playing." || played==Desktop.AlreadyPlaying?"Playing in full screen.":played+" The page is in full screen.":
+        played+(filled==null?" I found no full screen button for it.":" I pressed full screen once, but it didn’t change.");
 }
 
 public static partial class Desktop
@@ -163,7 +176,8 @@ public partial class Popup
             var sent=await Uncovered(target,token,()=>Desktop.SendSearch(target,send.Sure,token,()=>{idle.RequireUnchanged();RequireReadyToDispatch();})??"");
             if(sent!=""){Flow(traceId,"search sent on");return sent;}
         }
-        if(CarryOn.Player(q) is {} player){
+        string? inFull=Desktop.Browser(target)?CarryOn.InFull(q):null;
+        if(CarryOn.Player(inFull??q) is {} player){
             // What plays in the window in front comes first, whatever the page calls its button and also in full screen.
             var (app,title)=await Task.Run(()=>(Desktop.PlayerApp(target),target==0?"":Desktop.Name(target)),token);
             // "Play this" on a list of videos is the one at the mouse.
@@ -180,6 +194,16 @@ public partial class Popup
                 way="player button ";
                 // The page stands still, so "pause" means what is heard from somewhere else.
                 if(done=="" || done==Desktop.AlreadyPaused && !await WindowsWork.Silent("pause",token))done=null;
+            }
+            if(inFull!=null){
+                // Only the video in front can go to full screen, and only once it plays.
+                if(done==null)return null;
+                Flow(traceId,way+player.Action);
+                if(!done.StartsWith("Playing",StringComparison.Ordinal) && done!=Desktop.AlreadyPlaying)return done;
+                await TaskCheckpoint(token);
+                bool? filled=await Uncovered(target,token,()=>Desktop.FillWithPlayer(target,token,RequireReadyToDispatch));
+                Flow(traceId,"player full screen "+(filled==true?"on":filled==false?"unchanged":"without a button"));
+                return CarryOn.SaidInFull(done,filled);
             }
             if(done==null && app!=""){done=WindowsDevices.Elsewhere(await WindowsWork.Loaded(app,player.Action,token),app,shows);way="player in another tab ";}
             // Nothing in front plays. Music or a film in another program is meant then. "Play the video" never starts music.

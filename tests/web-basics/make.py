@@ -12,6 +12,8 @@ def app(n,p,flags):
     a('unpause the video','see:player is playing full',stop+';press Full screen')
     n=run(u+'?native','Trail shop')
     a('pause that video',Z,n);a('ok now unpause it',P);a('hold the video for a second',Z);a('continue the video',P)
+    F='see:player is playing full'
+    a('play the video in full screen',F,stop);a('play the video and make it full screen',F,stop);a('watch the video in full screen',F,shop);a('unpause it in full screen','see:^exit full screen',run(u+'?native&stop','Trail shop')+';wait')
     # An older tab with the same title that plays, or stands still. The one in front is meant.
     old=lambda x,y:run(x,'Trail shop')+';wait;'+run(y,'Trail shop')+';wait'
     a('unpause the video',P,old(u,u+'?stop'));a('unpause it',P,old(u,u+'?native&stop'));a('pause the video',Z,old(u+'?stop',u));a('play the video',P,old(u+'?stop',u+'?native&stop'))

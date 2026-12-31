@@ -626,6 +626,17 @@ foreach (var (got, want, name) in new[] {
     (Stands([], [bigFilm]), "", "No button shows nothing") })
     Check(got == want, name + $" (got “{got}”)");
 
+// Playing and full screen in one request.
+foreach (var q in new[] { "play the video in full screen", "play the video full screen", "play this in fullscreen", "unpause the video in full screen mode", "play the video and make it full screen", "make it full screen and play it", "watch this in full screen", "can you play the video on the whole screen please", "resume it and go full screen", "play it and fill the screen", "fullscreen the video and play it", "I want to watch the video in full screen", "start the video in full screen", "continue the movie in full-screen" })
+    Check(Carried("InFull", q) != "", $"“{q}” plays it in full screen (got “{Carried("InFull", q)}”)");
+foreach (var q in new[] { "full screen", "make the video full screen", "make it full screen", "exit full screen and play the video", "pause the full screen video", "play the video", "play the video but not in full screen", "don't play the video in full screen", "play a video in full screen", "play despacito in full screen", "play the video in full screen on the left monitor", "i was watching the video in full screen", "why does it play in full screen", "play the game in full screen", "put the browser in full screen" })
+    Check(Carried("InFull", q) == "", $"“{q}” is something else (got “{Carried("InFull", q)}”)");
+string Fills(string label) => (string)Call("PlayerNames", "Fills", label)!;
+foreach (var (label, want) in new[] { ("Full screen (f)", "full"), ("Full screen keyboard shortcut f", "full"), ("enter full screen", "full"), ("Vollbildmodus (f)", "full"), ("Plein écran", "full"), ("全画面（f）", "full"), ("exit full screen", "leave"), ("Exit full screen (f)", "leave"), ("Vollbildmodus beenden", "leave"), ("Full screen ads", ""), ("Screen", ""), ("", "") })
+    Check(Fills(label) == want, $"The button “{label}” means “{want}” for full screen, got “{Fills(label)}”");
+string InFull(string played, bool? filled) => (string)Call("CarryOn", "SaidInFull", played, filled)!;
+Check(InFull("Playing.", true) == "Playing in full screen." && InFull("It’s already playing.", true) == "Playing in full screen." && !InFull("Playing.", false).Contains("Playing in full") && !InFull("Playing.", null).Contains("Playing in full"), "Full screen is said only when it is there");
+
 // Windows lists an older tab with the same title. The page in front decides.
 var hardwareType = app.GetType("DrewOrbit.IWindowsHardware", true)!; var playerType = app.GetType("DrewOrbit.IWindowsPlayer", true)!; var stateType = app.GetType("DrewOrbit.PlayerState", true)!;
 object Fake(Type type, Func<MethodInfo, object?[]?, object?> answer)

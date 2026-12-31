@@ -126,6 +126,7 @@ public partial class Popup
     {
         if(!SeveralThings.Maybe(q) || Sensitive(q))return null;
         if(ShotRequest.Read(Actions.CommandText(q))!=null)return null; // "Take a picture of this and attach it" is one job.
+        if(CarryOn.InFull(q)!=null && Desktop.Browser(previous))return null; // "Play the video and make it full screen" is one job.
         SentencePart[]? found;
         // From here on "stop" and other words must meet a task that is under way.
         State(2,"Thinking");
