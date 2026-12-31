@@ -53,6 +53,9 @@ foreach(var (text,want) in new[]{
     ("open this folder's properties","Properties by folder"),("show this folders properties","Properties by folder"),("show the properties of this folder","Properties by folder"),("open the properties","Properties"),("show properties","Properties"),
     ("show me the properties of report.pdf","Properties named report.pdf one"),("open this file's properties","Properties selected one"),("open the properties for the selected file","Properties selected one"),("open the printer's properties","none"),
     ("select the newest files","none")})Same(Said(text),want,text);
+foreach(string text in new[]{"look for something with a long battery life","look for all items with a discount","search for anything with chocolate","search here for budget","search this window for budget","find budget here","search for everything with nuts"})Same(Said(text,FrontApp.Browser),"none","in a browser: "+text);
+foreach(string text in new[]{"search this folder for budget","search for files called budget","find budget in this folder"})Same(Said(text,FrontApp.Browser),"Search [budget]","a folder is named: "+text);
+foreach(string text in new[]{"search for the calculator app","search for settings"})Same(Said(text),"none","for Start: "+text);
 foreach(string text in new[]{"search for pancakes","open the properties","sort by date","select everything","delete this","move these to Documents","delete these files","make a folder called X","select all PDFs","rename this file to X","show as list"})Same(Said(text,FrontApp.Browser) is var s && text.StartsWith("make")?"none":s,"none","in a browser: "+text);
 Same(Said("make a folder called Trips on my desktop",FrontApp.Browser),"Create [Trips] in desktop","a named place needs no window");
 Same(Said("move the selected files to Documents",FrontApp.Other),"Move selected to documents","selected files are clear from any app");
@@ -159,6 +162,7 @@ try{
 
     // Search and properties.
     Fresh();done=Go(Plan("search for pancakes"));Same(done.Text,"Searched “Downloads” for “pancakes”.","search text");Check(pc.Did.SequenceEqual(["search:Downloads:pancakes"]) && done.Changes.Length==0,"searches in the folder in front");
+    Fresh();pc.Nothing=true;done=Go(Plan("search for bitcoin price"));Same(done.Text,"Searched “Downloads” for “bitcoin price” and found nothing so far. Say “on Google” to search the web.","a search without a result names the way to the web");pc.Nothing=false;
     Fresh();pc.Windows[0]=pc.Windows[0] with{Folder="",Title="“pancakes” in Downloads"};pc.From=down;Go(Plan("search for waffles"));Check(pc.Did.SequenceEqual(["search:Downloads:waffles"]),"a second search is in the same folder");
     pc.From="";Check(Plan("search for waffles").Reply!.Contains("ordinary folder"),"This PC says what to do");
     Fresh();done=Go(Plan("open this folder's properties"));Same(done.Text,"Here are the properties of “Downloads”.","properties text");Check(pc.Did.SequenceEqual(["properties:Downloads"]),"the folder itself");
