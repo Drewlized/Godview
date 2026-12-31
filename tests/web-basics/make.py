@@ -12,6 +12,9 @@ def app(n,p,flags):
     a('unpause the video','see:player is playing full',stop+';press Full screen')
     n=run(u+'?native','Trail shop')
     a('pause that video',Z,n);a('ok now unpause it',P);a('hold the video for a second',Z);a('continue the video',P)
+    # An older tab with the same title that plays, or stands still. The one in front is meant.
+    old=lambda x,y:run(x,'Trail shop')+';wait;'+run(y,'Trail shop')+';wait'
+    a('unpause the video',P,old(u,u+'?stop'));a('unpause it',P,old(u,u+'?native&stop'));a('pause the video',Z,old(u+'?stop',u));a('play the video',P,old(u+'?stop',u+'?native&stop'))
     a('click pricing','title:(?i)Page pricing',shop);a('click on the about us link','title:(?i)Page about',shop);a('click on red mountain boots','title:(?i)Page boots',shop);a('click the see details button','see:details shown',shop);a('open small tent','title:(?i)Page tent',run(u+'?title','Trail shop'))
     a('scroll down','scrolled',shop)
     for w in ('search for running shoes','search running shoes','search this site for running shoes','type running shoes in the search bar and press enter'):a(w,'title:(?i)Results for running shoes',shop)
