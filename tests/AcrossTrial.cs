@@ -13,7 +13,7 @@ public partial class Popup
     async Task AcrossPart(Action<bool,string> Is,Action<string> note,Func<string,Task> turn,Action fresh,Func<string[],Task> pick,Func<string,string> at,List<JobReport> reports)
     {
         // As on a PC with LibreOffice and without Microsoft's programs.
-        bool was=Office.Libre;Office.Libre=true;Office.Microsoft=false;var realSheets=sheetsFor;IntPtr folderWindow=ExplorerProbe.Window;
+        bool was=Office.Libre;Is(was && !Office.Microsoft,"LibreOffice is on by itself, Microsoft's programs are not");Office.Libre=true;var realSheets=sheetsFor;IntPtr folderWindow=ExplorerProbe.Window;
         var sheet=new FakeSheets();sheetsFor=_=>sheet;
         try{
             // Names from the sheet, on real files in the order that File Explorer shows.
