@@ -1,4 +1,8 @@
 [
+  {"update":"7","things":[
+    {"say":"Click the moon icon","does":"Finds small icons that have no name.","scene":"click","shows":"Moon","best":true},
+    {"say":"Insert a table","does":"Uses the menus and buttons of more programs, such as LibreOffice.","scene":"click","shows":"Table","best":true}
+  ]},
   {"update":"5b","things":[
     {"say":"Undo that","does":"Takes back the last job, such as a move, a new folder or a change in Excel.","scene":"file","shows":"Taxes","best":true},
     {"say":"What did you do?","does":"Tells you which jobs were done, and when.","scene":"answer","shows":"I made the folder Taxes.","best":true},
