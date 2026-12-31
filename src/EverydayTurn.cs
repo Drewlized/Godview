@@ -15,6 +15,7 @@ public partial class Popup
 
     async Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)
     {
+        if(await CodeTurn(q,target,token) is string inCode)return inCode;
         if(CommonAction.Read(q) is {} common && await CommonTurn(q,common,target,token) is {} said)return said;
         if(await QuickAnswerTurn(q,target,token) is string quick)return quick;
         if(KeyRequest.Read(q) is {} key){
@@ -73,8 +74,10 @@ public partial class Popup
         if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token),token)){
             // A page such as Google Docs draws its text and takes the keys in a hidden box.
             if(await Task.Run(()=>Desktop.TypeHidden(target,typing.Text,token,RequireReadyToDispatch),token) is not {} shown)return null;
+            replyActed=true;
             return typing.Send && shown=="Typed."?shown+" "+await KeyTurn(q,new("Enter",13),target,token):shown;
         }
+        replyActed=true; // "Make the text bigger" is about this text now, not about the answer.
         // The text is in. Sending it is a separate step with its own question.
         return typing.Send?"Typed. "+await KeyTurn(q,new("Enter",13),target,token):"Typed.";
     }

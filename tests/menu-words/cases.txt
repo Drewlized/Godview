@@ -1,0 +1,97 @@
+open the edit menu and choose select all | edit > select all
+click zoom in in the zoom submenu of the view menu | view > zoom > zoom in
+go to edit, then go to | edit > go to unsure
+right click the text and choose select all | [cursor] select all
+choose page setup from the file menu | file > page setup
+click time/date in the edit menu | edit > time/date
+click rotate and choose rotate 180 | rotate > rotate 180 unsure
+on the view tab turn on rulers | view > rulers on tab
+open the select menu and choose select all | select > select all
+in the view menu choose zoom in | view > zoom in
+right click the recipes folder and choose rename | [recipes folder] rename
+click view and choose details | view > details unsure
+right click notes.txt, show more options, create shortcut | [notes.txt] more options > create shortcut
+right click an empty spot, choose new, then text document | [background] new > text document
+right click budget, open with, notepad | [budget] open with > notepad
+right-click this and choose copy | [] copy
+write click budget and then delete | [budget] delete
+click the three dots next to city walk and choose rename | @more > rename near city walk
+open the more options menu for beach trip, then share, then copy link | @more > share > copy link near beach trip
+click the 3 dots on the budget file and pick download | @more > download near budget file
+click sort and choose date | sort > date unsure
+open the file menu, then export, then PDF | file > export > PDF
+choose PNG from the export submenu of the file menu | file > export > PNG
+File > Export > PDF | file > export > pdf unsure
+open the account menu and click dark mode | account > dark mode
+click green in the color menu | color > green
+open the chrome menu, then more tools, then name window | @main > more tools > name window
+click the three dots at the top of chrome and choose downloads | @main > downloads
+open settings and more and click history | @main > history
+open the menu and click settings | @more > settings
+select everything in the edit menu | edit > select all
+open edit, convert case to, uppercase | edit > convert case to > uppercase unsure
+in the view menu, under show symbol, choose show end of line | view > show symbol > show end of line
+choose about notepad++ from the question mark menu | ? > about notepad++
+open the search menu and choose go to | search > go to
+right click the notes.txt tab and choose read-only | [notes.txt tab] read-only
+in the table menu, under insert, choose insert table | table > insert > insert table
+click word count in the menus | word count
+turn off status bar in the view menu | view > status bar off
+turn on word wrap in the format menu please | format > word wrap on
+on the insert tab, click table | insert > table tab
+could you open the view menu and turn on the ruler | view > ruler on
+# Not for this route.
+open the file menu | none
+right click notes | none
+right click notes and | none
+type hello world | none
+click library, then photos and then recent | none
+click save | none
+open chrome and go to youtube | none
+open notepad and type buy milk | none
+open the start menu and choose settings | none
+click the three dots on the second video and choose save | none
+don't open the file menu and click save | none
+how do I open the edit menu and choose find? | none
+what is in the file menu | none
+open the insert menu or choose format | none
+write a poem about the lunch menu | none
+search for pizza in the lunch menu | none
+turn on the lights and open the door | none
+go to youtube, then open the first video | none
+open downloads and select the newest file | downloads > newest file unsure
+play the next song | none
+press control s | none
+open the file menu and choose save, then open the edit menu and choose copy | none
+right click budget and choose rename and type holiday | none
+open the file menu, choose save as and press enter | none
+right click the picture and choose copy image, then paste it | none
+open the tools menu and choose effects and filters | tools > effects and filters
+# From the fresh requests.
+sort menu, size | sort > size
+open the application menu, then more tools, then task manager | @main > more tools > task manager
+under file choose new | file > new unsure
+under scene collection pick new | scene collection > new unsure
+open chrome's three dot menu and click bookmarks and lists, then bookmark manager | @main > bookmarks and lists > bookmark manager
+print from the chrome menu | @main > print
+save as in the file menu | file > save as
+right click recipes, choose open in new tab | [recipes] open in new tab
+open the file menu and choose new tab | file > new tab
+there is a bug in the file menu | none
+in the kitchen choose a pan | none
+the lunch menu, please read it | none
+# Tabs of a browser, and talk, taken from the other tests.
+open a new tab and go to gmail | none
+open youtube in a new tab | none
+close this tab and then go back to the other one | none
+go to the last tab and then mute the sound | none
+open the third tab, not the second one | none
+open the window, it stinks in here | none
+new tab and go to netflix | none
+right click on the desktop and choose new folder, just like that | none
+go to the settings and stop Windows from showing me ads in the start menu, the lock screen, all of it | none
+on the view tab click ruler | view > ruler tab
+# From the second unseen set.
+open adjustments, then curves | adjustments > curves unsure
+go to effects, blurs, gaussian blur | effects > blurs > gaussian blur unsure
+click tracks, add new, mono track | tracks > add new > mono track unsure

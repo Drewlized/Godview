@@ -398,6 +398,7 @@ search Google for cats > search:Google:cats | !wait 60 | what about therapy > -
 search Google for cats > search:Google:cats | !wait 60 | what about big cats > search:Google:big cats
 search Google for cats > search:Google:cats | !front Word | what about Sarah > -
 move Word to the second monitor > move:Word:2 | close this window > ?Close Word | no > -
+!front Word | open youtube.com > * | !front Word | close this window > ?Close Word | no > -
 move Word to the second monitor > move:Word:2 | close it > close:Word
 
 # Several requests in one sentence. The last one is what "it" means afterwards.

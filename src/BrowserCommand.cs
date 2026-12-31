@@ -21,7 +21,7 @@ internal sealed record BrowserCommand(string Kind,string Browser="")
         string q=Regex.Replace(WindowsSettings.RequestWords(text),"^(?:(?:can|could|would|will) you|go ahead and|ok|okay|now|orbit|godview) (?:please |just )?","");
         var m=Regex.Match(q,"^(?:(?:(?:open|start|launch|make|create|get|give me|show me|open up|open me)(?: up)? )?(?:a |an |the |another )?(?:new )?(?:(?:private|in private|inprivate|incognito)(?: browsing| browser)?(?: (?<b>"+Named+"))? (?:window|tab|session)|(?<b>"+Named+") (?:private|inprivate|incognito) window)|(?:go|browse|open) (?:incognito|privately)|(?:open|start|go to|switch to) (?:private|incognito|inprivate) (?:mode|browsing))(?: (?:in|on|with|using) (?<b>"+Named+"))?$");
         if(m.Success)return new("private",m.Groups["b"].Value switch{"" =>"",var b when b.Contains("chrome")=>"chrome",var b when b.Contains("edge")=>"msedge",var b when b.Contains("firefox")=>"firefox",_=>"brave"});
-        if(Regex.IsMatch(q,"^(?:bookmark (?:"+Page+"|this|it)|favou?rite "+Page+"|(?:add|save|put) "+Page+" (?:to|in|into|as) (?:my |the |a )?(?:bookmarks?|favou?rites?)(?: bar| list)?|(?:make|create|add) a bookmark (?:for|of|to) "+Page+"|make "+Page+" a favou?rite)$"))return new("bookmark");
+        if(Regex.IsMatch(q,"^(?:bookmark (?:"+Page+"|this|it)|favou?rite "+Page+"|(?:add|save|put) "+Page+" (?:to|in|into|as) (?:my |the |a )?(?:bookmarks?|favou?rites?)(?: bar| list)?|(?:make|create|add) a bookmark (?:for|of|to) "+Page+"|make "+Page+" a favou?rite|save "+Page+" for later)$"))return new("bookmark");
         return Regex.IsMatch(q,"^print (?:"+Page+"|this|it)(?: out)?$|^print out "+Page+"$")?new("print"):null;
     }
     /// <summary>Ctrl, perhaps Shift, and this key. From each browser's own help page: Firefox is the one with P for a private window.</summary>
@@ -87,6 +87,7 @@ public static partial class Desktop
         }
         return BrowserCommand.Reply(command.Kind,app,sign);
     }
+    internal static string RunsAs(IntPtr h)=>ProcessName(Check(h));
     internal static bool RunsAs(IntPtr h,string process)=>ProcessName(Check(h))==process;
     static HashSet<IntPtr> BrowserWindows(string process)
     {

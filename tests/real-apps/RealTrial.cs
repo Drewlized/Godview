@@ -79,6 +79,14 @@ internal static class RealTrial
         }
         return WindowsOf(who).Contains(GetForegroundWindow());
     }
+    // What every thread is waiting for, when a request takes far too long. Only the names of functions.
+    internal static void Stacks(){
+        try{
+            var p=Process.Start(new ProcessStartInfo("dotnet-stack",$"report -p {Environment.ProcessId}"){RedirectStandardOutput=true,UseShellExecute=false,CreateNoWindow=true})!;
+            foreach(var thread in p.StandardOutput.ReadToEnd().Split("Thread (").Where(t=>t.Contains("DrewOrbit!")))
+                Log("  waiting: "+Cut(string.Join(" < ",thread.Split('\n').Skip(1).Select(l=>Regex.Replace(l.Trim(),@"^.*!|\(.*$","")).Where(l=>l.Length>0)),1500));
+        }catch(Exception e){Log("  no stacks: "+e.GetType().Name);}
+    }
     internal static void Start(string what){
         if(what=="")return;
         var p=what.Split(" :: ");
@@ -114,6 +122,11 @@ internal static class RealTrial
         }
         return all.ToString();
     },5000)??"";
+    static string Marked(nint h)=>Quick(()=>{
+        foreach(AutomationElement a in AutomationElement.FromHandle(h).FindAll(TreeScope.Subtree,new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document))))
+            if(a.TryGetCurrentPattern(TextPattern.Pattern,out var t) && string.Concat(((TextPattern)t).GetSelection().Select(r=>r.GetText(3000))) is {Length:>0} text)return text;
+        return "";
+    },5000)??"";
     internal static string Focus()=>Quick(()=>{var a=AutomationElement.FocusedElement;return a==null?"nothing":a.Current.ControlType.ProgrammaticName.Replace("ControlType.","")+" “"+Cut(a.Current.Name??"",50)+"”";},1500)??"unknown";
     internal static string Cut(string s,int n)=>s.Length>n?s[..n]+"…":s;
 
@@ -133,19 +146,26 @@ internal static class RealTrial
             case "file":return Directory.EnumerateFileSystemEntries(Files,"*",SearchOption.AllDirectories).Any(f=>Is(Path.GetRelativePath(Files,f)));
             case "nofile":return !Directory.EnumerateFileSystemEntries(Files,"*",SearchOption.AllDirectories).Any(f=>Is(Path.GetRelativePath(Files,f)));
             case "focus":return Is(Focus());
+            case "sel":return WindowsOf(who).Any(h=>Is(Marked(h)));
             case "clip":return Is(clip);
             case "answer":return Is(answer);
             // VLC says in its menu whether it plays: the entry is called Pause while it does.
             case "playback":Front(who);Keys(0x12,0x4C);System.Threading.Thread.Sleep(500);
                 try{return Quick(()=>Menus(who).SelectMany(Items).Any(i=>Is(i.Name)),4000);}finally{Keys(27);}
             case "min":return WindowsOf(who).Length>0 && !WindowsOf(who).Contains(front);
+            // The page itself says how far it is scrolled.
+            case "scrolled":return AutomationElement.FromHandle(front).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true)).Cast<AutomationElement>()
+                .Any(a=>((ScrollPattern)a.GetCurrentPattern(ScrollPattern.Pattern)).Current.VerticalScrollPercent>0);
+            case "dark":return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is 0;
+            case "fewer":return WindowsOf(who).Length<HadWindows;
             default:return false;
         }
     }
+    internal static int HadWindows;
     static IEnumerable<Item> Everything(string who,nint front)=>WindowsOf(who).Append(front).Distinct().Take(4).SelectMany(Items);
     /// <summary>Waits a little, because programs answer late. Alternatives are divided by " or ".</summary>
     internal static bool Reached(string expect,string who,Func<string> answer,Func<string> clip){
-        for(long end=Environment.TickCount64+4000;;System.Threading.Thread.Sleep(250)){
+        for(long end=Environment.TickCount64+7000;;System.Threading.Thread.Sleep(250)){
             if(expect.Split(" && ").All(all=>all.Split(" or ").Any(e=>Holds(e.Trim(),who,answer(),clip()))))return true;
             if(Environment.TickCount64>end)return false;
         }
@@ -165,6 +185,7 @@ public partial class Popup
         var window=new Popup();
         window.Loaded+=async(_,_)=>{
             try{await window.RunReal();}catch(Exception e){RealTrial.Log("FAIL harness "+e);}
+            RealTrial.Log("END real programs");
             Environment.Exit(0);
         };
         app.Run(window);
@@ -178,6 +199,7 @@ public partial class Popup
         Speak.IsChecked=false;Follow.IsChecked=false;Navigate.IsChecked=true;ListenEdges.IsChecked=false;
         for(long end=Now+30000;!Apps.CatalogReady && Now<end;)await Task.Delay(100);
         RealTrial.Log("installed list ready: "+Apps.CatalogReady);
+        Desktop.MenuTrace=x=>RealTrial.Log("  "+RealTrial.Cut(x,1500));
         int passed=0,total=0,unsure=0;
         // First everything without the model. Then the requests that needed it, with the smallest one on the processor.
         var later=new List<(string Process,string Start,RealTrial.Ask[] Asks)>();long deadline=long.MaxValue;
@@ -205,6 +227,8 @@ public partial class Popup
                         switch(step.Split(' ')[0]){
                             case "esc":RealTrial.Front(who);RealTrial.Keys(27);RealTrial.Keys(27);break;
                             case "none":break;
+                            // Another request may have renamed it.
+                            case "files":System.IO.File.WriteAllText(System.IO.Path.Combine(RealTrial.Files,"notes.txt"),"Buy milk\nCall the plumber\nPancakes on Sunday");System.Threading.Thread.Sleep(1200);break;
                             case "run":RealTrial.Start(step[4..]);System.Threading.Thread.Sleep(5000);break;
                             case "keys":RealTrial.Front(who);RealTrial.Keys(step[5..].Split(' ').Select(byte.Parse).ToArray());break;
                             // A program that starts slowly: up to 25 more seconds for a window with that title.
@@ -220,6 +244,7 @@ public partial class Popup
                     }
                     await Task.Delay(350);
                     var front=RealTrial.GetForegroundWindow();string was=RealTrial.Title(front);
+                    RealTrial.HadWindows=RealTrial.WindowsOf(who).Length;
                     Desktop.Witness? before=null;
                     try{before=await Task.Run(()=>Desktop.Watch(front,default));}catch(Exception){}
                     lock(turnLog)turnLog.Clear();
@@ -227,7 +252,9 @@ public partial class Popup
                     string Said()=>Answer.Text;
                     async Task Give(string words){
                         if(words!="yes")ResetTurns();issuedAt=0;Run(words);await Task.Delay(30);
+                        long slow=Now+12000;
                         for(long end=Now+(brain.Ready?150000:45000);Now<end;await Task.Delay(40)){
+                            if(slow>0 && Now>slow){slow=0;_=Task.Run(RealTrial.Stacks);}
                             if(session==null)return;
                             if(mode==4 && consent is {Task.IsCompleted:false} && ConfirmRow.Visibility==Visibility.Visible){
                                 questions.Add("card: "+RealTrial.Cut(Said(),160));await Task.Delay(300);Accept(this,new());await Task.Delay(200);
@@ -250,6 +277,7 @@ public partial class Popup
                     RealTrial.Log($"{(round==2?"2B ":"")}{(needsModel?ok?"MODEL (already so)":"MODEL":ok?"PASS":ask.Expect=="look"?"LOOK":"FAIL")} [{ask.App}] “{ask.Words}”{help} · {took} ms · says “{RealTrial.Cut(answer,220)}”"+(questions.Count>0?" · ASKED "+string.Join(" + ",questions):"")+$" · screen {change}");
                     if(!ok){
                         RealTrial.Log($"  wanted {ask.Expect} · in front “{RealTrial.Cut(was,60)}” → {RealTrial.ProcessOf(now)} “{RealTrial.Cut(RealTrial.Title(now),60)}” · focus {await Task.Run(RealTrial.Focus)}");
+                        if(answer.Contains("covered") && Desktop.LastInFront!="")RealTrial.Log("  in front there: "+Desktop.LastInFront);
                         RealTrial.Log("  steps: "+RealTrial.Cut(string.Join(" > ",steps.Select(x=>Regex.Replace(x,@"^\d+ms -?\d+ ","").Trim())),420));
                         await Task.Run(()=>RealTrial.Describe(who));
                     }
