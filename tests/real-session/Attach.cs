@@ -52,7 +52,9 @@ static partial class Program{
     static string News(){var all=news.ToArray();news.Clear();return string.Join("; ",all);}
 
     static void Attaching(){
-        string downloads=Path.Combine(Environment.GetEnvironmentVariable("USERPROFILE")!,"Downloads");Directory.CreateDirectory(downloads);
+        // The temporary user's home is new and empty. Without these folders Windows shows "Location is not available" over the window for choosing.
+        foreach(string own in new[]{"Desktop","Documents","Pictures","Music","Videos","Downloads"})Directory.CreateDirectory(Path.Combine(Environment.GetEnvironmentVariable("USERPROFILE")!,own));
+        string downloads=Path.Combine(Environment.GetEnvironmentVariable("USERPROFILE")!,"Downloads");
         void Make(string name,int size){File.WriteAllBytes(Path.Combine(downloads,name),new byte[size]);}
         Make("Garden insurance 2026.pdf",3210);Make("Garden resume.pdf",2345);Make("Greenhouse plan.docx",1234);Make("tulips.png",777);
         // Asked first, answered with yes, and only then done.
