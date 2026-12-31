@@ -24,6 +24,9 @@ public partial class Popup
     bool earlierSound;
     // Spoken turns that may ask for something, but only a click can approve for them.
     readonly HashSet<int> clickTurns=new();
+    /// <summary>Keeps when the sentence was said, for "move this over there".</summary>
+    partial void NotePhrase(int id,float[] samples);
+    partial void SoundCame(float[] samples,long at);
     void StampTurn(int id,float[] audio)
     {
         clickTurns.RemoveWhere(x=>x<id-32);
@@ -62,12 +65,20 @@ public partial class Popup
     Timer? soundTimer;
     void WatchOtherSound()
     {
-        soundTimer=new(_=>ReadOtherSound(OtherSound.Playing),null,0,200);
+        soundTimer=new(_=>{
+            ReadOtherSound(OtherSound.Playing);
+            // It only matters while Godview listens. HearSoon starts it again.
+            lock(soundGate)if(!Hears)soundTimer?.Change(Timeout.Infinite,Timeout.Infinite);
+        },null,0,200);
         Closed+=(_,_)=>soundTimer.Dispose();
     }
+    readonly object soundGate=new();
+    bool Hears=>live!=null || mode is 1 or 4;
+    // After live or mode is set, so the timer either sees that or is started again here.
+    void HearSoon(){if(Hears)lock(soundGate)try{soundTimer?.Change(0,200);}catch(ObjectDisposedException){}}
     void ReadOtherSound(Func<bool> playing)
     {
-        if(live!=null || mode is 1 or 4)OtherSound.Check(playing);
+        if(Hears)OtherSound.Check(playing);
         else OtherSound.Rest();
     }
 }
@@ -105,12 +116,36 @@ internal static class OtherSound
 
     internal static bool Playing()
     {
+        bool sound=false;
+        Sessions(0,(owner,item)=>{
+            // Skip GODVIEW itself.
+            if(owner==(uint)Environment.ProcessId)return false;
+            ((IMeter)item).GetPeakValue(out float peak);
+            return sound=peak>.002f;
+        });
+        return sound;
+    }
+    /// <summary>Names of the other programs with a running sound session. Flow 0 is output, 1 is microphones.</summary>
+    internal static IReadOnlyCollection<string> Programs(int flow)
+    {
+        var owners=new HashSet<uint>();
+        Sessions(flow,(owner,_)=>{if(owner!=0 && owner!=(uint)Environment.ProcessId)owners.Add(owner);return false;});
+        var names=new HashSet<string>();
+        foreach(uint id in owners)
+            // It can end while this reads.
+            try{using var program=System.Diagnostics.Process.GetProcessById((int)id);names.Add(program.ProcessName);}
+            catch(Exception e) when(e is ArgumentException or InvalidOperationException){}
+        return names;
+    }
+    // Goes through the running sessions of every active device until one is enough.
+    static void Sessions(int flow,Func<uint,object,bool> enough)
+    {
         var used=new List<object>();
         T Keep<T>(T item){if(item!=null)used.Add(item);return item;}
         try{
             var devices=Keep((IDevices)Activator.CreateInstance(Type.GetTypeFromCLSID(new("BCDE0395-E52F-467C-8E3D-C4579291692E"))!)!);
             // Every active output: a call often uses another one than music.
-            devices.EnumAudioEndpoints(0,1,out var outputs);Keep(outputs);
+            devices.EnumAudioEndpoints(flow,1,out var outputs);Keep(outputs);
             outputs.GetCount(out int count);
             for(int i=0;i<count;i++){
                 outputs.Item(i,out var device);Keep(device);
@@ -122,14 +157,12 @@ internal static class OtherSound
                     list.GetSession(j,out object item);Keep(item);
                     var session=(ISession)item;
                     session.GetState(out int state);
-                    // Skip silent programs, GODVIEW itself and Windows' own notification sounds.
+                    // Skip silent programs and Windows' own notification sounds.
                     if(state!=1 || session.IsSystemSoundsSession()==0)continue;
-                    if(session.GetProcessId(out uint owner)>=0 && owner==(uint)Environment.ProcessId)continue;
-                    ((IMeter)item).GetPeakValue(out float peak);
-                    if(peak>.002f)return true;
+                    if(session.GetProcessId(out uint owner)<0)owner=0;
+                    if(enough(owner,item))return;
                 }
             }
-            return false;
         }finally{
             for(int i=used.Count-1;i>=0;i--)Marshal.ReleaseComObject(used[i]);
         }

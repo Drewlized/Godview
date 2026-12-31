@@ -15,8 +15,8 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        list: [pauses, rooms]
-        place: [quiet, video]
+        list: [everyday, pauses]
+        place: [video]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,7 +55,7 @@ jobs:
       - name: Say the requests
         shell: pwsh
         run: |
-          $old=$(if ('${{ matrix.list }}' -eq 'rooms') { '84199246' } else { '79af3c38326f8b1891ac7e5f8ea58d9c4d9a0b3e' })
+          $old='213653ce'
           git worktree add --detach ../before $old; if ($LASTEXITCODE) { throw 'No earlier version' }
           ./tests/spoken-run/Pauses.ps1 -Models "$HOME/voice-models" -Before (Resolve-Path ../before/src).Path -List ${{ matrix.list }} -Places ${{ matrix.place }} -Out out
           Get-ChildItem out/*.txt | ForEach-Object { "=== $($_.Name)"; Get-Content $_ | Select-String 'SAID\||TIME\||ALONE|STOPPED|LEARN|listening after|starts over|took' | Select-Object -First 160 | ForEach-Object { $_.Line } }

@@ -1,0 +1,46 @@
+using System.Drawing;
+using DrewOrbit;
+using static DrewOrbit.FullScreen;
+int passed=0,failed=0;
+void Is(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("FAILED: "+what);}}
+Rectangle a=new(0,0,1920,1080),b=new(1920,-200,2560,1440),c=new(-1080,0,1080,1920);Rectangle[] three=[a,b,c];
+bool Same(Rectangle[] x,params Rectangle[] y)=>x.SequenceEqual(y);
+Is(Same(On(three,[])),"empty desktop");
+Is(Same(On(three,[new(a)]),a),"a film on the first display");
+Is(Same(On(three,[new(new(100,100,900,700)),new(b)]),b),"work on one display, a film on another");
+Is(Same(On(three,[new(b),new(c)]),b,c),"two at once");
+Is(Same(On(three,[new(new(-8,-8,1936,1048),true)])),"maximized beside a taskbar");
+Is(Same(On(three,[new(new(-8,-8,1936,1096),true)])),"maximized, and the taskbar hides itself");
+Is(Same(On(three,[new(a,true)])),"maximized without a border, exactly as big as the display");
+Is(Same(On(three,[new(a,true,Fills:true)]),a),"Windows says that it fills the display");
+Is(Same(On(three,[new(new(0,0,1920,1040))])),"a borderless window above the taskbar");
+Is(Same(On(three,[new(new(-1,0,1922,1081))]),a),"a pixel more");
+Is(Same(On(three,[new(new(0,0,4480,1440))])),"a window over two displays");
+Is(Same(On(three,[new(a,Ghost:true),new(new(0,0,1920,1040))])),"only an overlay fills it");
+Is(Same(On(three,[new(a,Ghost:true),new(a)]),a),"an overlay over a game");
+Is(Same(On(three,[new(new(1500,700,400,300)),new(a)]),a),"a small window over a film");
+Is(Same(On(three,[new(new(100,100,1400,800)),new(a)])),"work in a big window over a film");
+Is(Same(On(three,[new(new(0,0,1920,1040),true),new(a)])),"a maximized window over a film");
+Is(Same(On(three,[new(new(5000,5000,10,10),Fills:true)])),"a window outside every display");
+
+Is(Hidden(new(1900,10,40,10),[b]) && !Hidden(new(100,10,40,10),[b]) && !Hidden(a,[]),"what lies on it");
+Is(!Talking(-1,true) && Talking(0,false) && Talking(7999,false) && !Talking(8000,false),"a moment after talking");
+Is(Talking(-1,false,true) && Talking(170000,false,true) && !Talking(170000,true),"an open question stays in sight until it is closed");
+Is(Talking(8000,true) && Talking(59999,true) && !Talking(60000,true),"a minute for what comes of it");
+Is(Home(0,0,three,[b])==0,"the bar stays with the pointer");
+Is(Home(1,0,three,[b])==0,"the pointer enters the film: the bar stays where it was");
+Is(Home(1,1,three,[b])==0 && Home(0,0,three,[a])==1 && Home(0,0,three,[a,b])==2,"the bar goes to the next free display");
+Is(Home(0,0,three,three)==-1 && Home(0,-1,[a],[a])==-1,"no free display");
+Is(Home(-1,7,three,[])==0,"unknown places");
+
+var watch=new Watch();
+Is(Same(watch.Look([]) ) && watch.Now.Length==0,"nothing");
+Is(Same(watch.Look([a]),a) && Same(watch.Now,a),"counts at once");
+Is(Same(watch.Look([a])),"begins only once");
+Is(Same(watch.Look([])) && Same(watch.Now,a),"one look without it changes nothing");Is(watch.Ending,"and the next look should come soon");
+Is(Same(watch.Look([a])) && Same(watch.Now,a),"back again, and it did not begin anew");
+watch.Look([]);watch.Look([]);Is(watch.Now.Length==0,"over after two looks");Is(!watch.Ending,"and nothing is left to look for");
+Is(Same(watch.Look([b]),b),"another one");
+Is(Same(watch.Look([a]),a) && watch.Now.Length==2,"from one display to another");
+watch.Look([a]);Is(Same(watch.Now,a),"the first is over");
+Console.WriteLine($"{passed} passed, {failed} failed");return failed==0?0:1;

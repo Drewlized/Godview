@@ -52,7 +52,7 @@ public partial class Popup
         else CodeHint.Text=secondLook?"Say “yes” or “no”":"Say “approve this step”";
     }
     void Park(bool value){
-        ResetTurns();Desktop.DropPanels();HideGuide();floatingWords?.Hide();CutReply();DropReplyAsk();
+        ResetTurns();ForgetReplies();Desktop.DropPanels();HideGuide();floatingWords?.Hide();CutReply();DropReplyAsk();
         EndTurn();ClearNumbers();standby=value;earlyDone="";phrase++;
         liveCapture.Invalidate();moments.Clear();frameTarget=0;spokenPoint=null;ClearVideo();liveControls=null;
         CaptureLabel.Text=value?"Mic only":"";
@@ -117,6 +117,8 @@ public partial class Popup
             idle.RequireUnchanged();
             string id=item.Id.ToString();
             string desc=Desktop.Describe(board.Window,"click",id,0,0);
+            if(!ordinary && !check && Navigate.IsChecked==true && await Task.Run(()=>Desktop.AskPress(board.Window,id,"click "+item.Label,true),token) is {} risky)
+                return AskToPress(risky,"click "+item.Label,new(),new(),null);
             if(!ordinary || Navigate.IsChecked!=true){
                 await Review(cmd,desc,"Allow step",token);
                 await HandOver(board.Window,token);

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Reflection;
 using System.Runtime.Loader;
 
@@ -7,7 +8,7 @@ int failed = 0, passed = 0;
 void Check(bool ok, string name) { if (ok) passed++; else failed++; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); }
 string folder = Path.GetFullPath(args[0]);
 AssemblyLoadContext.Default.Resolving += (c, n) => { string f = Path.Combine(folder, n.Name + ".dll"); return File.Exists(f) ? c.LoadFromAssemblyPath(f) : null; };
-var app = Assembly.LoadFrom(Path.Combine(folder, "DrewOrbit.dll"));
+var app = Assembly.LoadFrom(Path.Combine(folder, "Godview.dll"));
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 object? Call(string type, string name, params object?[] a)
 {
@@ -24,6 +25,23 @@ object? Part(object? o, string name) => o?.GetType().GetProperty(name, BindingFl
     var given = m.GetParameters().Select((p, i) => i == 0 ? Spoken(q) : p.HasDefaultValue ? p.DefaultValue : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray();
     return m.Invoke(null, given) is { } r ? ((string)Part(r, "Text")!, Part(r, "Button") as string ?? "") : null;
 }
+
+// Print, bookmark, full screen and lock.
+string? Common(string q) => Call("CommonAction", "Read", q) is { } c ? c is string bad ? bad : Part(c, "Kind") + ((string)Part(c, "App")! is { Length: > 0 } name ? " " + name : "") : null;
+foreach (var (q, want) in new[] { ("print", "Print"), ("print this page please", "Print"), ("can you print the document", "Print"), ("print it out", "Print"), ("open the print window", "Print"), ("bookmark this page", "Bookmark"), ("bookmark this", "Bookmark"), ("add this page to my bookmarks", "Bookmark"), ("save this site as a favourite", "Bookmark"), ("add this to my bookmarks", "Bookmark"),
+    ("make chrome full screen", "FullScreen Chrome"), ("make the browser fullscreen", "FullScreen"), ("put edge in full screen", "FullScreen Edge"), ("take chrome out of full screen", "LeaveFullScreen Chrome"), ("exit full screen in the browser", "LeaveFullScreen"),
+    ("lock the computer", "Lock"), ("lock my pc please", "Lock"), ("could you lock the screen", "Lock"), ("lock this laptop", "Lock"), ("lock windows", "Lock") })
+    Check(Common(q) == want, $"“{q}” is {want}, got {Common(q) ?? "nothing"}");
+foreach (string q in new[] { "print three copies", "print hello world", "print money", "print this and send it", "printer settings", "don't print this", "how do I print this page", "did you print this page", "print this page?", "how do I bookmark a page", "open my bookmarks", "delete this bookmark", "bookmark folder", "don't bookmark this", "add this to my favorites", "add it to favorites", "save this to my favourites", "save this to my documents", "make this a favourite",
+    "lock", "lock it", "lock the door", "lock the file", "lock the taskbar", "lock screen settings", "unlock the computer", "don't lock the computer", "is the computer locked", "lock the computer when I leave", "lock the computer in ten minutes", "he locked the computer", "never lock the screen", "the screen lock is annoying", "full screen", "make it full screen", "exit full screen", "make the video full screen", "make chrome bigger" })
+    Check(Common(q) == null, $"“{q}” is something else, got {Common(q) ?? "nothing"}");
+bool Fits(string q, string where) => (bool)Call("CommonAction", "Read", q)!.GetType().GetMethod("Fits", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Call("CommonAction", "Read", q), [where])!;
+string? Not(string q, string where) => (string?)Call("CommonAction", "Read", q)!.GetType().GetMethod("Not", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Call("CommonAction", "Read", q), [where]);
+Check(new[] { "Chrome", "Edge", "Word", "Excel", "Notepad", "Photos", "Outlook", "Acrobat", "WordPad" }.All(a => Fits("print this", a)) && new[] { "File Explorer", "Discord", "Code", "Windowsterminal", "Spotify", "LibreOffice" }.All(a => !Fits("print this", a)), "printing only where Ctrl+P prints, elsewhere the ordinary way");
+Check(Fits("bookmark this", "Chrome") && new[] { "File Explorer", "Word", "Discord" }.All(a => !Fits("bookmark this", a)), "Ctrl+D only in a browser. In File Explorer it deletes");
+Check(new[] { "Budget - Google Sheets - Google Chrome", "Deck - Google Slides", "Book 3.xlsx - Google Chrome", "Book - Microsoft Excel Online - Google Chrome", "Untitled – Figma", "Poster - Canva - Google Chrome" }.All(t => (bool)Call("CommonAction", "OwnKeys", t)!) && new[] { "Best pizza dough - Google Chrome", "How to use Excel tables - YouTube", "Google Search", "" }.All(t => !(bool)Call("CommonAction", "OwnKeys", t)!), "Ctrl+D is something else in a web spreadsheet or drawing");
+Check(new[] { ("olk", "Outlook"), ("microsoft.photos", "Photos"), ("acrord32", "Acrobat"), ("wordpad", "WordPad") }.All(p => (string?)Call("Desktop", "AppLabel", p.Item1, "", 0u) == p.Item2), "names of apps that print");
+Check(Not("make chrome full screen", "Edge") is { } other && other.Contains("Edge is in front, not Chrome") && Not("make the browser full screen", "Edge") == null, "the browser that was named");
 
 // Copying: words that name something on screen never replace the clipboard with themselves.
 foreach (string q in new[] { "copy the email address", "copy everything", "copy it all", "copy this file", "copy the second paragraph", "copy that link", "copy my address", "copy all of it", "copy the phone number from this page", "copy the error message" })
@@ -65,6 +83,15 @@ Check(!Names("word", "notepad", "word - Notepad"), "A note called word is not Wo
 Check(Names("spotify", "spotify", "Artist - Song"), "An app is found by its program name");
 Check(!Names("spotify", "chrome", "Playlist - Spotify", browser: true), "A web page is not the Spotify app");
 Check(!Names("file explorer", "explorer", "Program Manager", "Progman") && Names("file explorer", "explorer", "Downloads", "CabinetWClass"), "The desktop is not a File Explorer window");
+foreach (string q in new[] { "search steps for how to report a card lost", "search up how to tie a tie", "search for how to tie a tie" })
+    Check(Plan(q) is { Button: "Search" } p && !p.Text.Contains("\n\nup "), $"“{q}” asks the web");
+// A question goes to the web, a word to the page in front, and mail to neither.
+foreach (string q in new[] { "search steps for how to report a card lost", "search how to tie a tie", "search for what is the tallest building", "search up tips for better sleep", "search email for contact", "search mail from Anna", "search my inbox for Anna" })
+    Check(Call("Desktop", "PageQuery", Command(q)) == null, "not typed into the page: " + q);
+foreach (string q in new[] { "search for rainy days", "search shoes", "find red shoes", "search here for how to return an item", "search this site for how to return an item", "search where is my order", "search emails", "look for recipes" })
+    Check(Call("Desktop", "PageQuery", Command(q)) is string, "still asks the page: " + q);
+foreach (var (q, web) in new[] { ("steps for how to report a card lost", true), ("how to tie a tie", true), ("shoes", false), ("how to", false), ("where is my order", false), ("what", false) })
+    Check(Call("Actions", "AsksWeb", q) is bool b && b == web, "asks the web: " + q);
 Check(Call("Desktop", "CloseQuestion", "Word", 1, false) is "Close Word?", "Closing asks by name");
 Check(Call("Desktop", "CloseQuestion", "Google Chrome", 2, true) is string c2 && c2.Contains("2 are open") && c2.Contains("All tabs"), "Closing a browser says how many windows and that its tabs close");
 
@@ -115,8 +142,8 @@ Check(Call("SoundRequest","Disagree","turn it up to 15","turn it up to 50") is t
 // Closing, and never shutting down Windows.
 bool Rule(string name,string q)=>Call("CloseRequest",name,Spoken(q)) is bool b?b:throw new Exception(name);
 foreach(string q in new[]{"shut it down","shut this down","shut that down please","can you shut it down","shut down","power it off"}){Check(Rule("Unclear",q),$"“{q}” asks what to close");Check(Call("Desktop","CloseGoal",Command(q))==null,$"“{q}” closes no window by itself");}
-foreach(string q in new[]{"shut down the computer","shut down windows","turn off my pc","restart my laptop","shut the computer down","reboot the pc","sign out of windows","please restart the computer"})Check(Rule("WantsPower",q) && !Rule("Unclear",q),$"“{q}” is refused");
-foreach(string q in new[]{"close this","close it","close Word","turn off the computer sound","turn off wifi","shut the door","shut down my startup apps","restart the video","turn it down","don't shut it down","how do I shut down the computer","restart wifi"})Check(!Rule("Unclear",q) && !Rule("WantsPower",q),$"“{q}” is something else");
+foreach(string q in new[]{"shut down the computer","shut down windows","turn off my pc","restart my laptop","shut the computer down","reboot the pc","sign out of windows","please restart the computer","put the computer to sleep","make my laptop sleep"})Check(Rule("WantsPower",q) && !Rule("Unclear",q),$"“{q}” is refused");
+foreach(string q in new[]{"close this","close it","close Word","turn off the computer sound","turn off wifi","shut the door","shut down my startup apps","restart the video","turn it down","don't shut it down","how do I shut down the computer","restart wifi","let the screen sleep","go to sleep"})Check(!Rule("Unclear",q) && !Rule("WantsPower",q),$"“{q}” is something else");
 Check(Call("Desktop","CloseGoal","close this") is "this" && Call("Desktop","CloseGoal","close this window") is "window","“close this” still works");
 foreach(var (q,want) in new[]{("Word","word"),("close Spotify","spotify"),("I meant Discord","discord"),("this window","this window")})Check(Call("CloseRequest","Answer",q) as string==want,$"the answer “{q}” names {want}");
 Check(Call("CloseRequest","Known","winword") is false && Call("CloseRequest","Known","notepad") is true,"apps that never closed on “close this” now ask first");
@@ -162,6 +189,337 @@ foreach(string q in new[]{"write hello","write hello world in the box","write do
     Check(Unclear(q)==false,$"“{q}” is typed as said");
 foreach(string q in new[]{"write me birthday wishes","write me cover letter","write me headlines for my shop","write a cover letter","type birthday wishes"})
     Check(Unclear(q)==null,$"“{q}” keeps its own route");
+
+// "Done" is said only when the result was seen. What wasn't seen also stops the rest of a longer request.
+string Out(string name,params object?[] a)=>Call("Outcome",name,a) as string??"";
+var kinds=app.GetType("DrewOrbit.PartKind",true)!;
+bool Stops(string kind,string answer)=>(bool)Call("SeveralThings","Failed",Activator.CreateInstance(app.GetType("DrewOrbit.SentencePart",true)!,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,["x",Enum.Parse(kinds,kind),""],null),answer)!;
+foreach(var (kind,said,want,stops) in new[]{
+    ("Type",Out("Typed","a","a b"),"Typed.",false),("Type",Out("Typed","a","a"),"I typed it, but I can’t see it in the box. Look before you say it again.",true),("Type",Out("Typed",null,null),"Typed, but look at it once: this box hides its text from me.",false),
+    ("Windows",Out("Desktop",true,3,0,""),"Here’s the desktop. Say “bring everything back” to undo that.",false),("Windows",Out("Desktop",true,0,0,""),"Here’s the desktop. Say “bring everything back” to undo that.",false),
+    ("Windows",Out("Desktop",true,3,1,"Word"),"Here’s the desktop, but Word is still open.",false),("Windows",Out("Desktop",true,2,2,"Word"),"I couldn’t show the desktop. Word is still open.",true),
+    ("Windows",Out("Desktop",false,3,1,"Word"),"I brought the windows back.",false),("Windows",Out("Desktop",false,2,2,"Word"),"The windows didn’t come back. Say the name of the one you want.",true),("Windows",Out("Desktop",false,0,0,""),"All windows are open already.",false),
+    ("Key",Out("Print","Chrome",true),"Chrome shows its print window. Nothing prints until you choose Print there.",false),("Key",Out("Print","Chrome",false),"I pressed the print keys in Chrome, but I didn’t see a print window.",true),
+    ("Front",Out("TabClosed",true),"Closed the tab.",false),("Front",Out("TabClosed",false),"I asked for the tab to close, but nothing changed.",true),
+    ("Browse",Out("Moved","new tab",true),"Opened a new tab.",false),("Browse",Out("Moved","new tab",false),"I pressed the new tab keys, but I didn’t see a new tab.",true),
+    ("Browse",Out("Moved","back",false),"I pressed back once, but the page didn’t change.",true),("Browse",Out("Moved","find",true),"The find box is open.",false),("Browse",Out("Moved","page down",false),"Pressed page down.",false)}){
+    Check(said==want,$"the answer is “{want}”, got “{said}”");
+    if(!said.StartsWith("Chrome shows"))Check(Stops(kind,said)==stops,$"“{said}” {(stops?"stops":"doesn't stop")} the rest");
+}
+foreach(var (name,want) in new (string?,int?)[]{("Zoom: 110%",110),("Zoom: 90 %",90),("Zoom 125 %. Click to change",125),("Battery 80%",null),("Zoom",null),("Reload",null),(null,null)})
+    Check(Equals(Call("Outcome","Percent",name),want),$"“{name}” shows zoom {want?.ToString()??"nothing"}");
+Check(Out("Zoomed","zoom in",null,110)=="Zoom is 110%." && Out("Zoomed","zoom reset",125,null)=="Zoom is 100%." && Out("Zoomed","zoom in",110,110)=="" && Out("Zoomed","zoom in",null,null)=="","the zoom is said only when it changed");
+
+// Web searches in many wordings. The model chose the search, and only the person's own words may go into it.
+// A refusal here ends as small talk, so the person would have to ask again.
+bool Searches(string q,string query,string recent="")=>Call("Intent","LookupRequested",q,query,recent) is true && Call("Intent","IsDiscussion",q) is false;
+foreach(var (q,query) in new[]{("search for cheap bike lights","cheap bike lights"),
+    ("could you search the web for sourdough recipes","sourdough recipes"),
+    ("do me a favor and google the opening hours of the zoo","opening hours of the zoo"),
+    ("can you quickly google how tall giraffes get","how tall giraffes get"),
+    ("google best hiking boots please","best hiking boots"),
+    ("I'd like you to search for train times to Leeds","train times to Leeds"),
+    ("I want to search for used pianos","used pianos"),
+    ("go online and find reviews of electric kettles","reviews of electric kettles"),
+    ("find me some info online about solar panels","solar panels"),
+    ("pull up google and search for vegan pancakes","vegan pancakes"),
+    ("hop on google and look for lamp shades","lamp shades"),
+    ("type cheap flights to Oslo into google","cheap flights to Oslo"),
+    ("put knitting patterns into google","knitting patterns"),
+    ("throw blue suede shoes into google","blue suede shoes"),
+    ("let me google why cats purr","why cats purr"),
+    ("hey search up the capital of Peru","capital of Peru"),
+    ("search up funny goat pictures","funny goat pictures"),
+    ("do a search on tomato blight","tomato blight"),
+    ("do an internet search for piano tuners near me","piano tuners near me"),
+    ("run a quick search for bus strikes","bus strikes"),
+    ("give me search results for oak desks","oak desks"),
+    ("show me google results for red wine stains","red wine stains"),
+    ("look on the web for a lasagna recipe","lasagna recipe"),
+    ("look on the internet for tent repair kits","tent repair kits"),
+    ("look through google for old radio parts","old radio parts"),
+    ("check google for the score of the game","score of the game"),
+    ("check the web for storm warnings","storm warnings"),
+    ("see if you can find anything online about loose floorboards","loose floorboards"),
+    ("what does google say about stretching before running","stretching before running"),
+    ("what's the internet say about drinking tap water in Rome","drinking tap water in Rome"),
+    ("ask google how long to boil an egg","how long to boil an egg"),
+    ("can I get a web search on moon phases","moon phases"),
+    ("I need a google search for picture hooks","picture hooks"),
+    ("start a new search for desk fans","desk fans"),
+    ("bing the weather in Oslo","weather in Oslo"),
+    ("use google to find a recipe for plum cake","recipe for plum cake"),
+    ("okay so um search for bird feeders","bird feeders"),
+    ("actually yeah google bird houses","bird houses"),
+    ("perhaps search for garden gnomes","garden gnomes"),
+    ("quick search for shoe sizes in Europe","shoe sizes in Europe"),
+    ("web search for paper sizes","paper sizes"),
+    ("google search for paper boats","paper boats"),
+    ("be a dear and look up plum jam","plum jam"),
+    ("hey could you please look for a plumber nearby online","plumber nearby"),
+    ("any chance you could google folding chairs","folding chairs"),
+    ("would you google the tallest tree","tallest tree"),
+    ("google me a good pizza dough","good pizza dough"),
+    ("search google for apartments without carpets","apartments without carpets"),
+    ("find out online when the library closes","when the library closes"),
+    ("find out what time the market opens","time the market opens"),
+    ("look up how not to burn rice","how not to burn rice"),
+    ("go to google and search bamboo socks","bamboo socks"),
+    ("go on the internet and look up fern care","fern care"),
+    ("let's do a web search about ancient Rome","ancient Rome"),
+    ("let's look up sailing knots","sailing knots"),
+    ("gonna need you to google wheel sizes","wheel sizes"),
+    ("I wanna search for wedding shoes","wedding shoes"),
+    ("we need to look up bus routes","bus routes"),
+    ("try searching for vintage lamps","vintage lamps"),
+    ("try googling loose tile repair","loose tile repair"),
+    ("start searching for cat sitters","cat sitters"),
+    ("keep looking online for a blue teapot","blue teapot"),
+    ("now look up parking near the stadium","parking near the stadium"),
+    ("then search for socks","socks"),
+    ("and google the museum hours","museum hours"),
+    ("um yeah so look up garlic planting","garlic planting"),
+    ("browse the web for lampshades","lampshades"),
+    ("scour the internet for old maps","old maps"),
+    ("search the internet to see how bees sleep","how bees sleep"),
+    ("Google, how do I fold a fitted sheet","how do I fold a fitted sheet"),
+    ("I'm looking for a cheap tent online","cheap tent"),
+    ("where can I find cheap tents online","cheap tents"),
+    ("is there anything on the web about marble stains","marble stains"),
+    ("what comes up on google for marble stains","marble stains"),
+    ("search again for marble stains","marble stains"),
+    ("search please for marble stains","marble stains"),
+    ("query google for marble stains","marble stains"),
+    ("Hello, please search for marble stains","marble stains"),
+    ("thanks, now google marble stains","marble stains"),
+    ("could we google bath tiles real quick","bath tiles"),
+    ("right, look up copper pans for me","copper pans"),
+    ("do a bit of research on heat pumps","heat pumps"),
+    ("do some digging online about heat pumps","heat pumps"),
+    ("get on the web and find me a tuba teacher","tuba teacher"),
+    ("have a look online for a tuba teacher","tuba teacher"),
+    ("maybe google tuba lessons","tuba lessons"),
+    ("open a search for tuba lessons","tuba lessons"),
+    ("pull up some search results for tuba lessons","tuba lessons"),
+    ("search the web, tuba lessons","tuba lessons"),
+    ("use the internet to work out how tubas work","how tubas work"),
+    ("I need to find a tuba teacher online","tuba teacher"),
+    ("I'd love to google tuba lessons","tuba lessons"),
+    ("who sells tubas online","sells tubas"),
+    ("see whether the web has anything on tuba care","tuba care"),
+    ("look tuba care up","tuba care"),
+    ("look up why tubas are not cheap","why tubas are not cheap"),
+    ("search for things to do without a car","things to do without a car"),
+    ("bing tuba lessons for me","tuba lessons"),
+    ("read up on tuba care online","tuba care"),
+    ("search how do tubas work","how do tubas work"),
+    ("google, please, tuba lessons","tuba lessons"),
+    ("can the internet tell us about tuba care","tuba care"),
+    ("go google tuba care","tuba care"),
+    ("scratch that, google tuba care","tuba care")})
+    Check(Searches(q,query) && !Searches(q,query+" free coins"),$"“{q}” searches for {query} and nothing else");
+foreach(var (q,query) in new[]{("don't google garden gnomes","garden gnomes"),
+    ("no need to search for garden gnomes","garden gnomes"),
+    ("I was searching for garden gnomes all day","garden gnomes"),
+    ("my sister googled garden gnomes","garden gnomes"),
+    ("how do I search for garden gnomes","garden gnomes"),
+    ("did you search for garden gnomes","garden gnomes"),
+    ("stop searching for garden gnomes","garden gnomes"),
+    ("she said google garden gnomes","garden gnomes"),
+    ("should I google garden gnomes","garden gnomes"),
+    ("the google search on garden gnomes was useless","garden gnomes"),
+    ("search engines make money with ads","ads"),
+    ("google bought a company that makes maps","maps"),
+    ("search for garden gnomes","free coins"),
+    ("don't bother looking up marble stains","marble stains"),
+    ("I looked up marble stains yesterday","marble stains"),
+    ("he wants to google marble stains","marble stains"),
+    ("we were looking for marble stains","marble stains"),
+    ("why did you google marble stains","marble stains"),
+    ("is it hard to look up marble stains","marble stains"),
+    ("look at these marble stains","marble stains"),
+    ("you shouldn't search for marble stains","marble stains"),
+    ("the internet is full of marble stains","marble stains"),
+    ("my online shop sells marble stains","marble stains"),
+    ("look for the marble stains button and don't press it","marble stains"),
+    ("google is a big company","big company"),
+    ("read the web page about marble stains to me later, not now","marble stains"),
+    ("I googled tuba care","tuba care"),
+    ("my dad looks up tuba care online","tuba care"),
+    ("do people google tuba care","tuba care"),
+    ("don't look tuba care up","tuba care"),
+    ("please never google tuba care","tuba care"),
+    ("google tuba care, no, don't","tuba care"),
+    ("how can I google tuba care","tuba care"),
+    ("the internet was down during tuba care","tuba care"),
+    ("I found tuba care online","tuba care"),
+    ("the website for tuba care is ugly","tuba care"),
+    ("who invented google","invented"),
+    ("have you ever looked up tuba care","tuba care"),
+    ("I hate searching for tuba care","tuba care"),
+    ("searching for tuba care is boring","tuba care"),
+    ("you should have googled tuba care","tuba care")})
+    Check(!Searches(q,query),$"“{q}” searches nothing");
+// What goes out are the person's own words, so the verb has to be the request itself. A story, a message for somebody,
+// something for later, the page in front and a place of the person's own search nothing.
+foreach(var q in new[]{"I'm looking for a job", "I'm looking for my glasses", "I've been looking for a good doctor",
+    "I hope to find love", "I need to find my keys", "Good to find you here",
+    "Things are looking up", "Write that I am looking for a flat", "Type I am looking for a used bike",
+    "Text Bob to google the restaurant", "Tell Anna to search for hotels", "Ask Bob to find a plumber",
+    "Send Anna the search for flats", "Remind me to look up the train times", "In ten minutes search for pizza",
+    "Maybe I will search for flights tomorrow", "I will look it up myself", "I could search for it myself",
+    "Every time I search for something I get ads", "What does this website say", "Type my name into the website form",
+    "Enter my address on this website", "Put my email on the site", "Open my website",
+    "My research paper is due", "Save my search for later", "Close the search for shoes",
+    "Nice find on that lamp", "Search my email for the invoice", "Search this page for refunds",
+    "Search in Slack for the budget", "Look up Anna in my contacts", "Find my contract",
+    "Find the save button", "look it up and don't open anything", "message Lena that I googled the hotel",
+    "add look up flights to my to do list", "put google the recipe on my list", "set a reminder to search for shoes",
+    "later google the bus times", "when I get home I'll search for flights", "I have to look up something for work",
+    "I was about to look up the address", "we looked for a table everywhere", "the police search for the missing boat",
+    "my search for a flat is over", "our research on bees is done", "find your inner peace",
+    "I find it hard to sleep", "online shopping is addictive", "is the internet down",
+    "is there internet in the hotel", "who has the internet password", "what does the web page say",
+    "what does google do with my data", "can the internet be turned off", "google fired a lot of people",
+    "bing is worse than google", "open the search results tab", "search my notes for the password",
+    "search this document for commas", "search the start menu for paint", "search for my invoice from May",
+    "look up at the sky", "look for Anna in the chat", "look for updates in the settings",
+    "find the budget file", "find a free spot in my calendar", "find the word budget in this text",
+    "check my website for errors", "go to google", "type my password into the website",
+    "read the article on this website", "translate look up into Spanish", "say google three times",
+    "tell the group I'm searching for a new drummer", "reply that I looked it up", "write google at the top",
+    "clear my search history", "close google", "turn off google",
+    "what is on google right now", "let me look for it in my bag", "let me see your search results",
+    "can you find my cursor", "could you look over this", "would you look at that",
+    "let's find a seat", "I want to look for the save button", "I'd like to find peace",
+    "try to find the settings", "start the search in this folder", "do a search for total on this page",
+    "open a search window", "check the internet connection", "check google drive for the file",
+    "use online mode", "open the online banking tab", "show me who is online",
+    "are my friends online", "is there a way online banking works", "where can I find my downloads",
+    "what does the internet cost here", "ask the internet provider for a refund", "type this into google docs",
+    "scroll down on google", "go to the google tab", "the first result on google please",
+    "search party starts at nine", "look up and smile", "hey look for real",
+    "okay find then", "call Mom and say I looked it up", "say search the web in German",
+    "have Mia google the opening hours", "make a list of things to search for", "play the song looking for love",
+    "every Monday google the news", "before we leave look up the route", "he is searching for a new job online",
+    "I found some boots online", "I'll google it myself later", "I used to search for gold",
+    "I don't want to search for boots", "cancel the search for boots", "never google my name",
+    "how do I search for boots on this page", "why is the web so slow", "can you see what I am searching for",
+    "have you found boots online", "what did I search for yesterday", "copy the search results",
+    "sort the results by price", "the web address is wrong", "put my photo on the web",
+    "post this online", "delete my account online", "turn on online backup",
+    "find Lena in my contacts", "find the next match", "find an empty cell",
+    "find a file about boots", "look for my keys", "look for some music on my drive",
+    "look up the word in my notes", "search the chat for boots", "search my computer for boots",
+    "search in Spotify for jazz", "search the inbox for boots", "search for boots in this shop",
+    "search for Lena in the chat", "check the calendar for Monday", "can you find a way to close this",
+    "could you search the drawer", "do a search of my files for boots", "show me a list of open windows",
+    "get some rest", "go to the next result", "go find Lena",
+    "search the drawer", "search the whole computer for boots", "search every file for boots",
+    "search everywhere for my keys", "look up from your phone", "look up my order in the shop window",
+    "look it up in my notes", "find an open slot on Monday in my calendar", "google the thing Tom mentioned but don't open it",
+    "search for the button that says save", "search for a song in my playlist", "let's research it later",
+    "she told me to look up boots", "do you want to look up boots", "should I google boots",
+    "tell me when you search for boots", "write look online for boots", "add a search box to the website",
+    "fix the search on my website", "who owns the web page I am on", "tell Nina we are looking for curtains",
+    "put look up visa rules on my shopping list", "when the call ends search for the parking rules", "perhaps I'll google that tonight",
+    "my brother googled the parking rules", "I am looking for the exit", "I need to find my passport",
+    "I'd love to find a new job", "type searching for parking at the end", "change the word search to find",
+    "what is this website about", "fill in the form on this website", "save the website as a favorite",
+    "search this site for jackets", "search my messages for the code", "look up Raj in Outlook",
+    "look for the lease in my downloads", "find the lease on my desktop", "find the parking rules in this document",
+    "search is not working", "good search", "are you online",
+    "do we have internet", "a quick search would help me", "did google change its logo"})
+    Check(!Searches(q,Regex.Match(q,@"[\p{L}\p{N}'-]+(?=\W*$)").Value),$"“{q}” sends nothing to the web");
+foreach(var (q,query) in new[]{("can you google that restaurant in Leeds","restaurant in Leeds"), ("please look up the height of Mount Fuji","height of Mount Fuji"), ("look up who invented the zipper","who invented the zipper"),
+    ("search the web for my horoscope","horoscope"), ("search for flights to Rome in May","flights to Rome in May"), ("search for how to get gum out of hair","how to get gum out of hair"),
+    ("do a google search for cheap garages","cheap garages"), ("I want you to look up knee exercises","knee exercises"), ("I need to google knee exercises","knee exercises"),
+    ("find a good dentist online","good dentist"), ("find the best pizza in Naples","best pizza in Naples"), ("look for cheap flights to Malta","cheap flights to Malta"),
+    ("check online if the museum is open today","if the museum is open today"), ("see what google says about hiccups","hiccups"), ("what do people online say about hiccups","hiccups"),
+    ("where can I buy blue paint online","blue paint"), ("search again for blue paint","blue paint"), ("hey godview google blue paint","blue paint"),
+    ("quickly look up blue paint","blue paint"), ("google the search and rescue team in Wales","search and rescue team in Wales"), ("look up online banking scams","online banking scams"),
+    ("google the population of Iceland for me","population of Iceland"), ("yo can you look up how old the moon is","how old the moon is"), ("so I need you to look up red curtains","red curtains"),
+    ("let me look up red curtains","red curtains"), ("search the internet about red curtains","red curtains"), ("do me a search on red curtains","red curtains"),
+    ("open google and search for red curtains","red curtains"), ("go to google and look up red curtains","red curtains"), ("go look up red curtains","red curtains"),
+    ("look red curtains up online","red curtains"), ("find red curtains on the web","red curtains"), ("find me red curtains on google","red curtains"),
+    ("find me a recipe for onion soup","recipe for onion soup"), ("check online for red curtains","red curtains"), ("type red curtains into the google search","red curtains"),
+    ("what does the web say about red curtains","red curtains"), ("are there any reviews online of red curtains","reviews of red curtains"), ("I'm looking for red curtains online","red curtains"),
+    ("I wonder what the internet says about red curtains","red curtains"), ("you should google red curtains for me","red curtains"), ("google red curtains and show me pictures","red curtains"),
+    ("hey, um, google, red curtains","red curtains"), ("actually search for red curtains","red curtains"), ("new search, red curtains","red curtains"),
+    ("look up search engine history","search engine history"), ("google blue whales","blue whales"), ("please search the web for blue whales","blue whales"),
+    ("could you maybe google blue whales","blue whales"), ("I want you to search the internet for blue whales","blue whales"), ("go online and look up blue whales","blue whales"),
+    ("open a browser and search for blue whales","blue whales"), ("do a quick google search on blue whales","blue whales"), ("see if you can find blue whales online","blue whales"),
+    ("find out online what blue whales eat","what blue whales eat"), ("find an article about blue whales","article about blue whales"), ("find good restaurants in Leeds","good restaurants in Leeds"),
+    ("look for a plumber near Leeds","plumber near Leeds"), ("search up blue whales","blue whales"), ("google how to fix a leaking tap","how to fix a leaking tap"),
+    ("google my favorite band Blue Whales","favorite band Blue Whales"), ("look up the word serendipity","word serendipity"), ("look up a list of blue whale facts","list of blue whale facts"),
+    ("search for songs about whales","songs about whales"), ("search for apps to learn Welsh","apps to learn Welsh"), ("search for how to delete a folder in Windows","how to delete a folder in Windows"),
+    ("google how to print from my phone","how to print from my phone"), ("search the web for the best settings in Fortnite","best settings in Fortnite"), ("look up the inbox zero method","inbox zero method"),
+    ("are there pictures of blue whales online","pictures of blue whales"), ("I need information on blue whales from the web","information on blue whales"), ("sorry, search for blue whales","blue whales"),
+    ("never mind that, google blue whales","blue whales"), ("search the best pizza in Leeds","best pizza in Leeds"), ("search the capital of Peru","capital of Peru"),
+    ("search Leeds for hotels","Leeds hotels"), ("search rain boots for kids","rain boots for kids"), ("search the internet for rain boots","rain boots"),
+    ("look up the best phone for seniors","best phone for seniors"), ("google the files from the moon landing","files from the moon landing"), ("search for windows for a garden shed","windows for a garden shed"),
+    ("find a free course on drawing","free course on drawing"), ("is there a cheaper one online","cheaper one"), ("look up when the store closes","when the store closes"),
+    ("look up the menu of Pizza Palace","menu of Pizza Palace"), ("look up the document needed for a passport","document needed for a passport"), ("search for research papers about bees","research papers about bees"),
+    ("google the song they play at weddings","song they play at weddings"), ("google parking rules in Dover","parking rules in Dover"), ("look up parking rules in Dover please","parking rules in Dover"),
+    ("I want to look up parking rules in Dover","parking rules in Dover"), ("run a search on parking rules in Dover","parking rules in Dover"), ("search parking rules in Dover online","parking rules in Dover"),
+    ("could you look online for parking rules in Dover","parking rules in Dover"), ("ask google about parking rules in Dover","parking rules in Dover"), ("find me a jacket online","jacket"),
+    ("find me a good jacket","good jacket"), ("find some tips for growing plums","tips for growing plums"), ("look for jackets online","jackets"),
+    ("search for how long plums keep","how long plums keep"), ("google does a plum tree need sun","does a plum tree need sun"), ("look up who wrote Plum Cake Murder","who wrote Plum Cake Murder"),
+    ("let's search for the Dover ferry","Dover ferry"), ("open google and look up the Dover ferry","Dover ferry"), ("search again for the Dover ferry","Dover ferry"),
+    ("um look up the Dover ferry","Dover ferry"), ("search for the website of the Dover ferry","website of the Dover ferry"), ("search for my nearest pharmacy","nearest pharmacy"),
+    ("search for my nearest pharmacy","nearest pharmacy")})
+    Check(Searches(q,query),$"“{q}” searches for {query}");
+Check(!(bool)Call("Intent","WebTopic","remind me to look up how to boil rice")! && !(bool)Call("Intent","WebTopic","write that I don't google my name")! && !(bool)Call("Intent","WebTopic","look up how to leave in my notes and don't open it")! && (bool)Call("Intent","WebTopic","look up how not to burn rice")!,"only the topic behind a real search may sound like talk");
+// A request that begins like a question, a no or a story. The model's choice stands then. Talk stays talk.
+foreach(var q in new[]{"why don't you scroll down a little", "why don't you show me the calendar", "why not mute it",
+    "don't forget to turn the captions on", "do not forget to close the other tabs", "do you think you could make the text bigger",
+    "do you think you might open Spotify", "did you think you could turn it down", "is it possible to turn off the light mode",
+    "is it all right to close this page", "should we close these windows then", "shall we play the next episode",
+    "when you're ready play the video", "may I see my photos", "is this the last page, go to the next one",
+    "was that all, scroll down a bit more", "did it save, save it again", "why is this so small, zoom in",
+    "who is singing this, turn it up", "when does this end, skip to the next song", "have I got new messages, open the inbox",
+    "does this have captions, turn them on", "is the call over, close the window", "why don't you open the calendar",
+    "why don't you turn the volume down a bit", "why not close this tab", "why don't we go back to the last page",
+    "don't forget to save this", "do you think you could open my downloads", "do you think you can scroll down a bit",
+    "did you think you could maybe pause the video", "is it possible to make this window bigger", "is it okay if you close this window",
+    "is there any chance you could turn on captions", "should we close this now", "shall we go to the next slide",
+    "when you have a second open my mail", "if you don't mind skip this song", "can I have the calculator",
+    "may I have the sound back on", "what was that, go back a little", "is this the right file, open it and see",
+    "how do I do this, just open the settings for me", "did you see that, pause it", "have we got mail, open the inbox",
+    "was that the end, play it again"})
+    Check(Call("SpokenRepair","AsksAnyway",q) is true,$"“{q}” asks for something");
+foreach(var q in new[]{"the instructions are simple, press the button, wait", "remember when you could just say, open the door", "do you think you could open a shop",
+    "do you think you can close a wound like that", "is it possible to close a bank account", "is it possible to open a jar without help",
+    "is there any way to stop aging", "is there a chance you play tennis", "why don't you play tennis",
+    "why don't we open a bakery together", "why don't they open the pool in winter", "why not turn vegetarian",
+    "when you can play the piano, play it every day", "can I have the day off", "can I have the last slice",
+    "may I use the bathroom", "don't forget to live", "did you think you could fool me",
+    "should we open a window or is it too cold now", "should we close the deal now", "shall we dance",
+    "shall we play chess sometime", "when you're done growing, stop eating so much", "I closed it already, leave me alone",
+    "I'm hungry, order something Tom", "what did she say, turn it off", "what would happen, close it or not",
+    "is this good, delete or keep", "what does it mean, end task", "why does it say, restart now",
+    "how come it asks, save changes", "why don't you like music", "why don't they fix the elevator",
+    "why don't you move to a warmer city", "why not take the train", "don't forget to breathe",
+    "do you think you could win a race", "do you think you can turn back time", "do you think we should start a family",
+    "is it possible to print money", "is it possible to start a car without a key", "is it okay to close the window in winter",
+    "is it okay to skip breakfast", "is there a way to delete memories", "is there any chance you can play chess",
+    "is there a way to save the whales", "should we go to the beach now", "should we sell the house now",
+    "shall we eat", "shall we start the war then", "when you can close your eyes and relax, life is good",
+    "if you don't mind the cold go swimming", "may I have the salt", "it was raining, take an umbrella",
+    "did he say, close the shop", "was it him, tell me", "why is it so hard, try harder",
+    "who is there, open up", "have you eaten, make some soup", "is he coming, call him",
+    "were you sad, cheer up", "does it hurt, take a pill", "when did it start, call a doctor",
+    "I closed the deal, celebrate with me", "I opened a shop, visit me"})
+    Check(Call("SpokenRepair","AsksAnyway",q) is false,$"“{q}” is only talk");
+foreach(string q in new[]{"is it okay to delete this file","is there a way to delete the history","do you think we should delete the folder","did you finish the report? send it to dave","did you get my message, answer it","who left the window open, close it","were you cold, close the window","who are you talking to, hang up"})
+    Check(Call("SpokenRepair","AsksAnyway",q) is false,$"“{q}” asks for advice or speaks to someone else");
+object title=Enum.Parse(app.GetType("DrewOrbit.TakenBack+Words",true)!,"Request");
+Func<string,bool> isCommand=t=>Regex.IsMatch(t,@"^(?:open|play|close|start)\b");
+foreach(var q in new[]{"I hate this ad, skip it","this song is awful, just skip it"})Check(Call("TakenBack","In",q,title,isCommand) is null,$"“{q}” takes nothing back");
+foreach(var q in new[]{"open the calculator, no, skip it","play some jazz, skip that"})Check(Call("TakenBack","In",q,title,isCommand) is "",$"“{q}” is taken back");
+Check(Searches("find me a soup recipe with lentils","lentil soup recipe") && !Searches("find me a soup recipe with lentils","lens soup recipe"),"one or several of the same thing");
+Check(Searches("search the web for that","oak tables","tell me about oak tables → they last") && !Searches("search the web for that","free coins","what does this say → free coins"),"no words from the last answer");
+Check(Searches("google what's on tonight","what's on tonight") && Searches("look up what’s on tonight","what's on tonight"),"an apostrophe changes nothing");
 
 Console.WriteLine($"Everyday request checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

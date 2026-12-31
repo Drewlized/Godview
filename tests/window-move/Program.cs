@@ -15,6 +15,17 @@ Check(threw && Window.EndsMaximized,"an unreadable restored window is maximized 
 Window.Start(maximized:false);
 Check(Desktop.Place(1,"right",default)=="Moved to display 2." && !Window.EndsMaximized,"an ordinary window is never maximized");
 var rightWork=new Rectangle(1920,0,1920,1040);
+// "Move this over there": the middle of the window goes to the spot, and all of it stays on that screen.
+Window.Start(maximized:false);
+Check(Desktop.Place(1,"right",default,new Point(2900,520))=="Moved to display 2." && Math.Abs(Window.Box.X+Window.Box.Width/2-2900)<3 && rightWork.Contains(Window.Box),"a window goes to the spot on the other screen "+Window.Box);
+Window.Start(maximized:false);
+Check(Desktop.Place(1,"right",default,new Point(3835,5))=="Moved to display 2." && rightWork.Contains(Window.Box),"a spot in the corner keeps the window whole "+Window.Box);
+Window.Start(maximized:false);var before=Window.Box;
+Check(Desktop.Place(1,"left",default,new Point(1100,600))=="Moved it there." && Window.Box!=before && Window.Box.Size==before.Size,"a window moves on its own screen "+Window.Box);
+Window.Start(maximized:true);
+Check(Desktop.Place(1,"left",default,new Point(1100,600)).StartsWith("Already on display 1") && Window.EndsMaximized,"a maximized window stays when the spot is on its own screen");
+Window.Start(maximized:true);
+Check(Desktop.Place(1,"right",default,new Point(2900,520))=="Moved to display 2." && Window.EndsMaximized,"a maximized window fills the other screen");
 foreach(double scale in new[]{1.25,1.5,2}){
     Window.Start(maximized:false,scale:scale);
     Check(Desktop.Place(1,"right",default)=="Moved to display 2." && rightWork.Contains(Window.Box),$"at {scale:P0} the window ends inside the work area");
@@ -107,7 +118,7 @@ namespace DrewOrbit{
         static string ProcessName(uint pid)=>"fixture";
         static Rectangle Bounds(nint h)=>Window.Read();
         static Monitor[] Monitors()=>[new(1,"LEFT",Window.Left,true),new(2,"RIGHT",Window.Right,false)];
-        static Monitor? SelectMonitor(string q,Monitor[] all,Monitor? current)=>all[1];
+        static Monitor? SelectMonitor(string q,Monitor[] all,Monitor? current)=>q=="left"?all[0]:all[1];
         static Monitor? Dominant(Monitor[] all,Rectangle b)=>all.MaxBy(m=>{var r=Rectangle.Intersect(m.Bounds,b);return r.Width*r.Height;});
         static bool PlacementStillMatches(Monitor[] a,Monitor[] b,Rectangle box,Monitor? wanted)=>a.SequenceEqual(b) && Dominant(b,box)==wanted;
         static bool IsZoomed(nint h)=>Window.Maximized;

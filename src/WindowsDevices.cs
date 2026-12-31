@@ -142,6 +142,11 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         string action=request.Action;
         var players=(await hardware.Players(token)).Where(p=>request.Scope=="" || p.App.Equals(request.Scope,StringComparison.OrdinalIgnoreCase))
             .Select(p=>(Player:p,p.State)).ToArray();
+        if(request.Title!=""){
+            var match=new List<(IWindowsPlayer Player,PlayerState State)>();
+            foreach(var p in players)if(WindowsControl.Fits(request.Title,await p.Player.Title(token)))match.Add(p);
+            players=match.ToArray();
+        }
         if(players.Length==0)return null;
         var playing=players.Where(p=>p.State==PlayerState.Playing).Select(p=>p.Player).ToArray();
         if(action=="read"){
@@ -173,6 +178,12 @@ internal sealed class WindowsDevices(IWindowsHardware hardware)
         bool? sent;
         try{sent=await player.Send(action);}catch(Exception){sent=null;}
         if(sent==false)return app+" didn’t accept that. I didn’t try again.";
+        if(action=="replay"){
+            if(sent==null)return "I asked "+app+" to start again from the beginning once, but couldn’t confirm it.";
+            // Paused, it would only stand at the beginning.
+            if(player.State!=PlayerState.Playing && player.Can("play")){token.ThrowIfCancellationRequested();try{await player.Send("play");}catch(Exception){}}
+            return "From the beginning"+(await player.Title(CancellationToken.None) is {Length:>0} title?": "+title+".":", in "+app+".");
+        }
         for(int i=0;i<20;i++){
             try{
                 if(action is "pause" or "play"){

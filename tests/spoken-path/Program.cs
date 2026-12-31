@@ -16,7 +16,11 @@ partial class Popup{
     Desktop.Pointing? spokenPoint;SpeechDraft? draft;CancellationTokenSource? pauseRead;Task? checkingEndpoint;Task speakerTail=Task.CompletedTask;
     readonly IntPtr previous=0;object? numberBoard;
     readonly dynamic ThreadPane=null!,Question=null!,Answer=null!;
-    bool Live=>live!=null;
+    bool Live=>live!=null;object? interruptedTask;void BarReady(int sentence){}
+    void HearCalm(bool final,float[] samples){} void BindCalm(float[] samples){} void NotePhrase(int id,float[] samples){}
+    static void WordDuringOpening(string words){} void KeepEarlyAnswer(string words){} void ObserveScreen(string words){} static bool ScreenHides(string words)=>false;
+    bool ExactOn=>true;static string Tidy(string words)=>words;void BarHears(string words,bool careful=false,bool whole=false){}
+    static class readerPart{internal const bool Resting=false;internal static readonly DateTimeOffset Until=default;} static string Soon(TimeSpan wait)=>"";
     internal static readonly Desk desk=new();
     int decoding;
     readonly SemaphoreSlim decodeLock=new(1);static Task<Streaming>? recognizer;static float Known;
@@ -58,7 +62,7 @@ partial class Popup{
     static Streaming engine=null!;static TurnSense sense=null!;
     internal readonly List<(long At,bool Final,string Words)> Seen=new();
     internal readonly List<(long At,string Words)> Screen=new();internal static bool Exactly;
-    internal static int Lead=24000;internal static float Noise=.0006f;internal static float MicGain=1;
+    internal static int Lead=24000,Tail=48000;internal static float Noise=.0006f;internal static float MicGain=1;
     // Plays one take through the microphone path. Returns when 3 s of quiet have passed.
     internal static Popup Hear(float[] pcm,float level,int seed){
         var p=new Popup();var mic=new CancellationTokenSource();p.live=mic;var token=mic.Token;
@@ -73,7 +77,7 @@ partial class Popup{
 #endif
         using var feed=new Streaming.Feed(engine,(words,final,samples)=>{p.Seen.Add((Clock.Now,final,words));p.Steps.Add("<"+Clock.Now%1000000+(final?" END ":" ")+words+">");var stamp=p.StampDelivery();bool half=Streaming.Half;desk.Post(_=>p.DeliverWords(stamp,words,final,samples,token,half:half),null);},
             samples=>{var stamp=p.StampDelivery();desk.Post(_=>{if(p.AcceptDelivery(stamp,token))p.EarlyDecode(samples!,token);},null);});
-        int lead=Lead,total=lead+pcm.Length+48000;
+        int lead=Lead,total=lead+pcm.Length+Tail;
         for(int at=0;at<total;at+=512){
             var block=new float[512];
             for(int i=0;i<512;i++){int n=at+i-lead;double v=(random.NextDouble()*2-1)*Noise+(n>=0 && n<pcm.Length?pcm[n]*level*2:0);
@@ -152,9 +156,23 @@ partial class Popup{
         return a.StartsWith("model")?Wrong(want,got)<=.2:a==b;
     }
     // Every recording in words.tsv: the quick live words just before the end, and the words that were acted on.
+    // What the readers alone make of a recording, without any rule in front of them.
+    static void Ceiling(string folder,string outFile){
+        int part=int.Parse(Environment.GetEnvironmentVariable("PART")??"0"),parts=int.Parse(Environment.GetEnvironmentVariable("PARTS")??"1");
+        Task.Run(()=>voice.Decode(new float[16000],default)).Wait();System.Threading.Thread.Sleep(9000);
+        using var main=new StreamWriter(outFile+".final.tsv");using var second=new StreamWriter(outFile+".second.tsv");
+        foreach(var row in File.ReadAllLines(Path.Combine(folder,"words.tsv")).Skip(1).Where((_,i)=>i%parts==part)){
+            var f=row.Split('\t');var raw=File.ReadAllBytes(Path.Combine(folder,"clips",f[0]));var pcm=new float[(raw.Length-44)/2];
+            for(int i=0;i<pcm.Length;i++)pcm[i]=BitConverter.ToInt16(raw,44+i*2)/32768f;
+            pcm=pcm[24000..^16000];float top=pcm.Select(Math.Abs).OrderDescending().ElementAt(pcm.Length/200),up=Math.Min(200,.25f/Math.Max(top,1e-5f));
+            for(int i=0;i<pcm.Length;i++)pcm[i]=Math.Clamp(pcm[i]*up,-1,1);
+            main.WriteLine(f[0]+"\t"+Task.Run(()=>voice.Decode(pcm,default)).Result);second.WriteLine(f[0]+"\t"+voice.FirstReading(pcm,default).Result);main.Flush();second.Flush();
+        }
+    }
     static void Dictate(string folder,string outFile){
         using var live=new StreamWriter(outFile+".live.tsv");using var acted=new StreamWriter(outFile+".final.tsv");using var steps=new StreamWriter(outFile+".steps.tsv");
-        Lead=9600;Noise=.0004f;int at=0;Exactly=Environment.GetEnvironmentVariable("EXACT")!="0";
+        Lead=9600;Noise=.0004f;if(Environment.GetEnvironmentVariable("ASIS")=="1"){Lead=0;Tail=4096;Noise=0;} // The recording brings its own room, before and after.
+        int at=0;Exactly=Environment.GetEnvironmentVariable("EXACT")!="0";
         int part=int.Parse(Environment.GetEnvironmentVariable("PART")??"0"),parts=int.Parse(Environment.GetEnvironmentVariable("PARTS")??"1");
         using var screen=new StreamWriter(outFile+".screen.tsv");
         foreach(var row in File.ReadAllLines(Path.Combine(folder,"words.tsv")).Skip(1).Where((_,i)=>i%parts==part)){
@@ -175,11 +193,13 @@ partial class Popup{
         // The loudness of the person's voice, when it is already known.
         Known=float.Parse(Environment.GetEnvironmentVariable("VOICE")??"0",System.Globalization.CultureInfo.InvariantCulture);
 #endif
+        if(Environment.GetEnvironmentVariable("LEVELS") is {} levels)AutoLevel.On=levels=="1";
         Streaming.Playing=()=>Environment.GetEnvironmentVariable("OTHER")=="1";
         engine=new Streaming();recognizer=Task.FromResult(engine);sense=new TurnSense();engine.Completion=x=>Task.FromResult((float)sense.Score(x));
         SynchronizationContext.SetSynchronizationContext(desk);
         if(args.Length>1 && args[1]=="together"){Together(args[2]);Environment.Exit(0);}
         if(args.Length>1 && args[1]=="stops"){Stops(args[2]);Environment.Exit(0);}
+        if(args.Length>1 && args[1]=="ceiling"){Ceiling(args[2],args[3]);Environment.Exit(0);}
         if(args.Length>1 && args[1]=="words"){Dictate(args[2],args[3]);Environment.Exit(0);}
         string only=args.Length>1?args[1]:"",file=args.Length>2?args[2]:"/tmp/spoken-run.tsv";int step=args.Length>3?int.Parse(args[3]):1;
         var all=Cases().Where(c=>c.Kind.Contains(only)).Where((_,i)=>true).ToArray();

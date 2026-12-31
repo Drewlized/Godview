@@ -1,0 +1,485 @@
+{
+  "format": 1,
+  "apps": [
+    "gimp"
+  ],
+  "version": "GIMP 3.0 for Windows",
+  "language": "en-US",
+  "sources": {
+    "file": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/file-actions.c",
+      "read": "2026-12-30"
+    },
+    "image": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/image-actions.c",
+      "read": "2026-12-30"
+    },
+    "edit": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/edit-actions.c",
+      "read": "2026-12-30"
+    },
+    "dialogs": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/dialogs-actions.c",
+      "read": "2026-12-30"
+    },
+    "view": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/view-actions.c",
+      "read": "2026-12-30"
+    },
+    "select": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/select-actions.c",
+      "read": "2026-12-30"
+    },
+    "layers": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/layers-actions.c",
+      "read": "2026-12-30"
+    },
+    "context": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/actions/context-actions.c",
+      "read": "2026-12-30"
+    },
+    "crop": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimpcroptool.c",
+      "read": "2026-12-30"
+    },
+    "scale": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimpscaletool.c",
+      "read": "2026-12-30"
+    },
+    "rotate": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimprotatetool.c",
+      "read": "2026-12-30"
+    },
+    "rect": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimprectangleselecttool.c",
+      "read": "2026-12-30"
+    },
+    "fuzzy": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimpfuzzyselecttool.c",
+      "read": "2026-12-30"
+    },
+    "brush": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimppaintbrushtool.c",
+      "read": "2026-12-30"
+    },
+    "eraser": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimperasertool.c",
+      "read": "2026-12-30"
+    },
+    "text": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimptexttool.c",
+      "read": "2026-12-30"
+    },
+    "bucket": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimpbucketfilltool.c",
+      "read": "2026-12-30"
+    },
+    "picker": {
+      "url": "https://raw.githubusercontent.com/GNOME/gimp/gimp-3-0/app/tools/gimpcolorpickertool.c",
+      "read": "2026-12-30"
+    }
+  },
+  "skills": [
+    {
+      "id": "gimp.export",
+      "do": "Open Export As",
+      "say": [
+        "+open((export|export window|export as))",
+        "export (this|the|my) (picture|image|photo|pic|canvas|document)",
+        "export (it|this)",
+        "(make|turn|convert) (it|this|this|the|my (picture|image|photo|pic|canvas|document)) [in|into|to] (a|an) (png|jpg|jpeg|webp|gif|tiff)",
+        "(export|save) (it|this|this|the|my (picture|image|photo|pic|canvas|document)) as (a|an) (png|jpg|jpeg|webp|gif|tiff)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+E and end the name with the kind, such as .png.",
+      "source": "file",
+      "checked": "page",
+      "needs": "an open picture"
+    },
+    {
+      "id": "gimp.save",
+      "do": "Save the GIMP file",
+      "say": [
+        "save (it|this|the file|my work|the project)",
+        "!save"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+S. It keeps the layers in an .xcf file.",
+      "source": "file",
+      "checked": "page",
+      "needs": "an open picture"
+    },
+    {
+      "id": "gimp.open",
+      "do": "Open a picture",
+      "say": [
+        "open [a|another|my|an] (picture|image|photo|file)",
+        "load a (picture|image|photo|file)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+O", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+O and choose the file.",
+      "source": "file",
+      "checked": "page"
+    },
+    {
+      "id": "gimp.new",
+      "do": "Make a new picture",
+      "say": [
+        "+make((image|picture|canvas|file|document))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+N", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+N and choose the size.",
+      "source": "image",
+      "checked": "page"
+    },
+    {
+      "id": "gimp.undo",
+      "do": "Undo the last step",
+      "say": [
+        "[oops] undo (it|that|this|the last (step|change|thing))",
+        "take that back",
+        "!undo"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Z", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Z.",
+      "source": "edit",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Y"
+    },
+    {
+      "id": "gimp.search",
+      "do": "Search for a command",
+      "say": [
+        "(search|look) for (a|some) (command|tool|filter|menu)",
+        "(find|search) [a|the] (command|commands|filter|tool)",
+        "+open((search|command search))"
+      ],
+      "steps": [
+        {"do": "key", "key": "Slash", "then": {"unsure": true}}
+      ],
+      "how": "Press the slash key and type what you look for, such as levels.",
+      "source": "dialogs",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.fit",
+      "do": "Fit the picture in the window",
+      "say": [
+        "fit [(this|the|my)] [picture|image|photo|pic|canvas|document|it] (on|to|in|into) [the|my] (screen|window)",
+        "[lemme] (show|see) [me] (this|the|my) (whole|entire|full) (picture|image|photo|pic|canvas|document)",
+        "zoom (to fit|out all the way)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+J", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+J.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open picture"
+    },
+    {
+      "id": "gimp.actual-size",
+      "do": "Show the picture at 100%",
+      "say": [
+        "(zoom|go|set [the] zoom) to (100%|100 percent|a hundred percent|actual size|real size)",
+        "(show|see) [me] (this|the|my) (picture|image|photo|pic|canvas|document) at (100%|100 percent|actual size|real size|full size)"
+      ],
+      "steps": [
+        {"do": "key", "key": "1", "then": {"unsure": true}}
+      ],
+      "how": "Press 1.",
+      "source": "view",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.select-none",
+      "do": "Drop the selection",
+      "say": [
+        "!deselect [everything|all|it|this|the selection]",
+        "(drop|clear|remove|lose|cancel) (the|this|my) selection",
+        "select nothing",
+        "(make|get) [the] marching ants (go away|stop|disappear)",
+        "get rid of [the] marching ants",
+        "(hide|remove) [the] marching ants"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+A", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+A.",
+      "source": "select",
+      "checked": "page",
+      "needs": "an open picture"
+    },
+    {
+      "id": "gimp.invert-selection",
+      "do": "Select the opposite",
+      "say": [
+        "(invert|inverse|flip|reverse|turn) (this|the|my) selection [around|round|the other way|the other way around|the other way round|inside out]",
+        "select (the opposite|everything else|the inverse|the rest)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+I", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+I.",
+      "source": "select",
+      "checked": "page",
+      "needs": "a selection",
+      "undo": "Ctrl+I again"
+    },
+    {
+      "id": "gimp.duplicate-image",
+      "do": "Make a second picture from this one",
+      "say": [
+        "(duplicate|copy) (this|the|my) (whole|entire) (picture|image|photo|pic|canvas|document)",
+        "duplicate (this|the|my) (picture|image|photo|pic|canvas|document)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+D. The copy opens as its own picture.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture"
+    },
+    {
+      "id": "gimp.duplicate-layer",
+      "do": "Duplicate the layer",
+      "say": [
+        "(duplicate|copy|clone|double) (this|the|my) [current|selected] layer",
+        "make a [second|another] (copy|duplicate) of (this|the|my) layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+Shift+D", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+Shift+D.",
+      "source": "layers",
+      "checked": "page",
+      "needs": "an open picture with the layer chosen",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "gimp.merge-visible",
+      "do": "Open Merge Visible Layers",
+      "say": [
+        "(merge|combine|join|squash|mash) [all] [the|my|these] [visible] layers [(together|into one)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+M", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+M, choose how, then Merge.",
+      "source": "image",
+      "checked": "page",
+      "needs": "an open picture",
+      "undo": "Ctrl+Z"
+    },
+    {
+      "id": "gimp.layers",
+      "do": "Open the Layers panel",
+      "say": [
+        "(show|open|bring up|pull up|bring back) [me] [the|my] (layers|layers list|layer list) [panel|window]",
+        "where (is|are|did|do|have) [the|my] (layers|layers list|layer list) [panel|window] [go|gone]",
+        "where'd [the|my] (layers|layers list|layer list) [panel|window] go",
+        "(give me|gimme|pop open|pop up|get me|get) [the|my] (layers|layers list|layer list) [panel|window]",
+        "[i] (can't|cannot) (find|see) [the|my] (layers|layers list|layer list) [panel|window]",
+        "[the|my] (layers|layers list|layer list) (panel|window) [is|are] (gone|missing)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Ctrl+L", "then": {"unsure": true}}
+      ],
+      "how": "Press Ctrl+L.",
+      "source": "dialogs",
+      "checked": "page"
+    },
+    {
+      "id": "gimp.crop",
+      "do": "Take the Crop tool",
+      "say": [
+        "crop (this|the|my) (picture|image|photo|pic|canvas|document)",
+        "crop (it|this)",
+        "(cut|trim|chop|slice) [off] [the|some] (edges|sides|borders) [off] [(of|from) (this|the|my) (picture|image|photo|pic)]",
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (crop) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (crop) tool"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+C", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+C, drag over the part to keep and press Enter.",
+      "source": "crop",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.scale",
+      "do": "Take the Scale tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (scale) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (scale) tool",
+        "(resize|scale|stretch|shrink|enlarge) (this|the|my) layer",
+        "make (this|the|my) layer (smaller|bigger|larger)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+S", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+S and click the picture. It scales the layer.",
+      "source": "scale",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.rotate",
+      "do": "Take the Rotate tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (rotate|rotation) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (rotate|rotation) tool",
+        "(rotate|turn|straighten) (this|the|my) layer"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+R", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+R and click the picture. It turns the layer.",
+      "source": "rotate",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.select-rectangle",
+      "do": "Take the rectangle selection",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (rectangle select|rectangle selection|selection rectangle|rectangular selection) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (rectangle select|rectangle selection) tool",
+        "select (a rectangle|a square|with a rectangle)"
+      ],
+      "steps": [
+        {"do": "key", "key": "R", "then": {"unsure": true}}
+      ],
+      "how": "Press R and drag over the part.",
+      "source": "rect",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.select-fuzzy",
+      "do": "Take the Fuzzy Select tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (fuzzy select|magic wand|fuzzy selection|wand) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (fuzzy select|magic wand) tool",
+        "select (a|this|the same) color area"
+      ],
+      "steps": [
+        {"do": "key", "key": "U", "then": {"unsure": true}}
+      ],
+      "how": "Press U and click the area.",
+      "source": "fuzzy",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.brush",
+      "do": "Take the Paintbrush",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (brush|paintbrush|paint brush) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (brush|paintbrush) tool",
+        "(paint|draw) on (it|this|the picture|the image)"
+      ],
+      "steps": [
+        {"do": "key", "key": "P", "then": {"unsure": true}}
+      ],
+      "how": "Press P.",
+      "source": "brush",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.eraser",
+      "do": "Take the Eraser",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (eraser|rubber) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (eraser) tool",
+        "(erase|rub out) (something|some stuff|stuff|things|parts|bits|a part|a bit)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+E", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+E.",
+      "source": "eraser",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.text",
+      "do": "Take the Text tool",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (text|type) tool",
+        "(select|open|show me|find) [me] [the|a|an] (text|type) tool",
+        "(add|write|put|insert|slap|stick|throw) [some|a] (text|words|title) [(on|in|to|onto) (it|this|the picture|the image|the photo)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "T", "then": {"unsure": true}}
+      ],
+      "how": "Press T, click in the picture and type.",
+      "source": "text",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.bucket",
+      "do": "Take the Bucket Fill",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (bucket|bucket fill|paint bucket) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (bucket|bucket fill|paint bucket) tool",
+        "fill (it|this|this area|the area) with the (bucket|paint bucket)"
+      ],
+      "steps": [
+        {"do": "key", "key": "Shift+B", "then": {"unsure": true}}
+      ],
+      "how": "Press Shift+B and click the area.",
+      "source": "bucket",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.color-picker",
+      "do": "Take the Color Picker",
+      "say": [
+        "(use|get|take|pick|grab|choose|switch to|give me|gimme|activate|pick up|hand me) [me] [the|a|an] (eyedropper|color picker|colour picker|dropper) [tool]",
+        "(select|open|show me|find) [me] [the|a|an] (eyedropper|color picker) tool",
+        "(pick|pick up|sample|copy|grab|steal|match) (a|the|this|that) color [from (it|this|the picture|the image)]"
+      ],
+      "steps": [
+        {"do": "key", "key": "O", "then": {"unsure": true}}
+      ],
+      "how": "Press O and click the color.",
+      "source": "picker",
+      "checked": "page",
+      "needs": "an open picture and no text being typed"
+    },
+    {
+      "id": "gimp.swap-colors",
+      "do": "Swap the front and back color",
+      "say": [
+        "(swap|switch|exchange|flip) [the|my] [two] [foreground and background|brush] colors [around]"
+      ],
+      "steps": [
+        {"do": "key", "key": "X", "then": {"unsure": true}}
+      ],
+      "how": "Press X.",
+      "source": "context",
+      "checked": "page",
+      "needs": "an open picture and no text being typed",
+      "undo": "X again"
+    }
+  ]
+}

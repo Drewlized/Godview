@@ -123,17 +123,18 @@ public partial class Popup
         words=AssistantAddress.Body(words);
         if(token.IsCancellationRequested || !Live){predictions.Reset();return;}
         if(LivePlanner.PrepareLaunch(words))Apps.WarmCatalog();
+        bool quick=false;IsQuickQuestion(words,ref quick);
         // Prepare only a stable local interpretation. A changed final turn revokes
         // it, and no desktop action is dispatched by this speculative path.
-        if((!pause && !LivePlanner.PrepareIntent(words)) || brain.Online!=null || brain.ActiveModel is "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu || brain.Profile=="Gaming" ||
+        if(SkipForecast || (!pause && !LivePlanner.PrepareIntent(words)) || brain.Online!=null || brain.ActiveModel is "27B" or ModelSafety.Qwen4 or ModelSafety.Qwen4Cpu || brain.Profile=="Gaming" ||
            pendingChoice is {} choices && Desktop.AnswerChoice(words,choices)!=null || Desktop.ContinueOnTab(words)!=null || Desktop.VisualCardRequest(words) ||
            AssistantAddress.Discussion(words) || !brain.Ready || attach!=0 || !Live || token.IsCancellationRequested || session!=null ||
            Intent.MicCheck(words) || KnownAction(words) || Desktop.ToolbarIntent(words)!=null || Desktop.PageIntent(words)!=null ||
-           Desktop.AtPointer(words) || Desktop.DirectLabel(words)!="" || Intent.IsDiscussion(words)){
+           Desktop.AtPointer(words) || Desktop.DirectLabel(words)!="" || Intent.IsDiscussion(words) || quick){
             predictions.Reset();return;
         }
         var target=check?IntPtr.Zero:Desktop.Target(previous);
-        var history=recent;
+        var history=LastFor(words);
         string key=ContextKey(target),young=ContextKey(target,plannedOn,false);
         if(key!=young && predictions.Holds(words,target,young)){
             // Only the clock ran out. Keep the answer that is on its way and read the
@@ -174,7 +175,7 @@ public partial class Popup
             if(observed!=null && !Current() && (key!=young || !await Unchanged()))observed=null;
             if(observed==null){
                 if(fresh==null){ObserveControls(window);fresh=await Context(window,token);}
-                observed=await Intent.Resolve(brain,text,recent,fresh,token);
+                observed=await Intent.Resolve(brain,text,LastFor(text),fresh,token);
             }
             token.ThrowIfCancellationRequested();
             if(NeedsFreshTarget(observed.Kind,window,Desktop.Target(previous)))
@@ -183,16 +184,21 @@ public partial class Popup
         }catch(OperationCanceledException) when(owner.IsCancellationRequested && !running.IsCancellationRequested){
             // Only the microphone was switched off. The request still stands.
         }
-        return await Intent.Resolve(brain,text,recent,running!=token || Live?Desktop.Name(window):"",running);
+        return await Intent.Resolve(brain,text,LastFor(text),running!=token || Live?Desktop.Name(window):"",running);
     }
+    partial void PrepareQuickAnswer(string words);
+    partial void IsQuickQuestion(string words,ref bool quick);
     async Task PreviewTranscript(SpeechDraft work,int id,CancellationToken token)
     {
         string refined=await work.Text;
         if(token.IsCancellationRequested || id!=phrase || !ReferenceEquals(work,draft) ||
            string.IsNullOrWhiteSpace(refined) || IsEcho(refined) || session!=null || earlyDone!="")return;
         if(Intent.IsDiscussion(heard) && !Intent.IsDiscussion(refined))return;
-        Caption(refined);
-        if(!mini)Answer.Text=refined;
+        PrepareQuickAnswer(refined);
+        BarHears(refined,careful:true,whole:true);bool hide=ScreenHides(refined);if(!BarShowsWords && !hide)Caption(refined);
+        if(!mini && !hide)Answer.Text=refined;
+        if(AnswerEarly(refined,token) && (await EarlyAnswerHolds() || token.IsCancellationRequested || id!=phrase ||
+            !ReferenceEquals(work,draft) || session!=null || earlyDone!=""))return;
         if(Desktop.Destination(refined)==null && !Regex.IsMatch(Actions.CommandText(refined),@"(?i)^(?:open|launch|start|play|click|press|show|scroll|switch|bring|go|close)\b"))Predict(refined,token,true);
     }
 }

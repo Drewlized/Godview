@@ -14,6 +14,10 @@
     <Compile Include="$(App)/src/NearVoice.cs;$(App)/src/MainVoice.cs;$(App)/src/HushModel.cs;$(App)/src/RoomStop.cs" Condition="Exists('$(App)/src/NearVoice.cs')"/>
     <Compile Include="$(App)/src/EchoGuard.cs;$(App)/src/EchoFilter.cs;$(App)/src/RoomSound.cs;$(App)/src/StopEar.cs;$(App)/src/StopRequest.cs" Condition="Exists('$(App)/src/EchoGuard.cs')"/>
     <Compile Include="$(App)/src/EchoDelay.cs" Condition="Exists('$(App)/src/EchoDelay.cs')"/>
+    <Compile Include="$(App)/src/SoonDone.cs" Condition="Exists('$(App)/src/SoonDone.cs')"/>
+    <Compile Include="$(App)/src/MicLevel.cs" Condition="Exists('$(App)/src/MicLevel.cs')"/>
+    <Compile Include="$(App)/src/Hush.cs" Condition="Exists('$(App)/src/Hush.cs')"/>
+    <Compile Include="$(App)/src/ReaderKind.cs" Condition="Exists('$(App)/src/ReaderKind.cs')"/>
     <None Include="half/*.s16" CopyToOutputDirectory="PreserveNewest"/>
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0"/>
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="1.13.8"/>

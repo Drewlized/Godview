@@ -15,7 +15,10 @@ partial class Popup{
         float[] Read(string f)=>MemoryMarshal.Cast<byte,float>(File.ReadAllBytes(f)).ToArray();
         foreach(var file in Directory.GetFiles(folder,"*.f32").Order()){
             string name=Path.GetFileNameWithoutExtension(file);if(only.Length>0 && !only.Contains(name))continue;
-            var x=Read(file);string pc=file[..^4]+".pc";float[]? plays=File.Exists(pc)?Read(pc):null;Other=plays!=null;
+            var x=Read(file);
+            // MIC=0.1 is a microphone at a tenth of its level. The converter's own noise stays.
+            if(Environment.GetEnvironmentVariable("MIC") is {} set){float mics=float.Parse(set,System.Globalization.CultureInfo.InvariantCulture);var hiss=new Random(3);for(int i=0;i<x.Length;i++)x[i]=MathF.Round((x[i]*mics+(float)(hiss.NextDouble()*2-1)*.000026f)*32767)/32767;}
+            string pc=file[..^4]+".pc";float[]? plays=File.Exists(pc)?Read(pc):null;Other=plays!=null;
             var marks=File.ReadAllLines(file[..^4]+".txt").Select(l=>l.Split('|')).Select(f=>(From:int.Parse(f[0]),To:int.Parse(f[1]),Stop:f[2]=="stop",Words:f[3])).ToArray();
             var p=new Popup();var mic=new CancellationTokenSource();p.live=mic;var token=mic.Token;
             var clean=new MicrophoneFilter(voice.OutputReference);engine.Level=new AutoLevel(usual);engine.Exact.Shown=null;engine.Lost=null;
@@ -27,7 +30,7 @@ partial class Popup{
             RoomStop.Said=()=>desk.Post(_=>{if(p.session!=null){p.StopOverRoom();did.Add((now,"STOP","room"));}},null);
             StopEar.Wanted=()=>p.session!=null && p.mode is 2 or 3 or 4;
             RoomStop.Log=null;Streaming.Feed.Ignored=null;
-            void Give(string words,bool final,float[] samples){if(final && Environment.GetEnvironmentVariable("LIVE")=="1")p.Steps.Add("live: "+words);var stamp=p.StampDelivery();bool half=Streaming.Half,stopped=Streaming.Stopped;var open=token;desk.Post(_=>{if(open.IsCancellationRequested)return;if(stopped)p.roomStopped=Now;p.DeliverWords(stamp,words,final,samples,open,half:half);},null);}
+            void Give(string words,bool final,float[] samples){if(final && Environment.GetEnvironmentVariable("LIVE")=="1")p.Steps.Add("live: "+words);if(final && Environment.GetEnvironmentVariable("DUMP") is {Length:>0} dump)File.WriteAllBytes($"{dump}/{name}.{now/16000.0:000.0}.f32",MemoryMarshal.AsBytes(samples.AsSpan()).ToArray());var stamp=p.StampDelivery();bool half=Streaming.Half,stopped=Streaming.Stopped;var open=token;desk.Post(_=>{if(open.IsCancellationRequested)return;if(stopped)p.roomStopped=Now;p.DeliverWords(stamp,words,final,samples,open,half:half);},null);}
             Streaming.Feed Open()=>new(engine,(words,final,samples)=>{if(ear!=null && !once.Main(words,final,Clock.Now))return;Give(words,final,samples);},
                 samples=>{var stamp=p.StampDelivery();desk.Post(_=>{if(p.AcceptDelivery(stamp,token))p.EarlyDecode(samples!,token);},null);});
             var feed=Open();

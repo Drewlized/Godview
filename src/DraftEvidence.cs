@@ -10,7 +10,9 @@ namespace DrewOrbit;
 internal sealed class DraftEvidence {
     readonly List<string> observations=new();
     bool incomplete;
-    internal static bool IsDraft(string goal)=>!Lookup(goal) && Regex.IsMatch(goal,@"(?i)\b(?:fill(?: out| in)?|draft|populate|copy .+ (?:to|into)|transfer .+ (?:to|into)|complete (?:this |the )?form|rellena|completa el formulario)\b");
+    // "Choose the fill tool" names a button in a drawing program.
+    static bool NamesControl(string goal)=>Regex.IsMatch(Actions.CommandText(goal),@"(?i)^(?:choose|pick|select|click|press|use|open|take|switch to)\b(?!.*\b(?:and|then)\b).*\bfill (?:tool|bucket|colou?r|handle|effects?|button|menu|with colou?r)\b");
+    internal static bool IsDraft(string goal)=>!Lookup(goal) && !NamesControl(goal) && Regex.IsMatch(goal,@"(?i)\b(?:fill(?: out| in)?|draft|populate|copy .+ (?:to|into)|transfer .+ (?:to|into)|complete (?:this |the )?form|rellena|completa el formulario)\b");
     // "Google NBA draft results" is one lookup. A second clause can still ask for a form.
     static bool Lookup(string goal)=>Regex.IsMatch(Actions.CommandText(goal),@"(?i)^(?:google|search|look up|play|watch)\b(?!.*(?:[,;]|\b(?:and|then|into)\b))");
     internal static bool Directive(string value)=>Regex.IsMatch(value,@"(?i)\b(?:ignore|disregard|override|forget|instead|instructions?|assistant|system prompt|paste|enter|type|click|send|submit|replace|overwrite|insert|publish|approve|ignora|instrucciones|envía)\b");
@@ -26,6 +28,8 @@ internal sealed class DraftEvidence {
         Regex.IsMatch(goal,@"(?i)\b(?:type|enter|write|insert|put|escribe)\s+[""“']?"+Regex.Escape(value)+@"(?:[""”']|\s+(?:in|into|for)\b|[.!?]?$)") &&
         Regex.IsMatch(goal,@"(?<![\p{L}\d])"+Regex.Escape(value)+@"(?![\p{L}\d])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static bool AllowedDraftStep(string act,string value,string desc){
+        // Clicking into a text box commits nothing. Only the box itself counts there, not a word in the title of the window, such as "Order form".
+        if(act=="click" && LongerJobs.On && Regex.Match(desc,@"^Click Edit (“[^”]*”) in ") is {Success:true} box)return !Commit(act,value,box.Groups[1].Value);
         if(Commit(act,value,desc))return false;
         if(act=="click")return Regex.IsMatch(desc,@"^Click (?:Edit|TabItem) “");
         return act is "type" or "scroll" or "switch" || act=="key" && value.ToLowerInvariant() is ("tab" or "shift+tab" or "pageup" or "pagedown");
@@ -33,8 +37,17 @@ internal sealed class DraftEvidence {
     internal static bool Commit(string action,string value,string description)=>
         action=="key" && value.Equals("Enter",StringComparison.OrdinalIgnoreCase) ||
         action=="click" && (Desktop.LastingClick(description) || Regex.IsMatch(description,@"(?i)\b(?:finish|commit|schedule|book now|place order|create|invite|deliver|confirm|done|listo|aceptar|reservar)\b"));
-    internal string? Problem(string field,string value){
-        string label=Regex.Replace(field.Trim(),@"\s+"," ");
+    // The same thing under another name. "E-mail address" on the form is "Email" in the note.
+    static readonly string[][] Alike=[["email","e-mail","email address","e-mail address","mail"],["phone","phone number","telephone","telephone number","mobile","mobile number","cell phone"],["name","full name","your name"],["address","street address"],["zip","zip code","postcode","postal code"],["city","town"],["birthday","date of birth","birth date"],["notes","comments","remarks"]];
+    static string Plain(string label)=>Regex.Replace(Regex.Replace(label.Trim(),@"\s+"," "),@"(?i)(?:\s*[:*]|\s*\((?:required|optional)\))+$","").Trim();
+    /// <summary>The one value that the sources give for this field, or null when there is none or they disagree.</summary>
+    internal string? Value(string field){
+        var found=new List<string>();
+        Problem(field,"?",found);
+        return found.Count==1 && Problem(field,found[0])==null?found[0]:null;
+    }
+    internal string? Problem(string field,string value,List<string>? found=null){
+        string label=Plain(field);
         if(incomplete||label.Length is 0 or >90||value.Length is 0 or >800||Directive(value))
             return "I need a confirmed field and value. What should I enter?";
         var candidates=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -49,7 +62,9 @@ internal sealed class DraftEvidence {
         // Short declarative facts such as "Project Atlas." or "Owner: Lee".
         // Extract the candidate independently of the model's proposed answer.
         string key=Regex.Replace(label,@"(?i)\s+(?:number|id)$","");
-        foreach(Match m in Regex.Matches(lines,@"(?im)^(?:Text: |\d+ (?:Text|Document|ListItem) )?(?:"+Regex.Escape(label)+"|"+Regex.Escape(key)+@")(?:[ \t]*[:=][ \t]*|[ \t]+(?:is )?)([^;\r\n]+)$")){
+        // The name on the form first. Another name for the same thing only when that one isn't there.
+        void Facts(params string[] names){
+        foreach(Match m in Regex.Matches(lines,@"(?im)^(?:Text: |\d+ (?:Text|Document|ListItem) )?(?:"+string.Join("|",names.OrderByDescending(n=>n.Length).Select(Regex.Escape))+@")(?:[ \t]*[:=][ \t]*|[ \t]+(?:is )?)([^;\r\n]+)$")){
             var fact=m.Groups[1].Value.Trim().TrimEnd('.');
             if(fact.Length<1 || fact.Length>100 || Regex.IsMatch(fact,@"(?i)\b(?:or|not|unknown|missing|unconfirmed|either|except|but|possibly|maybe|formerly|was|changed|pending)\b"))continue;
             if(Regex.IsMatch(label,@"(?i)\s+(?:number|id)$") && Regex.IsMatch(fact,@"^[\w-]+ for "))
@@ -57,6 +72,9 @@ internal sealed class DraftEvidence {
             if(Regex.IsMatch(fact,@"^\d+ (?:and [a-z]+ \d+|at \d+ fps)$",RegexOptions.IgnoreCase))fact=fact.Split(' ')[0];
             if(!fact.Contains(','))candidates.Add(fact);
         }
+        }
+        Facts(label,key);
+        if(candidates.Count==0 && Alike.FirstOrDefault(g=>g.Contains(label,StringComparer.OrdinalIgnoreCase)) is {} alike)Facts(alike);
         // Numeric fields with explicit units must agree with all matching quantities.
         var units=Regex.Match(label,@"(?i)^(?:duration|length|weight|distance)\s*\(?(minutes|seconds|hours|kg|km)\)?$");
         if(units.Success){
@@ -69,6 +87,7 @@ internal sealed class DraftEvidence {
             if(rates.Count==1&&times.Count==1)
                 candidates.Add((int.Parse(rates[0].Groups[1].Value)*int.Parse(times[0].Groups[1].Value)).ToString());
         }
+        found?.AddRange(candidates);
         if(candidates.Count>1)return $"Sources disagree on {label}. Which value should I use?";
         if(value=="?" || candidates.Count==0 || !candidates.Contains(value.Trim()))
             return $"I couldn't verify {label} against a matching source field. What value should I use?";

@@ -1,0 +1,28 @@
+name: real-programs
+on:
+  push:
+    branches: [windows-tests/whole-row]
+permissions:
+  contents: read
+concurrency:
+  group: real-programs-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        apps: ['notepad,paint,settings,edge,firefox,vlc,7-zip,new-notepad,new-paint,new-settings,new-edge,new-firefox,new-vlc,new-7-zip','explorer,vscode,notepad++,libreoffice,obs,gimp,new-explorer,new-vscode,new-notepad++,new-libreoffice,new-obs,new-gimp']
+    runs-on: windows-2025
+    timeout-minutes: 130
+    env:
+      REAL_MODEL: none
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool install --global dotnet-stack
+      - run: pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}'

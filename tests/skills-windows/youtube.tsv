@@ -1,0 +1,39 @@
+# Plan for a real run in Chrome without an account. app	skill	start	words	expect
+# start: "video" is a playing video page (one with captions, a transcript and sound), "home" is the front page. Keys can follow, as in the other plans.
+# An empty expectation means that no page of YouTube gives the names. The run then lists what changed.
+# Left out: skills that end with a click of the person, playlists, chapters and pages that need an account.
+youtube	youtube.captions	video	turn on the captions	
+youtube	youtube.back-10	video	go back ten seconds	
+youtube	youtube.forward-10	video	skip ahead 10 seconds	
+youtube	youtube.back-5	video	go back 5 seconds	
+youtube	youtube.forward-5	video	go forward 5 seconds	
+youtube	youtube.volume-up	video Down Down	make this video louder	
+youtube	youtube.volume-down	video	make this video quieter	
+youtube	youtube.mute	video	mute this video	+Unmute*
+youtube	youtube.pause	video	pause the video	
+youtube	youtube.restart	video	restart the video	
+youtube	youtube.half	video	go to the middle of the video	
+youtube	youtube.frame-next	video K	go forward one frame	
+youtube	youtube.frame-previous	video K	go back one frame	
+youtube	youtube.faster	video	play it faster	
+youtube	youtube.slower	video	play it slower	
+youtube	youtube.speed-0-5	video	play it at half speed	
+youtube	youtube.speed-1-25	video	play it at 1.25 speed	
+youtube	youtube.speed-1-5	video	play it at 1.5 speed	
+youtube	youtube.speed-1-75	video	play it at 1.75 speed	
+youtube	youtube.speed-2	video	play it at double speed	
+youtube	youtube.full-screen	video	make it full screen	full ; +Exit full screen*
+youtube	youtube.theater	video	turn on theater mode	+Default view*
+youtube	youtube.default-view	video T	exit theater mode	+Theater mode*
+youtube	youtube.miniplayer	video	open the miniplayer	+Expand*
+youtube	youtube.next	video	next video	
+youtube	youtube.autoplay-off	video	turn off autoplay	
+youtube	youtube.autoplay-on	video	turn on autoplay	
+youtube	youtube.search-box	home	go to the search box	focus:Search
+youtube	youtube.search	home	search for blue whales	title:blue whales
+youtube	youtube.shorts	home	open shorts	
+youtube	youtube.share	video	open the share menu	+Embed ; +Start at*
+youtube	youtube.transcript	video	show the transcript	
+youtube	youtube.comments	video	scroll to the comments	
+youtube	youtube.history	home	show my watch history	
+youtube	youtube.settings-playback	home	open the playback settings	

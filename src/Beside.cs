@@ -46,8 +46,15 @@ internal static class Beside{
         if(at<0)return null;
         string before=string.Join(' ',whole[..at]),after=string.Join(' ',whole[(at+mine.Length)..]);
         // More of the same request, a correction or a no, however softly it is said.
-        const string goes=@"^(?:and|or|but|then|also|no|nope|not|dont|do not|never|wait|hold|stop|cancel|actually|sorry|scratch|scrap|forget|i mean|instead|please|to|for|from|with|without|in|on|at|by|of|as|until|after|before|about|called|named|make|that says|which|who|because|if|when)\b";
-        if(Regex.IsMatch(after,goes) || Regex.IsMatch(before+" "+after,@"\b(?:no|not|dont|never|wait|stop|cancel)\b"))return null;
+        const string goes=@"^(?:and|or|but|then|also|no|nope|not|dont|do not|never|wait|hold|stop|cancel|actually|sorry|scratch|scrap|forget|i mean|instead|please|to|for|from|with|without|in|on|at|by|of|as|until|after|before|about|called|named|make|that says|which|who|because|if|when|tomorrow|today|tonight|every|next|percent|\d+|(?:the|this|that) (?:one|other|old|new|first|second|last)\b.*)\b";
+        // Any way to take it back, also when only the quick reader has it. A soft "stop" is easily misread.
+        const string back=@"\b(?:no|nah|nope|not|dont|do not|never|nevermind|wait|stop|stopped|stob|cancel|halt|hang on|hold on|quit|abort|undo|oops|whoops|wrong|leave (?:it|that|this)|enough|quiet|hush|pause|go back|i mean|i meant|meant|rather|instead)\b";
+        if(Regex.IsMatch(before+" "+after,back) || Regex.IsMatch(string.Join(' ',Split(live)),back) && !Regex.IsMatch(string.Join(' ',mine),back))return null;
+        // One or two soft words are more often the person's own than a sentence of somebody else.
+        if(whole.Length-mine.Length<3)return null;
+        // What is written or sent can go on with any words. And what deletes, closes or sends keeps every word for the usual checks.
+        if(Regex.IsMatch(string.Join(' ',mine),@"\b(?:type|write|dictate|insert|say|note|text|message|tell|reply|answer|post|comment|email|send|delete|remove|erase|close|quit|buy|order|pay)\b"))return null;
+        if(Regex.IsMatch(after,goes))return null;
         // A softer request can be the person's own next one: "Mute the sound. Open my email."
         if(!far && (SpokenRepair.Asks(before) || SpokenRepair.Asks(after)))return null;
         // In front, only a sentence of its own. "Godview" or "can you" belong to the request.

@@ -1,0 +1,26 @@
+name: Mouse, long jobs and Paint on real windows
+on:
+  push:
+    branches: [windows-tests/longer-tasks, windows-tests/mouse-guard, windows-tests/mouse-7]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-mouse-7
+  cancel-in-progress: true
+jobs:
+  mouse:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: pwsh -NoProfile -File tests/mouse-windows/MouseTrial.ps1 -DisposableSession
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: mouse-windows
+          path: artifacts/mouse-windows

@@ -1,0 +1,54 @@
+# app	skill	start	words	expect
+edge	browser.new-tab	1	open a new tab	title:^New Tab
+edge	browser.reopen-tab	3 Ctrl+W	reopen the tab I just closed	title:Page one
+edge	browser.next-tab	3	next tab	title:Page two
+edge	browser.previous-tab	3 Ctrl+2	previous tab	title:Page one
+edge	browser.last-tab	5	go to the last tab	title:Page five
+edge	browser.tab-1	9 Ctrl+9	go to the first tab	title:Page one
+edge	browser.tab-2	9 Ctrl+9	go to the second tab	title:Page two
+edge	browser.tab-3	9 Ctrl+9	go to the third tab	title:Page three
+edge	browser.tab-4	9 Ctrl+9	go to the fourth tab	title:Page four
+edge	browser.tab-5	9 Ctrl+9	go to the fifth tab	title:Page five
+edge	browser.tab-6	9 Ctrl+9	go to the sixth tab	title:Page six
+edge	browser.tab-7	9 Ctrl+9	go to the seventh tab	title:Page seven
+edge	browser.tab-8	9 Ctrl+9	go to the eighth tab	title:Page eight
+edge	browser.tab-left	3 Ctrl+2	move this tab to the left	left:Page two<Page one
+edge	browser.tab-right	3	move this tab to the right	left:Page two<Page one
+edge	browser.new-window	1	open a new window	windows:1
+edge	browser.bookmark	1	bookmark this page	title:^(Bookmark|Favorite) added|^Edit favorite
+edge	browser.bookmark-all	3	bookmark all tabs	title:all tabs
+edge	browser.bookmarks-bar	1	show the bookmarks bar	new:Favorites bar
+edge	browser.bookmarks	1	open my bookmarks	+Add this page to favorites ; +Search favorites
+edge	browser.history	1	show my history	+Delete browsing data ; +Search history
+edge	browser.downloads	1	show my downloads	+Open downloads folder
+edge	browser.find	1	open the find bar	focus:Find
+edge	browser.find-what	1	find the word pancakes on this page	value:Find on page=pancakes
+edge	browser.find-next	1 Ctrl+F "pancakes" Enter	go to the next match	+Result 3 of 3
+edge	browser.find-previous	1 Ctrl+F "pancakes" Enter	go to the previous match	+Result 1 of 3
+edge	browser.zoom-in	1	zoom in	+zoom 110
+edge	browser.zoom-out	1	zoom out	+zoom 90
+edge	browser.zoom-reset	1 Ctrl+0	reset the zoom	+zoom 100
+edge	browser.full-screen	1	go full screen	full
+edge	browser.reload	1	refresh the page	+loaded 2
+edge	browser.reload-hard	1	hard refresh	+loaded 2
+edge	browser.address-bar	1	go to the address bar	focus:Address and search bar
+edge	browser.home	1	go to the home page	title:New Tab
+edge	browser.save-page	1	save this page	title:^Save As
+edge	browser.source	1	show the page source	title:view-source|page1.html
+edge	browser.developer-tools	1	open the developer tools	+Open DevTools
+edge	browser.open-file	1	open a file in the browser	title:^Open$
+edge	browser.top	1 End	scroll to the top	+at the top
+edge	browser.bottom	1	scroll to the bottom	+at the bottom
+edge	browser.caret	1	turn on caret browsing	title:caret browsing
+edge	browser.profile	1	switch profile	+Set up a new profile
+edge	browser.page-back	1 Enter ~800	go back a page	title:Page one
+edge	browser.page-forward	1 Enter ~800 Alt+Left ~500	go forward a page	title:Page two
+edge	edge.duplicate	1	duplicate this tab	tabs:1
+edge	edge.mute-tab	1	mute this tab	
+edge	edge.read-aloud	1	read this page out loud	+Pause read aloud*
+edge	edge.immersive	1	open the immersive reader	
+edge	edge.collections	1	open collections	
+edge	edge.sidebar-search	1	open the sidebar search	
+edge	edge.paste-go	1 Ctrl+L Ctrl+C	paste and go	
+edge	edge.settings	1	open edge settings	title:Settings
+edge	edge.split-screen	3	split the screen in edge	

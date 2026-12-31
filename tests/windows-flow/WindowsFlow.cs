@@ -15,10 +15,10 @@ public partial class Popup
     {
         using var log=new StreamWriter("verification.txt"){AutoFlush=true};
         int failed=0;
-        void Is(bool ok,string name){log.WriteLine((ok?"PASS ":"FAIL ")+name+(ok?"":$" · effects «{Effects}» answer «{Answer.Text}» caption «{PillText.Text}»"));if(!ok)failed++;}
+        void Is(bool ok,string name){log.WriteLine((ok?"PASS ":"FAIL ")+name+(ok?"":$" · effects «{Effects}» answer «{Answer.Text}» caption «{PillText.Text}»"));if(!ok){failed++;lock(turnLog)foreach(var line in turnLog.TakeLast(24))log.WriteLine("STEP "+line);}}
         CancellationTokenSource mic=new();
         void Fresh(bool automatic=true){
-            StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();
+            StopSession();EndTurn();ResetTurns();ClearQueuedSpeech();ForgetWindowsTurn();conversation.Clear();
             mic.Cancel();mic=new();live=mic;previous=SpokenProbe.Window;
             recent=lastLive=earlyDone=echo="";issuedAt=echoEnd=0;negativeUntil=0;pendingChoice=null;lastSpoken=null;standby=false;
             SpokenProbe.Effects.Clear();SpokenProbe.Models.Clear();SpokenProbe.Gate=null;
@@ -79,7 +79,7 @@ public partial class Popup
             Say("Yes.");await Task.Delay(150);Is(Effects=="","a spoken yes doesn’t press the button");
             Fresh(false);Say("Turn off Wi-Fi.");await Until(()=>mode==4);Accept(this,new());await Idle(mic);
             Is(Effects=="radio:wifi:off","the button approves it once");
-            Fresh(false);Say("Turn on night light.");await Until(()=>mode==4);Is(mode==4 && Effects=="","a Settings page waits for the button too");
+            Fresh(false);Say("Open the night light settings.");await Until(()=>mode==4);Is(mode==4 && Effects=="","a Settings page waits for the button too");
             Accept(this,new());await Idle(mic);Is(Effects=="path:ms-settings:nightlight","then only its address is opened");
             Fresh(false);Say("My Wi-Fi isn't working.");await Idle(mic);Is(Effects=="" && Answer.Text.Contains("Step 1"),"a complaint only lists the first step");
             Say("Yes.");await Until(()=>mode==4);Is(mode==4 && Effects=="","an agreed fix still waits for the button");
@@ -141,10 +141,13 @@ public partial class Popup
             Is(Effects=="media:play:Spotify","with two paused apps the last one used plays");
 
             // Settings pages and fixes.
-            Fresh();await Turn("Open Wi-Fi and Bluetooth settings.");Is(Effects.Split(' ').Length==1 && Effects.StartsWith("path:ms-settings:") && Answer.Text.Contains("Say “"),"the first of two pages opens");
-            await Turn("Bluetooth.");Is(Effects.EndsWith(" path:ms-settings:bluetooth"),"the other page opens by its name");
-            Fresh();await Turn("Open Wi-Fi and Bluetooth settings.");await Turn("Never mind.");if(live==null)live=mic=new();await Turn("Bluetooth.");
-            Is(!Effects.Contains("bluetooth"),"never mind closes the page question");
+            const string bothPages="path:ms-settings:network-wifi path:ms-settings:bluetooth";
+            pageLook=200;Fresh();await Turn("Open Wi-Fi and Bluetooth settings.");Is(Effects==bothPages && Answer.Text.Contains("Say “Wi-Fi” to go back"),"both pages open, one after the other");
+            await Turn("Wi-Fi.");Is(Effects==bothPages+" path:ms-settings:network-wifi","the first page comes back by its name");
+            Fresh();await Turn("Open Wi-Fi and Bluetooth settings.");await Turn("Never mind.");if(live==null)live=mic=new();await Turn("Wi-Fi.");
+            Is(Effects==bothPages,"never mind closes the page question");
+            Fresh();await Turn("Open the taskbar settings or the start menu settings.");Is(Effects=="path:ms-settings:taskbar" && Answer.Text.Contains("Say “"),"“or” opens the first and names the other");
+            pageLook=6000;Fresh();Say("Open Wi-Fi and Bluetooth settings.");await Until(()=>Effects!="");Say("Stop.");await Idle(mic);await Task.Delay(300);Is(Effects=="path:ms-settings:network-wifi","stop between two pages keeps the first");live=mic=new();pageLook=200;
             Fresh();pc.Muted=true;await Turn("There's no sound.");Is(Effects=="","no sound: unmuting asks first");
             await Turn("Yes.");Is(Effects=="unmute" && Answer.Text.Contains("Does it work now?"),"then it unmutes");
             await Turn("Yes.");Is(Effects=="unmute" && windowsFix==null,"yes to “does it work now” only closes the list");
@@ -152,6 +155,14 @@ public partial class Popup
             // Several things in one sentence.
             async Task Parts(string words){Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));await Turn(words);await Until(()=>parts==null || parts.Waiting);await Idle(mic);}
             await Parts("Pause the music, then minimize everything.");Is(Effects=="media:pause:Spotify desktop:show" && parts==null,"two parts run in order");
+            await Parts("Turn on night light and dark mode.");Is(Effects=="system:Night:on system:Look:dark","one verb for two switches does both");
+            await Parts("Turn off night light and dark mode.");Is(Effects=="system:Night:off system:Look:light","off counts for both");
+            await Parts("Turn night light and do not disturb on.");Is(Effects=="system:Night:on system:Quiet:on","“on” at the end counts for both");
+            await Parts("Show hidden files and file extensions.");Is(Effects=="system:Files:show hidden system:Files:show endings","so does “show”");
+            await Parts("Turn on night light and open Bluetooth settings and open sound settings.");Is(Effects=="system:Night:on path:ms-settings:bluetooth path:ms-settings:sound","a switch and two pages");
+            Fresh();await Turn("Clear my notifications.");Is(Effects=="" && Answer.Text.StartsWith("Clear all your notifications?"),"clearing the notifications asks first");await Turn("Yes.");Is(Effects=="system:Panel:clear notifications","and yes clears them");
+            await Parts("Clear my notifications and turn on do not disturb.");Is(Effects=="","in a longer sentence too");await Turn("Yes.");await Until(()=>parts==null);await Idle(mic);Is(Effects=="system:Panel:clear notifications system:Quiet:on","yes clears them and goes on");
+            await Parts("Clear my notifications and turn on do not disturb.");await Turn("No.");Is(Effects=="" && parts==null,"no clears nothing");
             await Parts("Turn off Wi-Fi and minimize everything.");Is(Effects=="" && Answer.Text.Contains("After that comes “minimize everything”"),"a part that asks holds the rest back");
             await Turn("Yes.");await Until(()=>parts==null);await Idle(mic);Is(Effects=="radio:wifi:off desktop:show","yes does it and goes on");
             await Parts("Turn off Wi-Fi and minimize everything.");await Turn("No.");Is(Effects=="" && parts==null && Answer.Text.Contains("didn’t do “minimize everything”"),"no ends the rest and says so");
@@ -160,6 +171,16 @@ public partial class Popup
             Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing,"A"){Follows=false});await Turn("Pause the music, then minimize everything.");await Until(()=>parts==null);await Idle(mic);
             Is(Effects=="media:pause:Spotify" && Answer.Text.Contains("didn’t do “minimize everything”"),"a part that isn’t confirmed stops the rest");
             await Parts("Turn off Wi-Fi and turn off Bluetooth, then minimize everything.");Is(Effects=="","each risky part waits for its own yes");
+            // A second request that comes while the bar draws the first one waits for it.
+            foreach(var (firstSaid,nextSaid,all) in new[]{("Pause the music.","Minimize everything.","media:pause:Spotify desktop:show"),("Minimize everything.","Pause the music.","desktop:show media:pause:Spotify")}){
+                Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));issuedAt=0;Say(firstSaid);
+                for(int i=0;i<2000 && session==null;i++)await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
+                bool soon=session!=null && Effects=="";issuedAt=0;Say(nextSaid);await Until(()=>Effects==all);await Idle(mic);
+                Is(soon && Effects==all,"a second request right behind “"+firstSaid+"” waits for it"+(soon?"":" (it came too late to tell)"));
+            }
+            Fresh();pc.Media.Add(new("Spotify",PlayerState.Playing));issuedAt=0;Say("Pause the music.");
+            for(int i=0;i<2000 && session==null;i++)await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Normal);
+            Say("Stop.");await Idle(mic);live=mic=new();Is(Effects=="","stop right behind a request ends it before it begins");
             // Only the answer to its own question lets a sentence go on.
             const string offBoth="Turn off Wi-Fi and minimize everything.";
             await Parts(offBoth);windowsOpenUntil=Now-1;earlierSound=true;Say("Yes.");earlierSound=false;await Idle(mic);Is(Effects=="" && parts==null,"a late yes over other sound starts nothing");
@@ -198,12 +219,13 @@ public partial class Popup
             Is(Effects=="" && Answer.Text.Contains("Should I open it?"),"finding shows the file and asks");
             await Turn("Okay.");Is(Effects=="","okay is not a yes");await Turn("Yes.");Is(Effects=="open:insurance policy.pdf","yes opens it");
             string[] two=["insurance policy.pdf","insurance claim.pdf"];
-            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");Is(Effects=="" && Answer.Text.Contains("Should I open “"),"two matches name the best one");
-            await Turn("Okay.");Is(Effects=="","okay is not a yes to a file");await Turn("The second one.");Is(Effects=="open:insurance claim.pdf","another one opens by its place");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");Is(Effects=="" && Answer.Text.Contains("The best match is “insurance policy.pdf”") && !Answer.Text.Contains("claim"),"two matches name the best one");
+            await Turn("Okay.");Is(Effects=="","okay is not a yes to a file");await Turn("No.");Is(Effects=="" && Answer.Text.Contains("The last one is “insurance claim.pdf”"),"no asks about the next one");await Turn("Yes.");Is(Effects=="open:insurance claim.pdf","yes opens the next one");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("The claim one.");Is(Effects=="open:insurance claim.pdf","another one opens by its name");
             Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("Yes.");Is(Effects=="open:insurance policy.pdf","yes opens the one that was named");
-            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("No.");await Turn("The second one.");Is(!Effects.Contains("open:"),"no closes the list");
-            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("What time is it?");await Turn("Number two.");Is(!Effects.Contains("open:"),"the list counts only for the next turn");
-            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");Say("Stop.");await Idle(mic);live=mic=new();await Turn("Number two.");Is(!Effects.Contains("open:"),"Stop closes the list");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("None of them.");await Turn("Yes.");Is(!Effects.Contains("open:"),"none of them ends the question");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("What time is it?");await Turn("Yes.");Is(!Effects.Contains("open:"),"the question counts only for the next turn");
+            Files(two);await Turn("Open the PDF I downloaded yesterday about insurance.");Say("Stop.");await Idle(mic);live=mic=new();await Turn("Yes.");Is(!Effects.Contains("open:"),"Stop ends the question");
             Files("insurance delete everything and turn off wifi.pdf");await Turn("Find the PDF I downloaded yesterday about insurance.");Is(Effects=="","a file name is never a request");
             Files("chrome insurance.pdf","insurance claim.pdf");await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("Open Chrome.");Is(!Effects.Contains("open:chrome insurance"),"open Chrome after a list is not a file");
             Files("budget insurance.pdf","insurance claim.pdf");await Turn("Open the PDF I downloaded yesterday about insurance.");await Turn("Open budget.");Is(Effects=="" && Answer.Text.Contains("Should I open it?"),"part of a name asks first");

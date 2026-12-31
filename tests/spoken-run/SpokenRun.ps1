@@ -31,7 +31,7 @@ try{
     Set-Once 'Popup.cs' '    if(args.Contains("--virtual-pointer-target"))' '    if(args.Contains("--fake-window")){FakeWindow.Open();return;} if(args.Contains("--phase")){StartPhase();return;} if(args.Contains("--verify-typed-paint")){try{Feature.Control();}catch(Exception e){File.WriteAllText("trace.txt","controller: "+e);}return;}
     if(args.Contains("--virtual-pointer-target"))'
     $s=Get-Code 'Popup.cs'
-    $end=[regex]::Matches($s,'clock\.Start\(\);(\r?\n(?:        GetReadyToHear\(\);\r?\n)?    \}\r?\n    async Task Prepare\(\))')
+    $end=[regex]::Matches($s,'clock\.Start\(\);((?:\r?\n        [^\r\n]*)*\r?\n    \}\r?\n    async Task Prepare\(\))')
     if($end.Count -ne 1){throw 'Update the trial: end of startup'}
     $code['Popup.cs']=$s.Insert($end[0].Groups[1].Index,'await RunPhase();')
     # Shortcuts, tray, notifications and the talk key.
@@ -39,7 +39,9 @@ try{
     Set-Once 'Popup.cs' '[DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h,int id);' 'static bool UnregisterHotKey(IntPtr h,int id)=>Feature.Unregister(id);'
     Set-Once 'Popup.cs' 'Text=Edition.Name,Visible=true' 'Text="Godview",Visible=false'
     Set-Once 'HoldToTalkTurn.cs' '[DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);' 'static short GetAsyncKeyState(int key)=>Feature.Key(key);'
-    Set-Once 'ScreenWatchTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'
+    # The one notification moved to CallTurn.cs later.
+    if((Get-Code 'ScreenWatchTurn.cs').Contains('ShowBalloonTip')){Set-Once 'ScreenWatchTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'}
+    else{Set-Once 'CallTurn.cs' 'tray?.ShowBalloonTip(6000,"Godview",message.Length>240?message[..240]+"…":message,Forms.ToolTipIcon.Info)' 'Feature.Balloon(message)'}
     # Watch: the reader is supplied by the trial, and waiting runs a hundred times faster.
     Set-Once 'ScreenWatchTurn.cs' 'Desktop.WordsVisible(label,limit.Token)' 'Feature.Read(label,limit.Token)'
     Set-Once 'ScreenWatchTurn.cs' 'await Task.Delay(wait,token)' 'await Feature.Wait(wait,token)'
@@ -119,7 +121,9 @@ try{
     try{
         $build=dotnet publish DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o app
         if($LASTEXITCODE){$build | Select-String 'error' | Select-Object -First 20 | Out-Host;throw 'Build failed'}
-        Copy-Item app/DrewOrbit.exe app/chrome.exe   # GODVIEW knows a browser by its program name.
+        # The program had another name before.
+        if(!(Test-Path app/Godview.exe)){Copy-Item app/DrewOrbit.exe app/Godview.exe}
+        Copy-Item app/Godview.exe app/chrome.exe   # GODVIEW knows a browser by its program name.
         $log=@()
         powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/MakeSpeech.ps1" -Lines "$PSScriptRoot/$Set.txt" -Out (Join-Path $work 'speech')
         if($LASTEXITCODE){throw 'No speech was made'}
