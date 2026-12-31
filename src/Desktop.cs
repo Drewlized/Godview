@@ -667,11 +667,13 @@ public static partial class Desktop
                 AutomationElement.IsGridItemPatternAvailableProperty,AutomationElement.IsSelectionItemPatternAvailableProperty,
                 AutomationElement.NativeWindowHandleProperty,AutomationElement.ClassNameProperty})
                 cache.Add(property);
-            var walker=TreeWalker.ControlViewWalker;
+            QuietAction.Meet(hwnd);
             var root=AutomationElement.FromHandle(hwnd);
             if(ProcessName(pid) is "chrome" or "msedge" or "firefox" or "brave" or "vivaldi" or "opera"){
                 using(cache.Activate()){
-                    AutomationElement? Visible()=>root.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document)).Cast<AutomationElement>().FirstOrDefault(d=>!d.Cached.IsOffscreen);
+                    // One search that ends at the first visible document.
+                    AutomationElement? Visible()=>root.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),
+                        new PropertyCondition(AutomationElement.IsOffscreenProperty,false)));
                     var doc=preview?Visible():FirstRead(Visible,d=>d!=null,QuietWait(ct));
                     if(doc!=null){
                         view.Page=MarkPage(doc);
@@ -715,23 +717,24 @@ public static partial class Desktop
                     }
                 }
             }
-            var pending=new Queue<AutomationElement>();
             // An open menu is what the next step is about, so read it first and only once.
+            int limit=preview?550:1600;
+            var reader=new ChildReader(cache,()=>timer.ElapsedMilliseconds>=limit);
+            var pending=new Queue<(AutomationElement Element,bool Bulk,bool Menu,bool Root)>(); // A root has no cached properties.
             var menus=preview?[]:OpenMenus(hwnd);
             foreach(var menu in menus)
-                try{pending.Enqueue(AutomationElement.FromHandle(menu));}catch(ElementNotAvailableException){}
-            var menuParts=new Queue<bool>(pending.Select(_=>true));menuParts.Enqueue(false);
-            pending.Enqueue(root);
-            int roots=pending.Count; // These have no cached properties.
+                try{pending.Enqueue((AutomationElement.FromHandle(menu),Chromium(menu),true,true));}catch(ElementNotAvailableException){}
+            pending.Enqueue((root,Chromium(hwnd),false,true));
             int visited=0;
-            while(pending.Count>0 && timer.ElapsedMilliseconds<(preview?550:1600) && visited<1200)
+            while(pending.Count>0 && timer.ElapsedMilliseconds<limit && visited<1200)
             {
-                var parent=pending.Dequeue();bool inMenu=menuParts.Dequeue();
-                foreach(var a in Children(walker,parent,roots-- <=0 && parent.Cached.ControlType==ControlType.Tab,cache))
+                ct.ThrowIfCancellationRequested();
+                var (parent,bulk,inMenu,isRoot)=pending.Dequeue();
+                foreach(var a in reader.Read(parent,!isRoot && parent.Cached.ControlType==ControlType.Tab,bulk))
                 {
                     ct.ThrowIfCancellationRequested();
                     if(menus.Length>0 && a.Cached.NativeWindowHandle is var own && own!=0 && menus.Contains((IntPtr)own))continue;
-                    if(++visited>1200 || timer.ElapsedMilliseconds>=(preview?550:1600)) break;
+                    if(++visited>1200 || timer.ElapsedMilliseconds>=limit) break;
                     var c=a.Cached;
                     if(c.IsPassword) continue;
                     // Windows has kinds that .NET does not know, such as the bar with buttons in File Explorer.
@@ -740,7 +743,7 @@ public static partial class Desktop
                     // The frame around the short menu of Windows 11 says that it is off the screen. Its items know better.
                     // The same goes for the area of File Explorer's toolbar, and of each menu that it opens.
                     if(c.IsOffscreen && !(inMenu && kind is ("Window" or "Pane" or "Menu")) && c.ClassName!="InputSiteWindowClass") continue;
-                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue(a);menuParts.Enqueue(inMenu);}
+                    if(kind is not ("Text" or "Image" or "Separator") && !(kind=="Document" && view.Items.Count>0)){pending.Enqueue((a,Chromium(a,bulk),inMenu,false));}
                     if(c.IsOffscreen) continue;
                     var rect=c.BoundingRectangle;
                     if(!c.IsEnabled || rect.IsEmpty || rect.Width<2 || rect.Height<2) continue;
@@ -1141,7 +1144,8 @@ public static partial class Desktop
         if(label.Length==0 || label==QuotedName(goal) && LiteralName(goal).Length>0)return LiteralName(goal).Length==0?"":LiteralTarget(RequireView(h),goal);
         if(Regex.IsMatch(label,@"^(?:image|photo|picture|thumbnail)$")){
             var images=RequireView(h).Items.Where(i=>i.Kind=="Image").OrderByDescending(i=>i.Rect.Width*i.Rect.Height).ToArray();
-            if(images.Length==0){clarification="I couldn’t find an accessible image on this part of the page.";return "";}
+            // A drawn app lists no picture. The look at the screen can still find one.
+            if(images.Length==0)return "";
             if(images.Length>1 && images[0].Rect.Width*images[0].Rect.Height<images[1].Rect.Width*images[1].Rect.Height*2){
                 var biggest=images.Where(i=>i.Rect.Width*i.Rect.Height*2>=images[0].Rect.Width*images[0].Rect.Height).ToArray();
                 if(Settle(RequireView(h),goal,biggest,out clarification) is not {} chosen)return "";
@@ -1304,12 +1308,22 @@ public static partial class Desktop
             CheckLink(); checkInput?.Invoke(false);
             token.ThrowIfCancellationRequested();
         }
-        void SelectOnce(SelectionItemPattern pattern,Action validate){
-            ControlTransition.Select(()=>pattern.Current.IsSelected,validate,pattern.Select,
+        // Look the control up before the last check, so nothing slow follows that check.
+        // In a window that is in front, focus arrives and later keys may rely on it.
+        QuietAction? Quiet(AutomationElement control,AutomationPattern kind){
+            if(GetForegroundWindow()==hwnd)return null;
+            // A classic radio button is chosen by the focus itself, so it keeps the ordinary action.
+            try{return control.Current.ControlType==ControlType.RadioButton?null:QuietAction.For(control,ActionPoint(control),kind);}
+            catch(Exception e)when(e is InvalidOperationException or ElementNotAvailableException or COMException){return null;}
+        }
+        void SelectOnce(AutomationElement control,SelectionItemPattern pattern,Action validate){
+            using var quiet=Quiet(control,SelectionItemPattern.Pattern);
+            ControlTransition.Select(()=>pattern.Current.IsSelected,validate,quiet!=null?quiet.Run:pattern.Select,
                 ()=>checkInput?.Invoke(true),token);
         }
-        void ToggleOnce(TogglePattern pattern,Action validate){
-            ControlTransition.Toggle(()=>pattern.Current.ToggleState,validate,pattern.Toggle,
+        void ToggleOnce(AutomationElement control,TogglePattern pattern,Action validate){
+            using var quiet=Quiet(control,TogglePattern.Pattern);
+            ControlTransition.Toggle(()=>pattern.Current.ToggleState,validate,quiet!=null?quiet.Run:pattern.Toggle,
                 ()=>checkInput?.Invoke(true),token);
         }
         if(action=="switch"){var target=Resolve(value);BeforeInput();Focus(target);return;}
@@ -1352,7 +1366,15 @@ public static partial class Desktop
                         throw Error("A matching control changed before activation. Inspect again.");
                     CheckLink();
                     if(item.Kind!="Image")RecheckPoint();
-                    token.ThrowIfCancellationRequested();
+                    LastLook();
+                }
+                // The checks before this can take several tries. A stop, the person's own input or
+                // another mail under the same title may have come in the meantime.
+                void LastLook(){
+                    if(Sensitive(item.Label) && view.Page is {} page && CurrentPage(hwnd) is var current && current!=page)
+                        throw Error(current==null?"I couldn’t check the page right before the click, so I didn’t click. Please ask again.":
+                            "The page changed before I clicked. Please ask again.",StopReason.TargetChanged);
+                    BeforeInput();
                 }
                 void CheckIndependentTarget(Action<Action>? activate=null)
                 {
@@ -1374,14 +1396,14 @@ public static partial class Desktop
                         CheckLink(); checkInput?.Invoke(false);
                         if(peers.Length>0 && !Ranked())throw Error("A matching control moved. Inspect again.");
                         Validate();
-                        CheckLink();
-                        token.ThrowIfCancellationRequested();
+                        LastLook();
                     }
                     if(activate==null)CommitCheck();
                     else activate(CommitCheck);
                 }
                 bool independent=showPointer && view.PointedAt==null;
                 if(independent && item.Kind is ("Button" or "Hyperlink") && a.TryGetCurrentPattern(InvokePattern.Pattern,out var invokeTarget)){
+                    using var quiet=Quiet(a,InvokePattern.Pattern);
                     CheckIndependentTarget(commit=>{
                         if(item.Kind=="Button" && !Sensitive(item.Label) && NativeButton(hwnd,a,token,commit))return;
                         if(item.Kind=="Button" && AccessibleButton(hwnd,item,commit,token,checkInput))return;
@@ -1397,18 +1419,18 @@ public static partial class Desktop
                                 throw Error("The link changed or could not receive focus. I stopped.");
                             commit();
                         }
-                        PressThrough(hwnd,((InvokePattern)invokeTarget).Invoke,token);
+                        if(quiet!=null)quiet.Run();else PressThrough(hwnd,((InvokePattern)invokeTarget).Invoke,token);
                     });
                     checkInput?.Invoke(true);
                     token.ThrowIfCancellationRequested();
                     return;
                 }
                 if(independent && item.Kind=="CheckBox" && a.TryGetCurrentPattern(TogglePattern.Pattern,out var toggleTarget)){
-                    ToggleOnce((TogglePattern)toggleTarget,()=>CheckIndependentTarget());
+                    ToggleOnce(a,(TogglePattern)toggleTarget,()=>CheckIndependentTarget());
                     return;
                 }
                 if(independent && item.Kind is ("RadioButton" or "TabItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var selectTarget)){
-                    SelectOnce((SelectionItemPattern)selectTarget,()=>CheckIndependentTarget());
+                    SelectOnce(a,(SelectionItemPattern)selectTarget,()=>CheckIndependentTarget());
                     return;
                 }
                 if(showPointer)
@@ -1466,25 +1488,40 @@ public static partial class Desktop
                         throw Error("This tab cannot be selected.");
                     }
                     token.ThrowIfCancellationRequested();
-                    SelectOnce((SelectionItemPattern)tab,ValidateClick);
+                    SelectOnce(a,(SelectionItemPattern)tab,ValidateClick);
                     return;
                 }
                 if(item.Kind is "Edit" or "Document") { Focus(hwnd); ValidateClick(); a.SetFocus(); checkInput?.Invoke(true); return; }
                 if(item.Kind is "MenuItem" or "ComboBox" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object expand)){
                     var menu=(ExpandCollapsePattern)expand;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();if(ClassicMenu(a))MenuInput.Around(true,menu.Expand);else PressThrough(hwnd,menu.Expand,token);checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){
+                        using var quiet=Quiet(a,ExpandCollapsePattern.Pattern);
+                        ValidateClick();
+                        if(quiet!=null)quiet.Run();else if(ClassicMenu(a))MenuInput.Around(true,menu.Expand);else PressThrough(hwnd,menu.Expand,token);
+                        checkInput?.Invoke(true);return;
+                    }
                 }
-                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce((TogglePattern)toggle,ValidateClick); return; }
+                if(a.TryGetCurrentPattern(TogglePattern.Pattern,out object toggle)) { ToggleOnce(a,(TogglePattern)toggle,ValidateClick); return; }
                 if((item.Kind is "ListItem" or "TreeItem" || item.Cell || item.Selectable && item.Kind=="DataItem") && a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object selectItem))
-                { SelectOnce((SelectionItemPattern)selectItem,ValidateClick); return; }
-                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) { ValidateClick(); if(ClassicMenu(a))MenuInput.Around(true,((InvokePattern)invoke).Invoke);else PressThrough(hwnd,((InvokePattern)invoke).Invoke,token); checkInput?.Invoke(true); return; }
-                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce((SelectionItemPattern)select,ValidateClick); return; }
+                { SelectOnce(a,(SelectionItemPattern)selectItem,ValidateClick); return; }
+                if(a.TryGetCurrentPattern(InvokePattern.Pattern,out object invoke)) {
+                    using var quiet=Quiet(a,InvokePattern.Pattern);
+                    ValidateClick();
+                    if(quiet!=null)quiet.Run();else if(ClassicMenu(a))MenuInput.Around(true,((InvokePattern)invoke).Invoke);else PressThrough(hwnd,((InvokePattern)invoke).Invoke,token);
+                    checkInput?.Invoke(true); return;
+                }
+                if(a.TryGetCurrentPattern(SelectionItemPattern.Pattern,out object select)) { SelectOnce(a,(SelectionItemPattern)select,ValidateClick); return; }
                 // A button that only opens its menu, such as the three dots in Chrome.
                 if(item.Kind is "Button" or "SplitButton" && a.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out object opens)){
                     var menu=(ExpandCollapsePattern)opens;
                     if(menu.Current.ExpandCollapseState==ExpandCollapseState.Expanded)throw Error("That is already open.");
-                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){ValidateClick();menu.Expand();checkInput?.Invoke(true);return;}
+                    if(menu.Current.ExpandCollapseState==ExpandCollapseState.Collapsed){
+                        using var quiet=Quiet(a,ExpandCollapsePattern.Pattern);
+                        ValidateClick();
+                        if(quiet!=null)quiet.Run();else menu.Expand();
+                        checkInput?.Invoke(true);return;
+                    }
                 }
                 if(showPointer)throw Error("This control has no independent action.");
                 var b=Bounds(hwnd);
