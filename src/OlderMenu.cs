@@ -39,9 +39,9 @@ public static partial class Desktop
     {
         if(ask.On!=null || ask.Tab || ask.Steps[0].StartsWith('@'))return null;
         // A program that doesn't answer must not hold this up.
-        T? Soon<T>(Func<Func<bool>,T> work){
-            var look=Task.Run(()=>{var clock=Stopwatch.StartNew();return work(()=>clock.ElapsedMilliseconds>1100);});
-            try{return look.Wait(1500,ct)?look.Result:default;}catch(AggregateException){return default;}
+        T? Soon<T>(Func<Func<bool>,T> work,int most=1100){
+            var look=Task.Run(()=>{var clock=Stopwatch.StartNew();return work(()=>clock.ElapsedMilliseconds>most);});
+            try{return look.Wait(most+400,ct)?look.Result:default;}catch(AggregateException){return default;}
         }
         OlderPart? Root()=>OlderRoot(h,0xFFFFFFFC,typeof(IAccessible).GUID,out var root)==0 && root!=null?new(root,0):null;
         var (part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default);
@@ -58,7 +58,8 @@ public static partial class Desktop
                 if(ct.WaitHandle.WaitOne(150))ct.ThrowIfCancellationRequested();
                 for(int i=0;i<3 && Open();i++){guard();SendEscape(ct);Until(()=>!Open(),250,ct);}
             }
-            if(tops.Length>0)(part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default);
+            // Every entry of eleven full menus takes a while to read.
+            if(tops.Length>0)(part,menu)=Soon(late=>Root() is {} root?OlderFind(root,ask,late):default,4000);
         }
         if(part is not {} entry)return null;
         string label=entry.Name;

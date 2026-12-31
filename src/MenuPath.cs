@@ -464,9 +464,11 @@ public static partial class Desktop
                     again++;Close();
                     if(ct.WaitHandle.WaitOne(400))ct.ThrowIfCancellationRequested();
                     Trace?.Invoke("menu empty, once more");
+                    if(Opened() is {} filled)return filled;
                     Open(root,said);step--;continue;
                 }
                 if(part==null && !several && !page && seen.All(p=>p.Name=="") && Popups().Length>0 && (step<=1 || seen.Length==0))return DrawnFollow(step,older.ToArray());
+                if(part==null && !several && step>0 && AutomationClass(h).StartsWith("SALFRAME",StringComparison.Ordinal)){Close();if(Opened() is {} filled)return filled;}
                 if(part==null){
                     Close();missing=step<=1;Missed=!several;
                     string has=string.Join(", ",seen.Where(p=>p.Name!="").Select(Shown).Distinct().Take(6));
@@ -521,6 +523,8 @@ public static partial class Desktop
         }
         // The entry of the next step is there now. It is kept for the search that follows.
         bool Next(string said){bool several=false;var all=came??Fresh();if(Pick(said,all,false,ref several)==null)return false;came=all;return true;}
+        // LibreOffice tells what is in a menu through Windows' older reader, but only after that menu was open once.
+        MenuAnswer? Opened()=>AutomationClass(h).StartsWith("SALFRAME",StringComparison.Ordinal) && ask.Point==null?OlderMenu(h,pid,ask,agreed,ct,guard,was):null;
         static bool Gone(Part p){
             try{return p.Element.Current.BoundingRectangle.IsEmpty;}
             catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException){return true;}
@@ -729,18 +733,28 @@ public static partial class Desktop
             if(!wire.Send(to,null,false))throw Error("Windows blocked that action.");
             hand=to;wire.Wait(40);
         }
+        // VLC gives a menu name a new identity from one look to the next. The same name, kind and place under the point is the same one.
+        static bool Here(Part p,Point to)
+        {
+            if(ReceivesNow(p.Element,to))return true;
+            if(p.Kind!="MenuItem" || p.Name=="")return false;
+            try{
+                var hit=AutomationElement.FromPoint(new(to.X,to.Y)).Current;var own=p.Element.Current;
+                return hit.ControlType==ControlType.MenuItem && hit.ProcessId==own.ProcessId && hit.Name==own.Name && hit.BoundingRectangle==own.BoundingRectangle && own.IsEnabled;
+            }catch(Exception e)when(e is ElementNotAvailableException or InvalidOperationException or COMException or ArgumentException){return false;}
+        }
         void Press(Part p,bool right,Point? place=null)
         {
             var to=place??Middle(p);Ready();Listen();
             // A menu that is still sliding open isn't under its own words yet.
-            for(int i=0;place==null && p.Window!=h && i<8 && !(Ours(TopAt(to)) && ReceivesNow(p.Element,to));i++){
+            for(int i=0;place==null && p.Window!=h && i<8 && !(Ours(TopAt(to)) && Here(p,to));i++){
                 if(ct.WaitHandle.WaitOne(120))ct.ThrowIfCancellationRequested();
                 to=Middle(p);
             }
             nint top=TopAt(to);
             if(!Ours(top))throw Error(Covering(h,to));
             // The File button of Paint's ribbon answers for another part than itself, though nothing lies over it.
-            if(place==null && !Settled(()=>ReceivesNow(p.Element,to),ct) && !(p==root && !page && top==h && p.Kind is "Button" or "SplitButton" && p.Rect.Height<60 && p.Rect.Width<200))throw Error(Covering(h,to));
+            if(place==null && !Settled(()=>Here(p,to),ct) && !(p==root && !page && top==h && p.Kind is "Button" or "SplitButton" && p.Rect.Height<60 && p.Rect.Width<200))throw Error(Covering(h,to));
             if(!wire.Send(to,null,false))throw Error("Windows blocked that action.");
             hand=to;wire.Wait(30);Ready();
             if(!wire.Send(null,true,right))throw Error("Windows blocked that action.");
