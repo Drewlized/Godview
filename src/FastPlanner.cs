@@ -12,7 +12,8 @@ namespace DrewOrbit;
 
 // A control that is on the screen now and can be used. Kind as in Windows, such as "Button".
 internal readonly record struct FastControl(string Name,string Kind);
-internal sealed record FastScreen(string Process,string Title,IReadOnlyList<FastControl> Controls);
+// Away: whether a control has exactly this name anywhere in the window, also where it is scrolled out of view.
+internal sealed record FastScreen(string Process,string Title,IReadOnlyList<FastControl> Controls,Func<string,CancellationToken,Task<bool>>? Away=null);
 
 // Why the fast path is not used. Today's path then takes the request, unchanged.
 internal enum FastNo{None,NotOnlyPresses,NoScreen,NotThere,Unclear,Approval,Objection,NoModel,ModelFailed,BadAnswer,ModelRefused,ModelDisagrees,GaveUp}
@@ -196,6 +197,9 @@ internal sealed class FastPlanner(Func<CancellationToken,Task<FastScreen?>> look
             finally{end.Cancel();}
             token.ThrowIfCancellationRequested();
         }
+        // "The photos page" is the page called Photos, unless something further down is called "Photos page".
+        if(screen?.Away is {} away && draft.No==FastNo.None)foreach(string label in draft.Labels)
+            if(FastAsked.Longer(request,label) is {} longer && !screen.Controls.Any(c=>FastScope.Words(c.Name)==longer) && await away(longer,token)){No=FastNo.Unclear;return null;}
         (var plan,No)=screen==null?(null,FastNo.NoScreen):FastPlanning.Finish(request,screen,draft,pressed,lasting);
         return plan;
     }
