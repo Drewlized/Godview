@@ -77,23 +77,29 @@ internal static partial class SmallIcon{
     // Best is what was asked for, when it was found. Tried are the spots that didn't convince.
     sealed record Searched(Seen? Best,List<Seen> Tried,List<Rectangle> Icons,string Control="");
     static async Task<Searched> Search(Brain brain,IntPtr h,string goal,string named,string full,string shown,CancellationToken token,(List<Rectangle>,Size,string)? made=null){
-        var tried=new List<Seen>();int no=-1;
+        var tried=new List<Seen>();var no=new HashSet<int>();
         // All small icons side by side and enlarged. That is a much smaller picture than the window, and the model finds more in it.
         var (icons,window,sheet)=made??await Task.Run(()=>Sheet(full),token);
-        if(sheet!="" && await Look(brain,sheet,named,token) is {} on && Under(on,icons.Count) is >=0 and var number){
+        // When the closer look says that it is something else, the sheet is shown once more without that icon. The right one
+        // is often the next guess, and that is quicker than looking through the whole window.
+        for(int turn=0;turn<2 && sheet!="";turn++){
+            if(await Look(brain,sheet,named,token) is not {} on || Under(on,icons.Count) is not (>=0 and var number) || no.Contains(number))break;
             var at=Thousandths(window,icons[number]);
             if(goal!="" && await Task.Run(()=>Desktop.GroundPoint(h,at.X,at.Y,goal),token) is {Length:>0} id)return new(null,tried,icons,id);
             var (shows,fits,maybe,middle)=await Fits(brain,full,at,named,token);
-            tried.Add(new(middle,shows,fits,maybe));
-            if(fits)return new(tried[0],tried,icons);
-            no=number;
+            var seen=new Seen(middle,shows,fits,maybe);tried.Add(seen);
+            if(fits)return new(seen,tried,icons);
+            no.Add(number);
+            // Something like it is worth a question, and with nothing else on the sheet there is no second guess.
+            if(maybe || shows=="" || icons.Count<2)break;
+            if(turn==0)sheet=(await Task.Run(()=>Sheet(full,number,icons),token)).Picture;
         }
         var (_,views)=await Task.Run(()=>Views(full,shown),token);
         foreach(var (part,picture) in views){
             if(await Look(brain,picture,named,token) is not {} far)continue;
             var at=SpotFinder.Whole(window,part,far);
             // The same icon again. It has already been named and wasn't it. Looking closer never changed that in the tests.
-            if(Together && no>=0 && Rectangle.Inflate(icons[no],2,2).Contains(Middle(window,at)))continue;
+            if(Together && no.Any(n=>Rectangle.Inflate(icons[n],2,2).Contains(Middle(window,at))))continue;
             // A control under that spot that has the name after all needs no second look and no question.
             if(goal!="" && await Task.Run(()=>Desktop.GroundPoint(h,at.X,at.Y,goal),token) is {Length:>0} id)return new(null,tried,icons,id);
             // Neighbouring icons are easily mixed up in a picture of the whole window. Enlarged, they aren't.
