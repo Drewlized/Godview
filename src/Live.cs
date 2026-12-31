@@ -705,8 +705,10 @@ public partial class Popup
             return;
         }
         if(!final && mode==2 && session!=null && StopWords(words)){
-            string prefix=Actions.CommandText(words).ToLowerInvariant();
-            if(prefix is not ("stop" or "cancel"))prefix="";
+            // Only complete StopWords reach here. A second word in "cancel that" or
+            // "wait, stop" must not turn the same interrupt into a revocable preview.
+            string prefix=Regex.Match(Actions.CommandText(words).ToLowerInvariant(),
+                @"^(?:wait[,\s]+)?(stop|cancel)(?: (?:it|that|this))?$").Groups[1].Value;
             if(possibleStop!=null && prefix=="")return;
             ReleaseStopHold();
             holdOwner=session;stopPrefix=prefix;holdStarted=Now;

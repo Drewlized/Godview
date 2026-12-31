@@ -1061,20 +1061,31 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(activeTalk.IsCancellationRequested && pendingTurns.Count==0 && session==null,
                     "Confirmed stop cancels active work and clears pending speech");
             }
-            foreach(string interruption in new[]{"cancel that","stop it","stop","cancel"}){
+            foreach(string interruption in new[]{"cancel that","stop it","stop","cancel","wait stop","wait, stop"}){
                 using var finishingOwner=new CancellationTokenSource();
                 session=finishingOwner;State(2,"Acting");
                 pendingTurns.Enqueue(("synthetic follow-up",null,Now,phrase));
                 DeliverWords(StampDelivery(),interruption,false,[],default);
+                var interimStop=possibleStop;
+                var firstHoldTime=holdStarted;
+                // Revisions from the comparison corpus, supplied here in synthetic order.
+                DeliverWords(StampDelivery(),interruption.StartsWith("cancel")?"counsel that":"weighed stop",false,[],default);
+                bool inputBlocked=false;
+                try{RequireReadyToDispatch();}catch(InvalidOperationException){inputBlocked=true;}
+                Assert(inputBlocked && StrongHold && possibleStop==interimStop && holdStarted==firstHoldTime &&
+                    stopPrefix==(interruption.StartsWith("cancel")?"cancel":"stop"),
+                    "A revised interruption keeps input blocked without restarting its deadline: "+interruption);
                 var finalDelivery=StampDelivery();
                 var draining=FinishWithSpeech(finishingOwner);
                 Assert(!draining.IsCompleted && session==finishingOwner && pendingTurns.Count==1,
                     "Partial interruption retains the finishing owner: "+interruption);
+                var interruptClock=Stopwatch.StartNew();
                 await Dispatcher.InvokeAsync(()=>DeliverWords(finalDelivery,interruption,true,[],default));
                 await draining.WaitAsync(TimeSpan.FromSeconds(3));
                 Assert(finishingOwner.IsCancellationRequested && pendingTurns.Count==0 &&
                     session==null && possibleStop==null && lastDelivery==finalDelivery.Sequence,
                     "Stamped final cancels before queue advancement: "+interruption);
+                Log($"Synthetic stop final to queue drain ms={interruptClock.Elapsed.TotalMilliseconds:F3} text={interruption}");
             }
             foreach(var (said,meant) in new[]{("no refresh",""),("no problem",""),("search for no wait times",""),("type I love it, I mean it",""),
                 ("open the tab about no wait recipes",""),("open the second, I mean the third tab","Open the third tab"),("Um so like open Paint","open Paint")})
