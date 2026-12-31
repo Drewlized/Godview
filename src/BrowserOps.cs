@@ -16,7 +16,10 @@ public static partial class Desktop{
         q=Regex.Replace(q,@"^(?:(?:pull|bring|load|open) up|(?:take|bring|get) me (?:over )?to|(?:head|go) over to) ","open ");
         var match=Regex.Match(q,@"^(?:find(?: me)?|bring me to|get me(?: to)?|open|launch|take me to|go to|show me|pull up|navigate to|let s go to|i need|i want to see|i m looking for|i want to visit|i d like to visit) (?:the )?(.+?)(?: site| website| homepage)?$");
         if(!match.Success||Intent.IsDiscussion(text))return null;
-        return Intent.Sites.Keys.FirstOrDefault(s=>Words(s).Replace(" ","")==match.Groups[1].Value.Replace(" ",""));
+        string named=match.Groups[1].Value.Replace(" ","");
+        // "Find" and "I need" with a shop are searches. Only the names of the everyday sites follow those.
+        return Intent.Sites.Keys.FirstOrDefault(s=>Words(s).Replace(" ","")==named) ??
+            (Regex.IsMatch(q,@"^(?:open|launch|go to|navigate to|take me to|bring me to|pull up|i want to visit|i d like to visit) ")?Intent.SiteCalled(named) is {} site && !Apps.Has(site)?site:null:null);
     }
     internal static int AnotherLink(string q){
         var text=Words(Actions.CommandText(q));

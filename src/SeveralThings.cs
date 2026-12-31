@@ -539,7 +539,7 @@ internal static partial class SeveralThings
     // ---- What was done ----
 
     static readonly Regex failed=new(@"\b(?:could ?n.t|could not|can.t|cannot|did ?n.t|did not|does ?n.t|was ?n.t|is ?n.t|are ?n.t|won.t|has ?n.t|has not|wants to know|unable|no longer|declined|failed|unavailable|disabled|not available|not found|not in front|too long|try again|nothing|(?:left|leave) (?:it|the|that|them|those|everything)|may be waiting|may not|kept another|stopped|paused before|is still|is empty|moved to something)\b|"+
-        @"^(?:which|what|where|no|bring|please|click|say|point|focus|select|i (?:need|lost|don.t)|this pc|there.s no|that (?:tab|window|page)|the (?:tab|cursor|page|window|display|active|layout)[\w ]* (?:changed|moved|has))\b|\?\s*$",Loose);
+        @"^(?:which|what|where|no|bring|please|click|say|point|focus|select|i (?:need|lost|don.t)|this pc|there.s no|that (?:tab|window|page)|the (?:tab|cursor|page|window|display|active|layout|video list|results?|list)[\w ]* (?:changed|moved|has))\b|\?\s*$",Loose);
     /// <summary>The answer says that this part was not done, or asks something, so the next part must not run.</summary>
     internal static bool Failed(SentencePart part,string answer)
     {

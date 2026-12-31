@@ -13,6 +13,12 @@ internal sealed record VideoGoal(string Mode,string Terms="",int Index=0)
 {
     internal bool SeparateTab {get;init;}
     public static string Clean(string q)=>Regex.Replace(q.ToLowerInvariant(),@"[^\p{L}\p{N}]+"," ").Trim();
+    /// <summary>The same words. "C++" and "C#" are two searches, although both are only a C without their signs.</summary>
+    internal static bool SameSearch(string one,string other)
+    {
+        static string Signs(string q)=>string.Concat(q.Where(c=>c is '+' or '#'));
+        return Clean(one)==Clean(other) && Signs(one)==Signs(other);
+    }
     internal static VideoGoal? FollowTitle(string speech,bool waiting){
         if(!waiting||Intent.IsDiscussion(speech))return null;
         string q=Actions.CommandText(speech).Trim().TrimEnd('.','?','!');

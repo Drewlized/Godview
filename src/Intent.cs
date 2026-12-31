@@ -18,6 +18,34 @@ internal sealed record Intent(string Kind,string Value="")
         ["Twitch"]="https://www.twitch.tv/",["Netflix"]="https://www.netflix.com/",["Google Maps"]="https://maps.google.com/",
         ["Google Drive"]="https://drive.google.com/",["Google Calendar"]="https://calendar.google.com/",["Google Docs"]="https://docs.google.com/",["Google Classroom"]="https://classroom.google.com/",["Amazon"]="https://www.amazon.com/", ["ChatGPT"]="https://chatgpt.com/", ["Claude"]="https://claude.ai/", ["Gemini"]="https://gemini.google.com/"
     };
+    // Known by their name too, but not offered to the model and never guessed from a sound: from ChatGPT Astra's list of 300 names,
+    // without the ones that are ordinary words or mostly installed as an app.
+    static readonly Dictionary<string,string> moreSites=new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["DuckDuckGo"]="https://duckduckgo.com/",["Yahoo"]="https://www.yahoo.com/",["Yahoo Mail"]="https://mail.yahoo.com/",["Yahoo Finance"]="https://finance.yahoo.com/",["Proton Mail"]="https://mail.proton.me/",
+        ["Hulu"]="https://www.hulu.com/",["Disney Plus"]="https://www.disneyplus.com/",["Prime Video"]="https://www.primevideo.com/",["Paramount Plus"]="https://www.paramountplus.com/",["Crunchyroll"]="https://www.crunchyroll.com/",["Vimeo"]="https://vimeo.com/",["SoundCloud"]="https://soundcloud.com/",["YouTube Music"]="https://music.youtube.com/",["YouTube Studio"]="https://studio.youtube.com/",
+        ["IMDb"]="https://www.imdb.com/",["Rotten Tomatoes"]="https://www.rottentomatoes.com/",["Letterboxd"]="https://letterboxd.com/",["Goodreads"]="https://www.goodreads.com/",
+        ["Tumblr"]="https://www.tumblr.com/",["Substack"]="https://substack.com/",["Quora"]="https://www.quora.com/",["Patreon"]="https://www.patreon.com/",["Bluesky"]="https://bsky.app/",
+        ["Stack Overflow"]="https://stackoverflow.com/",["GitLab"]="https://gitlab.com/",["Hugging Face"]="https://huggingface.co/",["Perplexity"]="https://www.perplexity.ai/",["Canva"]="https://www.canva.com/",
+        ["Walmart"]="https://www.walmart.com/",["Best Buy"]="https://www.bestbuy.com/",["Etsy"]="https://www.etsy.com/",["Costco"]="https://www.costco.com/",["Home Depot"]="https://www.homedepot.com/",["IKEA"]="https://www.ikea.com/",["AliExpress"]="https://www.aliexpress.com/",["PayPal"]="https://www.paypal.com/",
+        ["Airbnb"]="https://www.airbnb.com/",["Expedia"]="https://www.expedia.com/",["Tripadvisor"]="https://www.tripadvisor.com/",["Yelp"]="https://www.yelp.com/",["DoorDash"]="https://www.doordash.com/",["Uber Eats"]="https://www.ubereats.com/",["Instacart"]="https://www.instacart.com/",
+        ["Duolingo"]="https://www.duolingo.com/",["Khan Academy"]="https://www.khanacademy.org/",["Coursera"]="https://www.coursera.org/",["Udemy"]="https://www.udemy.com/",["Quizlet"]="https://quizlet.com/",
+        ["ESPN"]="https://www.espn.com/",["CNN"]="https://www.cnn.com/",["BBC News"]="https://www.bbc.com/news",["New York Times"]="https://www.nytimes.com/",["Washington Post"]="https://www.washingtonpost.com/",
+        ["Google Translate"]="https://translate.google.com/",["Google News"]="https://news.google.com/",["Google Photos"]="https://photos.google.com/",["Google Keep"]="https://keep.google.com/",["Google Meet"]="https://meet.google.com/"
+    };
+    /// <summary>The address of a known website. The everyday ones first.</summary>
+    internal static bool Site(string name,out string address)=>Sites.TryGetValue(name,out address!) || moreSites.TryGetValue(name,out address!);
+    /// <summary>The one website that people mean with this name, also with its short one: "insta", "gcal".</summary>
+    internal static string? SiteCalled(string name)
+    {
+        string said=name.Replace(" ","").ToLowerInvariant();
+        return shortNames.TryGetValue(said,out var full)?full:Sites.Keys.Concat(moreSites.Keys).FirstOrDefault(s=>s.Replace(" ","").Equals(said,StringComparison.OrdinalIgnoreCase));
+    }
+    static readonly Dictionary<string,string> shortNames=new(StringComparer.Ordinal)
+    {
+        ["yt"]="YouTube",["insta"]="Instagram",["ig"]="Instagram",["fb"]="Facebook",["gcal"]="Google Calendar",["gdrive"]="Google Drive",["gdocs"]="Google Docs",["gmaps"]="Google Maps",["wiki"]="Wikipedia",["ddg"]="DuckDuckGo",
+        ["nyt"]="New York Times",["nytimes"]="New York Times",["wapo"]="Washington Post",["bbc"]="BBC News",["disney+"]="Disney Plus",["paramount+"]="Paramount Plus",["protonmail"]="Proton Mail",["amazonprimevideo"]="Prime Video",["ytmusic"]="YouTube Music",["ytstudio"]="YouTube Studio"
+    };
     // The current turn alone must support an audio adjustment. History and
     // window titles may describe a different request, even the opposite one.
     internal static bool MicCheck(string text)
@@ -173,7 +201,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         string? allowed=kind switch
         {
             "app"=>apps.FirstOrDefault(a=>value.Equals(a,StringComparison.OrdinalIgnoreCase)),
-            "site"=>Sites.Keys.FirstOrDefault(a=>value.Equals(a,StringComparison.OrdinalIgnoreCase)),
+            "site"=>SiteCalled(value),
             "system"=>Adjustments.FirstOrDefault(a=>value.Equals(a,StringComparison.OrdinalIgnoreCase)),
             "view"=>Views.FirstOrDefault(a=>value.Equals(a,StringComparison.OrdinalIgnoreCase)),
             "navigation"=>Keys.FirstOrDefault(a=>value.Equals(a,StringComparison.OrdinalIgnoreCase)),
@@ -331,6 +359,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         var normalized=Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\p{N}]","");
         string key=site.Replace(" ","").ToLowerInvariant();
         if(normalized.Contains(key))return true;
+        if(Regex.Matches(text.ToLowerInvariant(),@"[a-z+]+").Any(w=>shortNames.TryGetValue(w.Value,out var full) && full==site))return true;
         return site switch{
             "Gmail"=>Regex.IsMatch(text,@"(?i)\b(inbox|google mail|my email)\b"),
             "Google Maps"=>Regex.IsMatch(text,@"(?i)\bmaps\b"),
@@ -392,7 +421,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         if(Kind=="system" && Adjustments.Contains(Value))return Actions.Match(Value,0)?.Text??"Please try again.";
         string url=Kind switch
         {
-            "site"=>Sites[Value],
+            "site"=>Site(Value,out var address)?address:throw new InvalidOperationException("I don’t know that website."),
             "youtube"=>"https://www.youtube.com/results?search_query="+Uri.EscapeDataString(Value),
             "search"=>"https://www.google.com/search?q="+Uri.EscapeDataString(Value),
             _=>throw new InvalidOperationException("That is not a launchable target.")

@@ -62,7 +62,7 @@ public static partial class Desktop
     static bool SearchPage(AutomationElement doc,string terms){
         if(!VideoUri(Val(doc),out var uri) || uri.AbsolutePath!="/results")return false;
         var query=Regex.Match(uri.Query,@"[?&]search_query=([^&]+)").Groups[1].Value;
-        return VideoGoal.Clean(Uri.UnescapeDataString(query.Replace('+',' ')))==VideoGoal.Clean(terms);
+        return VideoGoal.SameSearch(Uri.UnescapeDataString(query.Replace('+',' ')),terms);
     }
     static AutomationElement? Button(AutomationElement doc,string name){
         return doc.FindFirst(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button),new PropertyCondition(AutomationElement.NameProperty,name)));

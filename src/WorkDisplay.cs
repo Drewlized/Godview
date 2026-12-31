@@ -92,7 +92,7 @@ public static partial class Desktop{
     internal static async Task<string> PositionLaunch(string name,string q,CancellationToken token,Action? checkpoint=null,nint[]? previousFrames=null,Action<string>? trace=null){
         token.ThrowIfCancellationRequested();
         q=LaunchDisplay(q);
-        bool website=Intent.Sites.TryGetValue(name,out var expected);
+        bool website=Intent.Site(name,out var expected);
         var site=website?new SiteLaunch(trace):null;
         if(!website && !Apps.Has(name) && !Intent.DirectApp(name) && name is not ("Downloads" or "Documents" or "Paint" or "Google Chrome" or "Settings" or "Notepad" or "Calculator" or "File Explorer" or "Microsoft Edge"))return " I could not verify that window.";
         try{

@@ -258,7 +258,7 @@ public static partial class Desktop
             uint pid=Check(h);string process=ProcessName(pid),type=AutomationClass(h),title=Name(h);
             return opened.Kind switch{
                 PartKind.App=>AppWindows.NamesWindow(opened.Name.ToLowerInvariant(),process,title,type,Browser(h)) || Apps.MatchesProcess(opened.Name,(int)pid),
-                PartKind.Site=>Intent.Sites.TryGetValue(opened.Name,out var expected) && Browser(h) && BrowserShows(h,expected),
+                PartKind.Site=>Intent.Site(opened.Name,out var expected) && Browser(h) && BrowserShows(h,expected),
                 PartKind.Folder=>process=="explorer" && type=="CabinetWClass" && title.StartsWith(opened.Name,StringComparison.OrdinalIgnoreCase),
                 PartKind.Settings=>IsSettings(process,title),
                 PartKind.File=>(h,title)!=before,

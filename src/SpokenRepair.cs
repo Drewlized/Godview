@@ -24,7 +24,9 @@ internal static partial class SpokenRepair{
     const string Verb=@"(?:(?!(?:play store|start menu|search bar|focus assist|google (?:chrome|maps|drive|docs|play|photos|calendar))\b)(?:open|launch|start|show|close|exit|quit|switch|go|scroll|click|press|tap|hit|select|choose|pick|play|pause|resume|stop|skip|mute|unmute|turn|set|raise|lower|increase|decrease|adjust|change|search|google|look|find|type|write|dictate|insert|enter|copy|paste|move|drag|drop|minimi[sz]e|maximi[sz]e|restore|reload|refresh|zoom|bring|pull|take|visit|rename|save|delete|remove|send|create|make|draw|read|undo|redo|hide|run|reopen|navigate|jump|head|put|swap|flip|focus|use|cancel|download|upload|install|enable|disable|volume(?= (?:up|down|to|at|\d))))";
     const string Dictation=@"(?:type|dictate|insert|write|enter|copy|paste|rename|say|send)";
     const string Lookup=@"(?:search|google|look (?:up|for)|find)";
-    const string Polite=@"(?:please |just |kindly |go ahead and |(?:can|could|would|will) you (?:please |just )?|i (?:want|need|would like) (?:you )?to |i'd like (?:you )?to |let's |first,? )*";
+    // Every piece has one way to be read. A second one for "please" doubles the work with every repetition, and a
+    // stuttering recognizer that writes "can you please" eighteen times stopped everything for four seconds.
+    const string Polite=@"(?:please |just |kindly |go ahead and |(?:can|could|would|will) you |i (?:want|need|would like) (?:you )?to |i'd like (?:you )?to |let's |first,? )*";
     const string Pausing=@"(?:um+|uh+|erm*|hmm+|mm+)";
     // "mm" is also a unit and "er" also a name. In a title or a search only a pause makes them hesitations.
     const string PausingInTitle=@"(?:um+|uh+|erm+|hmm+|mmm+|(?:er|mm)(?=[,.]))";

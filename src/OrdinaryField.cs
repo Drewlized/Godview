@@ -18,11 +18,20 @@ public static partial class Desktop
         if(Hosts.IsMatch(process))return false;
         // A box without a name could be anything, except the page of a word processor.
         if(string.IsNullOrWhiteSpace(name) && process is not ("winword" or "wordpad" or "notepad"))return false;
-        string text=Regex.Replace(Regex.Replace(named,@"(?<=\p{Ll})(?=\p{Lu})"," "),@"[_\-]+"," ");
-        if(Protected.IsMatch(text))return false;
+        if(NamesSecret(named))return false;
         if(string.IsNullOrWhiteSpace(value))return false;
         // Long numbers are often cards or accounts.
         return value.Count(char.IsDigit)<9 && !Regex.IsMatch(value,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]");
+    }
+    /// <summary>"Password2", "userPIN1", and names with signs in them that nobody sees. What is typed is never changed.</summary>
+    internal static bool NamesSecret(string named)
+    {
+        string text;
+        try{text=Regex.Replace(named,@"[\p{Cf}\u034F\u115F\u1160\uFE00-\uFE0F]","").Normalize(System.Text.NormalizationForm.FormKC);}
+        catch(System.ArgumentException){return true;} // Broken text says nothing about the box.
+        text=Regex.Replace(text,@"[_\-]+"," ");
+        if(Protected.IsMatch(text) || Regex.IsMatch(text,@"pass(?:word|code|phrase|key)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))return true;
+        return Protected.IsMatch(Regex.Replace(text,@"(?<=\p{Ll})(?=\p{Lu})|(?<=\p{L})(?=\p{Nd})|(?<=\p{Nd})(?=\p{L})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})"," "));
     }
     // The words themselves, not a piece of a longer word.
     internal static bool SaidWhole(string goal,string value)=>
