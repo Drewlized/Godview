@@ -13,6 +13,20 @@ public static partial class Desktop{
     // start of a short label, so "Book review" and "Merge sort" stay ordinary.
     static readonly Regex Command=new(@"^(?:please )?(?:(?:book|reserve|order|rent|hire|bid|donate|renew|upgrade|vote|deploy|merge|rebase|rollback|roll back|revert|force push|wipe|revoke|withdraw|refund|charge|terminate|eject|unfollow|unfriend|kick|ban)(?: (?:now|it|all|this|selected|everything|to|and|anyway|instead|a|an|the|my|your|pull|branch|changes|commits?|plan|account|user|member|order|payment)\b.*)?"+
         @"|(?:complete|finish|place) (?:(?:the|my|your|an?) )?(?:order|purchase|payment|booking|bid|setup|transfer)|leave (?:the |this |my )?(?:group|meeting|server|chat|call|channel|team|organi[sz]ation)|(?:archive|report|move|rename|mark) (?:all|this|it|chat|conversation|selected|to|as|project|repository|user|spam|abuse)\b.*)$",Meaning);
+    // More complete names that send money, publish, or end something for good. Matched whole, so "Release notes" and "Push notifications" stay ordinary.
+    static readonly Regex Final=new(@"^(?:please )?(?:tweet|retweet|repost|go live|(?:hand|turn) in|clock (?:in|out)|top up|add (?:funds|money|friend)|sell (?:now|all|it|(?:my |your )?(?:shares?|stocks?|position|coins?|tickets?))|"+
+        @"(?:request|issue|give|claim) (?:a |full )?(?:refund|reward|offer|prize)|return items?|file (?:my |your )?(?:return|taxes)|e-?file|finish signing|decline (?:the )?(?:offer|invitation|invite|request|call|all|order)|"+
+        @"(?:squash|rebase) and merge|create (?:a )?(?:merge commit|release|invoice)|push (?:origin|changes|commits?|to [^ ]+)|commit (?:changes|and push|to [^ ]+|(?:all|staged)(?: changes)?)|sync changes|"+
+        @"unblock(?: (?:user|contact|this))?|end (?:the |this |my )?(?:meeting|call|stream|broadcast|session)(?: for (?:all|everyone))?|(?:make|change to|set to) (?:it |this )?(?:public|private)|unpublish|unshare|"+
+        @"void (?:the |this )?(?:invoice|check|cheque|payment|transaction|label)|finali[sz]e (?:the |this |my )?(?:invoice|order|payment|return)|deactivate(?: (?:my |this |the )?(?:account|user|card|plan))?|cast (?:my |your )?(?:vote|ballot)|"+
+        @"unenroll|enroll now|update now|print now|renew (?:my |your |the )?(?:subscription|membership|plan|licen[cs]e|domain|policy|lease)|book (?:an? |the |this |my )?(?:appointment|flight|room|table|hotel|ride|trip|tickets?|stay)|"+
+        @"terminate instances?|revoke (?:access|tokens?|keys?|permissions?|invitation)|drop (?:the |this )?(?:class|course)|release (?:the )?(?:funds|payment|money))$",Meaning);
+    // One word that names an action on a button, but only a place or a title elsewhere: a "Trade" tab, a song called "Push".
+    static readonly Regex FinalButton=new(@"^(?:sell|trade|push|commit|claim|leave|resolve|release|void|escalate|reschedule|finali[sz]e|enroll|decline|bridge|spin)$",Meaning);
+    // The same actions with an object: "Sell 10 shares", "Claim your reward". A button that only opens a form, a list or a page
+    // about it stays ordinary, as in "Leave a comment" or "Commit history".
+    static readonly Regex FinalStart=new(@"^(?:please )?(?:(?:sell|tweet|retweet|go live|trade|swap|stake|unstake|liquidate|redeem|cash out|claim|push|commit|release|void|resolve|withdraw|refund|issue|decline|enroll|unenroll|deactivate|unfriend|unfollow|kick|ban|endorse|promote|clock (?:in|out)|punch (?:in|out)|turn in|unsubmit|merge|squash|rebase|reboot|leave|bet|tip)(?! (?:histor(?:y|ies)|messages?|notes?|sheets?|pins?|feedback|(?:a |your )?(?:comment|review|reply|note|message)|cent(?:er|re)|settings?|options|details?|guides?|polic(?:y|ies)|status|types?|dates?|times?|reasons?|requests|notifications?|list|log|sort|cells?|to talk|of the day|into|languages?|colou?rs?|axes|sides|cameras?|full ?screen|layers?|shapes?|down|and cent(?:er|re)|v?\d+\.\d)\b)(?: .+)?|"+
+        @"(?:place|execute|close|roll|exercise|submit) (?:an? |the |this |my |your |all )?(?:trades?|bets?|wagers?|positions?|options?|contracts?)|(?:create|open) pull request|change (?:the )?visibility(?: to .+)?|end (?:live|(?:it )?for) .+|dial(?: .+)?|emergency (?:sos|call)|export wallet|(?:re)?generate (?:an? |the |new |my )*keys?|trust (?:this|the) (?:device|computer|pc|certificate|site|app|publisher)|(?:start|begin) (?:the |a |your )?(?:live ?)?(?:stream|streaming|broadcast|broadcasting))$",Meaning);
     // Commands on a disk, a connection or a running job. The object, or nothing, must end the label,
     // so "Format painter", "Date format" and "Encrypted chats" stay ordinary.
     const string Things=@"(?:(?:the|this|that|your|my|a|an|all|selected|entire|whole|usb|hard|hdd|ssd|sd|external|internal|local|flash|memory|system|boot|removable|virtual|storage|disk|network|bluetooth|paired|running|remote|wi-?fi) )*(?:drives?|disks?|volumes?|partitions?|usb|cards?|sticks?|storage|devices?|computer|pc|phone|headset|networks?|tasks?|process(?:es)?|programs?|jobs?|sessions?|servers?|calls?|instances?|queues?|cache|logs?|tables?|databases?|collections?|buckets?|files?|folders?|data|everything|it|all|[a-z]:?(?: drive)?)";
@@ -58,11 +72,23 @@ public static partial class Desktop{
         text=Regex.Replace(text,@"[\u00ad\u034f\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]","");
         return Regex.Replace(text,@"\s+"," ").Trim(' ','…','.','!','*','>','›','→',':');
     }
+    // Buttons wear more than their name: a picture, a shortcut, a counter, "now". "🚀 Go live", "Tweet (Ctrl+Enter)" and "Sync changes 2".
+    static string BareLabel(string text,bool counter=false){
+        if(Regex.IsMatch(text,"^merge (?:&|and) cent(?:er|re)",Meaning))return ""; // Excel's table cells.
+        text=Regex.Replace(text.Replace("&"," and "),@"\((?:\d+[^()]*|(?:(?:ctrl|alt|shift|win|cmd)\+)+[^()]+)\)\s*$","",Meaning);
+        text=Regex.Replace(text,@"^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$","");
+        text=Regex.Replace(text,@"(?:[ ,;]+(?:now|button"+(counter?@"|\d{1,4}":"")+@"))+$","",Meaning);
+        return Regex.Replace(text,@"\s+"," ").Trim();
+    }
     internal static bool LastingEffect(string label){
         string text=PlainLabel(label);
         if(label.Length>0 && text.Length==0)return true;
-        return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Destructive.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text);
+        return Sensitive(label) || Sensitive(text) || Command.IsMatch(text) || Final.IsMatch(text) || Destructive.IsMatch(text) || Verbs.IsMatch(text) || Stems.IsMatch(text) ||
+            BareLabel(text) is {Length:>0} bare && bare!=text && (Sensitive(bare) || Command.IsMatch(bare) || Final.IsMatch(bare) || Destructive.IsMatch(bare));
     }
+    // The same for a line such as: Click Button “Merge” in Chrome. The rules for whole names need the name alone.
+    internal static bool LastingClick(string line)=>LastingEffect(line) ||
+        Regex.Match(line,@"^Click (?<kind>\w+) “(?<name>.+)” in ",RegexOptions.Singleline) is {Success:true} m && (LastingEffect(m.Groups["name"].Value) || UnclearCommand(m.Groups["kind"].Value,m.Groups["name"].Value));
     // "Format" opens a menu in an editor, and erases a disk from its own button or a "Format..." entry.
     static bool FormatsDisk(string kind,string label)=>
         Regex.IsMatch(PlainLabel(label),@"^(?:re)?format$",Meaning) && (kind is "Button" or "Hyperlink" || Regex.IsMatch(label,@"(?:\u2026|\.{2,})\s*$"));
@@ -90,6 +116,7 @@ public static partial class Desktop{
     internal static bool UnclearCommand(string kind,string label){
         string text=PlainLabel(label);
         if(text.Split(' ').Any(MixedScript))return true;
+        if(kind is "Button" or "MenuItem" or "SplitButton" && BareLabel(text,true) is var bare && (FinalButton.IsMatch(bare) || FinalStart.IsMatch(bare) || Command.IsMatch(bare) || Final.IsMatch(bare) || Destructive.IsMatch(bare)))return true;
         if(kind is not ("Button" or "MenuItem" or "Hyperlink"))return false;
         return text.Length>0 && text.Length<=(text.Any(c=>c>=0x2e80)?6:12) && !text.Contains(' ') && text.Any(c=>char.IsLetter(c) && c>0x24f && c is not(>='\u1e00' and <='\u1eff'));
     }

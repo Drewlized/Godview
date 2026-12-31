@@ -10,12 +10,13 @@ public partial class Popup
     /// <summary>One step that waits for a clear yes on the next turn.</summary>
     /// <param name="No">What a plain "no" leads to when the question itself was a guess. Null: it is left alone.</param>
     /// <param name="Back">A change on trial: every "no" takes it back at once, and "keep it" is a yes.</param>
-    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,Func<string>? Back=null);
+    sealed record EverydayAsk(string Question,Func<CancellationToken,Task<string>> Run,bool OnlyWords=false,Func<CancellationToken,Task<string>>? No=null,bool Once=false,string Name="",Func<string>? Back=null);
     // A page change this app made a moment ago. "Undo that" still means that page first.
     Desktop.PageStep? undoPage;
 
     async Task<string?> EverydayTurn(string q,IntPtr target,CancellationToken token)
     {
+        if(await CodeTurn(q,target,token) is string inCode)return inCode;
         if(CommonAction.Read(q) is {} common && await CommonTurn(q,common,target,token) is {} said)return said;
         if(await SystemTurn(q,target,token) is {} system)return system;
         if(await QuickAnswerTurn(q,target,token) is string quick)return quick;
@@ -72,7 +73,13 @@ public partial class Popup
         }
         await TaskCheckpoint(token);RequireReadyToDispatch();
         string said="Typed.";
-        if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token,tell:s=>said=s),token))return null;
+        if(!await Task.Run(()=>Desktop.InsertFocused(target,typing.Text,token,tell:s=>said=s),token)){
+            // A page such as Google Docs draws its text and takes the keys in a hidden box.
+            if(await Task.Run(()=>Desktop.TypeHidden(target,typing.Text,token,RequireReadyToDispatch),token) is not {} shown)return null;
+            replyActed=true;
+            return typing.Send && shown=="Typed."?shown+" "+await KeyTurn(q,new("Enter",13),target,token):shown;
+        }
+        replyActed=true; // "Make the text bigger" is about this text now, not about the answer.
         // Sending is a separate step with its own question, and never for text that isn't there.
         return typing.Send && said.StartsWith("Typed",StringComparison.Ordinal)?said+" "+await KeyTurn(q,new("Enter",13),target,token):said;
     }

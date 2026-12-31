@@ -33,7 +33,7 @@ public static partial class Desktop{
         if(a.TryGetCurrentPattern(ValuePattern.Pattern,out var v)){
             if(((ValuePattern)v).Current.IsReadOnly)return false;
         }else if(a.Current.ControlType!=ControlType.Edit && ProcessName(pid) is not ("notepad" or "winword" or "wordpad"))return false;
-        if(a.TryGetCurrentPattern(TextPattern.Pattern,out var pattern) && ((TextPattern)pattern).GetSelection().Any(r=>r.GetText(1).Length>0))return false;
+        if(HasSelection(a)==true)return false;
         if(look)return true; // Only asked whether the cursor is in a text box.
         var keys=text.SelectMany(ch=>new[]{Key(0,4,ch),Key(0,6,ch)}).ToArray();
         var before=tell==null?null:BoxText(a,text.Length);
@@ -57,7 +57,7 @@ public static partial class Desktop{
     [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref FocusInfo info);
     internal static bool AccessibleClick(IntPtr h,Pointing? anchor,CancellationToken ct,Action<string>? tell=null){
         if(anchor==null || h!=anchor.Window)return false;
-        Check(h);anchor.CheckClick(h);
+        ct.ThrowIfCancellationRequested();Check(h);anchor.CheckClick(h);
         var p=anchor.Cursor;
         AutomationElement? CurrentHit(){
             var hit=ActionUnder(h,p);
@@ -69,7 +69,7 @@ public static partial class Desktop{
         if(el==null || el.Current.IsPassword || !el.Current.IsEnabled || el.Current.IsOffscreen)return false;
         var rect=el.Current.BoundingRectangle;var kind=el.Current.ControlType;
         var title=el.Current.Name??"";
-        if(LastingEffect(title) || UnclearCommand(kind==ControlType.Button?"Button":"",title) || Regex.IsMatch(title,@"(?i)\b(?:discard|erase|destroy|order|revoke|reboot|commit|invite|unsubscribe|withdraw|report|like|mail|drop|grant|dismiss|end task)\b"))return false;
+        if(LastingEffect(title) || UnclearCommand(kind==ControlType.Hyperlink?"Hyperlink":kind==ControlType.MenuItem?"MenuItem":kind==ControlType.Button || kind==ControlType.Image?"Button":"",title) || Regex.IsMatch(title,@"(?i)\b(?:discard|erase|destroy|order|revoke|reboot|commit|invite|unsubscribe|withdraw|report|like|mail|drop|grant|dismiss|end task)\b"))return false;
         if(kind!=ControlType.Button && kind!=ControlType.Edit && kind!=ControlType.TabItem && kind!=ControlType.MenuItem && kind!=ControlType.Hyperlink && kind!=ControlType.TreeItem && kind!=ControlType.ListItem && kind!=ControlType.ComboBox && kind!=ControlType.Image)return false;
         if(title.Length==0 && kind!=ControlType.Edit)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
@@ -77,19 +77,29 @@ public static partial class Desktop{
         if(current==null || !Automation.Compare(el,current) || current.Current.Name!=title || current.Current.BoundingRectangle!=rect || current.Current.ControlType!=kind)return false;
         ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
         AnnounceIndependent(p,ct,area:rect);
-        anchor.CheckClick(h);
+        ct.ThrowIfCancellationRequested();anchor.CheckClick(h);
+        // UIA pattern lookup can block. Resolve it before the final hit and queue checks.
+        SelectionItemPattern? selection=null;
+        InvokePattern? invocation=null;
+        if(kind!=ControlType.Edit){
+            if(el.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select))selection=(SelectionItemPattern)select;
+            else if(el.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke))invocation=(InvokePattern)invoke;
+            else return false;
+        }
+        ct.ThrowIfCancellationRequested();
         var hit=CurrentHit();
         if(hit==null || !Automation.Compare(el,hit) || hit.Current.Name!=title || hit.Current.BoundingRectangle!=rect ||
-            !hit.Current.IsEnabled || hit.Current.IsOffscreen)return false;
-        ct.ThrowIfCancellationRequested();RequireFocus(h);
+            hit.Current.ControlType!=kind || hit.Current.IsPassword || !hit.Current.IsEnabled || hit.Current.IsOffscreen)return false;
+        RequireFocus(h);anchor.CheckClick(h);ct.ThrowIfCancellationRequested();
         string named=title.Length>0?"“"+ShortTitle(title)+"”":"that box";
         if(kind==ControlType.Edit){el.SetFocus();tell?.Invoke("The cursor is in "+named+".");return el.Current.HasKeyboardFocus;}
-        if(el.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var select)){((SelectionItemPattern)select).Select();
+        if(selection!=null){
+            selection.Select();
             // A choice that opens something may be gone at once.
-            bool chosen=true;if(tell!=null)chosen=Until(()=>{try{return ((SelectionItemPattern)select).Current.IsSelected;}catch(ElementNotAvailableException){return true;}},400,ct);
-            tell?.Invoke(chosen?"Selected "+named+".":"I pressed "+named+", but it isn’t selected.");return true;}
-        if(el.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke)){((InvokePattern)invoke).Invoke();tell?.Invoke("Pressed "+named+".");return true;}
-        return false;
+            bool chosen=true;if(tell!=null)chosen=Until(()=>{try{return selection.Current.IsSelected;}catch(ElementNotAvailableException){return true;}},400,ct);
+            tell?.Invoke(chosen?"Selected "+named+".":"I pressed "+named+", but it isn’t selected.");
+        }else{invocation!.Invoke();tell?.Invoke("Pressed "+named+".");}
+        return true;
     }
 }
 

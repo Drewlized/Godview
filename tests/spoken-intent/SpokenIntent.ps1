@@ -76,11 +76,6 @@ try{
         Set-Stub 'SeveralTurn.cs' 'internal static bool ShowsOpened(nint h,SentencePart opened,(nint Window,string Title) before)' 'return true;'
         Set-Once 'SteeringWindow.cs' 'internal static IntPtr Front()=>' 'internal static IntPtr Front()=>SpokenProbe.Window!=0?SpokenProbe.Window:'
     }
-    # A sentence in parts, everyday words, and the pause in which the bar draws, are skipped in this field mode too.
-    foreach($part in @('!mine && !presses && !check','&& !fieldMode'),@('request==0 && !mine && !check',' && !fieldMode'),@('if(!check',' && !fieldMode){State(2,"Thinking");await Dispatcher.Yield'),@('if(!check',' && !fieldMode){await Dispatcher.Yield')){
-        $skipped=$part[0]+' '+$part[1].Trim()
-        if((Get-Code 'Popup.cs').Contains($skipped)){Set-Once 'Popup.cs' $skipped $skipped.Replace(' && !fieldMode','')}
-    }
     # The pointer can't be read on a private desktop, so nothing would ever count as the PC being free.
     if(Test-Path "$work/DelayTurn.cs"){Set-Once 'DelayTurn.cs' 'unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=1000' '(SpokenProbe.Window!=0 || unchecked((uint)Environment.TickCount-Desktop.Measure().At)>=1000)'}
     # Both readings of a spoken sentence agree, as when the recorder heard it well.
@@ -139,6 +134,17 @@ try{
     Set-Stub 'Playback.cs' 'async Task<string> Playback(' 'await TaskCheckpoint(token);return SpokenProbe.Act(SpokenProbe.Video(goal),"Playing.");'
     Set-Stub 'Intent.cs' 'public string Launch(string utterance="")' 'return SpokenProbe.Act(SpokenProbe.Launched(this),"Opening.");'
     Set-Stub 'Apps.cs' 'public static void Open(string exactName)' 'SpokenProbe.Act("app:"+exactName);return;'
+    if(Test-Path "$work/QuickDoTurn.cs"){
+        # Nothing opens, no list is written and Windows keeps its colors.
+        Set-Stub 'QuickDoTurn.cs' 'internal static void OpenPage(string url)' 'SpokenProbe.Act("web:"+url);return;'
+        Set-Stub 'PcFacts.cs' 'internal static void Open(string tool)' 'SpokenProbe.Act("app:"+tool);return;'
+        Set-Stub 'HalfWindow.cs' 'internal static string HalfWindow(nint h,bool left,CancellationToken ct)' 'return SpokenProbe.Act("window:"+(left?"left":"right")+" half","Done.");'
+        Set-Stub 'PcFacts.cs' 'internal static void SetDark(bool dark)' 'SpokenProbe.Act("dark:"+dark);return;'
+        Set-Stub 'PcFacts.cs' 'internal static string Read(string fact,nint window,CancellationToken token)' 'return "This PC: "+fact+".";'
+        Set-Stub 'ListStore.cs' 'internal bool Ours(ListAsk ask)' 'return ask.Mine || ask.Kind==ListAsk.Do.Add;'
+        Set-Stub 'ListStore.cs' 'internal string? Question(ListAsk ask)' 'return ask.Kind==ListAsk.Do.Clear?"Delete the list?":null;'
+        Set-Stub 'ListStore.cs' 'internal string Do(ListAsk ask)' 'return SpokenProbe.Act("list:"+ask.Kind+":"+ask.Name+":"+ask.Text,"Done.");'
+    }
     Set-Stub 'Actions.cs' 'private static void Open(string path)' 'SpokenProbe.Act(SpokenProbe.Opened(path));return;'
     Set-Once 'Actions.cs' 'public static void Apply(string? mode, int percent) =>' 'public static void Apply(string? mode, int percent) { if(SpokenProbe.Window!=0)SpokenProbe.Act(SpokenProbe.Volume(mode,percent)); else Unused(mode,percent); } static void Unused(string? mode, int percent) =>'
     Set-Stub 'Actions.cs' 'public static Reply Read()' 'return new("Volume.");'

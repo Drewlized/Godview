@@ -83,5 +83,5 @@ public static partial class Desktop{
         ct.ThrowIfCancellationRequested();
         return shut?(settings?"Closed Settings.":"Window closed."):"I requested a normal close. The app may be waiting for you.";
     }
-    static string AutomationClass(IntPtr h){var b=new System.Text.StringBuilder(200);GetClassName(h,b,b.Capacity);return b.ToString();}
+    internal static string AutomationClass(IntPtr h){var b=new System.Text.StringBuilder(200);GetClassName(h,b,b.Capacity);return b.ToString();}
 }

@@ -18,6 +18,9 @@ sealed class FakeExplorer(string root):IExplorer
     public string? Show(ExplorerView view,string how){Did.Add("view:"+how);return null;}
     public void Mark(ExplorerView view,string path,bool on,bool clear){if(clear)Marked.Clear();if(on)Marked.Add(Path.GetFileName(path));else Marked.Remove(Path.GetFileName(path));}
     public void Clear(ExplorerView view)=>Marked.Clear();
+    internal bool Nothing;public (string? Why,bool Nothing) Search(ExplorerView view,string words){Did.Add("search:"+Path.GetFileName(view.Folder)+":"+words);return (null,Nothing);}
+    internal string From="";public string Searched(ExplorerView view)=>From;
+    public string? Properties(ExplorerView view,string? path){Did.Add("properties:"+Path.GetFileName(path??view.Folder));return null;}
     public string Recycle(string path)
     {
         if(NoBin!=null)throw new InvalidOperationException(NoBin);
