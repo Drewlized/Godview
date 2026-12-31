@@ -147,9 +147,15 @@ internal static class RealTrial
             case "playback":Front(who);Keys(0x12,0x4C);System.Threading.Thread.Sleep(500);
                 try{return Quick(()=>Menus(who).SelectMany(Items).Any(i=>Is(i.Name)),4000);}finally{Keys(27);}
             case "min":return WindowsOf(who).Length>0 && !WindowsOf(who).Contains(front);
+            // The page itself says how far it is scrolled.
+            case "scrolled":return AutomationElement.FromHandle(front).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty,true)).Cast<AutomationElement>()
+                .Any(a=>((ScrollPattern)a.GetCurrentPattern(ScrollPattern.Pattern)).Current.VerticalScrollPercent>0);
+            case "dark":return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is 0;
+            case "fewer":return WindowsOf(who).Length<HadWindows;
             default:return false;
         }
     }
+    internal static int HadWindows;
     static IEnumerable<Item> Everything(string who,nint front)=>WindowsOf(who).Append(front).Distinct().Take(4).SelectMany(Items);
     /// <summary>Waits a little, because programs answer late. Alternatives are divided by " or ".</summary>
     internal static bool Reached(string expect,string who,Func<string> answer,Func<string> clip){
@@ -228,6 +234,7 @@ public partial class Popup
                     }
                     await Task.Delay(350);
                     var front=RealTrial.GetForegroundWindow();string was=RealTrial.Title(front);
+                    RealTrial.HadWindows=RealTrial.WindowsOf(who).Length;
                     Desktop.Witness? before=null;
                     try{before=await Task.Run(()=>Desktop.Watch(front,default));}catch(Exception){}
                     lock(turnLog)turnLog.Clear();
