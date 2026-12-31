@@ -169,7 +169,7 @@ namespace DrewOrbit
     static class StopRequest { internal static bool Is(string s) => s == "stop"; internal static bool Enough(string s) => false; }
     static class HeardRequest { internal static bool Agrees(string s, string about) => s is "okay"; }
     class CheckBox { public bool? IsChecked; }
-    class WindowsPlan { } class NamedAsk { } class AttachAsk { } class EverydayAsk { }
+    class WindowsPlan { } class NamedAsk { } class AttachAsk { } class ShotAsk { } class EverydayAsk { }
     class FileList { internal enum Reply { None } internal (Reply Kind, int File) Choose(string s) => default; }
     static class SpeakerFilter { internal static bool Enabled; }
     class Brain { internal static Func<string, bool, string>? Memories; internal object? Online; internal ReplyMemory? Preferences = new(""); }
