@@ -145,6 +145,9 @@ public partial class Popup
             log.WriteLine("NOTE the results are in "+((await Views()).FirstOrDefault(v=>v.Folder=="")?.Window==ExplorerProbe.Window?"the same window":"a window of their own"));
             Is(shown.Any(p=>p.EndsWith("keep.txt")) && !shown.Any(p=>p.EndsWith("report.pdf")),$"only what fits is shown: {string.Join(", ",shown.Select(Path.GetFileName))}");
             Fresh();await Turn("Search for report.");Is(Answer.Text.StartsWith("Searched “GodviewTest"),"a second search stays in the same folder: "+Answer.Text);
+            Is(ExplorerShell.TitleOf("“cake” in Food","cake") && ExplorerShell.TitleOf("cake","cake") && !ExplorerShell.TitleOf("“pancakes” in Food","cake") && !ExplorerShell.TitleOf("pancakes","cake"),"an earlier title is not this search");
+            Fresh();await Turn("Search for zebracake.");Is(Answer.Text.Contains("nothing so far") && Answer.Text.Contains("on Google"),"nothing fits: "+Answer.Text);
+            Is(ReadSearch("search for zebracake",Answer.Text) is ("","zebracake"),"the words are kept for “on Google”");
             await DirectTurns.Sta(()=>{dynamic app=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application",true)!)!;foreach(dynamic? w in app.Windows())if(w!=null && (nint)Convert.ToInt64(w.HWND)==ExplorerProbe.Window)w.Navigate(root);return 0;});
             for(int i=0;i<40 && await View()==null;i++)await Task.Delay(250);
 
