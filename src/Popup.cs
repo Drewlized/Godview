@@ -221,7 +221,11 @@ public partial class Popup : Window
         GetReadyToHear();
         PlayOpeningSoon();
     }
-    async Task Prepare(){try{await brain.Prepare();}catch{}}
+    async Task Prepare(){
+        // The first request would wait half a second for the list of skills.
+        if(!check && Desktop.FastDesk.SkillsOn)_=Task.Run(()=>SkillFinder.Possible("open my history"));
+        try{await brain.Prepare();}catch{}
+    }
     IntPtr Message(IntPtr hwnd,int message,IntPtr w,IntPtr l,ref bool handled)
     {
         // WM_MOUSEACTIVATE arrives before Orbit takes focus. Preserve the user's app,
