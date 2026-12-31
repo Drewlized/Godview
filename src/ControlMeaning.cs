@@ -36,14 +36,14 @@ internal static class ControlMeaning
         "edit" or "textbox" or "text box" => "field",
         "hyperlink" => "link",
         "check box" => "checkbox",
-        "tab item" => "tab",
+        "tabitem" or "tab item" => "tab",
         var role => role
     };
 
     static string[] Tokens(string words) => Words(words).Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     static bool Covers(string[] query, string[] label) =>
-        query.All(q => label.Any(l => Canonical(l) == Canonical(q) || (q.Length >= 4 && l.StartsWith(q, StringComparison.Ordinal))));
+        query.All(q => label.Any(l => Canonical(l) == Canonical(q) || (q.Length >= 5 && l.StartsWith(q, StringComparison.Ordinal))));
 
     static bool Describes(Candidate c, string[] query)
     {
@@ -54,7 +54,17 @@ internal static class ControlMeaning
         // Context can distinguish repeated labels, but never nominates a control alone.
         var context = Tokens(c.Nearby);
         var own = name.Concat(help).ToArray();
-        return query.Any(q => own.Contains(q)) && Covers(query, own.Concat(context).ToArray());
+        return query.Any(q => own.Any(word => Canonical(word) == Canonical(q))) && Covers(query, own.Concat(context).ToArray());
+    }
+
+    static int NumericOrdinal(string token)
+    {
+        if (token[0] == '0' || !int.TryParse(token[..^2], out int n)) return 0;
+        string suffix = n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch
+        {
+            1 => "st", 2 => "nd", 3 => "rd", _ => "th"
+        };
+        return token.EndsWith(suffix, StringComparison.Ordinal) ? n : 0;
     }
 
     internal static Result Choose(string request, IReadOnlyList<Candidate> visible)
@@ -65,19 +75,24 @@ internal static class ControlMeaning
         q = Regex.Replace(q, @"^(?:please )?(?:(?:could|would|can|will) you )?(?:please )?(?:(?:click|tap|press|select|choose|activate|pick|open)(?: on)? )?(?:the )?", "");
         q = Regex.Replace(q, @" (?:please|for me)$", "");
 
-        var ordinal = Regex.Match(q, @"^(first|second|third|fourth|fifth|last|\d+(?:st|nd|rd|th))\b");
+        var ordinal = Regex.Match(q, @"^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|\d+(?:st|nd|rd|th))\b");
         int index = ordinal.Value switch
         {
             "" => 0, "first" => 1, "second" => 2, "third" => 3, "fourth" => 4,
-            "fifth" => 5, "last" => -1,
-            _ => int.TryParse(ordinal.Value[..^2], out int n) && n > 0 ? n : int.MaxValue
+            "fifth" => 5, "sixth" => 6, "seventh" => 7, "eighth" => 8,
+            "ninth" => 9, "tenth" => 10, "last" => -1,
+            _ => NumericOrdinal(ordinal.Value)
         };
+        if (ordinal.Success && index == 0) return new([]);
         q = q[ordinal.Length..].Trim();
 
-        var location = Regex.Match(q, @"\b(?:(?:at|on|in) (?:the )?)?(?:(?<y>top|upper|bottom|lower)(?: (?<x>left|right))?|(?<x>left|right))(?: hand)?(?: corner| side)?$");
+        const string position = @"(?:(?<y>top|upper|bottom|lower)(?: (?<x>left|right))?|(?<x>left|right))(?: hand)?(?: corner| side)?";
+        var location = Regex.Match(q, @"\b(?:(?:at|on|in) (?:the )?)?" + position + "$");
+        if (!location.Success) location = Regex.Match(q, "^" + position + " ");
         string x = location.Groups["x"].Value, y = location.Groups["y"].Value;
-        if (location.Success) q = q[..location.Index].Trim();
+        if (location.Success) q = q.Remove(location.Index, location.Length).Trim();
         if (q == "one") q = "";
+        q = Regex.Replace(q, @"\b(text|check) box$", "$1box");
         var terms = Tokens(q);
         string? type = (terms.LastOrDefault() ?? "") switch
         {
