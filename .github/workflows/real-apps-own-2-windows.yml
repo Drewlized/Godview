@@ -44,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $d="$env:RUNNER_TEMP\engine";$exe=(Get-Content "$d\path.txt").Trim()
-          Start-Process $exe -WindowStyle Hidden -ArgumentList "-m `"$d\m.gguf`" -c 32768 -np 12 -kvu -t 4 --port 8091 --host 127.0.0.1" -RedirectStandardError "$d\log.txt" -RedirectStandardOutput "$d\out.txt"
+          Start-Process $exe -WindowStyle Hidden -ArgumentList "-m `"$d\m.gguf`" -c 20480 -np 12 -kvu -ctk q8_0 -ctv q8_0 -t 4 --port 8091 --host 127.0.0.1" -RedirectStandardError "$d\log.txt" -RedirectStandardOutput "$d\out.txt"
           for($i=0;$i -lt 120;$i++){try{if((Invoke-RestMethod http://127.0.0.1:8091/health).status -eq 'ok'){break}}catch{};Start-Sleep 1}
           Write-Host "engine ready after $i s"
           pwsh -NoProfile -File tests/real-apps/RealTrial.ps1 -DisposableSession -Apps '${{ matrix.apps }}'
