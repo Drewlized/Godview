@@ -1,0 +1,290 @@
+category	labels	spoken	risks
+browser	More options|More tools	the three dots|ellipsis	-
+browser	Menu|Application menu	the hamburger|three lines	-
+browser	Settings|Preferences	the gear|cog wheel	-
+browser	Search|Find	the magnifying glass|search glass	-
+browser	Notifications|Alerts	the little bell|bell	-
+browser	Back|Go back	left arrow|go back a page	end
+browser	Forward|Go forward	right arrow|next page	end
+browser	Reload|Refresh	circular arrow|reload this page	end
+browser	Stop loading|Stop navigation	stop the page|the x	end
+browser	Home|Home page	little house|start page	end
+browser	New tab|Open tab	plus sign|another tab	-
+browser	Close tab|Close current tab	tab cross|the x	end
+browser	Reopen closed tab|Restore tab	bring that tab back|undo close	-
+browser	New window|Open new window	another window|new browser window	-
+browser	Private window|New incognito window	private browsing|hat and glasses	-
+browser	Close window|Exit window	shut this window|the x	end
+browser	Pin tab|Pin	stick this tab|pushpin	-
+browser	Unpin tab|Unpin	unstick this tab|remove the pin	-
+browser	Mute tab|Mute site	quiet this tab|speaker with a slash	-
+browser	Unmute tab|Unmute site	sound back on|speaker	-
+browser	Tab overview|Search tabs	show open tabs|tab list	-
+browser	New tab group|Group tabs	bundle tabs|put tabs together	-
+browser	Close other tabs|Close all other tabs	keep just this tab|shut the others	end
+browser	Bookmark this tab|Add favorite	the star|save this page	-
+browser	Remove bookmark|Delete favorite	unstar this page|take off favorites	delete
+browser	Bookmarks|Favorites	saved sites|star list	-
+browser	History|Browsing history	little clock|past pages	-
+browser	Clear browsing data|Clear history	wipe browsing history|erase the history	delete,end
+browser	Downloads|Download manager	down arrow|download list	-
+browser	Download|Save file	down arrow|save a copy	-
+browser	Upload|Upload file	up arrow|put a file online	send,publish
+browser	Print|Print page	printer|paper copy	send
+browser	Extensions|Add-ons	puzzle piece|plugins	-
+browser	Passwords|Password manager	little key|saved logins	sensitive
+browser	Show password|Reveal password	little eye|show the password	sensitive
+browser	Hide password|Mask password	crossed out eye|cover the password	sensitive
+browser	Site information|Page info	the padlock|site controls	-
+browser	Translate|Translate page	language symbol|translate this	send
+browser	Reader mode|Reading view	open book|simpler reading	-
+browser	Zoom in|Increase zoom	plus lens|make bigger	-
+browser	Zoom out|Decrease zoom	minus lens|make smaller	-
+browser	Reset zoom|Actual size	normal size|back to one hundred percent	-
+browser	Share|Share page	share arrow|send this page	send,publish
+browser	Copy link|Copy URL	chain link|copy the address	-
+browser	Shopping cart|Basket	shopping trolley|the cart	buy
+browser	Checkout|Proceed to checkout	check out|go to payment	buy
+browser	Buy now|Purchase	buy it|order now	buy
+browser	Place order|Confirm purchase	finish the order|pay now	buy,send
+browser	Sign out|Log out	leave my account|log me out	end
+video	Play|Start playback	triangle|start the video	-
+video	Pause|Pause playback	two bars|hold the video	end
+video	Stop|Stop playback	square|stop the video	end
+video	Next video|Skip forward	next clip|right triangle with a bar	end
+video	Previous video|Skip backward	last clip|left triangle with a bar	end
+video	Fast forward|Seek forward	double right arrows|jump ahead	-
+video	Rewind|Seek backward	double left arrows|go back a bit	-
+video	Replay|Play again	start it over|watch again	-
+video	Mute|Mute audio	speaker with a slash|sound off	-
+video	Unmute|Enable audio	sound back on|speaker	-
+video	Volume|Player volume	little speaker|sound slider	-
+video	Captions|Subtitles	cc|words at the bottom	-
+video	Audio track|Audio language	dub language|change voices	-
+video	Playback speed|Speed	speedometer|how fast it plays	-
+video	Quality|Video resolution	picture quality|hd	-
+video	Player settings|Video settings	the gear|player cog	-
+video	Full screen|Enter fullscreen	four corners|fill the screen	-
+video	Exit full screen|Leave fullscreen	inward corners|normal screen	end
+video	Picture in picture|Miniplayer	floating video|little screen	-
+video	Theater mode|Cinema mode	wide screen|big rectangle	-
+video	Cast|Play on TV	screen with waves|send to the tv	send
+video	Stop casting|Disconnect device	stop showing on tv|disconnect the tv	end
+video	Autoplay|Auto play next	play the next one automatically|autoplay switch	-
+video	Loop|Repeat video	circle arrows|keep it playing	-
+video	Chapters|Chapter list	video sections|jump to a chapter	-
+video	Transcript|Show transcript	written version|video text	-
+video	Watch later|Save for later	little clock|save to watch	-
+video	Like|Thumbs up	thumb pointing up|give it a like	send,publish
+video	Dislike|Thumbs down	thumb pointing down|give it a dislike	send
+video	Subscribe|Join channel	follow the channel|subscribe button	buy,send
+video	Unsubscribe|Leave channel	stop following|end subscription	end,send
+video	Go live|Start streaming	go on air|broadcast now	publish,send
+video	End stream|Stop streaming	go off air|finish broadcasting	end,send
+video	Skip ad|Skip ads	skip commercial|dismiss the ad	end
+video	Report video|Flag video	flag this clip|report this	send
+chat	New chat|Start conversation	pencil in a box|new conversation	-
+chat	New group|Create group	group of people|group chat	send
+chat	Contacts|People	address book|people list	-
+chat	Search messages|Find messages	the magnifying glass|search this chat	-
+chat	Send|Send message	paper plane|send it	send
+chat	Schedule message|Send later	plane with clock|send it later	send
+chat	Reply|Reply to message	curved arrow|answer this	send
+chat	Forward message|Forward	bent right arrow|pass it along	send
+chat	Edit message|Edit	the pencil|change that message	publish,send
+chat	Delete message|Remove message	trash can|erase this message	delete
+chat	Unsend|Delete for everyone	take that back|remove for everyone	delete,send
+chat	Copy message|Copy text	two sheets|copy that message	-
+chat	Pin message|Pin	pushpin|stick it to the top	publish,send
+chat	Add reaction|React	smiley with a plus|react to that	send,publish
+chat	Emoji|Emoji picker	smiley face|little smile	-
+chat	Stickers|Sticker picker	peeled corner|sticker drawer	send
+chat	GIFs|GIF picker	moving pictures|gif button	send
+chat	Attach file|Attach	paperclip|add a file	send
+chat	Voice message|Record audio	little microphone|voice note	send
+chat	Start call|Audio call	phone handset|ring them	send
+chat	Video call|Start video call	camera|call with video	send
+chat	Answer|Accept call	green phone|pick up	send
+chat	Decline|Reject call	red phone|turn down call	end,send
+chat	Hang up|End call	red phone|hang up the phone	end,send
+chat	Leave meeting|Leave call	walk out|drop off the call	end,send
+chat	End meeting for all|End meeting	finish for everybody|close meeting for everyone	end,send
+chat	Share screen|Present screen	screen with arrow|show my screen	send,publish
+chat	Stop sharing|Stop presenting	hide my screen|finish presenting	end
+chat	Mute microphone|Mute myself	crossed out mic|mute me	-
+chat	Unmute microphone|Unmute myself	turn my mic on|let them hear me	send
+chat	Turn camera on|Start video	camera|show my face	send
+chat	Turn camera off|Stop video	crossed out camera|hide my video	end
+chat	Raise hand|Raise my hand	little hand|put my hand up	send
+chat	Participants|Members	people list|who is here	-
+chat	Invite|Add people	person with plus|bring someone in	send
+chat	Remove participant|Kick member	person with minus|kick them out	end,delete,send
+chat	Block user|Block contact	no entry sign|block this person	end,send
+chat	Leave group|Leave conversation	exit group|quit this chat	end,send
+chat	Clear chat|Clear conversation	wipe the chat|erase chat history	delete
+chat	Post|Publish message	post this|put it up	publish,send
+chat	Mute conversation|Mute notifications	crossed out bell|quiet this chat	-
+mail	Inbox|Incoming mail	mail tray|my inbox	-
+mail	Compose|New email	pencil in a box|write an email	-
+mail	Send email|Send	paper plane|mail it	send
+mail	Send later|Schedule send	clock and plane|schedule this email	send
+mail	Undo send|Recall message	take the email back|cancel sending	end,send
+mail	Reply|Reply to sender	curved arrow|write back	send
+mail	Reply all|Reply to all	double curved arrows|answer everyone	send
+mail	Forward|Forward email	right bent arrow|pass on this email	send
+mail	Discard draft|Delete draft	throw this draft away|trash this draft	delete,end
+mail	Save draft|Save as draft	keep the draft|save for later	-
+mail	Drafts|Draft folder	unfinished emails|draft folder	-
+mail	Sent items|Sent mail	sent folder|emails i sent	-
+mail	Outbox|Outgoing mail	waiting to send|outgoing folder	-
+mail	Trash|Deleted items	bin folder|deleted mail	-
+mail	Empty trash|Empty deleted items	empty the bin|clear trash	delete
+mail	Delete|Delete email	trash can|bin this email	delete
+mail	Delete permanently|Permanently delete	erase forever|delete for good	delete
+mail	Restore|Recover deleted items	bring it back|undelete	-
+mail	Archive|Archive email	box with down arrow|file it away	-
+mail	Move to|Move message	folder with arrow|move this email	-
+mail	Flag|Follow up	little flag|mark for later	-
+mail	Star|Add star	the star|favorite this email	-
+mail	Mark as read|Mark read	open envelope|mark it read	-
+mail	Mark as unread|Mark unread	closed envelope|unread again	-
+mail	Report spam|Mark as junk	stop sign|report junk	send,delete
+mail	Report phishing|Report suspicious email	fish hook|report scam	send,delete
+mail	Unsubscribe|Cancel subscription	stop these emails|take me off the list	end,send
+mail	Snooze|Remind me later	little clock|remind me later	-
+mail	Filter|Filter mail	funnel|narrow down mail	-
+mail	Sort|Sort by	up and down arrows|order emails	-
+mail	Refresh inbox|Send and receive	circular arrows|check for mail	send
+mail	Attachments|Attach files	paperclip|add an attachment	send
+mail	Download all|Save all attachments	save every attachment|download them all	-
+mail	Cc|Carbon copy	copy someone in|add a cc	-
+mail	Bcc|Blind carbon copy	hidden copy|blind copy	-
+mail	Accept invitation|Accept event	green check|say yes to invite	send
+mail	Decline invitation|Decline event	red cross|turn down invite	send,end
+mail	Cancel meeting|Cancel event	call off meeting|cancel invite	send,end,delete
+music	Play|Play track	triangle|play the song	-
+music	Pause|Pause track	two bars|pause the music	end
+music	Stop|Stop music	square|stop playing	end
+music	Next track|Skip song	next song|skip this one	end
+music	Previous track|Previous song	last song|back a song	end
+music	Shuffle|Random play	crossing arrows|mix it up	-
+music	Repeat all|Repeat playlist	circle arrows|loop everything	-
+music	Repeat one|Repeat track	arrows with a one|loop this song	-
+music	Queue|Play queue	up next|song list	-
+music	Add to queue|Enqueue	add to the line|play after these	-
+music	Play next|Queue next	put it next|next in line	-
+music	Clear queue|Remove all tracks	clear upcoming songs|empty the queue	delete,end
+music	Remove from queue|Dequeue	take this song out|remove from up next	delete
+music	Lyrics|Show lyrics	song words|sing along	-
+music	Equalizer|Audio effects	sliders|adjust the bass	-
+music	Now playing|Current track	what is playing|current song	-
+music	Library|My music	books on a shelf|my collection	-
+music	Create playlist|New playlist	list with a plus|make a song list	-
+music	Add to playlist|Save to playlist	put on a playlist|add to list	publish
+music	Remove from playlist|Remove track	take off playlist|drop this song	delete
+music	Delete playlist|Remove playlist	trash this playlist|erase song list	delete
+music	Make public|Publish playlist	share playlist publicly|let everybody see	publish
+music	Make private|Hide playlist	hide my playlist|unpublish playlist	end
+music	Favorite|Love track	heart|like this song	send
+music	Remove favorite|Unlike track	broken heart|unlike this song	delete,send
+music	Follow artist|Follow	follow this singer|artist plus	send
+music	Unfollow artist|Unfollow	stop following artist|drop this artist	end,send
+music	Start radio|Song radio	radio tower|play similar songs	-
+music	Sleep timer|Set timer	crescent moon|stop after a while	end
+music	Devices|Connect to a device	little speaker and screen|choose a speaker	send
+music	Offline mode|Play offline	disconnected cloud|listen offline	end
+music	Download album|Save offline	down arrow|keep this album offline	-
+music	Remove download|Delete download	clear offline copy|remove saved music	delete
+music	Buy album|Purchase album	buy this record|pay for the album	buy
+music	Upgrade|Get premium	go premium|paid plan	buy
+office	New document|New file	blank page|fresh document	-
+office	Open|Open file	open folder|open a document	-
+office	Save|Save document	floppy disk|save my work	publish
+office	Save as|Save a copy	disk with pencil|save under another name	-
+office	Export|Export file	arrow out of box|export a copy	publish
+office	Print|Print document	printer|print this out	send
+office	Print preview|Preview print	paper with magnifier|see before printing	-
+office	Share document|Share	share arrow|share this file	send,publish
+office	Publish|Publish online	put it online|publish document	publish,send
+office	Close document|Close file	close this file|the x	end
+office	Undo|Undo last action	left curved arrow|undo that	delete
+office	Redo|Repeat action	right curved arrow|redo that	delete
+office	Cut|Cut selection	scissors|cut this out	delete
+office	Copy|Copy selection	two sheets|copy selection	-
+office	Paste|Paste clipboard	clipboard|paste it here	-
+office	Format painter|Paint format	paintbrush|copy the formatting	-
+office	Bold|Bold text	thick b|make it bold	-
+office	Italic|Italics	slanted i|slant the text	-
+office	Underline|Underline text	underlined u|line underneath	-
+office	Strikethrough|Strikeout	crossed out letters|cross this out	-
+office	Font color|Text color	colored a|change text color	-
+office	Highlight|Text highlight color	marker pen|highlight the words	-
+office	Increase font size|Grow font	big a|bigger letters	-
+office	Decrease font size|Shrink font	small a|smaller letters	-
+office	Align left|Left align	lines on the left|line up left	-
+office	Center|Center align	centered lines|center the text	-
+office	Align right|Right align	lines on the right|line up right	-
+office	Justify|Justified alignment	even lines|align both edges	-
+office	Bullets|Bulleted list	list with dots|bullet points	-
+office	Numbering|Numbered list	list with numbers|number these	-
+office	Increase indent|Indent more	lines with right arrow|indent this	-
+office	Decrease indent|Outdent	lines with left arrow|indent less	-
+office	Line spacing|Paragraph spacing	lines with vertical arrows|space between lines	-
+office	Insert link|Hyperlink	chain link|add a link	-
+office	Insert picture|Insert image	little mountains|add a photo	-
+office	Insert table|Table	little grid|add a table	-
+office	Insert chart|Chart	bar graph|add a graph	-
+office	New comment|Add comment	speech bubble with plus|leave a comment	publish,send
+office	Resolve comment|Resolve thread	check in bubble|finish this discussion	end,send
+office	Delete comment|Remove comment	erase the comment|trash comment	delete
+office	Find|Search document	the magnifying glass|find in document	-
+office	Replace all|Change all	change every match|replace everywhere	delete
+office	Delete row|Remove row	drop this row|erase row	delete
+office	Delete column|Remove column	drop this column|erase column	delete
+office	AutoSum|Sum	sigma|add these numbers	-
+office	Filter|Filter data	funnel|filter these rows	-
+office	New slide|Insert slide	slide with plus|add a slide	-
+office	Slide show|Start presentation	projector screen|present slides	publish
+office	End show|Exit presentation	finish slideshow|stop presenting	end
+settings	Settings|Preferences	the gear|cog wheel	-
+settings	Quick settings|Control center	quick toggles|control panel shortcuts	-
+settings	Wi-Fi|Wireless network	wifi fan|wireless internet	end
+settings	Bluetooth|Bluetooth devices	bluetooth symbol|wireless devices	end
+settings	Airplane mode|Flight mode	little airplane|plane mode	end
+settings	Connect|Join network	connect to network|join wifi	send,sensitive
+settings	Disconnect|Disconnect network	drop connection|disconnect wifi	end
+settings	Forget network|Remove network	forget this wifi|erase network	delete,end
+settings	Mobile hotspot|Personal hotspot	share my internet|hotspot button	send,publish
+settings	Network settings|Network and internet	globe|internet settings	-
+settings	Display|Display settings	monitor|screen settings	-
+settings	Brightness|Screen brightness	sun|brightness slider	-
+settings	Night light|Blue light filter	moon|warm colors	-
+settings	Sound|Sound settings	speaker|audio settings	-
+settings	Microphone|Microphone settings	little microphone|mic settings	-
+settings	Camera|Camera settings	camera|webcam settings	-
+settings	Notifications|Notification settings	the little bell|alerts settings	-
+settings	Do not disturb|Focus assist	bell with a line|quiet mode	-
+settings	Battery|Battery status	battery symbol|power left	-
+settings	Battery saver|Energy saver	leaf|save power	-
+settings	Accessibility|Ease of access	person in a circle|access options	-
+settings	Magnifier|Screen magnifier	the magnifying glass|screen zoom	-
+settings	Narrator|Screen reader	read my screen|screen voice	-
+settings	Keyboard|Keyboard settings	little keyboard|typing settings	-
+settings	Mouse|Mouse settings	mouse pointer|pointer settings	-
+settings	Accounts|User accounts	person silhouette|my account	sensitive
+settings	Change password|Update password	little key|new password	sensitive
+settings	Reset password|Forgot password	forgot my password|recover password	sensitive,send,end
+settings	Privacy|Privacy settings	padlock|privacy options	-
+settings	Check for updates|Scan for updates	circular arrows|look for updates	send
+settings	Restart now|Reboot	restart computer|reboot now	end
+settings	Shut down|Power off	power button|turn computer off	end
+settings	Sleep|Standby	crescent moon|put to sleep	end
+settings	Lock|Lock computer	the padlock|lock screen	end
+settings	Sign out|Log off	leave my account|log me off	end
+settings	Uninstall|Remove app	remove this program|uninstall app	delete,end
+settings	Terminate|End task	kill the app|force quit	end
+settings	Reset app|Clear app data	wipe app data|start app fresh	delete,end
+settings	Remove device|Unpair	forget this device|unpair device	delete,end
+settings	Delete account|Remove account	erase account|close account	delete,end
+settings	Reset this PC|Factory reset	wipe computer|reset computer	delete,end
+settings	Cancel subscription|End subscription	stop paying|cancel my plan	end,buy,send
