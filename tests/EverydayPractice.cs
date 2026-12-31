@@ -101,7 +101,7 @@ internal static partial class EverydayTrial{
             var found=SecondCheck.Examine(request,s,pressed);
             return found.Look==SecondCheck.Look.Fine || desk?.Looking==true && found.Look!=SecondCheck.Look.Stop && found.Why is "untraced" or "inferred" or "repeat"?FastMay.Go:FastMay.Ask;
         }
-        FastPlanner Planner(){bool first=true;return new(async t=>{if(first && seen!=null){first=false;return seen;}first=false;return seen=await desk!.Screen(t);},null,Desktop.LastingEffect,TimeProvider.System,true);}
+        FastPlanner Planner(){bool first=true;return new(async t=>{if(first && seen!=null){first=false;return desk!.From(seen);}first=false;return seen=await desk!.Screen(t);},null,Desktop.LastingEffect,TimeProvider.System,true);}
         desk=Desktop.FastDesk.For(h,Desktop.Measure(),new(t=>{t.ThrowIfCancellationRequested();return Task.CompletedTask;},()=>{},_=>Task.FromResult<IDisposable>(new Free()),null,
             Judge:Judge,Did:(act,label,_)=>{if(act!="look"){pressed.Add(label);at.Add(time.ElapsedMilliseconds);}}))!;
         var planner=Planner();var plan=await planner.Next(request,[],token);

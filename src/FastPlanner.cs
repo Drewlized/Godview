@@ -13,7 +13,10 @@ namespace DrewOrbit;
 // A control that is on the screen now and can be used. Kind as in Windows, such as "Button".
 internal readonly record struct FastControl(string Name,string Kind);
 // Away: whether a control has exactly this name anywhere in the window, also where it is scrolled out of view.
-internal sealed record FastScreen(string Process,string Title,IReadOnlyList<FastControl> Controls,Func<string,CancellationToken,Task<bool>>? Away=null);
+internal sealed record FastScreen(string Process,string Title,IReadOnlyList<FastControl> Controls,Func<string,CancellationToken,Task<bool>>? Away=null){
+    // The whole reading, for the one that made it.
+    internal object? Read{get;init;}
+}
 
 // Why the fast path is not used. Today's path then takes the request, unchanged.
 internal enum FastNo{None,NotOnlyPresses,NoScreen,NotThere,Unclear,Approval,Objection,NoModel,ModelFailed,BadAnswer,ModelRefused,ModelDisagrees,GaveUp}

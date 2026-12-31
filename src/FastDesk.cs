@@ -96,6 +96,25 @@ public static partial class Desktop{
         // The last look, when it was at everything in the window.
         (nint Window,Seen Seen)? last;
         public FastSeen Also(FastTarget target)=>last is {} l && l.Window==active && !target.Starts && target.Role.Length==0 && target.In.Length==0?Sought(l.Seen,target):new(SceneMatch.Stale);
+        // The reading behind a plan, also when another look at this window made it.
+        internal FastScreen From(FastScreen screen){if(screen.Read is ValueTuple<nint,Seen> r && r.Item1==active)last=r;return screen;}
+        public async Task<FastSeen> Glance(FastTarget target,CancellationToken token){
+            if(Also(target) is not {Match:SceneMatch.Unique} at)return new(SceneMatch.Stale);
+            try{
+                return await reader.TryRead(stop=>(object)Is(stop,at),TimeSpan.FromMilliseconds(300),token).ConfigureAwait(false) is true?at:new(SceneMatch.Stale);
+            }catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){return new(SceneMatch.Stale);}
+        }
+        // What is in the middle of that place, or what it is part of, has this name and fills the place.
+        static bool Is(CancellationToken stop,FastSeen at){
+            var a=AutomationElement.FromPoint(new(at.Box.Left+at.Box.Width/2,at.Box.Top+at.Box.Height/2));
+            for(int i=0;i<4 && a!=null;i++,a=TreeWalker.ControlViewWalker.GetParent(a)){
+                stop.ThrowIfCancellationRequested();
+                var c=a.Current;var r=c.BoundingRectangle;
+                if(!r.IsEmpty && c.ControlType!=ControlType.Text && c.IsEnabled && Same(Clean(c.Name??"",300),at.Label))
+                    return at.Box==Rectangle.FromLTRB((int)Math.Floor(r.Left),(int)Math.Floor(r.Top),(int)Math.Ceiling(r.Right),(int)Math.Ceiling(r.Bottom));
+            }
+            return false;
+        }
         public async Task<FastSeen> Find(FastTarget target,CancellationToken token){
             Seen? seen=null;last=null;nint where=active;
             try{seen=await reader.TryRead(stop=>Read(stop,target,null),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);}
@@ -136,14 +155,15 @@ public static partial class Desktop{
         // For the planner: the controls that are there now. Null when they could not be read.
         internal async Task<FastScreen?> Screen(CancellationToken token){
             if(!SameWindow())return null;
-            var found=new List<FastControl>();
+            var found=new List<FastControl>();nint where=active;Seen? seen;last=null;
             // A restless window can lose a control while it is read. Then it is read once more.
             for(int i=0;;i++){
                 found.Clear();
-                try{if(await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false)==null)return null;break;}
+                try{seen=await reader.TryRead(stop=>Read(stop,null,found),TimeSpan.FromMilliseconds(ReadMs),token).ConfigureAwait(false);if(seen==null)return null;break;}
                 catch(Exception e) when(!token.IsCancellationRequested && Passes(e)){if(i>0 || !SameWindow())return null;}
             }
-            return new(Program,Name(active),found,Named);
+            last=(where,seen);
+            return new(Program,Name(active),found,Named){Read=(where,seen)};
         }
         // Not knowing counts as yes, so the request takes the ordinary way.
         async Task<bool> Named(string name,CancellationToken token){
