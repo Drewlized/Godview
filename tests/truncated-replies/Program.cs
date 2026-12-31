@@ -71,6 +71,11 @@ Forget();
 server.Reply(Text(Action),End("stop"),Done);
 saw=await Outcome(Step);
 Check(saw=="returned: "+Action,"plan: a complete step is returned",saw);
+// Dropping just the compact middle event changes a valid target 12 into another valid target 2.
+server.Reply(Text("{\"action\":\"click\",\"value\":\""),Text("1").Replace("data: ","data:"),
+    Text("2\",\"x\":0,\"y\":0}"),"data:{\"choices\":[{\"finish_reason\":\"stop\"}]}\n\n",Done);
+saw=await Outcome(Step);
+Check(saw=="returned: "+Action.Replace("\"1\"","\"12\""),"plan: compact target fragment survives a standalone finish",saw);
 server.Reply(Text(Action),End("tool_calls"),Done);
 saw=await Outcome(Step);
 Check(saw=="returned: "+Action,"plan: finish_reason=tool_calls is a legitimate stop",saw);
