@@ -1091,10 +1091,10 @@ public partial class Popup
         if(Regex.IsMatch(live,@"^\W*(?:know|no)\b",flags) &&
            Regex.IsMatch(full,@"^\W*know[,\s]+(?:the|that|this)\s+(?:[\p{L}\p{N}-]+\s+){0,5}(?:button|tab|link|icon|window|option|one|item|file|folder|menu)\W*$",flags))
             return "I may have missed a correction. Please repeat the action and target.";
-        // An unfinished noun phrase with no common words cannot resolve the live request.
+        // A shared word alone cannot settle a disagreement when the full phrase cuts off.
         if(Regex.IsMatch(full,@"\b(?:with|from|to|at|in|on|for)\s+(?:the|a|an)\W*$",flags) &&
            !Regex.IsMatch(full,@"^\W*(?:type|write|dictate|search|find|say)\b",flags) &&
-           !VideoGoal.Clean(live).Split(' ').Intersect(VideoGoal.Clean(full).Split(' ')).Any())
+           !HeardRequest.Same(live,full))
             return "I missed the end of that. Please repeat the full request.";
         return null;
     }

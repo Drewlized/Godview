@@ -866,6 +866,10 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     Assert(heldReply && pendingTurns.Count==0 && heardOpen==null && session==busy && !busy.IsCancellationRequested,
                         "Speech guard holds input without dispatch "+clipIndex);
                 }
+                Assert(UnclearEndpoint("open the folder","Open the folder with the")!=null &&
+                    UnclearEndpoint("open the folder","Open the folder with the arrow.")==null &&
+                    UnclearEndpoint("type one","Type one with the")==null,
+                    "Shared words do not complete an unfinished target or override dictation");
                 Assert(UnclearEndpoint("click the blue button","Click the blue button.")==null &&
                     UnclearEndpoint("know the link","Do you know the link?")==null &&
                     UnclearEndpoint("delete that file","Delete that file.")==null &&
