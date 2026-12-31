@@ -13,7 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Drawing;System.Windows.Forms" />
-    <Compile Include="../../src/Openings.cs;../../src/OpeningLogo.cs;../../src/OpeningPainter.cs;../../src/OpeningScore.cs;../../src/MenuDrawing.cs;../../src/MenuOverlay.cs;../../src/OwnOverlay.cs;../../src/HiddenCover.cs;../../src/OpeningStage.cs;../../src/OpeningPace.cs;../../src/CardUse.cs;../../src/OpeningSound.cs;../../src/OpeningLooks.cs;../../src/LookPicks.cs" />
+    <Compile Include="../../src/Openings.cs;../../src/OpeningLogo.cs;../../src/OpeningPainter.cs;../../src/OpeningScore.cs;../../src/MenuDrawing.cs;../../src/MenuOverlay.cs;../../src/DisplayBeat.cs;../../src/ReplyPace.cs;../../src/OwnOverlay.cs;../../src/HiddenCover.cs;../../src/OpeningStage.cs;../../src/OpeningPace.cs;../../src/CardUse.cs;../../src/OpeningSound.cs;../../src/OpeningLooks.cs;../../src/LookPicks.cs" />
     <EmbeddedResource Include="../../src/Openings.hlsl" LogicalName="Openings.hlsl" />
     <EmbeddedResource Include="../../src/openings.jpg" LogicalName="openings.jpg" />
     <PackageReference Include="Vortice.DirectComposition" Version="3.8.3" />

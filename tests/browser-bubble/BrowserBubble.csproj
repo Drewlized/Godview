@@ -14,7 +14,7 @@
       <Body>$([System.Text.RegularExpressions.Regex]::Match($(Source), '    static bool PopupOf\(IntPtr[\s\S]*?\n    \}').Value)</Body>
     </PropertyGroup>
     <Error Condition="'$(Body)' == ''" Text="PopupOf was not found in NamedControl.cs" />
-    <WriteLinesToFile File="$(IntermediateOutputPath)PopupOf.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit%3B public static partial class Desktop{'));$([MSBuild]::Escape($(Body)));}" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)PopupOf.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit%3B public static partial class Desktop{ static bool HostedPopup(IntPtr h,IntPtr top)=>false%3B'));$([MSBuild]::Escape($(Body)));}" />
     <ItemGroup><Compile Include="$(IntermediateOutputPath)PopupOf.cs" /></ItemGroup>
   </Target>
 </Project>

@@ -42,7 +42,7 @@ namespace System.Windows.Automation{
     public sealed class ControlType(string name){
         public string ProgrammaticName=>"ControlType."+name;
         public static readonly ControlType Document=new("Document"),Group=new("Group"),Pane=new("Pane"),Custom=new("Custom"),TabItem=new("TabItem"),ListItem=new("ListItem"),TreeItem=new("TreeItem"),MenuBar=new("MenuBar"),MenuItem=new("MenuItem"),Menu=new("Menu"),Button=new("Button"),
-            Hyperlink=new("Hyperlink"),Text=new("Text"),Image=new("Image"),Window=new("Window");
+            Hyperlink=new("Hyperlink"),Text=new("Text"),Image=new("Image"),Window=new("Window"),ComboBox=new("ComboBox"),SplitButton=new("SplitButton");
     }
     public enum TreeScope{Element,Descendants,Subtree}
     public enum AutomationElementMode{None,Full}

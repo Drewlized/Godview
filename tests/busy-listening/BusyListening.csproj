@@ -18,7 +18,6 @@
     <Compile Include="$(App)/src/MicLevel.cs" Condition="Exists('$(App)/src/MicLevel.cs')"/>
     <Compile Include="$(App)/src/Hush.cs" Condition="Exists('$(App)/src/Hush.cs')"/>
     <Compile Include="$(App)/src/LiveGlide.cs;$(App)/src/LiveGlideEar.cs;$(App)/src/NearestVoice.cs;$(App)/src/LiveMode.cs;$(App)/src/LiveModeLoop.cs;$(App)/src/LiveModePlan.cs;$(App)/src/LiveModeHearing.cs;$(App)/src/LiveModeSight.cs;$(App)/src/LiveModePairs.cs;$(App)/src/LiveModeBeat.cs;$(App)/src/MouseGesture.cs;$(App)/src/InspectionGuard.cs" Condition="Exists('$(App)/src/NearestVoice.cs')"/>
-    <Compile Include="$(App)/src/HeardRequest.cs" Condition="Exists('$(App)/src/HeardRequest.cs')"/>
     <Compile Include="$(App)/src/ReaderKind.cs" Condition="Exists('$(App)/src/ReaderKind.cs')"/>
     <None Include="half/*.s16" CopyToOutputDirectory="PreserveNewest"/>
     <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0"/>
@@ -28,8 +27,9 @@
   <Target Name="Playback" BeforeTargets="CoreCompile">
     <PropertyGroup>
       <PlaybackCode>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/$(App)/src/Voice.cs')), '(?s)internal sealed class PlaybackReference.*$'))</PlaybackCode>
+      <SameEndCode>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/$(App)/src/HeardRequest.cs')), '    static string\[\] EachWord\(.*').Value)$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/$(App)/src/HeardRequest.cs')), '    internal static bool SameEnd\(.*').Value)</SameEndCode>
     </PropertyGroup>
-    <WriteLinesToFile File="$(IntermediateOutputPath)Playback.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit; $(PlaybackCode)'))"/>
+    <WriteLinesToFile File="$(IntermediateOutputPath)Playback.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit; $(PlaybackCode) internal static class HeardRequest{ $(SameEndCode) }'))"/>
     <ItemGroup><Compile Include="$(IntermediateOutputPath)Playback.cs"/></ItemGroup>
   </Target>
 </Project>

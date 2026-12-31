@@ -1,6 +1,7 @@
 // Stand-ins for the microphone driver, NAudio 2.2.1's WaveInEvent and the voice settings.
 // The reading loop, the queue, the speech model and its settings are the app's own code.
 global using System.Buffers;
+global using System.Text.RegularExpressions;
 namespace NAudio
 {
     enum MmResult { Ok, Bad = 32 }
