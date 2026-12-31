@@ -1557,6 +1557,7 @@ public partial class Popup : Window
     }
     async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,Desktop.NamedControl? agreed=null,Desktop.RiskyPress? risk=null)
     {
+        using var words=new Desktop.WordsForOneRequest();
         if(intended==null && !SkillHint.Has){
             var picked=anchor==null?await PickSkill(goal,h,token,traceId):null;
             if(picked is {Asks:true})return await OfferSkill(goal,picked,h,token,traceId);
@@ -1680,7 +1681,9 @@ public partial class Popup : Window
             if(act=="click" && value.Length==0){
                 if(evidence!=null)return "I stopped before an unverified draft action. Please review the draft.";
                 Flow(traceId,"picture spot reading");
+                Took.Note("click planned");Desktop.LeadPointer(h,x,y,token);
                 var spot=await Task.Run(()=>Desktop.ReadSpot(h,x,y,goal,token),token);
+                Took.Note("spot read");
                 token.ThrowIfCancellationRequested();
                 if(spot.Problem!=null)return "Stopped · "+spot.Problem;
                 idle.RequireUnchanged();
@@ -1690,7 +1693,7 @@ public partial class Popup : Window
                 string reads=icon && SmallIcon.Rings(spot.Label)?"":spot.Label;
                 bool plain=(spot.Plain || icon && plan.Sure && reads.Length==0) && Navigate.IsChecked==true;
                 if(icon)Flow(traceId,plain?"icon spot sure":"icon spot shown");
-                if(!plain)MarkTarget(spot.Image,x,y);
+                if(!plain){MarkTarget(spot.Image,x,y);Desktop.EndLead();}
                 long shown=job.Now;
                 if(!plain && icon)await Ask(goal,SmallIcon.Question(plan.Seen!,false,plan.Several,plan.Calls??""),"Click it",token);
                 else if(!plain)await Ask(goal,step+"\n\n"+(spot.Label.Length>0?"Click “"+spot.Label+"”, marked in the picture?":"Click the marked spot? I can’t read a name there.")+
@@ -1701,7 +1704,12 @@ public partial class Popup : Window
                 var change=PictureProof.Change.None;
                 using(await ClearView.Begin(this,h,token))
                     await Task.Run(()=>{
-                        var witness=Desktop.Watch(h,token);
+                        // Without a question in between, the picture that was read is the first of the two.
+                        long since=Environment.TickCount64-spot.At;
+                        if(SmallIcon.Together && plain && since<120)token.WaitHandle.WaitOne((int)(120-since));
+                        var witness=Desktop.Watch(h,token,SmallIcon.Together && plain?spot.Image:null);Took.Note("window watched");
+                        // The arrow may be on its way already. Whoever takes the mouse to stop it stops the click, too.
+                        if(plain)idle.RequireUnchanged();
                         Desktop.ClickSpot(h,spot,token,RequireReadyToDispatch);
                         change=Desktop.SeeChange(h,witness,x,y,token);
                     },token);
