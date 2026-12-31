@@ -17,6 +17,7 @@ internal static class StartCheck
     internal const string Before="--hears";
     /// <summary>After it: the normal app, which also reports once it is up.</summary>
     internal const string After="--after-update";
+    internal const float Nothing=3.5f/32768;
     internal const string Sentence="please open the calculator and the weather";
     /// <summary>Why is empty, or one of files, microphone, silent, speech, time.</summary>
     internal sealed record Report(string Version,bool Window,bool Hears,int Packets,bool Sound,int Words,int Of,string Why);
@@ -45,8 +46,9 @@ internal static class StartCheck
         using(engine){
             using var stop=CancellationTokenSource.CreateLinkedTokenSource(limit.Token);
             engine.Observe=block=>{
-                // A microphone in a quiet room is never exactly zero. One that is switched off is.
-                if(block.Any(x=>x!=0))Interlocked.Exchange(ref sound,1);
+                // A microphone in a quiet room always sends a little. One that is switched off sends nothing, but Windows adds
+                // the smallest step or two by itself, so those don't count.
+                if(block.Any(x=>Math.Abs(x)>Nothing))Interlocked.Exchange(ref sound,1);
                 if(Interlocked.Increment(ref packets)>=30 && Volatile.Read(ref sound)!=0)stop.CancelAfter(1);
             };
             stop.CancelAfter(TimeSpan.FromSeconds(12));

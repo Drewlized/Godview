@@ -7,9 +7,9 @@ if (to/"done").exists():print("from the cache");sys.exit(0)
 to.mkdir(parents=True,exist_ok=True)
 for line in open(pathlib.Path(sys.argv[1])/"speech-models.txt",encoding="utf-8"):
     p=line.split()
-    if line.startswith("#") or len(p)!=5 or p[2] not in ("vad","tiny.en","parakeet","zipformer-en"):continue
+    if line.startswith("#") or len(p) not in (5,8) or p[2] not in ("vad","tiny.en","parakeet","zipformer-en"):continue
     file=to/p[3];urllib.request.urlretrieve(p[4],file)
-    assert hashlib.sha256(file.read_bytes()).hexdigest()==p[0],p[2]
+    assert hashlib.sha256(file.read_bytes()).hexdigest()==p[7 if len(p)==8 else 0],p[2] # Eight fields: the app takes only the end, this takes the whole file.
     if p[2] in NAMES:
         folder,names=NAMES[p[2]];(to/folder).mkdir(exist_ok=True)
         with tarfile.open(file) as t:

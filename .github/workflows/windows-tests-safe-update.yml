@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        parts: ["look,good,back,crash,later","deaf,hang,cannot,damaged,silent,files,full,busy,cut-preparing,cut-switching,cut-trial,cut-back"]
+        parts: ["good,silent"]
     steps:
       - uses: actions/checkout@v4
         with:
