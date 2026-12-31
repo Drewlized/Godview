@@ -22,6 +22,7 @@ once("Voice.cs","internal async Task<string> Decode(float[] data, CancellationTo
         try{var text=await DecodeCore(data,ct);TrialHook.Add("careful",text);return text;}catch(Exception e){TrialHook.Add("careful-failed",e.GetType().Name);throw;}
     }
     async Task<string> DecodeCore(float[] data, CancellationToken ct)''')
+once("DictationTurn.cs","voice.Dictated,",'x=>{var r=voice.Dictated(x);TrialHook.Add("read",$"{x.Length/16000.0:0.0} s: {r.Text}");return r;},')
 # Hosted computers have UAC off, so every window there counts as an administrator window. Only that one check is off.
 once("Desktop.cs","out int elevated,4,out _) && elevated==0","out int elevated,4,out _) && elevated>=0")
 once("WindowReason.cs","elevated!=0?Refusal.Administrator","elevated<0?Refusal.Administrator")
