@@ -481,7 +481,9 @@ public static partial class Desktop
         view.DraftOwner=evidence;
         return null;
     }
-    public static bool Automatic(IntPtr h,string action,string value,string goal)
+    /// <summary>Said: the person's own sentence, where goal was made up from a label ("" when there is none).
+    /// Only a name that the person said can be pressed by the rule in PlainNames.cs.</summary>
+    public static bool Automatic(IntPtr h,string action,string value,string goal,string? said=null)
     {
         try
         {
@@ -526,7 +528,7 @@ public static partial class Desktop
                 // A programmer's word is good enough to find an icon, never to press it unasked. And the id can say more than the help text does.
                 if(item.Source==BorrowedName.From.Id || BorrowedRisk(item))return false;
                 // "Add friend" on a plus is what it does to a thing, not its name. Only the whole text, said by the person, is.
-                if(!SaidWholeName(goal,item.Label))return false;
+                if(!SaidWholeName(said??goal,item.Label))return false;
             }
             if(item.Cell && item.Selectable)
                 return bounded && OrdinaryClick("ListItem",Shown(item),"click "+Shown(item));
@@ -540,7 +542,7 @@ public static partial class Desktop
                !(bounded && ClosedMenu(item,goal)) && !(bounded && !pointed && item.Kind=="CheckBox" && !Browser(h) && !PageApp(h) && PlainTick(Named(item),goal)) &&
                !OrdinaryClick(item.Kind,Shown(item),goal,pointed,toggle) &&
                !(bounded && OrdinaryClick(item.Kind,Shown(item),"click "+Shown(item),false,toggle)) &&
-               !(bounded && !pointed && !toggle && PlainNamePress(view,item,goal)))return false;
+               !(bounded && !pointed && !toggle && PlainNamePress(view,item,said??goal)))return false;
             if(!pointed && PlainStepAsks(view,item,goal))return false;
             if(pointed)
             {
