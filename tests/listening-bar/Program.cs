@@ -18,7 +18,12 @@ Check(bar.Show(At(300+BarStory.WordsMs),null)?.Title=="Listening","old words lea
 bar.Begin("Open Chrome.",false);Check(bar.Show(At(400,2),null) is {Kind:BarKind.Working,Title:"Doing it: open Chrome",Level:false},"then it says what it is doing");
 Check(bar.Show(At(410,2,starting:true),null)?.Title=="My AI is starting","a slow start is named");
 bar.Hear("stop",500);Check(bar.Show(At(510,2),null)?.Title=="stop","words during a task show too");
-bar.Answer("Opened Chrome.",900,true);Check(bar.Show(At(910),null) is {Kind:BarKind.Done,Title:"Done"},"then Done");
+// A slow PC must not look like one that hears nothing.
+Check(bar.Slow(400+BarStory.SlowMs-1,null,0,true)==null,"the first seconds need no extra line");
+Check(bar.Slow(400+BarStory.SlowMs,null,0,true)=="This takes a while. Say “stop” to end it" && bar.Slow(400+BarStory.SlowMs,null,0,false)=="This takes a while. Esc ends it","then it says how to end it");
+Check(bar.Slow(1000,"open Notepad",0,true)=="Next: “open Notepad”" && bar.Slow(1000,"open Notepad",2,true)=="Next: “open Notepad”, and 2 more","what was said meanwhile stays in view");
+bar.Answer("Opened Chrome.",900,true);Check(bar.Slow(99999,"open Notepad",0,true)==null,"and it goes with the task");
+Check(bar.Show(At(910),null) is {Kind:BarKind.Done,Title:"Done"},"then Done");
 Check(bar.Show(At(900+BarStory.DoneMs),null)?.Title=="Listening","and it listens again");
 bar.Begin("my password is x",true);Check(bar.Show(At(1,2),null)?.Title=="Doing it","private words stay off the bar");
 bar.End();Check(!bar.Working && bar.Show(At(2,0,live:false),null)==null,"with the microphone off the bar is as before");

@@ -23,7 +23,7 @@ internal static class FirstStart
                 string ai=has.SmallAi?"my small AI":"my AI";
                 return has.AiMissing==0?new(StartNeed.Files,$"I need my speech files ({Size(files)}) to hear you. You can type now.","Get them","I can’t hear you yet"):
                     has.SpeechMissing==0?new(StartNeed.Files,$"I need {ai} ({Size(files)}) to answer questions. Simple commands work now.","Get it","My AI model isn’t set up yet"):
-                    new(StartNeed.Files,$"I need my speech files and {ai} ({Size(files)}). You can type simple commands now.","Get them","I’m not set up yet");
+                    new(StartNeed.Files,$"Hi, I’m Godview. I do what you say. First I need my speech files and {ai} ({Size(files)}).","Get them","I’m not set up yet");
             }
         }
         if(has.MicrophoneBlocked && !skip(StartNeed.Blocked))return new(StartNeed.Blocked,"Windows is blocking the microphone. Typing works.","Open that setting","Windows is blocking the microphone");

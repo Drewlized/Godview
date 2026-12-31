@@ -46,11 +46,12 @@ def front():
     w=ui.GetForegroundControl();return f"{w.Name[:60]!r}" if w else "nothing"
 def request(name,text,wait=25):
     """Says it, then watches until nothing on Godview changes anymore."""
-    before=seen();x=load(name);print(f"\n== {clock()} says: {text}");now[0]=x;time.sleep(len(x)/48000);said=time.time();first=None;last=before;still=time.time();states=[]
+    t=time.time();before=seen();look=time.time()-t;x=load(name);print(f"\n== {clock()} says: {text} (one look takes {look:.1f} s)");now[0]=x;time.sleep(len(x)/48000);said=time.time();first=None;last=before;still=time.time();states=[]
     while time.time()-said<wait and (time.time()-still<6 or first is None):
         s=seen()
         if s!=last:
             if first is None:first=time.time()-said
+            if s.get("PillTitle")=="Speaking" and not any("Speaking" in x for x in states):picture("answers-"+name)
             states.append(f"{time.time()-said:.1f} s {s}");last=s;still=time.time()
         time.sleep(.25)
     print("  first change after",f"{first:.1f} s" if first else "never");[print("   ",s) for s in states[:14]];print("  in front:",front());picture("says-"+name);return last
@@ -89,7 +90,7 @@ try:
     time.sleep(20);step("pause","twenty seconds later, nobody talks")
     while time.time()-began<540 and "my AI" in words("PillTitle"):time.sleep(2)
     step("ai-ready","the AI is there, or time is up")
-    request("capital","What is the capital of France?",90);request("screen","What's on my screen?",90);request("louder","Make the text bigger.",40);request("close","Close it.",30);request("thanks","Thank you.",30)
+    request("capital","What is the capital of France?",90);request("screen","What's on my screen?",90);request("louder","Make the text bigger.",40);request("close","Close it.",30);request("thanks","Thank you.",30);request("stop","Stop.",20)
     print("\n== wants it out of the way");c=find("PillMic",2)
     if c:click(c)
     time.sleep(3);step("mic-off","the microphone is off");time.sleep(5)

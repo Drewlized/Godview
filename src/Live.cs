@@ -303,7 +303,7 @@ public partial class Popup
                 PillDot.Fill=Brush("#FFBD7A");
             }
             Status.ToolTip=detail+"\n"+CaptureLabel.Text;
-            PillMic.ToolTip="End live voice · Esc\n"+detail;
+            PillMic.ToolTip="Stop listening · Esc";
             Dot.Fill=Brush("#65FAD1");
         }else if(mode==0)Status.Text="Mic off";
         if(!Live)Status.ToolTip="Tap the microphone to talk. Reading and acting do not turn it on.";

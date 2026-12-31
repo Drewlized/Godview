@@ -99,7 +99,14 @@ internal sealed class BarStory
     /// <summary>Something was understood, also when the words don't show.</summary>
     internal void Understood(long now)=>spokeAt=now;
     internal void HearPrivate(){words=heard=candidate="";reasonUntil=outcomeUntil=0;}
+    internal const int SlowMs=8000;
+    long doingSince=-1;
+    /// <summary>The line under the bar while a task takes long: what waits behind it, or how to end it. A slow PC must not look like one that hears nothing.</summary>
+    internal string? Slow(long now,string? next,int more,bool live)=>doing=="" || doingSince<0 || now-doingSince<SlowMs && next==null?null:
+        next!=null?"Next: “"+(next.Length>60?next[..59].TrimEnd()+"…":next)+"”"+(more>0?$", and {more} more":""):
+        live?"This takes a while. Say “stop” to end it":"This takes a while. Esc ends it";
     internal void Begin(string request,bool hidden){
+        doingSince=-1;
         doing=hidden?"Doing it":"Doing it: "+Lower(request.Trim().TrimEnd('.','!'));
         words="";reasonUntil=0;outcomeUntil=0;
     }
@@ -185,6 +192,7 @@ internal sealed class BarStory
         if(now.Time<reasonUntil)return new(reasonKind,reason,false);
         if(now.Standby)return null;
         if(open && words!="" && now.Time-wordsAt<WordsMs)return new(BarKind.Listening,words,true,true,Edits);
+        if(now.Mode==2 && doingSince<0)doingSince=now.Time;
         if(now.Mode==2)return new(BarKind.Working,now.AiStarting?"My AI is starting":doing==""?"Doing it":doing,false);
         if(now.Time<outcomeUntil)return new(outcomeKind,outcome,open);
         bool starting=now.Live && now.Health is ("Starting mic" or "Getting ready");

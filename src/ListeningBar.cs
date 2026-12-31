@@ -148,7 +148,21 @@ public partial class Popup
         if(setupLine!=null && mini && idle && !CardOpen && !setupHidden && view?.Tail!=true){
             PillText.Text=setupShown=setupLine;PillText.ToolTip="Click to hide";CaptionPill.Visibility=Visibility.Visible;
         }else if(setupShown!=null && PillText.Text==setupShown)CaptionPill.Visibility=Visibility.Collapsed;
+        ShowSlow(view?.Tail==true);
         ShowMeter(mini && IsVisible && view?.Level==true);
+    }
+    string? slowShown;
+    // Only where nothing else stands: words that are being said, an answer and a card go first.
+    void ShowSlow(bool words){
+        bool ours=slowShown!=null && PillText.Text==slowShown;
+        string? line=null;
+        if(mode==2 && mini && !words && !CardOpen && heard=="" && floating?.Visible!=true && (ours || Now>=quietUntil)){
+            string? next=pendingTurns.TryPeek(out var first)?asSaid.Waiting(first.id,first.words):null;
+            if(next!=null && BarHides(next))next="one more thing";
+            line=story.Slow(Now,next,pendingTurns.Count-1,Live);
+        }
+        if(line!=null){if(PillText.Text!=line)PillText.Text=line;PillText.ToolTip=line;slowShown=line;CaptionPill.Visibility=Visibility.Visible;}
+        else if(ours){CaptionPill.Visibility=Visibility.Collapsed;if(mode!=2)slowShown=null;}
     }
     string MicState()=>recognizer is {IsCompletedSuccessfully:true} loaded?loaded.Result.Health?.State(Now)??"Starting mic":"Starting mic";
     double WordsWidth(string text)=>new FormattedText(text,CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,

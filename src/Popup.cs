@@ -164,7 +164,7 @@ public partial class Popup : Window
             if(ModelsPane.IsVisible)UpdateModelStatus();
             BeginNews();PollNews();
             SyncEdges();
-            if(Live && !check){RefreshPill();CheckNumbers();}
+            if(Live && !check){RefreshPill();CheckNumbers();}else if(mode==2 && !check)RefreshPill();
         };
     }
     bool trayStartup;

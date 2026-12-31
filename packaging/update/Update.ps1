@@ -117,7 +117,7 @@ function Report($exe,$option,$seconds,[bool]$stays){
         if($why -eq '' -and !$p.Responding){Start-Sleep 5;$p.Refresh();if(!$p.Responding){$why='hangs'}}
     }
     if($answer -ne $null){Say "  numbers: packets $($answer.Packets), sound $($answer.Sound), words $($answer.Words) of $($answer.Of)"}
-    @{ok=($why -eq '');why=$why}
+    @{ok=($why -eq '');why=$why;quiet=($answer -ne $null -and !$answer.Sound)}
 }
 function Reason($why){
     switch -Regex ($why){
@@ -218,6 +218,7 @@ function Try-New{
     Say 'Starting the new version. It listens for a moment.'
     $r=Report $s.newExe '--after-update' 180 $true
     if(!$r.ok){return Reason $r.why}
+    if($r.quiet){Say 'It was quiet just now. This version did hear the microphone before it was put in, so it stays.'}
     if(!$s.inPlace){
         if(!(Test-Path -LiteralPath (Join-Path $newData 'About this folder.txt'))){return 'It did not take over the settings.'}
         foreach($f in @(Get-ChildItem -LiteralPath $oldData -File -Force)+@(Get-ChildItem -LiteralPath (Join-Path $oldData 'References') -File -Force -ErrorAction SilentlyContinue)){

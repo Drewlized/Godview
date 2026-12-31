@@ -20,9 +20,9 @@ OLD,GOOD,FAULTY,MODELS=map(pathlib.Path,sys.argv[1:5]);NAMES=("DrewOrbit.exe","G
 RUN=r"Software\Microsoft\Windows\CurrentVersion\Run";ONCE=RUN+"Once"
 # A quiet room for the pretend microphone.
 class Room:
-    on=True
+    on=True;loud=.0012
     def __init__(s):
-        r=np.random.default_rng(1);s.out=sd.OutputStream(samplerate=48000,channels=2,dtype="float32",callback=lambda o,n,t,x:o.__setitem__(slice(None),r.normal(0,.0012,(n,2)) if s.on else 0));s.out.start()
+        r=np.random.default_rng(1);s.out=sd.OutputStream(samplerate=48000,channels=2,dtype="float32",callback=lambda o,n,t,x:o.__setitem__(slice(None),r.normal(0,s.loud,(n,2)) if s.on else 0));s.out.start()
 room=Room()
 def procs():return [p for p in psutil.process_iter(["name","exe"]) if p.info["name"] in NAMES]
 def running():return sorted(p.info["name"] for p in procs())
@@ -90,6 +90,7 @@ def fresh():
             to.parent.mkdir(parents=True,exist_ok=True);os.link(f,to)
     link(desk/"Drew Orbit.lnk",WAS);link(desk/"Talk to Orbit.lnk",WAS,"--talk");link(menu/"Talk to Orbit.lnk",WAS,"--talk");link(taskbar/"Drew Orbit.lnk",WAS);link(desk/"Orbit notes.lnk",r"C:\Windows\notepad.exe")
     link(startup/"Drew Orbit.lnk",WAS,"--tray");value(RUN,"Drew Orbit",f'"{WAS}" --tray')
+def loudness(x):(local/"DrewOrbit").mkdir(exist_ok=True);(local/"DrewOrbit"/"audio.json").write_text(json.dumps({"Mic":"","Speakers":"","Gain":x}),"utf-8")
 settings=pathlib.Path(os.environ["TEMP"])/"settings-kept"
 MODELS=shutil.copytree(MODELS,local/"models-kept"/"Models",dirs_exist_ok=True) # The same drive as the app, for second names.
 class Before:
@@ -109,7 +110,7 @@ def failed(b,code,wanted,ran=False):check(code==1 and stage()==wanted,f"it says 
 only=set(filter(None,os.environ.get("ONLY","").split(",")))
 def part(n,title):
     if only and n not in only:return False
-    print(f"\n== {n}. {title}");kill();room.on=True;return True
+    print(f"\n== {n}. {title}");kill();room.on=True;room.loud=.0012;return True
 try:
     fresh();start(WAS,14);check(running()==["DrewOrbit.exe"],"the old version runs");close(WAS)
     p=json.loads((old/"preferences.json").read_text("utf-8"));p["Read"]=False;(old/"preferences.json").write_text(json.dumps(p),"utf-8")
@@ -149,6 +150,17 @@ try:
         fresh();b=Before();broken=programs/"broken";shutil.copytree(GOOD,broken);f=broken/"package"/"catalog.tsv";x=bytearray(f.read_bytes());x[100]^=1;f.write_bytes(x);failed(b,update(broken),"nothing");shutil.rmtree(broken)
     if part("silent","the microphone is switched off"):
         fresh();b=Before();room.on=False;time.sleep(1);failed(b,update(GOOD),"nothing");room.on=True
+        print("      also with Godview's own loudness all the way up");fresh();loudness(4);b=Before();room.on=False;time.sleep(1);failed(b,update(GOOD),"nothing");room.on=True
+    if part("low","a quiet microphone, turned down in Godview too"):
+        fresh();loudness(.25);room.loud=.000125;time.sleep(1);check(update(GOOD)==0 and stage()=="done","it is done");updated();check(json.loads((new/"audio.json").read_text("utf-8"))["Gain"]==.25,"and it stays turned down")
+    if part("still","a microphone that removes all noise, and nobody talks after the update"):
+        fresh();still=threading.Event()
+        def watch():
+            while not still.is_set():
+                if stage() in ("switching","trial"):room.on=False;return
+                time.sleep(.05)
+        w=threading.Thread(target=watch);w.start();c=update(GOOD);still.set();w.join();log=(work/"update.log").read_text("utf-8-sig",errors="replace")
+        check(not room.on and "It was quiet just now" in log,"it was silent after the update");check(c==0 and stage()=="done","the good update stays");updated()
     if part("files","a speech model is missing"):
         fresh();(was/"voice"/"stream"/"encoder.int8.onnx").unlink();b=Before();failed(b,update(GOOD),"nothing")
     if part("full","too little space"):
