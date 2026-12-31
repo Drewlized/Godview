@@ -23,7 +23,10 @@ public static partial class Desktop{
     // One window for the fast loop. It reads names and places of controls through
     // Windows, takes no picture, and presses through the same checks as today.
     internal sealed partial class FastDesk:IFastWorld{
-        const int ReadMs=1500,CheckMs=7000;
+        const int CheckMs=7000;
+        // Programs made with Qt need longer until a large window is read, such as the settings of VLC.
+        int ReadMs=>slow??=Regex.IsMatch(ClassOf(window),@"^Qt\d+QWindow")?8000:1500;
+        int? slow;
         // The kinds that the screen index reads, and text for what should appear.
         static readonly ControlType[] kinds=[ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.Edit,ControlType.ComboBox,
             ControlType.ListItem,ControlType.TreeItem,ControlType.Hyperlink,ControlType.RadioButton,ControlType.CheckBox,ControlType.Text];
@@ -65,9 +68,28 @@ public static partial class Desktop{
         }
         bool Follow(nint front){
             if(front==window || PopupOf(window,front)){active=window;return true;}
-            if(!DialogOf(window,front))return false;
+            // File Explorer's menus and hints keep the front for a while after they are gone. The window behind them is the one in use.
+            if(!IsWindowVisible(front) && OwnerOf(front)==window && ClassOf(front)=="Microsoft.UI.Content.PopupWindowSiteBridge"){active=window;return true;}
+            if(!DialogOf(window,front)){Trouble="In front: "+(front==0?"nothing":ClassOf(front)+" of "+OwnerOf(front).ToString("X")+", mine "+window.ToString("X")+(IsWindowVisible(front)?"":", hidden"));return false;}
             active=front;
             return true;
+        }
+        static string ClassOf(nint h){var kind=new System.Text.StringBuilder(120);GetClassName(h,kind,kind.Capacity);return kind.ToString();}
+        // File Explorer and VLC open windows that belong to none of their others. Such a window only counts as the proof
+        // that the step worked. Nothing is pressed in it.
+        public bool Opened(string[] title){
+            nint front=GetForegroundWindow();
+            if(front==0 || front==window || !IsWindowVisible(front))return false;
+            GetWindowThreadProcessId(window,out uint a);GetWindowThreadProcessId(front,out uint b);
+            string now=" "+FastScope.Words(Name(front))+" ";
+            // A program in Windows' own frame opens its dialogs from another process. They belong to the frame.
+            return (a==b || OwnerOf(front)==window && ClassOf(window)=="ApplicationFrameWindow") && title.Any(t=>now.Contains(" "+FastScope.Words(t)+" ",StringComparison.Ordinal));
+        }
+        // VLC carries out what is chosen in a menu, and leaves the menu open in front of the window.
+        public void CloseMenu(){
+            if(Program!="vlc")return;
+            Thread.Sleep(150);
+            foreach(nint menu in OpenMenus(window))RequestClose(menu,0x10,0,0);
         }
         // The window at the end of the line of owners. GetAncestor skips owners of windows that are no pop-ups.
         internal static nint OwnerOf(nint h){
@@ -159,14 +181,23 @@ public static partial class Desktop{
         public bool OnlyTip(){
             nint newest=0;
             EnumWindows((w,_)=>{if(PopupOf(window,w) || PopupOf(active,w))newest=w;return newest==0;},IntPtr.Zero);
-            if(newest==0)return false;
+            return newest!=0 && TipOnly(newest);
+        }
+        // A small window that holds an explanation, and nothing that can be pressed.
+        internal static bool TipOnly(nint h){
             var work=Task.Run(()=>{
                 var tip=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ToolTip);
-                var inside=AutomationElement.FromHandle(newest);
+                var inside=AutomationElement.FromHandle(h);
                 return inside.FindFirst(TreeScope.Subtree,tip)!=null && inside.FindFirst(TreeScope.Descendants,new OrCondition(
                     new[]{ControlType.Button,ControlType.MenuItem,ControlType.Edit,ControlType.ListItem,ControlType.CheckBox,ControlType.Hyperlink}.Select(t=>(Condition)new PropertyCondition(AutomationElement.ControlTypeProperty,t)).ToArray()))==null;
             });
             try{return work.Wait(500) && work.Result;}catch(AggregateException){return false;}
+        }
+        // The menus and small panels of this window that are open now, without explanations.
+        Rectangle[] OpenOver(){
+            var open=new List<nint>();
+            EnumWindows((w,_)=>{if(PopupOf(window,w) || PopupOf(active,w))open.Add(w);return open.Count<12;},IntPtr.Zero);
+            return open.Where(w=>!TipOnly(w)).Select(Bounds).ToArray();
         }
         // A menu can reach past the edge of the window that opened it.
         static Rectangle WithMenus(nint owner,Rectangle area){
@@ -205,10 +236,18 @@ public static partial class Desktop{
                 var strip=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Tab);
                 foreach(var root in roots)strips.AddRange(root.FindAll(TreeScope.Descendants,strip).Cast<AutomationElement>().Take(10));
             }
+            // Programs made with Qt answer slowly for a whole window. Their menu entries are in the menu bar and in the open menus.
+            if(target is {Role:"MenuItem",In.Length:0} && roots.Count>0 && Regex.IsMatch(ClassOf(window),@"^Qt\d+QWindow")){
+                var bars=roots[0].FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuBar)).Cast<AutomationElement>().Concat(roots.Skip(1))
+                    .Concat(OpenMenus(window).Select(AutomationElement.FromHandle)).ToList();
+                using(cache.Activate())foreach(AutomationElement a in bars.SelectMany(bar=>bar.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
+                if(controls.Any(c=>target.Names.Any(n=>target.Starts?Begins(c.Item1,n):Same(c.Item1,n))))roots.Clear();
+                else controls.Clear();
+            }
             using(cache.Activate())
                 foreach(AutomationElement a in roots.SelectMany(root=>root.FindAll(TreeScope.Descendants,filter).Cast<AutomationElement>()))Take(a);
             // A menu can be listed under its window and on its own.
-            if(wide)controls=controls.Distinct().ToList();
+            controls=controls.Distinct().ToList();
             if(strips.Count>0){
                 var each=new CacheRequest();
                 foreach(var p in new[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsEnabledProperty,AutomationElement.IsOffscreenProperty})each.Add(p);
@@ -243,6 +282,11 @@ public static partial class Desktop{
             if(target?.Switch==true && controls.Count>1 && controls.Where(c=>switches.Contains(c.Item3)).ToList() is {Count:>0} real)controls=real;
             // "Details" is not "Details pane" when both are there.
             if(target is {Role.Length:>0,Starts:false} && controls.Count>1 && controls.Where(c=>target.Names.Any(n=>Words(c.Item1)==Words(n))).ToList() is {Count:>0} same)controls=same;
+            // An open menu or panel is in front. "Properties" in it is meant, not the one in the window behind it.
+            if(target is {Role.Length:>0,In.Length:0} && controls.Count>1){
+                var open=OpenOver();
+                if(controls.Where(c=>open.Any(o=>o.Contains(c.Item3))).DistinctBy(c=>c.Item3).ToList() is {Count:1} front)controls=front;
+            }
             var index=new SceneIndex(name=>[Words(name),ControlName(name),..Aliases(name)]);
             var scope=WithMenus(window,area);
             index.PublishControls(scope,0,controls);
@@ -275,6 +319,8 @@ public static partial class Desktop{
             "Ctrl+N" or "Ctrl+Shift+T" or "F12"=>BrowserKeyKind.Kept,
             "Ctrl+H" or "Ctrl+J" or "Ctrl+O" or "Ctrl+S" or "Ctrl+D" or "Ctrl+Shift+O" or "Ctrl+Shift+D" or "Ctrl+Shift+M" or "Ctrl+Shift+PageUp" or "Ctrl+Shift+PageDown" or "F7" or "Alt+F"=>BrowserKeyKind.Bar,
             "Ctrl+G" or "Ctrl+Shift+G" or "F3"=>BrowserKeyKind.Find,
+            // Firefox only: mute the tab, page details, reader view, all history, tab search. None of them loses anything.
+            "Ctrl+M" or "Ctrl+I" or "F9" or "Ctrl+Shift+H" or "Ctrl+Shift+A" when program=="firefox"=>BrowserKeyKind.Bar,
             _=>BrowserKeyKind.None};
         // The page would get the key. From then on it is asked about, as any other key.
         bool pageHasKeys;
@@ -282,31 +328,56 @@ public static partial class Desktop{
         static bool InBrowserBar(nint h){
             var f=AutomationElement.FocusedElement;
             GetWindowThreadProcessId(h,out uint pid);
-            if(f==null || f.Current.ProcessId!=pid || GetForegroundWindow()!=h || f.Current.ControlType!=ControlType.Edit)return false;
+            if(f==null || f.Current.ProcessId!=pid || GetForegroundWindow()!=h || f.Current.ControlType!=ControlType.Edit && f.Current.ControlType!=ControlType.ComboBox)return false;
             for(int i=0;f!=null && i<40;i++,f=TreeWalker.RawViewWalker.GetParent(f)){
                 if(f.Current.ControlType==ControlType.Document)return false;
                 if(f.Current.NativeWindowHandle==(int)h)return true;
             }
             return false;
         }
+        // The address bar and the page under it. It never looks inside a page or a tab, so a long page takes no longer.
+        static (AutomationElement? Page,AutomationElement? Bar) BrowserParts(nint h){
+            var want=new CacheRequest{TreeScope=TreeScope.Element|TreeScope.Children};
+            foreach(var p in new[]{AutomationElement.ControlTypeProperty,AutomationElement.IsOffscreenProperty})want.Add(p);
+            var pages=new List<AutomationElement>();var fields=new List<AutomationElement>();
+            var left=new Queue<AutomationElement>([AutomationElement.FromHandle(h)]);
+            for(int i=0;left.Count>0 && i<300;i++)
+                foreach(AutomationElement a in left.Dequeue().GetUpdatedCache(want).CachedChildren){
+                    var kind=a.Cached.ControlType;
+                    if(kind==ControlType.Document){if(!a.Cached.IsOffscreen)pages.Add(a);}
+                    else if(kind==ControlType.Edit || kind==ControlType.ComboBox){if(!a.Cached.IsOffscreen)fields.Add(a);}
+                    else if(kind!=ControlType.TabItem && kind!=ControlType.Text && kind!=ControlType.Image)left.Enqueue(a);
+                }
+            foreach(var bar in fields)foreach(var page in pages)if(AddressField(h,page,bar,false))return (page,bar);
+            return (null,null);
+        }
         static bool ToAddressBar(nint h,CancellationToken token){
             if(InBrowserBar(h))return true;
             // Any page counts here, also a file or one of the browser's own.
-            if(MainDocument(AutomationElement.FromHandle(h)) is not {} page)return false;
-            var bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),
-                new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().FirstOrDefault(e=>AddressField(h,page,e,false));
-            if(bar==null)return false;
+            var (page,bar)=BrowserParts(h);
+            if(bar==null){
+                page=MainDocument(AutomationElement.FromHandle(h));
+                if(page==null)return false;
+                bar=AutomationElement.FromHandle(h).FindAll(TreeScope.Descendants,new AndCondition(new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit),new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ComboBox)),
+                    new PropertyCondition(AutomationElement.IsOffscreenProperty,false))).Cast<AutomationElement>().FirstOrDefault(e=>AddressField(h,page,e,false));
+            }
+            if(bar==null || page==null)return false;
             token.ThrowIfCancellationRequested();RequireFocus(h);
             bar.SetFocus();
             for(int i=0;i<15;i++){
                 token.ThrowIfCancellationRequested();
-                if(AddressField(h,page,bar) && InBrowserBar(h))return true;
+                // It was looked at a moment ago. Only the keyboard has moved since.
+                if(ExactFocus(bar) && InBrowserBar(h))return true;
                 Thread.Sleep(20);
             }
             return false;
         }
+        // VLC: these open a window to choose something in, or show and hide a part of the window. None of them plays, saves or loses anything.
+        internal static bool OpensOnly(string program,string key)=>program=="vlc" && (key is "Ctrl+O" or "Ctrl+Shift+O" or "Ctrl+D" or "Ctrl+N" or "Ctrl+R" or "Ctrl+E" or "Ctrl+J" or "Ctrl+M" or "Ctrl+H");
+        // VLC's own keys for speed, jumping, size and full screen. Playing goes on, and the next press takes it back.
+        internal static bool PlaysOnly(string program,string key)=>program=="vlc" && (key is "Plus" or "Minus" or "NumPlus" or "LeftBracket" or "RightBracket" or "Alt+Left" or "Alt+Right" or "F" or "O" or "Alt+1" or "Alt+2" or "Alt+3" or "Alt+4");
         // Keys that only move, look, open a panel or change how text looks.
-        FastMay KeyRule(string key)=>BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
+        FastMay KeyRule(string key)=>OpensOnly(Program,key) || PlaysOnly(Program,key) || BrowserKey(Program,key) is var kind && (kind==BrowserKeyKind.Kept || kind!=BrowserKeyKind.None && !pageHasKeys) || Regex.IsMatch(key,@"^(?:(?:Ctrl\+)?(?:Home|End|Up|Down|Left|Right|PageUp|PageDown)|Tab|Shift\+Tab|Esc|Alt|F(?:1|5|6|11)|Shift\+F5|Ctrl\+(?:F|L|T|K|B|I|U|[0-9]|Plus|Minus|Tab)|Ctrl\+Shift\+B|Alt\+(?:Up|Down))$",RegexOptions.CultureInvariant)?FastMay.Go:FastMay.Ask;
 
         // Today's own reading has to find the same control in the same place, and today's rules judge it.
         public async Task<FastMay> May(KnownStep step,FastSeen at,CancellationToken token){
@@ -335,8 +406,12 @@ public static partial class Desktop{
                     if(!int.TryParse(id,out int number) || current is not {} view || view.Window!=target || number<1 || number>view.Items.Count)return FastMay.Lost;
                     var item=view.Items[number-1];
                     if(!item.Rect.Contains(at.Box.Left+at.Box.Width/2,at.Box.Top+at.Box.Height/2))return FastMay.Lost;
-                    // The real mouse for these comes with the update for dragging.
-                    if(step.Do is KnownDo.Double or KnownDo.Right)return FastMay.Person;
+                    if(step.Do is KnownDo.Double or KnownDo.Right){
+                        string act=step.Do==KnownDo.Double?"double":"right",goal=(act=="double"?"double-click ":"right-click ")+at.Label;
+                        var verdict=JudgeMouse(target,act,id,"",goal,MouseWords.Read(goal));
+                        ready=new(step,at,id,seen.View,target,DescribeMouse(target,act,id,""));
+                        return Both(verdict.Refuse!=null?FastMay.Person:verdict.Auto?FastMay.Go:FastMay.Ask,Facts(target,act,id));
+                    }
                     ready=new(step,at,id,seen.View,target,Describe(target,"click",id,0,0),item.Kind=="MenuItem");
                     if(step.Do==KnownDo.Fill)return Both(MayFill(view,item,step.Text),Facts(target,"type",step.Text));
                     string label=Shown(item);
@@ -357,6 +432,8 @@ public static partial class Desktop{
             var fits=current?.Items.Select((item,i)=>(item,i)).Where(x=>KnownSteps.Kinds(step.Role).Contains(x.item.Kind) && x.item.Rect.Contains(middle) && Same(x.item.Full.Length>0?x.item.Full:x.item.Label,at.Label)).ToArray();
             if(step.Do==KnownDo.Set && fits is {Length:>1} && fits.Where(x=>Switchable(x.item.Element)).ToArray() is {Length:>0} real)fits=real;
             fits=KnownSteps.Meant(step.Role,fits??[],x=>x.item.Kind);
+            // VLC lists its menus twice while a video plays. The same name, kind and place is the same control.
+            fits=fits.DistinctBy(x=>(x.item.Kind,x.item.Label,x.item.Full,x.item.Rect)).ToArray();
             return fits is {Length:1}?(fits[0].i+1).ToString():"";
         }
 
@@ -382,7 +459,7 @@ public static partial class Desktop{
             if(target==null || !ReferenceEquals(target.Step,step) || target.At!=at || target.Window!=active)return false;
             string act=step.Do switch{KnownDo.Key=>"key",KnownDo.Fill=>"type",KnownDo.Double=>"double",KnownDo.Right=>"right",_=>"click"};
             if(host.Refuse?.Invoke(act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text) is {} limit)throw new FastStop(limit);
-            bool near=false,sent=false;
+            bool near=false,sent=false,mouse=step.Do is KnownDo.Double or KnownDo.Right;
             using var clear=await host.Uncover(token).ConfigureAwait(false);
             await host.Checkpoint(token).ConfigureAwait(false);
             void Gate(bool dispatched){
@@ -413,6 +490,10 @@ public static partial class Desktop{
                             Gate(sent);
                         }:Gate,token);
                     }
+                    else if(step.Do is KnownDo.Double or KnownDo.Right)MouseAct(target.Window,act,target.Id,"",token,Gate,target.View,host.RequireReady);
+                    else if(step.Do==KnownDo.Press && target.Menu && target.Above==null && SubmenuNeedsMouse(target.Window,target.Id)){
+                        mouse=true;OpenSubmenu(target.Window,target.Id,token,Gate,target.View,host.RequireReady);
+                    }
                     else if(target.Above!=null){
                         // Still the same one at the same place, right before it is chosen.
                         if(Above(step,at) is not {} still || !Automation.Compare(still,target.Above))throw Error("That control moved or changed, so I stopped.");
@@ -434,7 +515,7 @@ public static partial class Desktop{
             var after=measure();
             // The real mouse moved for these, and MouseAct watched the person itself.
             // Keys were measured when they were sent.
-            if(step.Do is not (KnownDo.Double or KnownDo.Right))idle.RequireInput(after,true);
+            if(!mouse)idle.RequireInput(after,true);
             idle=after;
             host.Did?.Invoke(Looking?"look":act,step.Do==KnownDo.Key?step.Key:at.Label,target.Text);
             return true;
@@ -484,7 +565,7 @@ public static partial class Desktop{
             var parts=key.Split('+');string last=parts[^1];
             var held=parts[..^1].Select(p=>p switch{"Ctrl"=>17,"Shift"=>16,_=>18}).ToArray();
             int vk=last switch{"Enter"=>13,"Tab"=>9,"Esc"=>27,"Space"=>32,"Alt"=>18,"Home"=>36,"End"=>35,"PageUp"=>33,"PageDown"=>34,"Left"=>37,"Right"=>39,"Up"=>38,"Down"=>40,
-                "Plus"=>0xBB,"Minus"=>0xBD,"Comma"=>0xBC,"Period"=>0xBE,"Slash"=>0xBF,_=>last.Length==1?last[0]:111+int.Parse(last[1..])};
+                "Plus"=>0xBB,"Minus"=>0xBD,"Comma"=>0xBC,"Period"=>0xBE,"Slash"=>0xBF,"NumPlus"=>0x6B,"LeftBracket"=>0xDB,"RightBracket"=>0xDD,_=>last.Length==1?last[0]:111+int.Parse(last[1..])};
             var focus=AutomationElement.FocusedElement;
             if(focus==null || focus.Current.IsPassword)throw Error("I can’t tell where that key would go.");
             if(KnownSteps.Typed(key) && TakesText(focus))throw Error("The keyboard is in a text box, so that key would type a letter. I left it.");
