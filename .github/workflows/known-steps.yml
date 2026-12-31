@@ -21,6 +21,17 @@ jobs:
       - run: pwsh -NoProfile -File tests/AnotherWay.ps1 -DisposableSession
         env:
           ORBIT_CASES: w-overflow wn-top wn-fourth w-scroll w-more w-combo en-select en-account e-menu e-nav r-settings xn-combo w-search
+      - run: pwsh -NoProfile -File tests/Everyday.ps1 -DisposableSession
+        if: ${{ !cancelled() }}
+        env:
+          ORBIT_PART: windows
+          ORBIT_MINUTES: 12
+          ORBIT_SEED: 11
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: everyday-windows
+          path: artifacts/everyday/verification.txt
   real-programs:
     runs-on: windows-2025
     timeout-minutes: 45
@@ -32,3 +43,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: pwsh -NoProfile -File tests/Everyday.ps1 -DisposableSession
+        env:
+          ORBIT_PART: look
+      - run: Remove-Item artifacts/everyday/verification.txt
+        if: ${{ !cancelled() }}
+      - run: pwsh -NoProfile -File tests/Everyday.ps1 -DisposableSession
+        if: ${{ !cancelled() }}
+        env:
+          ORBIT_PART: pages
+          ORBIT_MINUTES: 12
+          ORBIT_SEED: 12
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: everyday-pages
+          path: artifacts/everyday/verification.txt
