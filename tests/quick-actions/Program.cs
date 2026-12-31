@@ -256,6 +256,10 @@ Check(stock.From("Nvidia could reach 500 dollars next year, call 800-555-0199",n
 // One request in many people's words. Every wording is new and stands for an idea, not for one sentence.
 string? Meant(string q)=>QuickFree.Usual(q,now);
 foreach(var (q,want) in new(string,string)[]{
+    ("Finland is in what time zone","what time zone is finland in"),("the time zone of Portugal is which one","what time zone is portugal in"),("which time zone do people follow in Denver","what time zone is denver in"),
+    ("end this track and move to the next one","next song"),("could we hear the following hit","next song"),("shall we skip this tune","next song"),
+    ("what should we grab from the supermarket","what's on my shopping list"),("what must I buy when I go shopping","what's on my shopping list"),("recite the reminders I've set up","what reminders do I have"),
+    ("what's the climate like in Oslo today","what's the weather in oslo today"),
     ("would you kindly inform us, what time zone is Oslo in","what time zone is oslo in"),("I'm curious which time zone Lisbon is in","what time zone is lisbon in"),("Berlin's time zone please","what time zone is berlin in"),
     ("what's the precise time right now","what time is it"),("I'd love to know tomorrow's date","what is tomorrow's date"),("what date is it three weeks from now","what is the date in three weeks"),("how many days until the next bank holiday","what is the next holiday"),
     ("talk a bit louder","turn the volume up a bit"),("a bit quieter please","turn the volume down a bit"),("you're too loud","turn the volume down"),("have the volume at thirty percent","set the volume to thirty"),("use 25 as the volume","set the volume to 25"),("bring the loudness down a notch","turn the volume down a bit"),

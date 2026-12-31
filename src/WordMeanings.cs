@@ -27,7 +27,7 @@ internal static class WordMeanings
         string s=Regex.Replace(cmd.Trim().Replace('’','\''),@"[?!.\s]+$","",Opt);
         if(s.Length>90)return null;
         const string word=@"[""“']?(?:the word |the term )?[""“']?(?<w>[a-z]+(?:-[a-z]+)?)[""”']?";
-        var m=Regex.Match(s,Lead+@"(?:define "+word+"|what(?: does|'s| is) "+word+@" (?:mean|meaning)|what "+word+@" means|(?:what's |what is |give me )?(?:the |a )?(?:exact )?(?:definition|meaning|dictionary definition) (?:of|for) "+word+"|(?:get|give|find) me the (?:definition|meaning) of "+word+")$",Opt);
+        var m=Regex.Match(s,Lead+@"(?:define "+word+"|what(?: does|'s| is) "+word+@" (?:mean|meaning)|what "+word+@" means|(?:what's |what is |give me )?(?:the |a )?(?:exact )?(?:definition|meaning|dictionary definition) (?:of|for) "+word+"|(?:get|give|find) me the (?:definition|meaning) of "+word+"|look (?:up )?"+word+" (?:up )?in (?:the |a )?dictionary)$",Opt);
         if(!m.Success)return null;
         string w=m.Groups["w"].Value.ToLowerInvariant();
         return w is "this" or "that" or "it" or "these" or "those" or "he" or "she" or "they" or "you" or "i" or "we" or "me" or "here" or "what" or "one" or "screen" or "button" or "life"?null:w;

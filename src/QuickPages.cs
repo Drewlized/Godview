@@ -231,6 +231,8 @@ internal sealed partial record QuickPage(string Url,string Name,string Say)
         if(!m.Success)m=Regex.Match(s,@"^how (?:is|'s|bad is|heavy is) (?:the )?traffic (?:from (?<a>.+?) )?to (?<b>.+?)(?: (?:right now|now|today))?$|^how far(?: away)? is (?<b>.+?) from (?<a>here|my (?:house|home|place|location)|me|.+)$",Opt);
         if(!m.Success)return null;
         string a=Here(m.Groups["a"].Value),b=m.Groups["b"].Value.Trim();
+        // Nobody here knows it. The form step says so.
+        if(Regex.IsMatch(b,"^(?:my|the|our) destination$",Opt))return null;
         // "The way to fix this", "the best way to learn Spanish" and "directions to assemble it" aren't trips.
         string head=Regex.Match(s,@"\b(?:way|route)\b",Opt).Value;
         if(Vague(b) || a!="" && Vague(a) || Regex.IsMatch(b,@"^(?:the )?(?:moon|sun|mars|settings|desktop|download|install|load|finish|space|stars?)\b|\b(?:file|app|program|website|menu|tab|page|settings?|folder|screen|button|section|dialog|window)$|"+NoTrip,Opt) || Inside(b))return null;
@@ -247,7 +249,7 @@ internal sealed partial record QuickPage(string Url,string Name,string Say)
     {
         const string near="(?:near me|nearby|near here|around here|close by|close to me|close to here|in my area|in this area|in the area|in (?:the |my )?local area|in town|that are in (?:the|this|my) area|around me|near my (?:location|house|place|home)|near by|near to me)";
         const string kind="(?:restaurants?|hotels?|caf[eé]s?|coffee shops?|bars?|pubs?|gas stations?|pharmac(?:y|ies)|supermarkets?|grocery stores?|hospitals?|banks?|atms?|parks?|gyms?|museums?|theaters?|cinemas?|movie theaters?|parking|bakery|bakeries|mechanics?|shops?|stores?|malls?|airports?|libraries|library|post offices?|dentists?|doctors?)";
-        const string ask=@"(?:(?:where(?:'s| is| are| can i find)|find(?: me)?|show(?: me)?|get me|give me|tell me|what(?:'s| is| are)|which|are there|is there|search(?: for)?|look for|look up|i(?:'m| am) looking for|recommend|suggest|list|any|name|(?:take|direct|bring|guide|lead) me to(?= the (?:nearest|closest))|what(?:'s| is) the (?:quickest|fastest|best) way to(?= the (?:nearest|closest))) )+(?:me )?";
+        const string ask=@"(?:(?:where(?:'s| is| are| can i find)|find(?: me)?|show(?: me)?|get me|give me|tell me|what(?:'s| is| are)|which|are there|is there|search(?: for)?|look for|look up|i(?:'m| am) looking for|recommend|suggest|list|any|name|(?:take|direct|bring|guide|lead) me to(?= the (?:nearest|closest)|.* (?:near me|nearby|around here)$)|what(?:'s| is) the (?:quickest|fastest|best) way to(?= the (?:nearest|closest))) )+(?:me )?";
         string x="";
         s=Regex.Replace(s,@"^where (?:can|could|should) (?:i|we) (?:find|get|buy|go for|eat) (?=.)","find ",Opt);
         // "Where is the nearest gas station", "coffee shops near me", "Italian restaurants in Boston".

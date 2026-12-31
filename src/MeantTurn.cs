@@ -27,6 +27,10 @@ public partial class Popup
         }
         string said=meant.Said!;
         string? done=await DelayTurn(said,target,nothingOpen,token) ?? await WindowsTurn(said,target,nothingOpen,token);
+        if(done!=null && meant.Then is string second){
+            string? also=await DelayTurn(second,target,nothingOpen,token) ?? await WindowsTurn(second,target,nothingOpen,token);
+            return done.TrimEnd()+" "+(also??$"I couldn’t do the other part: {second}.");
+        }
         // A plain step of the volume is one of the model's own words. With an intent given, no second form is asked for.
         return done ?? (said is "turn the volume up" or "turn the volume down"?await Understand(said,target,0,spoken,token,null,traceId,new Intent("system","volume "+said[16..])):null);
     }

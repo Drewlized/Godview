@@ -219,7 +219,7 @@ internal sealed class VisualMemory
             Math.Abs(match.At-point.At)<=350?match:null;
     }
     internal static bool AskAboutPoint(string q){
-        if(!Reference(q) || Regex.IsMatch(q,@"(?i)\b(?:click|tap|select|press|run|send|delete|open|switch|start|close|scroll|launch|type|paste|move|change|set|play|write|draw|not|don['’]t|never|if i|example)\b"))return false;
+        if(!Reference(q) || Regex.IsMatch(q,@"(?i)\b(?:this|that) (?:song|track|tune|music|artist|band|singer)\b") || Regex.IsMatch(q,@"(?i)\b(?:click|tap|select|press|run|send|delete|open|switch|start|close|scroll|launch|type|paste|move|change|set|play|write|draw|not|don['’]t|never|if i|example)\b"))return false;
         return Regex.IsMatch(q,@"(?i)\b(?:what|why|how|which|explain|describe|read|identify|recognize|decipher|tell me|make sense of|any idea|walk me through)\b") &&
             Regex.IsMatch(q,@"(?i)\b(?:pointing|hovering|cursor|pointer|under my mouse|icon|logo|symbol|control|button|label|badge|warning|text|image|picture|menu|field|slider|error|does this do|does that do|what is this|what s this|what['’]s this|this mean|that mean)\b");
     }

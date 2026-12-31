@@ -54,6 +54,11 @@ foreach(var (said,act,what,want) in new(string,string,string,string)[]{
     ("lets set a timer real quick","timer","","set a timer"),
     ("i gotta set a timer for 25 minutes","timer","25 minutes","set a timer for 25 minutes"),
     ("put olives on the grocery list unless they are already there","add shopping","olives","add olives to my shopping list"),
+    ("make sure the alarm is set for 6 am","alarm","6 am","set an alarm for 6 am"),
+    ("which are the reminders i've set","reminders","","what reminders do I have"),
+    ("i am starving, where could we go","nearby","food","[page] https://www.google.com/maps/search/?api=1&query=restaurants%20near%20me"),
+    ("how long will the drive to my destination be","route","my destination","[says] I don’t know where you’re going. I need the place."),
+    ("does the climate in oslo feel warm on friday","weather","oslo on friday","[page] https://www.google.com/search?q=weather%20oslo%20on%20friday"),
     ("get a countdown going for 12 minutes","timer","12 minutes","set a timer for 12 minutes"),
     ("we are out of oat milk so it belongs on the shopping list","add shopping","oat milk","add oat milk to my shopping list"),
     ("we are out of bin liners and want them put on my shopping list","add shopping","bin liners","add bin liners to my shopping list"),
@@ -100,7 +105,6 @@ foreach(var (said,act,what,why) in new(string,string,string,string)[]{
     ("does the grocery list mention pears anywhere","clear shopping","","a question clears nothing"),
     ("does the grocery list mention pears anywhere","check shopping","apples","a word that nobody said"),
     ("give me the contents of the grocery list","remove shopping","contents","no word for removing"),
-    ("add pears to the grocery list and remove the plums","add shopping","pears","two requests"),
     ("start a new shopping list for the party","add shopping","party","a new list"),
     ("the alarm at 7 can be switched off","alarm","7","the opposite of a new alarm"),
     ("which alarm is it at 7","alarm","7","a question about an alarm"),
@@ -202,6 +206,23 @@ foreach(var (said,act,what,want) in new(string,string,string,string)[]{
     ("a meeting with Sam at 3 should be in my calendar","new meeting","Sam at 3","[page] https://calendar.google.com/")}){
     string? got=Read(said,F(act,what));Check(got!=null && got.StartsWith(want,StringComparison.Ordinal),$"“{said}”: {got??"nothing"}   (wanted {want})");
 }
+// Two changes in one sentence: both halves, each by itself, and an older rule takes the second one too.
+string? Both(string said,string reply)=>Call("MeantForm","Might",said) is true && Call("MeantForm","Read",reply,said,now) is {} r?Part(r,"Said")+" + "+Part(r,"Then"):null;
+foreach(var (said,act,what,want) in new(string,string,string,string)[]{
+    ("take the leeks off the grocery list and put turnips on it","remove shopping","leeks","remove leeks from my shopping list + add turnips to my shopping list"),
+    ("the grocery list needs turnips so add turnips and then remove the leeks","add shopping","turnips","add turnips to my shopping list + remove leeks from my shopping list"),
+    ("cross mow the lawn off my chores and add rake the leaves instead","remove todo","mow the lawn","remove mow the lawn from my to-do list + add rake the leaves to my to-do list"),
+    ("i need an alarm at 6 am tomorrow and another one for 7:15 am","alarm","6 am","set an alarm for 6 am tomorrow + set an alarm for 7:15 am tomorrow")}){
+    string? got=Both(said,F(act,what));Check(got==want,$"“{said}”: {got}, expected {want}");
+    foreach(string part in want.Split(" + "))Check(Taker(part)!=null,"nobody takes “"+part+"”");
+}
+foreach(var (said,act,what,why) in new(string,string,string,string)[]{
+    ("take the leeks off the grocery list and add it","remove shopping","leeks","nothing named"),
+    ("take the leeks off the grocery list and remove the turnips and add rice","remove shopping","leeks","three changes"),
+    ("take the leeks off the grocery list and add a reminder","remove shopping","leeks","a reminder isn't an item"),
+    ("wake me with an alarm at 6 and another at 7","alarm","6","two open questions"),
+    ("take the leeks off the grocery list and delete the whole list","remove shopping","leeks","emptying needs its own question")})
+    Check(Both(said,F(act,what)) is not {} got,$"“{said}” ({why}): {Both(said,F(act,what))}");
 foreach(string reply in new[]{"","none","{}","{\"do\":\"none\",\"what\":\"\"}","{\"do\":\"format the disk\",\"what\":\"\"}","{\"do\":5,\"what\":\"pears\"}","[1]","{\"do\":\"add shopping\"}"})
     Check(Read("we are out of pears so they belong on the shopping list",reply)==null,"broken form "+reply);
 

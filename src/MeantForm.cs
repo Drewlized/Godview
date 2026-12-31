@@ -18,7 +18,8 @@ internal static class MeantForm
     /// <param name="Said">A request in words the older rules know.</param>
     /// <param name="Page">Or a page to open.</param>
     /// <param name="Answer">Or a sentence that says what is missing.</param>
-    internal sealed record Result(string? Said,QuickPage? Page,string? Answer=null);
+    /// <param name="Then">A second request of the same kind from the same sentence, such as one thing off a list and another one on.</param>
+    internal sealed record Result(string? Said,QuickPage? Page,string? Answer=null,string? Then=null);
 
     const string Coins=@"dollars?|euros?|pounds?|yens?|pesos?|rubles?|rupees?|francs?|yuan|riyals?|krugerrands?";
     // The kinds, what the model is told about them, and what the person must have said for each. One line each.
@@ -36,10 +37,10 @@ internal static class MeantForm
         ("read todo","tell what is on the to-do list","LIST_DO"),
         ("clear todo","empty the whole to-do list","LIST_DO"),
         ("reminders","tell which reminders are waiting",@"reminders?"),
-        ("calendar day","show the user's own calendar or meetings of a day. what = the day",@"calendar|schedule|agenda|meetings?|appointments?|scheduled|have to do|do i have"),
+        ("calendar day","show the user's own calendar or meetings of a day. what = the day",@"calendar|schedule|agenda|meetings?|conferences?|appointments?|scheduled|have to do|do i have"),
         ("find meeting","when is a meeting or appointment with a named person or of a named kind? what = the name",@"meetings?|meet|appointments?|calendar|schedule"),
         ("new meeting","put a new meeting with a person or time in the calendar. what = with whom and when",@"meetings?|appointments?"),
-        ("weather","weather, rain, snow or temperature. what = the place and day",@"weather|rain\w*|snow\w*|forecast|temperatures?|humid\w*|wind\w*|storms?|tornado\w*|hot|cold|sunny"),
+        ("weather","weather, rain, snow or temperature. what = the place and day",@"weather|rain\w*|snow\w*|forecast|temperatures?|humid\w*|wind\w*|storms?|tornado\w*|hot|cold|sunny|warm|chilly|climate|atmospheric"),
         ("flight","is a flight on time, when does it land? what = the airline or flight number",@"flights?|plane"),
         ("route","how to get to a place, how far it is, how long it takes. what = only the destination",@"directions?|get to|way to|far|distance|how long|route|take me to|direct me|drive|bus|miles|time frame|travel|leave to|time to"),
         ("nearby","find restaurants, shops or other places. what = the kind of place or food, and the town if said",@"restaurants?|eat|food|hungry|starving|craving|somewhere|anywhere|nearest|closest|nearby|near|places?|dinner|lunch|breakfast|shops?|stores?|station"),
@@ -135,6 +136,8 @@ Examples:
         }catch(Exception e) when(e is JsonException or KeyNotFoundException or InvalidOperationException){return null;}
         string s=Plain(said);
         if(Kinds.FirstOrDefault(k=>k.Do==act) is not {Do:not null} kind || !Needs(kind.Needs,s))return null;
+        // "I am starving, where could we eat": the model names what the person only meant.
+        if(act=="nearby" && what is ("food" or "restaurant" or "restaurants") && !Has(s,what) && Has(s,"hungry|starving") && Has(s,"where|what|any|find|show|somewhere|anywhere"))what="";
         // A fact, a habit or a no fills in no form: "my list has eggs", "I set an alarm yesterday".
         if(DrewOrbit.Asked.Of(said)==DrewOrbit.Asked.Kind.Told)return null;
         var heard=Words(s).SelectMany(w=>w.EndsWith("'s",StringComparison.Ordinal)?new[]{w,w[..^2]}:[w]).ToHashSet();
@@ -149,6 +152,7 @@ Examples:
             if(!Regex.IsMatch(s,"^(?:(?:and|so|hey|ok|okay|well|also|please) )*(?:is|are|am|do|does|did|can|could|will|would|has|have) ",Opt))return null;
         // The model may leave a small word out of the middle. The person's own words are put back.
         if(acts || act.StartsWith("check ",StringComparison.Ordinal) || act=="find meeting")what=Whole(what,s);
+        if(Pair(act,reply,s,now) is {} two)return two;
         // Two requests in one sentence are more than one form.
         if(act.StartsWith("add ",StringComparison.Ordinal) && Has(s,"(?:create|make|start|new) (?:a |an |me |my |the )*(?:new )?(?:shopping |grocery |to-?do |task )*lists?"))return null;
         if(act is not ("nearby" or "reviews" or "route" or "weather" or "money") && Has(s,@"(?:and|then) (?:also )?(?:delete|remove|add|put|another|open|play|set|erase|take|send|call)"))return null;
@@ -169,8 +173,8 @@ Examples:
         switch(act){
             case "alarm":
                 if(what=="" && Regex.IsMatch(s,@"\b(?:start|begin) with\b|\byour alarm\b",Opt))return null;
-                if(Regex.Matches(s,@"\b\d{1,2}(?::\d\d| ?(?:am|pm|a\.m|p\.m)|(?= o'clock))",Opt).Count>1 || Has(s,"another|both|two alarms|cancel|delete|remove|off|stop|snooze|disable|change|move|edit|which|what|what's|when|is|are|did|description|every|each|daily|weekdays|weekends|this week|next week|repeat\\w*") ||
-                    !Has(s,"set|setting|make|put|create|add|have|need|want|like|wake|woken|get me up|schedule|start|new|give|turn on"))return null;
+                if(Regex.Matches(s,@"\b\d{1,2}(?::\d\d| ?(?:am|pm|a\.m|p\.m)|(?= o'clock))",Opt).Count>1 || Has(s,"another|both|two alarms|cancel|delete|remove|(?<!\\bgo |\\bgoes |\\bgoing )off|stop|snooze|disable|change|move|edit|which|what|what's|when|(?<!\\bmake sure (?:my |the |an |that )*alarm )is|are|did|description|every|each|daily|weekdays|weekends|this week|next week|repeat\\w*") ||
+                    !Has(s,"set|setting|make|put|create|add|have|go off|need|want|like|wake|woken|get me up|schedule|start|new|give|turn on"))return null;
                 // The day and the half of the day decide when it rings, so they never get lost.
                 foreach(string part in Regex.Matches(s,@"\b(?:tomorrow|today|tonight|(?:in the |this )?(?:morning|afternoon|evening)|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)days?|every ?day|weekdays|weekends|[ap]\.?m)\b",Opt).Select(m=>m.Value).Distinct())
                     if(what!="" && !Has(bare,Regex.Escape(part)))bare+=" "+part;
@@ -178,7 +182,7 @@ Examples:
             case "timer":
                 if(what=="" && Has(s,"the timer|hold|resume") || Has(s,"when|view|show|check|left|stop|cancel|pause|delete|which|what|ends?") || what!="" && !Regex.IsMatch(what,@"\d|half|quarter|an? (?:minute|hour)|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety",Opt))return null;
                 return what==""?Say("set a timer"):Say("set a timer for "+Regex.Replace(bare,@"(?<=\d )(minute|second|hour)$","$1s",Opt));
-            case "reminders":return !Has(s,"reminders|my|our|list") || !Has(s,"what|what's|which|list|show me|read|tell me|have|any|go through|hear|see|check") || Has(s,"set|add|create|make|new|delete|cancel|remove")?null:Say("what reminders do I have");
+            case "reminders":s=Regex.Replace(s,@"\b(?:i have|i've|have i|are) set(?: up)?\b","i have",Opt);return !Has(s,"reminders|my|our|list") || !Has(s,"what|what's|which|list|show me|read|tell me|have|any|go through|hear|see|check") || Has(s,"set|add|create|make|new|delete|cancel|remove")?null:Say("what reminders do I have");
             case "calendar day" or "find meeting" when Regex.IsMatch(s,"\\byour (?:\\w+ )?(?:calendar|schedule)\\b|(?<!\\b(?:do|can|could|if|would) )\\byou(?:'ve| have) ",Opt):return null; // Said to somebody else.
             case "calendar day":return Day(what,s);
             case "find meeting":
@@ -198,8 +202,10 @@ Examples:
                 if(!Regex.IsMatch(bare,@"\d") && Words(Place(bare,"my|this|that|our|here|flight|board|boarding|leave|leaves|reach|getting|people|letting|land|lands|landing|status|time|arrive|arrives|get in|scheduled|the|to|going|destination|when|what|is|will")).Length==0)
                     return new(null,null,"I don’t know which flight is yours. I need the airline and the flight number.");
                 return bare=="" || Has(s,"book|buy|cheap\\w*|tickets?|cancel")?null:new(null,QuickPage.Find((Has(bare,"flight")?bare:bare+" flight")+" status"));
+            // Where somebody is going, nobody here knows.
+            case "route" when Regex.IsMatch(bare,"^(?:destination|there)$",Opt) && Has(s,"my destination|get there|be there"):return new(null,null,"I don’t know where you’re going. I need the place.");
             case "route":return bare=="" || Regex.IsMatch(bare,"^(?:this|that|these|those)\\b|^(?:bus|train|plane|car|taxi)$",Opt) || Has(s,"from (?!here|my|our|the current)\\w+") && !Has(bare,"from") || Has(bare,"work|home|destination|here|there|it") || Has(s,"download\\w*|install\\w*|finish\\w*|cook\\w*|flight|moon|sun|sleep")?null:new(null,QuickPage.RouteTo(bare));
-            case "nearby":return Regex.IsMatch(s,"^(?:please |can you |could you |olly |go ahead and )*(?:call|phone|order|book|reserve) ",Opt)?null: bare=="" && !Has(s,"restaurants?|eat|hungry")?null:Has(s,"book|reservation|reserve|table for|recipe|cook|calories|healthy")?null:new(null,QuickPage.Nearby(Regex.IsMatch(bare,"^(?:|(?:eat|eating)(?: out)?|(?:good |local |nice )*restaurants?|food|dinner|lunch|breakfast|suggestion)$",Opt)?"restaurants":bare));
+            case "nearby":return Regex.IsMatch(s,"^(?:please |can you |could you |olly |go ahead and )*(?:call|phone|order|book|reserve) ",Opt)?null: bare=="" && !Has(s,"restaurants?|eat|hungry|starving")?null:Has(s,"book|reservation|reserve|table for|recipe|cook|calories|healthy")?null:new(null,QuickPage.Nearby(Regex.IsMatch(bare,"^(?:|(?:eat|eating)(?: out)?|(?:good |local |nice )*restaurants?|food|dinner|lunch|breakfast|suggestion)$",Opt)?"restaurants":bare));
             case "reviews":return Has(bare,"stars?|too|more") || Regex.IsMatch(bare,"^(?:restaurant|movie|film|book|place|food|hotel|show|game|store)$",Opt) || Has(s,"mention|write|post|leave|give|reply")?null: bare=="" || Has(bare,"i|me|you|it|this|that|he|she|they|we")?null:new(null,QuickPage.Find(bare+" reviews"));
             case "traffic":return Has(s,"write|draft|dashboard|website|site|network|bots?|visitors?|page")?null: new(null,QuickPage.Find(("traffic "+Place(bare,"traffic|between")).Trim()));
             case "money":
@@ -228,7 +234,7 @@ Examples:
                 if(Has(s,@"\d+|percent|half|max|maximum|full|mute\w*|minutes?"))return null;
                 // "It's too loud" may be the sound. "It is too loud and I can't concentrate" is about the room.
                 if(Has(s,"too (?:loud|quiet|low|high|soft)") && !Has(s,"volume|sound|audio|music|song|video|speakers?|you|you're|your|turn|make") && !Regex.IsMatch(s,"^(?:it's|it is|that's|that is|this is)(?: (?:way|much|far|a bit|a little|still|just))* too (?:loud|quiet|low|high|soft)(?: for me| now)?$",Opt))return null;
-                bool up=Has(s,"up|louder|increase|raise|higher|too (?:low|quiet|soft)"),down=Has(s,"down|quieter|softer|decrease|lower|reduce|too (?:loud|high)");
+                bool up=Has(s,"up|louder|increase|raise|rise|higher|too (?:low|quiet|soft)"),down=Has(s,"down|quieter|softer|decrease|lower|reduce|too (?:loud|high)");
                 return up==down?null:Say("turn the volume "+(up?"up":"down"));
         }
         return null;
@@ -241,6 +247,29 @@ Examples:
         if(from<0 || to<=from)return what;
         string part=s[from..(to+w[^1].Length)];
         return Words(part).Length<=w.Length+2?part:what;
+    }
+    // One thing off the list and another one on it, or two alarms. Each half has to hold by itself, and the second one is short and plain.
+    static Result? Pair(string act,string reply,string s,DateTime now)
+    {
+        bool list=act is "add shopping" or "remove shopping" or "add todo" or "remove todo";
+        if(!list && act!="alarm")return null;
+        var m=Regex.Match(s,list?@"^(?<a>.+?),? (?:and|then|but)(?: then| also| instead| please)* (?<do>add|put|include|remove|delete|erase|take off|cross off|take|cross) (?<x>[\p{L}\d][\p{L}\d' -]{0,40}?)(?: (?:to|on|onto|from|off|in)(?: (?:it|there|that|(?:the|my|that|this|same) (?:same )?(?:(?:shopping|grocery|to-?do|task) )?list))?)?(?: instead| too| as well| please)*$"
+            :@"^(?<a>.+?),? and (?:then )?(?:also )?(?:another|a second|one more|one)(?: one| alarm)?(?: set)?(?: for| at) (?<x>[\p{L}\d :.]{1,30})$",Opt);
+        if(!m.Success || Regex.IsMatch(m.Groups["a"].Value+" "+m.Groups["x"].Value,@"\b(?:and|then|or)\b",Opt))return null;
+        string x=Regex.Replace(m.Groups["x"].Value,"^(?:the|a|an|my|some) (?=\\S)","",Opt);
+        if(list){
+            bool adds=Regex.IsMatch(m.Groups["do"].Value,"^(?:add|put|include)$",Opt);
+            if(adds==act.StartsWith("add",StringComparison.Ordinal) || !Item(x) || Has(x,"list|lists|reminders?|alarm|timer"))return null;
+            if(Read(reply,m.Groups["a"].Value,now) is not {Said:string first})return null;
+            string name=act.EndsWith("shopping",StringComparison.Ordinal)?"my shopping list":"my to-do list";
+            return new(first,null,null,adds?$"add {x} to {name}":$"remove {x} from {name}");
+        }
+        // Only when nothing has to be asked: two open questions at once would get mixed up.
+        const string sure=@"\b(?:[ap]\.?m\.?|noon|midnight|morning|afternoon|evening|tonight)(?!\p{L})|\d(?:am|pm)\b";
+        if(!Regex.IsMatch(x,sure,Opt) || Read(reply,m.Groups["a"].Value,now) is not {Said:string one} || !Regex.IsMatch(one,sure,Opt))return null;
+        string day=Regex.Match(one,@"\b(?:tomorrow|today|tonight|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b",Opt).Value;
+        if(day!="" && !Has(x,"today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day"))x+=" "+day;
+        return new(one,null,null,"set an alarm for "+x);
     }
     static Result Say(string request)=>new(request,null);
     static bool Item(string x)=>x.Length<=80 && !Regex.IsMatch(x,@"^(?:(?:on|for|at|next|this|the) )*(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|tonight|\d{1,2}(?:st|nd|rd|th)?(?: of)? \p{L}+|\p{L}+ \d{1,2}(?:st|nd|rd|th)?)(?: (?:morning|afternoon|evening|night))?$",Opt) && !Has(x,"it|item|items|thing|things|stuff|them|that|this|these|those|everything|all|something|anything|not|or|nothing|none|instead|except|the rest|the others|list|lists|and (?:add|remove|put|delete)");

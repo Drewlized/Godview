@@ -20,16 +20,16 @@ internal static class Meanings
         Song="song|track|tune",
         Speaker="speakers?|headphones?|stereo|radio",
         Loud="louder|loud",Quiet="quieter|quiet|softer|soft",
-        Raise="increased?|raised?|boost(?:ed)?|up|higher",Lower="decreased?|lower(?:ed)?|reduced?|down|dropp?(?:ed)?",
+        Raise="increased?|raised?|rise|boost(?:ed)?|up|higher",Lower="decreased?|lower(?:ed)?|reduced?|down|dropp?(?:ed)?",
         Slight="a (?:little|bit|notch|little bit|tad|touch)",
         Shopping=@"shopping|grocery|groceries|(?:to[- ])?buy(?:ing)?|purchas(?:e|es|ing)",
         ToDo=@"to[- ]?do'?s?|tasks?|chores?|(?:things|stuff) to do",
-        Meeting="meetings?|appointments?|appoints?|events?|entries|plans?|items?|anything|something",
+        Meeting="meetings?|conferences?|appointments?|appoints?|events?|entries|plans?|items?|anything|something",
         Calendar="calendar|schedule|agenda|diary",
         Money="exchange|convert|conversion|worth|equals?|rate";
 
     // Said around a request. None of it says what is wanted.
-    static readonly Regex Before=new(@"^(?:(?:hey|hi|ok|okay|ai|godview|computer|assistant|so|well|um+|uh+|and|now|just|please|kindly|do(?! (?:i|you|we|they|people|the|my)\b)|go ahead and|let's|might (?:we|i|you)|may (?:we|i)|(?:can|could|would|will) you(?: please| kindly| just)*|(?:are you able|is it possible(?: for you)?|would it be possible(?: for you)?|(?:would|are) you (?:be )?willing) to|i(?:'d| would|'m| am)? (?:just |really )?(?:need|want|like|needing|wanting)(?: for)? you to|needing you to|help me (?=set|start|make|create|convert|spell|find|add)|do you mind|(?:do|would) you (?:happen to )?know|any idea|"+
+    static readonly Regex Before=new(@"^(?:(?:hey|hi|ok|okay|ai|godview|computer|assistant|so|well|um+|uh+|and|now|just|please|kindly|do(?! (?:i|you|we|they|people|the|my)\b)|go ahead and|let's|might (?:we|i|you)|may (?:we|i)|(?:can|could|would|will) you(?: please| kindly| just)*|(?:can|could|shall) we(?: please| just)*|(?:are you able|is it possible(?: for you)?|would it be possible(?: for you)?|(?:would|are) you (?:be )?willing) to|i(?:'d| would|'m| am)? (?:just |really )?(?:need|want|like|needing|wanting)(?: for)? you to|needing you to|help me (?=set|start|make|create|convert|spell|find|add)|do you mind|(?:do|would) you (?:happen to )?know|any idea|"+
         @"i(?:'d| would)? (?:really |just |kind of )?(?:need|want|like|love|have|got|must|wish|wanna|gotta)(?: you)?(?: to)? (?:know|find out|understand|see|hear|be told)(?: again)?|i (?:wanna|gotta) (?:know|see|hear)|(?:want|need|like) to (?:know|see|hear)|i(?:'m| am) (?:wondering|curious|not sure|unsure)|i (?:wonder|forgot|forget|can't remember|don't know)|"+
         @"(?:let|tell|give|show|inform) (?:me|us)(?: (?:know|see|hear|about|again))?|remind me(?: again)?,?(?= (?:what|who|when|where|how|which)\b)|find out|figure out|look up|check(?: on| if| whether)?|assist me (?:to|in|with)|help me(?: to| with)?|if|whether)[, ]+)+(?=\S)",Opt);
     static readonly Regex After=new(@"(?:[, ]+(?:back to me|please(?: if you (?:would|could|can))?|if you (?:would|could|can|don't mind)|thanks|thank you|for (?:me|us)|ai|godview|again|exactly|real quick))+$",Opt);
@@ -55,7 +55,7 @@ internal static class Meanings
     {
         string c=Core(s);
         if(c.Length is >2 and <121 && c.EndsWith(" instead",StringComparison.Ordinal) && Skip(c) is {} skip)return skip;
-        if(c.Length is <3 or >120 || Regex.IsMatch(c,@"\b(?:don't|do not|didn't|not|never|instead|unless|when i|if i|every (?:day|time|hour|morning))\b",Opt) && !Regex.IsMatch(c,"^(?:not so loud|i (?:don't|do not) need .+ on (?:my|the) .+|(?:add|put) .+ (?:if|unless) .+|(?:i|we) (?:don't have any|do not have any) .+ (?:put|add) .+|(?:do i have|is|are) .+ if not )",Opt))return null;
+        if(c.Length is <3 or >120 || Regex.IsMatch(c,@"\b(?:don't|do not|didn't|not|never|instead|unless|when i(?! go shopping)|if i|every (?:day|time|hour|morning))\b",Opt) && !Regex.IsMatch(c,"^(?:not so loud|i (?:don't|do not) need .+ on (?:my|the) .+|(?:add|put) .+ (?:if|unless) .+|(?:i|we) (?:don't have any|do not have any) .+ (?:put|add) .+|(?:do i have|is|are) .+ if not )",Opt))return null;
         if(Try(c,"(?:(?:say|do) )?(?:something|anything)(?: (?:you have|you've got|you know))?(?: that's| that is| that)? ?(?:really )?(?:funny|hilarious|to make me laugh|(?:makes|will make) me laugh)|make me (?:giggle|smile|chuckle|crack up)|(?:how about |would )?you (?:like to )?(?:tell|telling) me a joke|(?:have you )?heard any (?:good|great|funny|new) (?:jokes|ones)(?: lately| recently)?|(?:hear )?a joke").Success && s!="tell me a joke")return "tell me a joke";
         return Zone(Need(c))??Clock(c)??Date(c,now)??Holiday(c)??Sound(c)??Skip(c)??Playing(c)??Ring(s,c)??Coin(c)??Dice(c)??Play(c)??List(c)??Reminders(c)??Units(Need(c))??Spell(c)??Rate(c)??Weather(c)??Plans(c)??Again(s,c);
     }
@@ -75,7 +75,11 @@ internal static class Meanings
     static string? Zone(string c)
     {
         if(!Regex.IsMatch(c,@"\btime ?zones?\b",Opt))return null;
-        var m=Try(c,@"(?:(?:what|which|what's|what is|the|current|name|of|is|in) )*time ?zone (?:(?:is|for|in|of|does|do|would|will|currently|that|at) )*(?<p>[\p{L}][\p{L} .,]*?)(?: (?:in|is in|be in|reside|located|is located|use|uses|on|have|observe|now|right now|at))*");
+        // The place first: "Peru is in which time zone", "the time zone of Peru is what".
+        var m=Try(c,@"(?<p>[\p{L}][\p{L} .]*?) (?:is|are|falls|lies|would be) (?:in|on|under|within) (?:what|which) time ?zone|(?:the )?time ?zone (?:of|in|for) (?<p>[\p{L}][\p{L} .]*?) is (?:what|which)(?: one)?");
+        // Who lives there: "which time zone do people use in Peru".
+        if(!m.Success)m=Try(c,@"(?:what|which) time ?zone (?:do|does|would) (?:they|people|you|someone|everyone|one) (?:use|have|follow|observe|live in|go by|keep) in (?<p>[\p{L}][\p{L} .]*?)");
+        if(!m.Success)m=Try(c,@"(?:(?:what|which|what's|what is|the|current|name|of|is|in) )*time ?zone (?:(?:is|for|in|of|does|do|would|will|currently|that|at) )*(?<p>[\p{L}][\p{L} .,]*?)(?: (?:in|is in|be in|reside|located|is located|use|uses|on|have|observe|now|right now|at))*");
         if(!m.Success)m=Try(c,@"(?:(?:what|what's|what is|the|in|which) )*(?<p>[\p{L}][\p{L} .]*?)'s time ?zone");
         if(!m.Success)return null;
         string p=m.Groups["p"].Value.Trim(' ',',');
@@ -131,12 +135,15 @@ internal static class Meanings
         c=Regex.Replace(c,$@"^i (?:hate|dislike|am tired of|'m tired of|am sick of) (?:this|the|that) (?:{Song}|one)(?:,| so| and)? (?:please |can you |just )*(?=skip|next|play|change)","",Opt);
         c=Regex.Replace(c,"(?<=\\b(?:next|upcoming|following)(?: very)? (?:song|track|tune|one)) (?:on|in|from|of) (?:the|this|my|that)(?: particular| current)? (?:playlist|list|album|queue)$","",Opt);
         if(Try(c,$"(?:(?:go|jump|move|skip|switch|play) ?)+(?:on )?(?:to )?the (?:{Song}) (?:that comes |that's |coming )?after (?:this(?: one| {Song})?)").Success)return "next song";
+        // "Stop this one and play the next" is the same wish. "The next hit" is a song too.
+        c=Regex.Replace(c,$"^(?:stop|end|quit|cut) (?:playing )?(?:this|the|that)(?: current)? (?:{Song})(?=,? and (?:then )?(?:play|go to|start|move to|put on|listen to) (?:the next|another))","skip this song",Opt);
+        c=Regex.Replace(c,$"(?<=\\b(?:play|hear|start|to) (?:the |another )?(?:next|following|upcoming) )(?:hit|jam|number)$","song",Opt);
         if(!Has(c,Song+"|songs") || Has(c,"previous|last|back|name|called|list|playlist|video|by|what|who|when|which"))return null;
         // "Skip over this song and listen to the next one" is one wish in two halves.
         c=Regex.Replace(c,"(?<=skip .*),? and (?:just )?(?:then )?(?:listen to|play|go to|hear|move to|start) (?:the next(?: one| song| track| tune)?|what comes next|another(?: one| song)?)(?: instead)?$","",Opt);
         bool skip=Has(c,"skip|skipped|change|switch"),next=Has(c,Next+"|different");
         if(!skip && !next)return null;
-        return Only(c,"instead comes very past passed hop need needing want played skipped be skip change switch next upcoming following song track tune go move play start put jump advance swipe swap hit ahead forward over onto one another different new other songs") && !Has(c,"what|when|who|how|does|is|was|were|are|has|had|songs") && (!Has(c,"i") || Regex.IsMatch(c,"^i (?:need|want|would like|am needing|'m needing) ",Opt))?"next song":null;
+        return Only(c,"instead comes very past passed hop hear need needing want played skipped be skip change switch next upcoming following song track tune go move play start put jump advance proceed swipe swap hit ahead forward over onto one another different new other songs") && !Has(c,"what|when|who|how|does|is|was|were|are|has|had|songs") && (!Has(c,"i") || Regex.IsMatch(c,"^i (?:need|want|would like|am needing|'m needing) ",Opt))?"next song":null;
     }
     static string? Playing(string c)
     {
@@ -227,6 +234,8 @@ internal static class Meanings
             // "What must I get done today", "what do I have to buy".
             if(Try(c,"what(?: kinds? of)?(?: things| stuff| else)? (?:must|do) i (?:(?:have|need|want|plan) to )?(?:do|get done) (?:today|this week)|what(?:'s| is) (?:there )?(?:left )?(?:for me )?to do today").Success)return "what's on my to-do list";
             if(Try(c,"(?:(?:recite|read|list|name) )?(?:(?:the|all|my) )*(?:items|things|stuff|what) (?:that )?(?:i'm|i am|i|do i) (?:planning|plan|going|supposed|need|have|want)(?: on)? (?:to )?(?:buy|purchase|purchasing|buying)").Success)return "what's on my shopping list";
+            // "What do I need from the store", "what must I buy when I go shopping".
+            if(Try(c,"what(?: all)? (?:do|did|must|should) (?:i|we) (?:have to |need to |want to )?(?:need|get|buy|pick up|go shopping for|shop for|grab)(?: to (?:go shopping for|shop for|buy|get|pick up))?(?: (?:when|if|while) (?:i|we)(?:'m| am|'re| are)? (?:go(?:ing)? )?shopping| (?:at|from) the (?:grocery store|store|supermarket|market|shop))?").Success && Has(c,"shop|shopping|store|supermarket|market"))return "what's on my shopping list";
             var buy=Try(c,"(?:do i (?:have|need) to|am i supposed to|should i|was i going to|did i need to) (?:buy|get|pick up) (?<x>(?!(?:it|this|that|these|those|them|one|a new|the)\\b)[\\p{L}][\\p{L} -]{1,25})");
             return buy.Success && buy.Groups["x"].Value.Split(' ').Length<=2 && c.Contains("buy",StringComparison.Ordinal)?$"is {buy.Groups["x"].Value} on my shopping list":null;
         }
@@ -239,6 +248,7 @@ internal static class Meanings
             Regex.IsMatch(l,"^(?:check|read|recite|list|name|go|run|see|hear|open|repeat|view|display|what|what's|which|everything|the (?:things|items)|all|things|items|§)",Opt) && (l!="§" || c!=at.Value || c.StartsWith("my",StringComparison.Ordinal)))return "what's on "+list;
         if(Try(l,"(?:is there|do i have|have i (?:put|added|got)|are there|is) (?:any ?thing|any (?:items|things|tasks)|something)(?: left| still| to do| written)? (?:on|to|in) §(?: (?:today|now|yet))?|is § (?:empty|free|clear|done)").Success)return "what's on "+list;
         if((m=Try(l,$"(?:do i|have i) (?:already|still|got|have| )+ ?{x} (?:on|in) §{end}")).Success || (m=Try(l,$"(?:did i (?:forget|remember) to (?:put|add)|have i (?:forgotten|remembered) to (?:put|add)|(?:is|are) (?:there )?(?:any )?) ?{x} (?:on|to|in) §{end}")).Success)return Plain(m)?$"is {m.Groups["x"].Value} on {list}":null;
+        if(Try(l,"what (?:all )?(?:did|have) (?:i|we) (?:put|add|added|write|written|got|have)(?: down)? (?:on|to|in) §(?: (?:so far|already|yet|today|until now))?").Success)return "what's on "+list;
         if(Try(l,"(?:what|which)(?: (?:products|purchases|groceries|foods?|goods|tasks|chores|jobs|entries|things|items))? (?:are|is|do i have|have i got) (?:on|in) §|what (?:does|do) § (?:entail|contain|include|have|say|consist of|look like)(?: (?:on it|that i should (?:get|buy|do)))?|§ (?:contains|has|includes|says|is) what|(?:say|give|tell) (?:all )?(?:of )?(?:the )?(?:points|items|tasks|things|entries|rundown|a rundown) (?:on|of|in|from) §").Success)return "what's on "+list;
         if((m=Try(l,$"(?:does )?§ (?:have|has|include|contain|consist of|say|show) {x}(?: (?:written |listed |already )?(?:on|in) it| written| listed)?{end}")).Success && (l.StartsWith("does",StringComparison.Ordinal) || c.StartsWith("§",StringComparison.Ordinal) || !Regex.IsMatch(l,"^§",Opt)) || (m=Try(l,$"(?:did|have|has) (?:i |we )?(?:put|add|added|get|got|include|included|write|remember to (?:put|add)|written) {x} (?:on|to|onto|in){end} §{end}")).Success ||
            (m=Try(l,$"(?:did|has) {x} (?:get|got|make it|made it|been (?:put|added))(?: put| added)?(?: already)? (?:on|to|onto|in) §{end}")).Success || (m=Try(l,$"is {x} (?:one of|among|part of|listed (?:on|in)|written (?:on|in)|already (?:on|in)|still (?:on|in)) §{end}")).Success)
@@ -259,7 +269,9 @@ internal static class Meanings
         // Two requests in one sentence, or a word that points at the screen, belong to other rules.
         static bool Plain(Match m)=>!Regex.IsMatch(m.Groups["x"].Value,@"^(?:it|this|that|these|those|them|everything|all|something|anything|what|which|could|can|would|should|will|an? (?:item|thing|extra)|the (?:last|first|next))\b|\b(?:and (?:add|remove|put|take|delete)|if|then|list|lists|to do to|not|also remove|possible|you|make sure|away|as i|because|since|cart|basket)\b|\b(?:and|to|on|in)$",Opt);
     }
-    static string? Reminders(string c)=>Has(c,"reminders?|remind me of|remind me about") && !Has(c,"add|set|create|make|put|delete|remove|cancel|clear|app|settings?|new|email") &&
+    // "The reminders I have set" are there already. Nothing is set.
+    static string? Reminders(string c)=>Waiting(Regex.Replace(c,"\\b(?:i have|i've|have i|are) set(?: up)?\\b","i have",Opt));
+    static string? Waiting(string c)=>Has(c,"reminders?|remind me of|remind me about") && !Has(c,"add|set|create|make|put|delete|remove|cancel|clear|app|settings?|new|email") &&
         (Try(c,"(?:(?:read|list|check|go (?:over|through|though)|recite|hear|see|show|what|what's|which|are|is|have|i|do|the|all|of|my|any|to|do's|to do's|things|items|bullet|points|list|on|in|currently|active|pending|upcoming|left|set) )*(?:my |the )?reminders?(?: list)?(?: (?:do i have|back to me|to me|have i (?:set|got)|are (?:set|there|active|pending|coming up)|i have|for today|today|set|now|again|i set))*").Success &&
           Regex.IsMatch(c,"^(?:read|list|check|go|recite|hear|see|show|what|what's|which|my|the|all|any|do i have)\\b",Opt) ||
          Try(c,"what (?:(?:kinds?|sort) of )?(?:(?:things|stuff|items) )?(?:are|were|did|do|have) (?:you|i) (?:(?:supposed|going|meant|asked?|have|want|wanted|told|tell|set)(?: you)? )*(?:to )?remind me (?:of|about)(?: today)?").Success)?"what reminders do I have":null;
@@ -300,6 +312,7 @@ internal static class Meanings
     }
     static string? Weather(string c)
     {
+        c=Regex.Replace(c,"\\b(?:climate(?= (?:like|in|today|now|right now|outside)\\b)|(?:atmospheric|outside|outdoor) conditions?)","weather",Opt);
         if(!Has(c,"weather|forecast") || Has(c,"app|widget|page|site|channel|song|there|yesterday|last|was|storm|report on|video") || Regex.IsMatch(c,"^(?:do|did) (?:you|they|we) (?:like|love|hate|enjoy)\\b",Opt))return null;
         var m=Try(c,@"(?<l>.*\b(?:weather|forecast)\b.*?)(?: (?:in|for|at|around|near) (?<p>(?!(?:the|my|this|that|store|for|today|tomorrow|tonight|now|right|(?:mon|tues|wednes|thurs|fri|satur|sun)day|next|noon)\b)[\p{L}][\p{L} .,'-]{1,30}?))?(?<d> (?:today|tomorrow|tonight|this week|this weekend|now|right now))?");
         if(!m.Success || !Only(m.Groups["l"].Value,"info information predicted projected suppose supposed current weather forecast kind sort type state outlook report status condition conditions happening going doing like look looking looks expect expected outside up give report update latest be about with"))return null;

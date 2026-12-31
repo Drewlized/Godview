@@ -23,7 +23,7 @@ internal static class SaidLiterally
     internal static bool ForThePage(string said,string term)
     {
         if(Asked.Of(said) is Asked.Kind.Told or Asked.Kind.Passed || Is(said,@",? (?:and|so|because|or) (?:i|you|we|he|she|they|it)(?:'\w+)?\b"))return false;
-        if(Is(said,@"^(?:\W*(?:please|can you|could you|would you|just|okay|ok|now|then|and|so|hey|godview)\b)*\W*search\b"))return !Is(term,@"^(?:and|is|was|your|yourself|him|her|them|me|us)\b");
+        if(Is(said,@"^(?:\W*(?:please|can you|could you|would you|just|okay|ok|now|then|and|so|hey|godview)\b)*\W*search\b"))return !Is(term,@"^(?:and|is|was|your|yourself|him|her|them|me|us)\b|\b(?:nearest|closest|near me|nearby|around here)\b");
         string t=Regex.Replace(term.Trim(),"^(?:the|a|an|some|any|all) ","",Opt);
         return !Is(said,@"\b(?:find|look for|look up) (?:me|us|him|her|them|you)\b") && !Is(t,People) && !Is(t,Services) && !Is(t,Sometime) && !Is(t,@"\b(?:to|from|of|on|at|by|about|like)\b") && t.Split(' ').Length<=5;
     }
