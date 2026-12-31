@@ -12,6 +12,7 @@ internal static class UndoDirect
     internal static void Connect(){DirectTurns.StampOf=UndoLog.Stamp;DirectTurns.Finished+=Keep;}
     internal static void Keep(JobReport report){
         foreach(var change in report.Changes)UndoLog.Add(Step(change));
+        if(report.Lasts && report.Changes.Length>0 && UndoLog.Current is {} job){job.Lasts=true;UndoLog.Keep();}
     }
     static UndoStep Step(JobChange c){
         string from=Name(c.From),to=Name(c.To);

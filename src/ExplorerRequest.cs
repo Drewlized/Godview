@@ -27,7 +27,7 @@ internal sealed record FileSet(string Which)
     internal FileSet? Except{get;init;}
     internal string Place{get;init;}="";     // "" is the folder in front
 }
-internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Search,Properties}
+internal enum FileVerb{Sort,View,Select,Deselect,Invert,Count,Create,Move,Copy,Rename,Recycle,Search,Properties,NameInside,SortInside}
 internal sealed record FileJob(FileVerb Verb)
 {
     internal FileSet? Items{get;init;}
@@ -49,7 +49,7 @@ internal static class ExplorerRequest
     const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     const string Place=@"(?<place>desktop|downloads|documents|pictures|photos|videos|music|one ?drive)(?: folder)?";
     const string Numbers="one two three four five six seven eight nine ten";
-    static readonly Regex Condition=new(@"\b(?:if|unless|until|when|whenever|while|after|before|once|as soon as|not yet|tomorrow|tonight|later|don['’]?t|do not|never|instead|every (?:time|day|week|hour))\b|\bin (?:an?|\d+|\w+) (?:seconds?|minutes?|hours?)\b",Options);
+    internal static readonly Regex Condition=new(@"\b(?:if|unless|until|when|whenever|while|after|before|once|as soon as|not yet|tomorrow|tonight|later|don['’]?t|do not|never|instead|every (?:time|day|week|hour))\b|\bin (?:an?|\d+|\w+) (?:seconds?|minutes?|hours?)\b",Options);
     static readonly Regex OnScreen=new(@"\b(?:windows?|screens?|monitors?|displays?|tabs?|left|right|top|bottom|side|corner|middle|cent(?:er|re)|taskbar|clipboard|front|back|bookmarks?|favou?rites|page|site|website|email|cart|list|cell|column|row|sheet|table|word|text)\b",Options);
     static string Key(string place)=>place.ToLowerInvariant().Replace(" ","") switch{"photos"=>"pictures",var p=>p};
     static Match M(string s,string pattern)=>Regex.Match(s,pattern,Options);
@@ -61,12 +61,13 @@ internal static class ExplorerRequest
         if(q.Length is 0 or >240 || q.IndexOfAny(['\n','\r'])>=0)return null;
         bool explorer=M(q,@"\b(?:in|from) (?:the |my )?(?:windows |file )?explorer(?: window)?\b").Success;
         q=Regex.Replace(q,@" (?:in|from) (?:the |my )?(?:windows |file )?explorer(?: window)?$","",Options);
-        var job=Create(q,now)??Rename(q,now)??Recycle(q,now)??Carry(q,now)??Sort(q)??View(q)??Select(q,now)??Count(q,now)??Search(q,now)??Properties(q,now);
+        var job=InsideRequest.Read(q,now)??Create(q,now)??Rename(q,now)??Recycle(q,now)??Carry(q,now)??Sort(q)??View(q)??Select(q,now)??Count(q,now)??Search(q,now)??Properties(q,now);
         if(job==null)return null;
         // A condition or a later time belongs to other routes. A name may have any words in it.
         string outside=q;
         foreach(string name in job.Names.Append(job.Dest.Replace("@new:","")).Append(job.Items?.Name??"").Where(n=>n.Length>0))outside=outside.Replace(name,"",StringComparison.OrdinalIgnoreCase);
-        if(Condition.IsMatch(outside))return null;
+        // "After what's in them" is no later time. InsideRequest looks at the rest of its words itself.
+        if(job.Verb is not (FileVerb.NameInside or FileVerb.SortInside) && Condition.IsMatch(outside))return null;
         job=job with{Sure=job.Sure || explorer || job.Place!="" || job.Items is {} i && (i.Place!="" || i.Which=="selected" && M(q,@"\b(?:selected|highlighted)\b.*\b(?:files?|folders?)\b|\b(?:files?|folders?)\b.*\bselected\b").Success)};
         // "Sort by date" or "delete this" in a browser or a document is about that app.
         return front==FrontApp.Explorer || job.Sure?job:null;
