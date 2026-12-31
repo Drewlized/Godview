@@ -19,9 +19,9 @@ calculator	calculator.data	-	open the data converter	+Data Converter mode
 calculator	calculator.pressure	-	open the pressure converter	+Pressure Converter mode
 calculator	calculator.angle	-	open the angle converter	+Angle Converter mode
 calculator	calculator.standard	-	switch to the standard calculator	+Standard Calculator mode
-calculator	calculator.on-top	-	keep the calculator on top	title:^Calculator$ ; windows:-1
-calculator	calculator.on-top-off	- Alt+Up ~800	go back to the full view	+Open Navigation
-calculator	calculator.history	- <480 ~900	open the history	+Clear all history
+calculator	calculator.on-top	- Alt+1 ~800	keep the calculator on top	title:^Calculator$ ; windows:-1
+calculator	calculator.on-top-off	- Alt+1 ~800 Alt+Up ~1000	go back to the full view	+Open Navigation
+calculator	calculator.history	- <480 ~900	open the history	text:no history yet
 calculator	calculator.settings	-	open the calculator settings	+App theme
 calculator	calculator.memory-store	- "7"	store this number in memory	new:Memory
 calculator	calculator.memory-recall	- "7" Ctrl+M ~300 Esc	recall the memory	+Display is 7
@@ -44,13 +44,13 @@ mediaplayer	mediaplayer.settings	-	open the media player settings	new:Libraries
 # mediaplayer	mediaplayer.shuffle-on	tone.wav	turn on shuffle	+Shuffle: On
 # mediaplayer	mediaplayer.shuffle-off	tone.wav	turn off shuffle	+Shuffle: Off
 # mediaplayer	mediaplayer.repeat	tone.wav	repeat this song	+Repeat: All
-snipping	snipping.area-window	-	set the snipping mode to window	
-snipping	snipping.area-full	-	set the snipping mode to full screen	
-snipping	snipping.area-freeform	-	set the snipping mode to freeform	
-snipping	snipping.area-rectangle	-	set the snipping mode to rectangle	
-snipping	snipping.delay-3	-	set the delay to 3 seconds	
-snipping	snipping.delay-5	-	set the delay to 5 seconds	
-snipping	snipping.delay-10	-	set the delay to 10 seconds	
-snipping	snipping.delay-off	-	turn off the delay	
-snipping	snipping.text	-	copy the text from the screen	
+snipping	snipping.area-window	-	set the snipping mode to window	value:Snipping Area Dropdown Menu=Window
+snipping	snipping.area-full	-	set the snipping mode to full screen	value:Snipping Area Dropdown Menu=Full screen
+snipping	snipping.area-freeform	-	set the snipping mode to freeform	value:Snipping Area Dropdown Menu=Freeform
+snipping	snipping.area-rectangle	-	set the snipping mode to rectangle	value:Snipping Area Dropdown Menu=Rectangle
+snipping	snipping.delay-3	-	set the delay to 3 seconds	value:Snip Delay Dropdown Menu=3 second
+snipping	snipping.delay-5	-	set the delay to 5 seconds	value:Snip Delay Dropdown Menu=5 second
+snipping	snipping.delay-10	-	set the delay to 10 seconds	value:Snip Delay Dropdown Menu=10 second
+snipping	snipping.delay-off	-	turn off the delay	+No delay
+snipping	snipping.text	-	copy the text from the screen	windows:-1
 snipping	snipping.new	-	take a new snip	title:^Snipping Tool Overlay

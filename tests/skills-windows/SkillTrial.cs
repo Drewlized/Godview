@@ -352,6 +352,8 @@ internal static class SkillTrial{
         bool any=false;
         // Its first-start window about a Microsoft account covers the whole screen. This computer is thrown away afterwards.
         foreach(var p in Process.GetProcessesByName("WWAHost"))using(p)try{p.Kill();any=true;Log("  closed first: the first-start window about an account");}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
+        // OneDrive asks to sign in on a new computer.
+        foreach(var p in Process.GetProcessesByName("OneDrive"))using(p)try{p.Kill();any=true;Log("  closed first: OneDrive");}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
         // "How do you want to open this?" stays in front of everything that comes later.
         foreach(var p in Process.GetProcessesByName("OpenWith"))using(p)try{p.Kill();any=true;Log("  closed first: the question which program opens a file");}catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception){}
         EnumWindows((w,_)=>{if(IsWindowVisible(w) && (GetWindowLong(w,-16)&0x20000000)==0 && Desktop.Name(w).EndsWith(@"\wsl.exe",StringComparison.OrdinalIgnoreCase)){any=true;ShowWindowAsync(w,6);}return true;},0);
