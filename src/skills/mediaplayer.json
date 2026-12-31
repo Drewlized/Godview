@@ -19,7 +19,7 @@
         "(open|play|load|pick|choose) [me] (a|an|another|my) (video|movie|film|clip|song|track|file|music file) [from] [my|the] [computer|pc|disk]"
       ],
       "steps": [
-        {"do": "press", "name": ["Home"], "role": "ListItem", "then": {"see": ["Open file(s)"]}},
+        {"do": "press", "name": ["Home"], "role": "ListItem", "then": {"see": ["Open file(s)"]}, "unless": {"see": ["Open file(s)"]}},
         {"do": "press", "name": ["Open file(s)"], "role": "SplitButton", "then": {"title": ["Open"]}}
       ],
       "how": "Choose Home, Open files, or press Ctrl+O.",
@@ -34,7 +34,7 @@
         "(play|open) everything in (a|the|this|my) folder"
       ],
       "steps": [
-        {"do": "press", "name": ["Home"], "role": "ListItem", "then": {"see": ["Open file(s)"]}},
+        {"do": "press", "name": ["Home"], "role": "ListItem", "then": {"see": ["Open file(s)"]}, "unless": {"see": ["Open file(s)"]}},
         {"do": "press", "name": ["More options for opening media"], "role": "Button", "then": {"see": ["Open folder"]}},
         {"do": "press", "name": ["Open folder"], "role": "MenuItem", "then": {"unsure": true}}
       ],
@@ -50,7 +50,7 @@
         "(open|play|watch) (a|the|this) (video|stream|song) from (a|the|this) (link|url|address|internet)"
       ],
       "steps": [
-        {"do": "press", "name": ["Home"], "role": "ListItem", "then": {"see": ["Open file(s)"]}},
+        {"do": "press", "name": ["Home"], "role": "ListItem", "then": {"see": ["Open file(s)"]}, "unless": {"see": ["Open file(s)"]}},
         {"do": "press", "name": ["More options for opening media"], "role": "Button", "then": {"see": ["Open folder"]}},
         {"do": "press", "name": ["Open URL"], "role": "MenuItem", "then": {"unsure": true}}
       ],

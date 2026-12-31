@@ -21,7 +21,7 @@
         "turn on [the] (standard|normal|basic|simple|ordinary) mode"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Standard Calculator"], "role": "ListItem", "then": {"see": ["Standard Calculator mode"]}}
       ],
       "how": "Open the menu and choose Standard.",
@@ -38,7 +38,7 @@
         "(give me|where is|where are) [the] (sine|cosine|tangent|sin|cos|logarithm|log|scientific buttons)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Scientific Calculator"], "role": "ListItem", "then": {"see": ["Scientific Calculator mode"]}}
       ],
       "how": "Open the menu and choose Scientific.",
@@ -55,7 +55,7 @@
         "(draw|plot|graph|make) (a|an|the|my) (graph|equation|function)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Graphing Calculator"], "role": "ListItem", "then": {"see": ["Graphing Calculator mode"]}}
       ],
       "how": "Open the menu and choose Graphing.",
@@ -72,7 +72,7 @@
         "(convert|change|turn) (decimal|a number|numbers|binary|hex) (to|into) (binary|hex|hexadecimal|octal|decimal)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Programmer Calculator"], "role": "ListItem", "then": {"see": ["Programmer Calculator mode"]}}
       ],
       "how": "Open the menu and choose Programmer.",
@@ -90,7 +90,7 @@
         "how many days (are|is it) between two dates"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Date calculation Calculator", "Date Calculation Calculator"], "role": "ListItem", "then": {"see": ["Date calculation Calculator mode"]}}
       ],
       "how": "Open the menu and choose Date calculation.",
@@ -105,7 +105,7 @@
         "(convert|change) (currency|currencies|money|dollars|euros)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Currency Converter"], "role": "ListItem", "then": {"see": ["Currency Converter mode"]}}
       ],
       "how": "Open the menu and choose Currency.",
@@ -120,7 +120,7 @@
         "(convert|change) (volume|liters|litres|gallons|cups)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Volume Converter"], "role": "ListItem", "then": {"see": ["Volume Converter mode"]}}
       ],
       "how": "Open the menu and choose Volume.",
@@ -135,7 +135,7 @@
         "(convert|change) (length|distance|meters|metres|inches|feet|miles|kilometers)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Length Converter"], "role": "ListItem", "then": {"see": ["Length Converter mode"]}}
       ],
       "how": "Open the menu and choose Length.",
@@ -150,7 +150,7 @@
         "(convert|change) (weight|weight and mass|mass|pounds|kilos|kilograms|ounces)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Weight and mass Converter"], "role": "ListItem", "then": {"see": ["Weight and mass Converter mode"]}}
       ],
       "how": "Open the menu and choose Weight and mass.",
@@ -165,7 +165,7 @@
         "(convert|change) (temperature|temperatures|celsius|fahrenheit|degrees)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Temperature Converter"], "role": "ListItem", "then": {"see": ["Temperature Converter mode"]}}
       ],
       "how": "Open the menu and choose Temperature.",
@@ -180,7 +180,7 @@
         "(convert|change) (energy|calories|joules)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Energy Converter"], "role": "ListItem", "then": {"see": ["Energy Converter mode"]}}
       ],
       "how": "Open the menu and choose Energy.",
@@ -195,7 +195,7 @@
         "(convert|change) (area|square meters|square feet|acres)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Area Converter"], "role": "ListItem", "then": {"see": ["Area Converter mode"]}}
       ],
       "how": "Open the menu and choose Area.",
@@ -210,7 +210,7 @@
         "(convert|change) (speed|miles per hour|kilometers per hour)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Speed Converter"], "role": "ListItem", "then": {"see": ["Speed Converter mode"]}}
       ],
       "how": "Open the menu and choose Speed.",
@@ -225,7 +225,7 @@
         "(convert|change) (time|hours|minutes|seconds)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Time Converter"], "role": "ListItem", "then": {"see": ["Time Converter mode"]}}
       ],
       "how": "Open the menu and choose Time.",
@@ -240,7 +240,7 @@
         "(convert|change) (power|watts|horsepower)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Power Converter"], "role": "ListItem", "then": {"see": ["Power Converter mode"]}}
       ],
       "how": "Open the menu and choose Power.",
@@ -255,7 +255,7 @@
         "(convert|change) (data|megabytes|gigabytes|file sizes|bytes)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Data Converter"], "role": "ListItem", "then": {"see": ["Data Converter mode"]}}
       ],
       "how": "Open the menu and choose Data.",
@@ -270,7 +270,7 @@
         "(convert|change) (pressure|bar|psi)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Pressure Converter"], "role": "ListItem", "then": {"see": ["Pressure Converter mode"]}}
       ],
       "how": "Open the menu and choose Pressure.",
@@ -285,7 +285,7 @@
         "(convert|change) (angle|angles|radians)"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Angle Converter"], "role": "ListItem", "then": {"see": ["Angle Converter mode"]}}
       ],
       "how": "Open the menu and choose Angle.",
@@ -344,7 +344,7 @@
         "+change((calculator theme|calculator colors|calculator settings))"
       ],
       "steps": [
-        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Scientific Calculator", "Programmer Calculator", "Currency Converter"]}},
+        {"do": "press", "name": ["Open Navigation"], "role": "Button", "then": {"see": ["Close Navigation"]}},
         {"do": "press", "name": ["Settings"], "role": "ListItem", "then": {"see": ["Appearance", "App theme"]}}
       ],
       "how": "Open the menu and choose Settings.",

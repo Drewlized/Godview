@@ -30,11 +30,11 @@ calculator	calculator.memory-subtract	- "7" Ctrl+M ~300	subtract this number fro
 mediaplayer	mediaplayer.open-file	-	open a video from my computer	title:^Open
 mediaplayer	mediaplayer.open-folder	-	play a whole folder	title:Folder
 mediaplayer	mediaplayer.open-url	-	play a video from a link	new:Open a URL
-mediaplayer	mediaplayer.music	-	open my music	
-mediaplayer	mediaplayer.videos	-	open my videos	
-mediaplayer	mediaplayer.queue	-	open the play queue	
-mediaplayer	mediaplayer.playlists	-	open my playlists	
-mediaplayer	mediaplayer.settings	-	open the media player settings	
+mediaplayer	mediaplayer.music	-	open my music	new:Music
+mediaplayer	mediaplayer.videos	-	open my videos	new:Video
+mediaplayer	mediaplayer.queue	-	open the play queue	new:Add file(s)
+mediaplayer	mediaplayer.playlists	-	open my playlists	new:Create a new playlist
+mediaplayer	mediaplayer.settings	-	open the media player settings	new:Libraries
 mediaplayer	mediaplayer.equalizer	tone.wav	open the equalizer	
 mediaplayer	mediaplayer.speed	tone.wav	change the playback speed	
 mediaplayer	mediaplayer.properties	tone.wav	show the file details	

@@ -250,7 +250,7 @@ internal static class SkillTrial{
         }else if(store.TryGetValue(row.App,out var win)){
             foreach(nint w in Windows(name,win.Title))PostMessage(w,0x10,0,0);
             Thread.Sleep(700);CloseAll(win.Ends);
-            using(Process.Start(new ProcessStartInfo("explorer.exe",first=="-"?@"shell:AppsFolder\"+win.Id:"\""+Path.Combine(Files,first)+"\""){UseShellExecute=true})){}
+            using(Process.Start(new ProcessStartInfo(first=="-"?@"shell:AppsFolder\"+win.Id:Path.Combine(Files,first)){UseShellExecute=true})){}
             h=Wait(name,win.Title,[],40000);Thread.Sleep(3500);
             SetWindowPos(h,0,0,0,1200,760,4);Thread.Sleep(600);
         }else if(row.App=="youtube"){

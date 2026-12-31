@@ -821,7 +821,16 @@ public static partial class Desktop
                 return (node.Current.ControlType==ControlType.Text || node.Current.ControlType==ControlType.Image) && Inside(node,hit);
             hit=TreeWalker.RawViewWalker.GetParent(hit);
         }
-        return first!=null && ToolbarOfExplorer(node,first,p);
+        return first!=null && (ToolbarOfExplorer(node,first,p) || InTitleRow(node,first,p));
+    }
+    // Newer Windows programs put buttons where the title bar is. Asked what is at a point there, Windows names only the
+    // window itself, never the button. Anything in front of the button would be named instead. The press goes to the button by name.
+    static bool InTitleRow(AutomationElement node,AutomationElement hit,Point p){
+        var window=hit.Current;
+        if(window.ControlType!=ControlType.Window || window.ClassName is not ("XamlWindow" or "WinUIDesktopWin32WindowClass"))return false;
+        if(!node.Current.IsEnabled || node.Current.ControlType!=ControlType.Button && node.Current.ControlType!=ControlType.ComboBox && node.Current.ControlType!=ControlType.SplitButton)return false;
+        nint top=GetAncestor(WindowFromPoint(p),2);
+        return top!=0 && window.NativeWindowHandle==(int)top && p.Y-window.BoundingRectangle.Top<96*Math.Max(1,GetDpiForWindow(top)/96.0) && Inside(node,hit);
     }
     // File Explorer's toolbar is a small window of its own. Asked what is at a point in it, Windows names only that
     // whole area, never the button. Then the area has to be the one that holds this button, with nothing in front of it.

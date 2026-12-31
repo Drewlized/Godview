@@ -18,7 +18,7 @@ settings	settings.snap	-	stop windows from snapping	+Snap windows
 settings	settings.clipboard-history	-	turn on clipboard history	
 settings	settings.pc-name	-	change name of my computer	+Rename this PC
 settings	settings.specs	-	how much ram do i have	+Device specifications
-settings	settings.update	-	is windows up to date	+Check for updates
+settings	settings.update	-	is windows up to date	+Update history
 settings	settings.pause-updates	-	pause updates	+Pause updates
 settings	settings.remove-update	-	remove update	+Uninstall updates
 settings	settings.active-hours	-	change active hours	+Active hours
