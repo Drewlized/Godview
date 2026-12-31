@@ -641,12 +641,17 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            BarBegins(q);
+            // The bar gets its turn to draw first. What follows can keep this thread busy for a moment.
+            // From here on another request waits for this one, and "stop" meets a task that is under way.
+            if(!check && !fieldMode){State(2,"Thinking");await Dispatcher.Yield(DispatcherPriority.Loaded);token.ThrowIfCancellationRequested();}
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
             bool presses=!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
             if(!mine && !presses && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) &&
                 await SplitRequest(q,fromMic,turn,windowsAsked.Click,token) is string firstPart){
                 mine=true;partList=parts;text=q=firstPart;TraceStep("several requests");
+                BarBegins(q);
             }
             // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
             else if(request==0 && !mine && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
@@ -658,7 +663,6 @@ public partial class Popup : Window
                 target=previous=Desktop.Target(previous);
                 SameWindow(partList!,target);
             }
-            BarBegins(q);
             if(!check && !fieldMode && !conversationOnly && request!=1 && NewsRequest(q) is string newsReply){
                 predictions.Reset();TraceStep("what is new");
                 Thread(q,newsReply);if(Live)Caption(newsReply);return;
