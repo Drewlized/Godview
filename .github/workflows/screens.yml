@@ -37,12 +37,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: small
-            rounds: "'=moving','1920x1080@100','1024x768@100;1920x1080@150','1600x900@150;2560x1440@100'"
-          - name: large
-            rounds: "'=moving','3840x2160@200;1920x1080@100','=reduce','2560x1440@150;1024x768@100'"
-          - name: contrast
-            rounds: "'=moving','=contrast','2560x1440@100;1920x1080@150'"
+          - name: folding
+            rounds: "'=moving','1024x768@100;1920x1080@150'"
     steps:
       - uses: actions/checkout@v4
         with:

@@ -164,6 +164,9 @@ static class ScreenTour{
     [DllImport("user32.dll")] static extern nint WindowFromPoint(Point p);
     [DllImport("user32.dll")] static extern nint GetAncestor(nint h,uint kind);
     // Words that are laid out but not drawn: looks for light points in the first letters.
+    [DllImport("user32.dll")] static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(nint h,out uint p);
+    internal static void Front(string why){var h=GetForegroundWindow();var b=new StringBuilder(200);GetWindowTextW(h,b,200);GetWindowThreadProcessId(h,out uint p);string who="";try{who=System.Diagnostics.Process.GetProcessById((int)p).ProcessName;}catch{}Note($"  {why} \"{b}\" of {who}");}
     internal static void Ink(FrameworkElement words,string label){
         var a=words.PointToScreen(new(0,0));var z=words.PointToScreen(new(40,18));using var b=new Bitmap((int)(z.X-a.X),(int)(z.Y-a.Y));
         using(var g=Graphics.FromImage(b))g.CopyFromScreen((int)a.X,(int)a.Y,0,0,b.Size);
@@ -227,7 +230,7 @@ public partial class Popup{
     async Task Scenes(F.Screen on){
         Task Shot(string s,bool inside=true,bool whole=false,int wait=650)=>ScreenTour.Shot(s,on,inside,whole,wait);
         async Task Try(string what,Func<Task> go){try{await go();}catch(Exception e){ScreenTour.Note($"ERROR {what}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n').FirstOrDefault()}");}}
-        SetMini(true);ClearCard();await Shot("bar",whole:true);
+        Deactivated+=Away;SetMini(true);ClearCard();await Shot("bar",whole:true);
         await Try("caption",async()=>{Caption("I put the window on the left half of the screen, and the browser is next to it now.");await Shot("bar-caption");await Shot("bar-caption-later",wait:1500);ScreenTour.Ink(PillText,"caption");});
         await Try("card",async()=>{Notice("Voice","Voice isn’t set up yet. It needs the speech models.","Set up voice",()=>{});await Shot("bar-card");ClearCard();});
         await Try("box",async()=>{ShowBox(true);await Shot("bar-typing");ShowBox(false);});
@@ -261,9 +264,13 @@ public partial class Popup{
             foreach(var style in Openings.Menus){
                 openingChoice=openingChoice with{Menu=style.Id};var before=SeeBefore();SetMini(true);Hide();await Task.Delay(500);
                 Reveal(false);await Shot("light-"+style.Id,inside:false,wait:60);await Task.Delay(700);
+                if(mini)ScreenTour.Look($"{style.Id}: the menu folded by itself after it opened");
+                // The other way in: from the bar that is already there.
+                SetMini(true);await Task.Delay(900);Reveal(false);await Task.Delay(900);if(mini)ScreenTour.Look($"{style.Id}: the menu folded by itself, opened from the bar, active {IsActive}");
                 Dismiss(this,new());await Task.Delay(500);ShowBar();await Task.Delay(300);
             }});
-        SetMini(true);
+        SetMini(true);Deactivated-=Away;
+        void Away(object? o,EventArgs e)=>ScreenTour.Front("the menu lost the front to");
     }
     static IEnumerable<DependencyObject> Inside(DependencyObject from){
         yield return from;int n=VisualTreeHelper.GetChildrenCount(from);for(int i=0;i<n;i++)foreach(var more in Inside(VisualTreeHelper.GetChild(from,i)))yield return more;
