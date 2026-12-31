@@ -123,7 +123,7 @@ function Reason($why){
     switch -Regex ($why){
         '^files'{'It needs speech files that are not on this PC yet.'}
         '^microphone'{'It gets no sound from the microphone. Check that the microphone is plugged in and allowed.'}
-        '^silent'{'The microphone sends only silence. It may be switched off.'}
+        '^silent'{'The microphone sends only silence. It may be switched off. If it is on, say something while I listen.'}
         '^speech'{'It does not understand speech.'}
         '^time|^hangs'{'It did not answer in time.'}
         '^stops'{'It started and then closed by itself.'}
