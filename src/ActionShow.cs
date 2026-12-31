@@ -238,7 +238,7 @@ public partial class Popup{
             }
             stepWords??=new(()=>false);
             (stepWords.Style,stepWords.Speed,stepWords.TextSize)=(replyChoice.Style,Math.Max(1,replyChoice.Speed),ReplyChoice.Step(replyChoice.Size,-1));
-            stepWords.Show(words,new(screen.Work,screen.Scale,null,[..clear],[..quietDisplays.Select(q=>new ReplyPlace.Cover(q,true)),..Desktop.ReplyCovers(TalksToGodview)],Middle(bar),Spot:Beside));
+            stepWords.Show(words,new(screen.Work,screen.Scale,null,[..clear],[..quietDisplays.Select(q=>new ReplyPlace.Cover(q,true)),..Desktop.ReplyCovers(TalksToGodview)],Spot:Beside));
         }catch(Exception e) when(e is InvalidOperationException or Win32Exception or ExternalException or ArgumentException){
             Trace.WriteLine("Step words unavailable: "+e.GetType().Name);
         }

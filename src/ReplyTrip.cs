@@ -5,9 +5,10 @@ using System.Linq;
 
 namespace DrewOrbit;
 
-// The way of the circle to the first letter. When the reply is about something on
-// the screen, the circle first draws an arrow to it and a ring around it. Screen
-// pixels. Only positions and times. Nothing here draws.
+// How the circle begins. It grows where the first letter will be and comes from
+// nowhere else. When the reply is about something on the screen, it begins beside the
+// words, draws an arrow to the thing and a ring around it, and goes back to write.
+// Screen pixels. Only positions and times. Nothing here draws.
 internal sealed class ReplyTrip{
     internal readonly record struct Dot(PointF At,double Size,double Angle,double Stretch);
     readonly record struct Leg(double Start,double Time,Func<double,PointF> Way,double Length);
@@ -20,9 +21,9 @@ internal sealed class ReplyTrip{
     internal double Ends{get;}
 
     // fresh: the circle is not on the screen yet, so it grows first.
-    internal ReplyTrip(Point from,Point to,ReplyLook look,double em,bool fresh,Rectangle? ring,(Point Tail,Point Tip)? arrow){
+    internal ReplyTrip(Point to,ReplyLook look,double em,bool fresh,Rectangle? ring,(Point Tail,Point Tip)? arrow){
         this.look=look;born=fresh?look.Appear:0;
-        double t=born;PointF at=from;
+        double t=born;PointF at=to;
         void Travel(PointF goal,double part){
             double d=Distance(at,goal);if(d<2)return;
             // A short way takes less time.
@@ -35,11 +36,12 @@ internal sealed class ReplyTrip{
             var tip=Arrow[^1];var before=Along(Arrow,.94);double angle=Math.Atan2(tip.Y-before.Y,tip.X-before.X);
             PointF Side(double turn)=>new((float)(tip.X-.55*em*Math.Cos(angle+turn)),(float)(tip.Y-.55*em*Math.Sin(angle+turn)));
             Head=[[Side(-.55),tip,Side(.55)]];
-            Travel(Arrow[0],.7);arrowAt=t;Follow(Arrow,look.Arrow);
+            at=Arrow[0];arrowAt=t;Follow(Arrow,look.Arrow);
         }
         if(ring is {} r){
             Ring=Loop(r);
-            Travel(Ring[0],arrow==null?1:.4);ringAt=t;Follow(Ring,look.Ring);
+            if(arrow==null)at=Ring[0];else Travel(Ring[0],.4);
+            ringAt=t;Follow(Ring,look.Ring);
         }
         Travel(to,ring==null?1:.6);
         if(legs.Count==0)legs.Add(new(t,1,_=>to,0));

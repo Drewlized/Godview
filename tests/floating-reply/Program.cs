@@ -100,16 +100,17 @@ foreach(double scale in new[]{1,1.25,1.5,2,3})foreach(var look in new[]{S.Trail,
 }
 // The way to the text
 {
-    Point from=new(960,40),to=new(500,700);var ring=new Rectangle(900,600,60,60);
-    var plain=new ReplyTrip(from,to,S.Trail,18,true,null,null);
-    Check(plain.At(0).Size==0 && plain.At(200).Size==1 && ReplyTrip.Distance(plain.At(0).At,from)<.01 && ReplyTrip.Distance(plain.At(plain.Ends).At,to)<.01 && plain.Ring.Length==0,"from the bar to the first letter");
-    var marked=new ReplyTrip(from,to,S.Trail,18,false,ring,(new(700,690),new(895,640)));
+    Point to=new(500,700);var ring=new Rectangle(900,600,60,60);
+    var plain=new ReplyTrip(to,S.Trail,18,true,null,null);
+    Check(plain.At(0).Size==0 && plain.At(200).Size==1 && plain.Ends==S.Trail.Appear && Enumerable.Range(0,600).All(t=>plain.At(t).At==(PointF)to) && plain.Ring.Length==0,"it grows at the first letter and comes from nowhere else");
+    var marked=new ReplyTrip(to,S.Trail,18,true,ring,(new(700,690),new(895,640)));
     double tip=0;for(double t=0;t<marked.Ends;t+=4)tip=Math.Max(tip,ReplyTrip.Distance(marked.At(t).At,marked.At(t+4).At));
     Check(tip<60,"no jumps on the way "+tip);
+    Check(ReplyTrip.Distance(marked.At(0).At,new(700,690))<.01,"it begins beside the words, not somewhere else");
     double drawn=Enumerable.Range(0,3000).First(t=>marked.ArrowPart(t)>=1),round=Enumerable.Range(0,3000).First(t=>marked.RingPart(t)>=1);
     Check(drawn<round && round<marked.Ends && marked.RingPart(drawn)<.01 && marked.HeadPart(marked.Ends)==1,"arrow first, then the ring, then the words");
     Check(marked.Ring.All(p=>ReplyTrip.Distance(p,new(930,630)) is >26 and <34) && ReplyTrip.Upto(marked.Ring,.5).Length is >20 and <50 && ReplyTrip.Upto(marked.Ring,0).Length==0,"the ring goes around the thing");
-    Check(new ReplyTrip(to,to,S.Trail,18,false,null,null) is {Ends:0} here && here.At(0).At==(PointF)to,"already there");
+    Check(new ReplyTrip(to,S.Trail,18,false,null,null) is {Ends:0} here && here.At(0).At==(PointF)to,"already there");
 }
 // Place
 Rectangle one=new(0,0,1920,1040),left=new(-2560,-200,2560,1400);

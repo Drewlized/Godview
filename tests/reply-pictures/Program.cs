@@ -94,7 +94,7 @@ using(var reply=new FloatingReply(()=>true)){
     // However it goes, the rest of the app knows soon that it has gone.
     foreach(bool still in new[]{false,true})foreach(int after in new[]{0,1200})foreach(var (how,end) in new(string,Action)[]{("removed",reply.Drop),("stopped",reply.Stop),("cleared",reply.Clear)}){
         LabelSurface.Reduced=still;
-        bool up=reply.Show("It opens the menu.",new(display,1,null,[],[],new Point(display.Left+50,display.Top+20)),true) && reply.Visible;
+        bool up=reply.Show("It opens the menu.",new(display,1,null,[],[]),true) && reply.Visible;
         Thread.Sleep(after);end();var left=Stopwatch.StartNew();while(reply.Visible && left.ElapsedMilliseconds<1500)Thread.Sleep(10);
         Check(up && !reply.Visible && reply.Where==null,$"{how} after {after} ms{(still?", without movement":"")}: known after {left.ElapsedMilliseconds} ms");
     }
@@ -104,7 +104,7 @@ using(var reply=new FloatingReply(()=>true)){
         using var stop=new CancellationTokenSource();
         var busy=load=="all processors busy"?Enumerable.Range(0,Environment.ProcessorCount).Select(_=>{var t=new Thread(()=>{double x=1;while(!stop.IsCancellationRequested)for(int i=0;i<1000;i++)x=Math.Sqrt(x+i);}){IsBackground=true};t.Start();return t;}).ToArray():[];
         reply.Style=look;reply.Speed=1;
-        if(!reply.Show(Many,new(display,scale,null,[],[],new Point(display.Left+display.Width/2,display.Top+20)),true)){Console.WriteLine("  no room at "+scale);stop.Cancel();continue;}
+        if(!reply.Show(Many,new(display,scale,null,[],[]),true)){Console.WriteLine("  no room at "+scale);stop.Cancel();continue;}
         var watch=Stopwatch.StartNew();
         // The window does nothing else than wait, or it is stuck in long pieces of work.
         while(watch.ElapsedMilliseconds<3500)if(load=="window busy")Thread.SpinWait(3000000);else{if(args.Contains("--pump"))F.Application.DoEvents();Thread.Sleep(10);}

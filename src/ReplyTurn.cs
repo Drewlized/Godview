@@ -169,7 +169,7 @@ public partial class Popup{
             var beside=about is {} t && t.IntersectsWith(s.Work)?about:null;
             var probe=new Size((int)(220*s.Scale*replyChoice.Size),(int)(34*s.Scale*replyChoice.Size));
             if(ReplyPlace.Choose(s.Work,probe,s.Scale,beside,clear,covers)==null)continue;
-            return new(s.Work,s.Scale,beside,[..clear],covers,bar is {} from?Middle(from):null,
+            return new(s.Work,s.Scale,beside,[..clear],covers,
                 replyPoint!=null?replyAbout:null,Busy(s.Work,covers));
         }
         return null;

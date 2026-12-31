@@ -267,7 +267,7 @@ internal static class ManyDisplays{
             }catch(Exception e){Check(false,$"{at}: caption {e.GetType().Name} {e.Message}");}
             try{
                 using var reply=new FloatingReply(()=>true);
-                bool up=reply.Show("The weekly report is ready. It has four pages and one table.",new(s.Work,s.Scale,null,[],[],want),true);Rest(500);var r=reply.Where??Rectangle.Empty;
+                bool up=reply.Show("The weekly report is ready. It has four pages and one table.",new(s.Work,s.Scale,null,[],[]),true);Rest(500);var r=reply.Where??Rectangle.Empty;
                 Check(up && s.Work.Contains(r),$"{at}: the floating answer is on this display ({r}), and looks {r.Width/s.Scale:0}x{r.Height/s.Scale:0}");reply.Drop();
             }catch(Exception e){Check(false,$"{at}: floating answer {e.GetType().Name} {e.Message}");}
         }

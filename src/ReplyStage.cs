@@ -147,14 +147,14 @@ internal sealed class ReplyStage:IDisposable{
         centered=Math.Abs(fit.Place.X-ReplyPlace.Center(where.Work,fit.Place.Width-room))<=1;
         Center(false);
         var first=motion!.Dot(0);Point to=new(at.X+paint.Soft+(int)first.X,at.Y+paint.Soft+(int)first.Y);
-        bool shown=circle!=null;
-        Point from=circle is {} c?Point.Round(c):where.From??to;
+        // A circle that is already there goes on. Anywhere else it is not flown over.
+        bool stays=where.Ring==null && circle is {} c && ReplyTrip.Distance(c,to)<1.5*motion.Em;
         (Point,Point)? arrow=null;
         if(where.Ring is {} ring){
             var body=new Rectangle(new(at.X+paint.Soft,at.Y+paint.Soft),Size.Ceiling(motion.Size));
             if(where.Work.Contains(new Point(ring.Left+ring.Width/2,ring.Top+ring.Height/2)))arrow=ReplyPlace.Arrow(body,ring,where.Scale);
         }
-        trip=new(from,to,look,motion.Em,!shown,where.Ring,arrow);
+        trip=new(to,look,motion.Em,!stays,where.Ring,arrow);
         began=clock.Elapsed.TotalMilliseconds;drawn=null;marksDone=true;stage=Stage.Trip;
         if(trip.Ring.Length>0){marksBox=paint.MarksBox(trip);marksDone=false;}
         if(motion.Still){
@@ -347,7 +347,7 @@ internal sealed class ReplyStage:IDisposable{
     void Finish(){
         var waiting=next;var last=circle;
         Drop();
-        // The circle goes on from where it was.
+        // Where the circle was. Only an answer that begins right there keeps it.
         if(waiting is {} n){circle=last;Start(n.Text,n.Scene);}
     }
     void Halt(){timer.Stop();moving=false;pace.Rest();}

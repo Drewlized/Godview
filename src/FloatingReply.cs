@@ -12,7 +12,7 @@ namespace DrewOrbit;
 internal sealed class FloatingReply:IDisposable{
     // Where and beside what. Work is the usable part of one display. Ring is drawn
     // around the thing when it is on the screen right now.
-    internal sealed record Scene(Rectangle Work,double Scale,Rectangle? About,Rectangle[] KeepClear,ReplyPlace.Cover[] Windows,Point? From,
+    internal sealed record Scene(Rectangle Work,double Scale,Rectangle? About,Rectangle[] KeepClear,ReplyPlace.Cover[] Windows,
         Rectangle? Ring=null,Func<Rectangle,int>? Busy=null,Func<Size,Point>? Spot=null);
     const int Patience=2000;
     readonly F.Control door=new();
