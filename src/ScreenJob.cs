@@ -349,7 +349,9 @@ public partial class Popup
         return await Everyday(q,plan.Question,job.Kind+"?","Continue",async ct=>{
             await TaskCheckpoint(ct);RequireReadyToDispatch();State(2,"Arranging windows");
             if(plan.Window!=0)Notice(plan.Window); // "It" and "undo that" afterwards are about this window.
-            string said=await Task.Run(()=>plan.Run!(ct,RequireReadyToDispatch),ct);
+            Task<string> Run()=>Task.Run(()=>plan.Run!(ct,RequireReadyToDispatch),ct);
+            // What was minimized comes back another way, and what was closed doesn't.
+            string said=plan.Minimized!=null || job.Kind is ScreenJob.Do.Close or ScreenJob.Do.OneClose?await Run():await Rearranging(target,ct,Run);
             if(plan.Minimized!=null)minimizedTogether=(plan.Minimized,Environment.TickCount64);
             return said;
         },token);

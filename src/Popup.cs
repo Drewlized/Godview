@@ -1331,7 +1331,7 @@ public partial class Popup : Window
             else if(direct && await ListItemTurn(q,true,target,token) is string openedItem){
                 answer=openedItem;read=false;TraceStep("list item");
             }
-            else if(!check && Navigate.IsChecked==true && placeRequest!=null)answer=await Task.Run(()=>Desktop.Place(target,placeRequest,token),token);
+            else if(!check && Navigate.IsChecked==true && placeRequest!=null)answer=await Rearranging(target,token,()=>Task.Run(()=>Desktop.Place(target,placeRequest,token),token));
             else if(!check && Navigate.IsChecked==true && builtin!=null){
                 State(2,"Acting");await TaskCheckpoint(token);TraceStep("launch dispatch");answer=new Intent("app",builtin).Launch(q);
                 answer+=await Desktop.PositionLaunch(builtin,q,token,RequireReadyToDispatch);

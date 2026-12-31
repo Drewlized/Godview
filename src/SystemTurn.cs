@@ -55,7 +55,7 @@ public partial class Popup
             case SystemJob.Do.Default:return await Do(()=>SystemJobs.Default(job));
             case SystemJob.Do.Wifi:return await Do(()=>job.Action=="read"?SystemJobs.Internet():SystemJobs.Wifi(job,token));
             case SystemJob.Do.Bluetooth:return await SystemJobs.Bluetooth(token);
-            case SystemJob.Do.Snap or SystemJob.Do.Pair:return await Do(()=>Desktop.SnapJob(job,target,token,RequireReadyToDispatch));
+            case SystemJob.Do.Snap or SystemJob.Do.Pair:return await Rearranging(target,token,()=>Do(()=>Desktop.SnapJob(job,target,token,RequireReadyToDispatch)));
             case SystemJob.Do.Desktops:return await Do(()=>Desktop.DesktopJob(job,token,RequireReadyToDispatch));
             case SystemJob.Do.Scale:string screen=Desktop.ScreenOf(target);return await Do(()=>SystemJobs.Scale(job,screen,token));
             case SystemJob.Do.Power:return await Do(()=>SystemJobs.ScreenOff(token));

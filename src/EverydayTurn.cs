@@ -19,6 +19,7 @@ public partial class Popup
         if(await CancelTurn(q,target,token) is string cancelled)return cancelled;
         if(await CodeTurn(q,target,token) is string inCode)return inCode;
         if(CommonAction.Read(q) is {} common && await CommonTurn(q,common,target,token) is {} said)return said;
+        if(await ArrangeTurn(q,target,token) is {} placed)return placed;
         if(await SystemTurn(q,target,token) is {} system)return system;
         if(await ScreenJobTurn(q,target,token) is {} arranged)return arranged;
         if(await QuickAnswerTurn(q,target,token) is string quick)return quick;

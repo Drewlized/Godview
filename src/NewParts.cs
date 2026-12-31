@@ -5,11 +5,11 @@ namespace DrewOrbit;
 
 // These are off until the person turns them on, in Settings. Each has a small file that exists only while it is on.
 internal static class NewParts{
-    internal static bool Watch,Routines,Jobs;
+    internal static bool Watch,Routines,Jobs,Layouts;
     static string folder="";
     static string Of(string name)=>Path.Combine(folder,name+".txt");
     internal static void Load(string where){
-        folder=where;Watch=File.Exists(Of("watch-for-something"));Routines=File.Exists(Of("routines"));Jobs=File.Exists(Of("shown-jobs-on"));
+        folder=where;Watch=File.Exists(Of("watch-for-something"));Routines=File.Exists(Of("routines"));Jobs=File.Exists(Of("shown-jobs-on"));Layouts=File.Exists(Of("window-layouts-on"));
         TextEdit.On|=File.Exists(Of("edit-text"));
         BeforeAfter.On|=File.Exists(Of("before-and-after"));
         LongerJobs.On|=File.Exists(Of("mouse-and-longer-jobs"));
@@ -21,7 +21,7 @@ internal static class NewParts{
     // False when it could not be kept. It then counts only until Godview closes.
     internal static bool Save(){
         try{
-            Keep("watch-for-something",Watch);Keep("routines",Routines);Keep("shown-jobs-on",Jobs);Keep("edit-text",TextEdit.On);
+            Keep("watch-for-something",Watch);Keep("routines",Routines);Keep("shown-jobs-on",Jobs);Keep("window-layouts-on",Layouts);Keep("edit-text",TextEdit.On);
             Keep("before-and-after",BeforeAfter.On);Keep("mouse-and-longer-jobs",LongerJobs.On);
             Keep("word-and-powerpoint",Office.Microsoft);Keep("libreoffice-off",!Office.Libre);Keep("google-sheets",Office.Google);
             return true;
@@ -35,6 +35,7 @@ public partial class Popup{
         if(!check)NewParts.Load(Folder);
         Switch(WatchForSwitch,NewParts.Watch,on=>{NewParts.Watch=on;if(!on)StopWatchFor();});
         Switch(RoutineSwitch,NewParts.Routines,on=>{NewParts.Routines=on;if(!on)ForgetJobs();});
+        Switch(LayoutSwitch,NewParts.Layouts,on=>NewParts.Layouts=on);
         Switch(JobSwitch,NewParts.Jobs,on=>{NewParts.Jobs=on;if(!on)ForgetJobs();});
         Switch(EditTextSwitch,TextEdit.On,on=>TextEdit.On=on);
         Switch(BeforeAfterSwitch,BeforeAfter.On,on=>BeforeAfter.On=on);
@@ -45,6 +46,7 @@ public partial class Popup{
         // The same boxes, on the page "New abilities" of the settings panel.
         Add("Watch for something","Say “tell me when the download is done”. It looks only at what you name, for an hour at most, and keeps nothing.","watch(?:ing)?(?: for (?:something|things))?|(?:the )?watch for",WatchForSwitch);
         Add("Routines with a name","Say “make a routine called work mode”, then “work mode”. It holds only steps I know, and risky steps still ask.","(?:named |my )?routines",RoutineSwitch);
+        Add("Layouts with a name","Say “save this layout as work”, then “work layout”. It keeps which programs were where, never titles or pages, and stays on this PC.","(?:named |my |window )?layouts",LayoutSwitch);
         Add("Edit text by talking","Say “make the last sentence bold” or “replace blue with red”. “Undo that” takes it back.","edit(?:ing)? (?:my )?text(?: by (?:talking|voice))?|(?:text|voice) editing",EditTextSwitch);
         Add("Show before and after","When much text changes, you see the old and the new text for a moment. It needs “Edit text by talking”.","before and after|showing before and after",BeforeAfterSwitch);
         Add("Drag, draw and longer jobs","It may drag, double-click and draw, and work through up to 40 steps. Moving your mouse stops it.","drag(?:ging)?(?: and drawing)?|drawing|longer jobs|long jobs|double clicking",LongerJobsSwitch);

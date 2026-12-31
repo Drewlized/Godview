@@ -372,6 +372,8 @@ internal static partial class SeveralThings
     static bool AlreadyOne(string text,string sentence,List<SentencePart> parts,Func<string,string?> app)
     {
         string cmd=text.ToLowerInvariant();
+        // "Chrome on the left and Discord on the right" is one arrangement.
+        if(Arrangement.Read(text) is {Kind:Arrangement.Do.Put})return true;
         // The page that is meant is not the one in front yet, and only YouTube has a fixed way to search it.
         for(int i=1;i<parts.Count;i++)
             // A search opens in the browser that Windows uses for links, so that one may be opened first.
