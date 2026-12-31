@@ -237,12 +237,13 @@ foreach(var (old,now,rest) in new[]{("Drop the books of the","Drop the books at 
 // What the person typed or selected themselves never goes, whoever is faster.
 foreach(bool draws in new[]{false,true})foreach(string typed in new[]{"AB"," ","\n\n","  ","."}){
     Fake Box()=>new("Mine. ",!draws){Draws=draws};string kind=(draws?"Google Docs":"a box")+", “"+typed.Replace("\n","⏎")+"”";
-    {var b=Box();var t=new DictationTypist(b);t.Blind();t.Update("we meet on Monday");b.Person(typed);t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday"+typed,"typed after it, "+kind);True(t.Kept>0,"it is known that the change was left out, "+kind);
-        t.Update("we meet on Tuesday. Bye");True(b.All.StartsWith("Mine. we meet on Monday"+typed) && b.All.EndsWith("Bye"),"the rest goes on behind it, "+kind+": "+b.All);}
+    {var b=Box();var t=new DictationTypist(b);t.Blind();t.Update("we meet on Monday");b.Person(typed);t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday"+typed,"typed after it, "+kind);True(t.Kept>0,"it is known that the change was left out, "+kind);int kept=t.Kept;
+        t.Update("we meet on Tuesday. Bye");Is(t.Kept+"",kept+"","and it is said only once, "+kind);True(b.All.StartsWith("Mine. we meet on Monday"+typed) && b.All.EndsWith("Bye"),"the rest goes on behind it, "+kind+": "+b.All);}
     {var b=Box();var t=new DictationTypist(b);t.Blind();b.Late=typed;t.Update("we meet on Monday");t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday"+typed,"typed right behind GODVIEW's keys, "+kind);}
     {var b=Box();var t=new DictationTypist(b);t.Blind();t.Update("we meet on Monday");b.Between=typed;t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday"+typed,"typed right before GODVIEW's keys, "+kind);}
 }
 {var b=new Fake("Mine. ");var t=new DictationTypist(b);t.Update("we meet on Monday");b.Chosen=true;t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday","a selection stays");True(t.Kept==1,"and it is known");b.Chosen=false;t.Update("we meet on Tuesday. Bye.");Is(b.All,"Mine. we meet on Monday. Bye.","after the selection");}
+{var b=new Fake("");var t=new DictationTypist(b);t.Update("we meet on Monday.");b.Person("X");t.Update("we meet on Monday. Bye.");int k=t.Kept;t.Update("we meet on Tuesday. Bye.");True(t.Kept>k,"a change in the part from before the key is known too");Is(b.All,"we meet on Monday.X Bye.","and left out");}
 {var b=new Fake("Mine. ");var t=new DictationTypist(b);t.Update("we meet on Monday");b.Unsure=true;t.Update("we meet on Tuesday");Is(b.All,"Mine. we meet on Monday","nobody knows whether something is selected");}
 {
     // Further in front than the last forty letters.
@@ -262,6 +263,40 @@ foreach(var (one,two,want) in new[]{("We meet in June.","Not June, July.","We me
     ("I saw Maria there.","Mario, not Maria.","I saw Mario there."),("Come on Monday.","Please change Monday to Friday.","Come on Friday."),("I like tea.","Change the word tea to coffee.","I like coffee.")}){
     var d=new Dictation("",x=>new(x[0]==0?one:two,[],[]));d.Finish([0f]);d.Finish([1f]);Is(d.Text,want,two);
 }
+// Reading back, and changing one sentence further in front.
+const string Three="We meet on Monday at six. Bring the red folder. Paul brings the cake.";
+Dictation Told(params string[] parts){var d=new Dictation("",x=>new(parts[(int)x[0]],[],[]));for(int i=0;i<parts.Length;i++){d.Hear(parts[i]);d.Ended();d.Finish([i]);}return d;}
+foreach(var (said,want) in new[]{("Read it back to me.",Three),("Can you read that back?",Three),("Read me what I wrote.",Three),("What did I write so far?",Three),("Read the last sentence.","Paul brings the cake."),("Please read the second sentence back to me.","Bring the red folder."),
+    ("Read me the first sentence again.","We meet on Monday at six."),("Read everything back.",Three),("Okay, read it to me.",Three),("Read back what I said.",Three)}){
+    var d=Told("We meet on Monday at six.","Bring the red folder.","Paul brings the cake.",said);Is(d.ReadBack()??"-",want,said);Is(d.Text,Three,said+" is not typed");Is(d.ReadBack()??"-","-","only once");
+}
+foreach(string said in new[]{"Read it carefully.","Read the second chapter.","What did I say to her?","Read it to the children.","Read the last sentence of the contract.","I read it back to him.","Read the ninth sentence."}){
+    var d=Told(Three,said);Is(d.ReadBack()??"-","-",said);Is(d.Text,Three+" "+said,"text: "+said);}
+foreach(var (said,want) in new[]{
+    ("Change the second sentence to bring the blue folder.","We meet on Monday at six. Bring the blue folder. Paul brings the cake."),("Change the second sentence to: Is the folder red?","We meet on Monday at six. Is the folder red? Paul brings the cake."),
+    ("Replace the last sentence with Peter brings the wine","We meet on Monday at six. Bring the red folder. Peter brings the wine."),("Change the first sentence to we meet at 6:30 on June 3rd.","We meet at 6:30 on June 3rd. Bring the red folder. Paul brings the cake."),
+    ("Delete the second sentence.","We meet on Monday at six. Paul brings the cake."),("Delete the first sentence.","Bring the red folder. Paul brings the cake."),("Remove the third sentence.","We meet on Monday at six. Bring the red folder."),
+    ("In the first sentence, change Monday to Friday.","We meet on Friday at six. Bring the red folder. Paul brings the cake."),("In the second sentence change red to green.","We meet on Monday at six. Bring the green folder. Paul brings the cake."),
+    ("Change the second to last sentence to bring nothing.","We meet on Monday at six. Bring nothing. Paul brings the cake."),
+    ("Change the second sentence|Bring two folders.","We meet on Monday at six. Bring two folders. Paul brings the cake."),("Change the second sentence to something shorter.|Bring it.","We meet on Monday at six. Bring it. Paul brings the cake."),
+    ("Rewrite the second sentence.|Never mind.|Bye.",Three+" Bye."),("Change the second sentence.|Read it back to me.",Three),("Change the second sentence.|Bring two folders.|See you.","We meet on Monday at six. Bring two folders. Paul brings the cake. See you."),
+    ("Delete the second sentence.|Scratch that.","We meet on Monday at six."),("Delete the second sentence.|See you.|Scratch that.","We meet on Monday at six. Paul brings the cake."),
+    // These are text.
+    ("Please change the second sentence to something shorter.",Three+" Please change the second sentence to something shorter."),("Change the seventh sentence to hello.",Three+" Change the seventh sentence to hello."),
+    ("Change the second sentence of the contract.",Three+" Change the second sentence of the contract."),("Delete the second line item.",Three+" Delete the second line item."),("In the first sentence he lies.",Three+" In the first sentence he lies.")})
+    Is(Told(["We meet on Monday at six.","Bring the red folder.","Paul brings the cake.",..said.Split('|')]).Text,want,said);
+foreach(string cmd in new[]{"read it back to me","change the second sentence to we meet at noon","delete the second sentence","in the first sentence change Monday to Friday","what did I write"}){
+    var d=new Dictation("",_=>new("",[],[]));var w=cmd.Split(' ');for(int i=1;i<=w.Length;i++){d.Hear(string.Join(' ',w[..i]));d.Hear(string.Join(' ',w[..i]));Is(d.Text,"","not shown: "+string.Join(' ',w[..i]));}}
+foreach(string text in new[]{"read the book in one day","in the morning we go","change is good for you","what did you think about it"}){
+    var d=new Dictation("",_=>new("",[],[]));d.Hear(text);d.Hear(text);True(d.Text.Length>6,"shown while talking: "+text+" -> "+d.Text);}
+// Into the box: the text behind the change stays where it is, however long it is.
+{
+    string tail=string.Concat(Enumerable.Range(0,200).Select(i=>$" This is part {i} of it."));
+    var b=new Fake("Mine. ");var t=new DictationTypist(b);t.Update("One. Two."+tail);t.Update("One. Three."+tail);Is(b.All,"Mine. One. Three."+tail,"far in front");True(b.Changes==1 && b.Most==0,"nothing behind it was typed again");
+    t.Update("One."+tail+" And more.");Is(b.All,"Mine. One."+tail+" And more.","a change and new words at once");True(b.Changes==2 && b.Most==0,"still nothing typed again");
+    b.Person("!");t.Update("Zero."+tail+" And more.");Is(b.All,"Mine. One."+tail+" And more.!","not after a key of the person");
+    var g=new Fake("Mine. ",false){Draws=true};t=new DictationTypist(g);t.Blind();t.Update("One. Two."+tail);t.Update("One. Three."+tail);Is(g.All,"Mine. One. Two."+tail,"too far for Google Docs");True(t.Far && t.Kept==1,"and it is known why");
+}
 Console.WriteLine($"{passed} passed, {failed} failed");
 if(failed>0)Environment.Exit(1);
 sealed class Slow(int late):IDictationBox{
@@ -276,11 +311,16 @@ sealed class Fake(string text,bool tells=true):IDictationBox{
     internal bool Deaf;public bool Draws{get;init;}
     internal int Gone,Mute;public string? Before(int most)=>Mute-->0?null:Deaf || Gone-->0?"":tells?left[Math.Max(0,left.Length-most)..]:null;
     public bool Touched(){bool t=touched;touched=false;return t;}
+    internal int Changes,Most;
+    public bool Change(string behind,string gone,string words){
+        if(Draws || !tells || touched || Chosen || !left.EndsWith(gone+behind,StringComparison.Ordinal))return false;
+        Changes++;left=left[..^(gone.Length+behind.Length)]+words+behind;return true;
+    }
     internal bool Full;internal string? Late,Between;internal bool Chosen,Unsure;public bool? Selected=>Unsure?null:Chosen;
     public bool Write(string gone,string words){
         // The person's key comes in the moment before GODVIEW's own.
         if(Between is {} b){Between=null;Person(b);}
-        int back=gone.Length;if(back>0 && (touched || Chosen))return false;
+        int back=gone.Length;Most=Math.Max(Most,back);if(back>0 && (touched || Chosen))return false;
         if(Full){left=left[..^back];return true;}left=left[..^back]+words;if(Auto!=null)left=Auto(left);
         // And here in the moment behind them.
         if(Late is {} l){Late=null;Person(l);}

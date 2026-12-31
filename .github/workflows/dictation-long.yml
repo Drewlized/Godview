@@ -1,0 +1,71 @@
+name: Long dictation on real windows
+on:
+  push:
+    branches: [windows-tests/dictation-pc]
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-dictation-long
+  cancel-in-progress: true
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          pip install -q "sherpa-onnx==1.13.8" soxr numpy
+          curl -sSL --fail https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2 | tar xj -C /tmp
+          python3 tests/dictation-spoken/voices.py tests/dictation-heard/long.txt /tmp/kokoro-int8-multi-lang-v1_0 /tmp/sound
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound
+          path: /tmp/sound
+          retention-days: 1
+  speak:
+    needs: voices
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        again: [1]
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: 1
+      ONLY: Web text box
+      LONG: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound
+          path: sound
+      - uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/Drew Orbit/Models
+          key: dictation-speech-models-1
+      - name: Build with the test microphone
+        shell: pwsh
+        run: |
+          pip install -q pywin32 psutil
+          python tests/dictation-spoken/apply.py src scratch
+          if ($LASTEXITCODE) { throw 'The test microphone does not fit' }
+          dotnet publish scratch/DrewOrbit.csproj -c Release -r win-x64 --self-contained false -o program
+          if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Install the app's own speech models
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          $env:GODVIEW_TRIAL_INSTALL = '1'
+          $p = Start-Process program/DrewOrbit.exe -PassThru -Wait -NoNewWindow
+          if ($p.ExitCode) { throw "Model install ended with $($p.ExitCode)" }
+      - name: Dictate
+        run: python tests/dictation-spoken/speak.py program sound

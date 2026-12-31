@@ -43,6 +43,7 @@ static class Program
         Once("Edition.cs","if(!Test || !Mutex","if(Test || !Mutex");
         // Nothing of this copy may use the graphics card.
         Save("DrewOrbit.csproj",Regex.Replace(Read("DrewOrbit.csproj"),"(?m)^.*Whisper\\.net\\.Runtime\\.Vulkan.*\\r?\\n",""));
+        Enter("Popup.cs","[STAThread] static void Main(string[] args)","if(TrialHook.InstallOnly())return;");
         Enter("Live.cs","void OnWords(string words,bool final,float[] samples,CancellationToken token)","TrialHook.Add(final?\"live-final\":\"live\",words);");
         Enter("Popup.cs","async void Run(string? text,","TrialHook.Add(\"run\",(fromMic?\"mic \":\"typed \")+text);");
         if(hosted){ // GitHub's computers have no ordinary windows. Never on a person's PC.
