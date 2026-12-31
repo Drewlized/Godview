@@ -40,4 +40,4 @@ jobs:
       - run: choco install vlc gimp libreoffice-fresh -y --no-progress --limit-output | Select-String 'installed|fail'
       - run: pwsh -NoProfile -File tests/icon-press/IconPress.ps1
         env:
-          REAL_PROGRAMS: 'C:\Program Files\VideoLAN\VLC\vlc.exe;C:\Program Files\GIMP*\bin\gimp-?.exe;C:\Program Files\LibreOffice\program\swriter.exe'
+          REAL_PROGRAMS: 'C:\Program Files\VideoLAN\VLC\vlc.exe;C:\Program Files\GIMP*\bin\gimp-?.?.exe;C:\Program Files\LibreOffice\program\swriter.exe'

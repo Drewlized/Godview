@@ -24,6 +24,7 @@ internal static partial class Spot{
     // "Arrow" fits a left arrow and a right one. What was asked for in one word like these must be seen in the same word.
     static readonly Regex Exact=new(@"(?i)\b(?:\d+|left|right|up|down|upwards?|downwards?|back|backwards?|forwards?|next|previous|prev|undo|redo|in|out|on|off|top|bottom|upper|lower|middle|corner|beside|above|below|under|open|closed|full|empty|half|big|bigger|small|smaller|large|other|first|second|third|fourth|fifth|last|one|two|three|four|five|double|"+
         "red|green|blue|yellow|orange|purple|violet|pink|brown|black|white|gr[ae]y|gold|silver|dark|light)\\b");
+    internal static string NoDetail(string name)=>Exact.Replace(name,"");
     internal static bool SameDetail(string named,string shows)=>
         Exact.Matches(named).All(m=>Regex.IsMatch(shows,@"(?i)\b"+Regex.Escape(m.Value)+@"\b"));
     // "Accept icon" is the word accept.

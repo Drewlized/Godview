@@ -14,31 +14,34 @@ public static partial class Desktop{
         var bounds=RequireView(h).Bounds;var point=ImagePoint(bounds,x,y);
         if(Target(0)!=h || TopAt(point)!=h || InputHeld())return "";
         var start=Measure();
-        // Only this window is looked at, never what lies beside it.
+        // Only this window is looked at and the little ones the same program opens for it, never what lies beside them.
         var area=Rectangle.Intersect(new(point.X-340,point.Y-110,680,240),Rectangle.FromLTRB((int)bounds.Left,(int)bounds.Top,(int)bounds.Right,(int)bounds.Bottom));
         if(area.Width<40 || area.Height<30)return "";
-        Bitmap Copy(){
+        static Bitmap Copy(Rectangle part){
             using var own=OwnOverlay.LeaveOut();
-            var picture=new Bitmap(area.Width,area.Height,PixelFormat.Format24bppRgb);
-            using(var g=Graphics.FromImage(picture))g.CopyFromScreen(area.Location,Point.Empty,area.Size);
+            var picture=new Bitmap(part.Width,part.Height,PixelFormat.Format24bppRgb);
+            using(var g=Graphics.FromImage(picture))g.CopyFromScreen(part.Location,Point.Empty,part.Size);
             return picture;
         }
-        using var before=Copy();
+        using var before=Copy(area);var open=Little(h);
         // Some programs only start to wait once the mouse moves over the icon, not when it appears there.
         PlaceCursor(point.X-2,point.Y);await Task.Delay(30,token).ConfigureAwait(false);PlaceCursor(point.X,point.Y);
         var placed=Measure();Bitmap? shown=null;
         try{
-            Rectangle found=default,last=default;
+            Rectangle found=default,last=default;bool apart=false;int still=0;
             for(int i=0;i<24;i++){
                 await Task.Delay(60,token).ConfigureAwait(false);
                 if(!placed.SameInput(Measure()) || !GetCursorPos(out var now) || now.X!=point.X || now.Y!=point.Y)return "";
-                shown?.Dispose();shown=Copy();
-                found=HintArea.Changed(before,shown,new(point.X-area.X,point.Y-area.Y));
-                // It stands still when two looks agree. Many of them fade in.
-                if(!found.IsEmpty && found==last)break;
-                last=found;
+                // In most programs the text is a window of its own, which may also stand below the edge of the big one.
+                var own=Little(h).Except(open).Select(w=>w.Box).Where(b=>HintArea.Near(b,point)).FirstOrDefault();
+                shown?.Dispose();shown=Copy(own.IsEmpty?area:own);apart=!own.IsEmpty;
+                found=own.IsEmpty?HintArea.Changed(before,shown,new(point.X-area.X,point.Y-area.Y)):own;
+                // Many of them fade in. A window has its full size from the start, so it gets longer.
+                still=!found.IsEmpty && found==last?still+1:0;last=found;
+                if(still>=(apart?4:1))break;
             }
             if(found.IsEmpty || shown==null)return "";
+            if(apart)found.Location=Point.Empty;
             using var big=new Bitmap(found.Width*2,found.Height*2,PixelFormat.Format24bppRgb);
             using(var g=Graphics.FromImage(big)){
                 g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
@@ -52,8 +55,21 @@ public static partial class Desktop{
             if(GetCursorPos(out var now) && now.X==point.X && now.Y==point.Y)PlaceCursor(start.Cursor.X,start.Cursor.Y);
         }
     }
+    // The visible windows of the same program that are no bigger than such a text.
+    static HashSet<(IntPtr Window,Rectangle Box)> Little(IntPtr h){
+        GetWindowThreadProcessId(h,out uint program);var all=new HashSet<(IntPtr,Rectangle)>();
+        EnumWindows((w,_)=>{
+            if(w!=h && IsWindowVisible(w) && GetWindowThreadProcessId(w,out uint one)!=0 && one==program && GetWindowRect(w,out var r)){
+                var box=Rectangle.FromLTRB(r.Left,r.Top,r.Right,r.Bottom);
+                if(box.Width is >=16 and <=720 && box.Height is >=10 and <=260)all.Add((w,box));
+            }
+            return true;
+        },IntPtr.Zero);
+        return all;
+    }
 }
 internal static class HintArea{
+    internal static bool Near(Rectangle box,Point mouse)=>Rectangle.Inflate(box,60,60).Contains(mouse);
     // Where the picture changed, without the icon under the mouse, which often lights up.
     internal static Rectangle Changed(Bitmap before,Bitmap after,Point mouse){
         int w=before.Width,h=before.Height;byte[] a=Bytes(before),b=Bytes(after);int stride=a.Length/h,left=w,top=h,right=-1,bottom=-1,count=0;

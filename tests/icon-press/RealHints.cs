@@ -20,7 +20,7 @@ static class RealHints{
     }
     static async Task One(string path){
         string name=Path.GetFileNameWithoutExtension(path);
-        Process.Start(new ProcessStartInfo(path,name=="vlc"?"--no-qt-privacy-ask --no-qt-updates-notif":""){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(path)!})?.Dispose();
+        var started=Process.Start(new ProcessStartInfo(path,name=="vlc"?"--no-qt-privacy-ask --no-qt-updates-notif":name=="swriter"?"--norestore --nologo --nofirststartwizard":""){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(path)!});
         nint h=0;var clock=Stopwatch.StartNew();Size last=default;int steady=0;
         // A start picture comes first in some of them. The window counts once its size stays.
         while(clock.ElapsedMilliseconds<90_000 && steady<8){
@@ -32,7 +32,7 @@ static class RealHints{
         if(h==0 || steady==0){Console.WriteLine("no window came");return;}
         List<Rectangle> icons;Size size;
         using(var picture=new Bitmap(new MemoryStream(Convert.FromBase64String(Operator.Capture(h,true))))){size=picture.Size;icons=Spot.Icons(Spot.Points(picture));}
-        Console.WriteLine($"window {size.Width} by {size.Height}, {icons.Count} small drawings, in front {Desktop.Target(0)==h}");
+        Console.WriteLine($"window {size.Width} by {size.Height}, {icons.Count} small drawings, in front {Desktop.Target(0)==h}, front is {Process.GetProcesses().Where(p=>p.MainWindowHandle==Desktop.Target(0)).Select(p=>p.ProcessName).FirstOrDefault()}");
         int named=0,n=0,failed=0;var times=new List<long>();
         foreach(var icon in icons.Take(60)){
             var t=Stopwatch.StartNew();n++;string says;
@@ -40,6 +40,8 @@ static class RealHints{
             if(says=="")continue;
             named++;times.Add(t.ElapsedMilliseconds);Console.WriteLine($"  {icon.Width}x{icon.Height} at {icon.X},{icon.Y}: {says}");
         }
+        // The next one needs the front for itself.
+        try{started?.Kill(true);}catch(Exception){}
         Console.WriteLine($"{named} of {n} answered with a name, middle {(times.Count==0?0:times.Order().ElementAt(times.Count/2))} ms");
     }
 }

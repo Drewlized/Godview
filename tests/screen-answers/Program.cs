@@ -194,7 +194,7 @@ foreach(int n in new[]{0,7,19,20,133}){
 }
 Is(Spot.Under((999,999),21)==-1,"an empty place on the sheet is no icon");
 foreach(var (asked,called,same,close) in new[]{("smartphone icon","Phone icon",true,false),("repeat icon","Refresh icon",true,false),("crop icon","Crop Tool",true,false),("eye icon","Visibility",true,false),("magnifying glass icon","Find and Replace",true,false),
-    ("TV icon","Monitor icon",false,true),("shuffle icon","crossed scissors",false,true),("bug icon","Suitcase icon",false,false),("left arrow","Right arrow",false,false),("undo icon","Redo",false,false),("people icon","User Profile Icon",true,false),("pencil icon","Paintbrush",false,false),("lock icon","Unlocked",false,false)})
+    ("left moon icon","Moon Icon",false,true),("left moon icon","Right moon",false,false),("TV icon","Monitor icon",false,true),("shuffle icon","crossed scissors",false,true),("bug icon","Suitcase icon",false,false),("left arrow","Right arrow",false,false),("undo icon","Redo",false,false),("people icon","User Profile Icon",true,false),("pencil icon","Paintbrush",false,false),("lock icon","Unlocked",false,false)})
     Is(Spot.Related(asked,called)==same && (same || Spot.Resembles(asked,called)==close),$"{asked} and {called}: {(same?"the same":close?"close":"different")}");
 foreach(var (line,name) in new[]{("Crop Tool: Remove edge areas from image","Crop Tool"),("Print (Ctrl+P)","Print"),("Rotate Shift+R","Rotate"),("Help F1","Help"),("100%",""),("Take a snapshot…","Take a snapshot")}){
     float x=0;var row=line.Split(' ').Select(w=>{var r=(w,new RectangleF(x,4,w.Length*8,12));x+=w.Length*8+5;return r;}).Append(("Second",new RectangleF(0,24,50,12))).ToArray();
