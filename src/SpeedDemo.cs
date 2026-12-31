@@ -31,13 +31,18 @@ public partial class Popup{
     for(int i=0;i<8;i++){
      var thing=new Rectangle(120+90*i,250+(i%3)*110,80,28);await Until(()=>actions?.Lit!=true,4000);await Task.Delay(300);double arrived=double.NaN,lit=double.NaN,dots=double.NaN,start=0;
      var old=Desktop.PointerFeedback;Desktop.PointerFeedback=(p,end,t)=>{if(end && double.IsNaN(arrived)){if(busy>0){using var began=new ManualResetEventSlim();Dispatcher.InvokeAsync(()=>{began.Set();System.Threading.Thread.Sleep(busy);},DispatcherPriority.Send);began.Wait(1000);}arrived=T();}old?.Invoke(p,end,t);};
-     var press=Task.Run(()=>{start=T();Desktop.AnnounceIndependent(new(thing.X+40,thing.Y+14),default,()=>{},new System.Windows.Rect(thing.X,thing.Y,thing.Width,thing.Height));});
+     double done=0;var press=Task.Run(()=>{start=T();Desktop.AnnounceIndependent(new(thing.X+40,thing.Y+14),default,()=>{},new System.Windows.Rect(thing.X,thing.Y,thing.Width,thing.Height));done=T();});
      var watch=Task.Run(()=>{double to=T()+4000;while(T()<to && double.IsNaN(lit)){if(double.IsNaN(dots) && actions?.Dots>0)dots=T();if(actions?.Lit==true)lit=T();System.Threading.Thread.Sleep(1);}});
-     try{await press;}catch(Exception e){Say("press: "+e.Message);}double done=T();await watch;Desktop.PointerFeedback=old;
-     if(!double.IsNaN(lit)){shown++;marks.Add(lit-done);}if(!double.IsNaN(dots)){tails++;tail+=dots-start;}
+     try{await press;}catch(Exception e){Say("press: "+e.Message);}await watch;Desktop.PointerFeedback=old;
+     if(!double.IsNaN(lit)){shown++;marks.Add(lit-arrived);}if(!double.IsNaN(dots)){tails++;tail+=dots-start;}
     }
-    marks.Sort();Say($"MARK busy {busy} ms: shown {shown} of 8, after the pointer was done median {(shown==0?double.NaN:marks[shown/2]):0} ms, slowest {(shown==0?double.NaN:marks[^1]):0} ms; dots behind the pointer {tails} of 8, {tail/Math.Max(1,tails):0} ms after the start");
+    marks.Sort();Say($"MARK busy {busy} ms: shown {shown} of 8, after the pointer arrived median {(shown==0?double.NaN:marks[shown/2]):0} ms, slowest {(shown==0?double.NaN:marks[^1]):0} ms; dots behind the pointer {tails} of 8, {tail/Math.Max(1,tails):0} ms after the start");
    }
+   // The first exact words wait for the answer whether the keyboard is in a password field.
+   var ready=typeof(Popup).GetMethod("BarReady",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+   using(var pad=Process.Start("notepad")!){await Task.Delay(2500);var waits=new List<double>();
+    for(int i=0;i<12;i++){story.Clear();secretAt=0;lastHeard="";RefreshPill();await Task.Delay(1000);ready?.Invoke(this,[1000+i]);await Task.Delay(400);double t=T();BarHears("open the garden list",true);while(PillTitle.Text!="open the garden list" && T()<t+1500)await Task.Delay(1);waits.Add(T()-t);}
+    waits.Sort();Say($"FIRST WORDS wait for the keyboard check: median {waits[6]:0} ms, slowest {waits[^1]:0} ms, asked early: {ready!=null}");try{pad.Kill();}catch{}}
    Say("animations off: "+ReducedMotion);Say("DONE");
   }catch(Exception e){Say("FAILED: "+e);}
   Process.GetCurrentProcess().Kill();
