@@ -31,18 +31,18 @@ public static partial class Desktop
     }
     sealed class SheetWindow:ISheetPage
     {
-        readonly IntPtr h;readonly AutomationElement box;readonly Hands hands;
+        readonly IntPtr h;readonly AutomationElement box;readonly Hands hands;readonly AutomationElement page;readonly string title;
         public nint Window=>h;public string Key{get;}
         public string Book=>Name(h) is var t && t.IndexOf(" - Google ",StringComparison.Ordinal) is >0 and var at?t[..at]:t;
         internal SheetWindow(IntPtr window,string key){
-            h=window;Key=key;Focus(h);
+            h=window;Key=key;Focus(h);page=WebPage(h);title=Name(h);
             box=Part("t-name-box")??throw new InvalidOperationException("the sheet isn’t ready yet. Try again in a moment");
             hands=new(default);
             if(Part("waffle-rich-text-editor") is {} open && Val(open).Trim()!="")throw new InvalidOperationException("you are still typing in a cell. Press Enter there first, then ask again");
         }
         AutomationElement? Part(string id){
             AutomationElement? found=null;
-            Wait(()=>(found=WebPage(h).FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,id)))!=null,1500);
+            Wait(()=>(found=page.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.AutomationIdProperty,id)))!=null,1500);
             return found;
         }
         // Right before every key: the same window, the same sheet, and no hand of the person's in between.
@@ -52,9 +52,11 @@ public static partial class Desktop
         }
         static Input[] Chord(int key,bool ctrl=false,int extended=0)=>ctrl?[Key(17),Key(key,extended),Key(key,extended|2),Key(17,2)]:[Key(key,extended),Key(key,extended|2)];
         static bool InGrid()=>AutomationElement.FocusedElement?.Current.AutomationId=="waffle-rich-text-editor";
+        // The same tab as before, without looking through the whole window again.
+        bool Still(){try{return Name(h)==title && !page.Current.IsOffscreen && GoogleSheet.KeyOf(Val(page))==Key;}catch(Exception e)when(TextGone(e)){return false;}}
         public string At=>Val(box);
         public bool Go(string cells){
-            if(SheetKey(h)!=Key)throw new InvalidOperationException("another sheet came to the front, so I stopped");
+            if(!Still() && SheetKey(h)!=Key)throw new InvalidOperationException("another sheet came to the front, so I stopped");
             string want=cells.ToUpperInvariant();
             box.SetFocus();
             if(!Wait(()=>box.Current.HasKeyboardFocus,800))throw new InvalidOperationException("the sheet didn’t let me choose cells");
@@ -99,7 +101,7 @@ public static partial class Desktop
         AutomationElement? bar;
         public string Bar(){
             // The line above the sheet has no name of its own. It is the other box for a cell's content, beside the one in the grid.
-            bar??=WebPage(h).FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit)).Cast<AutomationElement>()
+            bar??=page.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit)).Cast<AutomationElement>()
                 .FirstOrDefault(x=>x.Current.ClassName.Contains("cell-input",StringComparison.Ordinal) && x.Current.AutomationId!="waffle-rich-text-editor");
             if(bar==null)return "";
             Thread.Sleep(60);

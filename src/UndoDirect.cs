@@ -27,6 +27,7 @@ internal static class UndoDirect
             case "cells" or "clear" or "sort":
                 string did=c.Kind switch{"clear"=>"cleared","sort"=>"sorted",_=>"changed"};
                 string stays=c.Kind=="sort"?" (not the cell colors)":"";
+                if(c.From.StartsWith("https://docs.google.com/spreadsheets/",StringComparison.Ordinal))return new("cells",$"{did} {c.To[(c.To.LastIndexOf('!')+1)..]} in your Google sheet",c.From,c.To){Back=token=>DirectTurns.PutBack(c,token)};
                 return new("cells",$"{did} {c.To} in {from}{stays}",c.From,c.To){Back=token=>DirectTurns.PutBack(c,token)};
             // Excel empties its own undo list after a change like these, so its Undo is no way out.
             case "table":return new("none",$"made {to} a table in {from}",Why:"the cells themselves are as they were");

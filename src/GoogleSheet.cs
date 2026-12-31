@@ -41,7 +41,7 @@ internal sealed class GoogleSheet(Func<string?,ISheetPage?> find):ISheets
     internal static string KeyOf(string address)=>Address.Match(address) is {Success:true} m?$"https://docs.google.com/spreadsheets/d/{m.Groups["file"].Value}#gid={(m.Groups["sheet"].Success?m.Groups["sheet"].Value:"0")}":"";
     internal static bool Mine(string book)=>book.StartsWith("https://docs.google.com/spreadsheets/d/",StringComparison.Ordinal);
     public string Program=>"Google Sheets";
-    public string? Missing()=>find(null)==null?"The sheet isn’t in front in your browser. Open it there, then ask again.":null;
+    public string? Missing()=>!Here(null)?"The sheet isn’t in front in your browser. Open it there, then ask again.":null;
     public string? Instead(SheetVerb verb)=>verb switch{
         SheetVerb.Save=>"Google Sheets saves every change by itself.",
         // These need the page's own menus, and other parts of GODVIEW can use those.
@@ -51,10 +51,35 @@ internal sealed class GoogleSheet(Func<string?,ISheetPage?> find):ISheets
     /// <summary>Works on the page, and puts the cursor and the clipboard back.</summary>
     T On<T>(string? key,Func<ISheetPage,T> work,bool back=true)
     {
+        if(together!=null){
+            Here(key);
+            if(open==null)throw No("that sheet is no longer open in the browser");
+            if(key==null || open.Key==key){if(!back)together.Stay=true;return work(open);}
+        }
         var page=find(key)??throw No("that sheet is no longer open in the browser");
         using var held=page.Hold();string was=page.At;
         try{return work(page);}
         finally{if(back && was!="")try{if(page.At!=was)page.Go(was);}catch(InvalidOperationException){/* The person has the page now. */}}
+    }
+    // Going back to the person's cell and giving back their clipboard takes longer than the work, so for one job it happens once.
+    Group? together;ISheetPage? open;
+    sealed class Group(Action end):IDisposable
+    {
+        IDisposable? held;ISheetPage? page;string was="";internal bool Stay;
+        internal void Take(ISheetPage one){page=one;held=one.Hold();was=one.At;}
+        public void Dispose()
+        {
+            end();
+            try{if(page!=null && !Stay && was!="" && page.At!=was)page.Go(was);}catch(InvalidOperationException){/* The person has the page now. */}finally{held?.Dispose();}
+        }
+    }
+    public IDisposable? Together()=>together!=null?null:together=new(()=>{together=null;open=null;});
+    bool Here(string? key)
+    {
+        if(open!=null && (key==null || open.Key==key))return true;
+        var page=find(key);
+        if(page!=null && together!=null && open==null){open=page;together.Take(page);}
+        return page!=null;
     }
     static void Go(ISheetPage page,Area area){if(!page.Go(area.ToString()))throw No($"{area} isn’t on this sheet");}
 
@@ -101,8 +126,8 @@ internal sealed class GoogleSheet(Func<string?,ISheetPage?> find):ISheets
     }
     static Area? Parsed(string at)=>Area.Parse(at.Contains('!')?at[(at.LastIndexOf('!')+1)..]:at);
 
-    public SheetView[] Open()=>find(null)==null?[]:[On(null,See)];
-    public SheetView? Find(string book,string sheet)=>find(book)==null?null:On(book,See);
+    public SheetView[] Open()=>!Here(null)?[]:[On(null,See)];
+    public SheetView? Find(string book,string sheet)=>!Here(book)?null:On(book,See);
     static SheetView See(ISheetPage page)
     {
         var chosen=Parsed(page.At);
