@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -133,6 +134,25 @@ public partial class Popup
     void FoldMenu(){
         if(boxOpen && !IsActive && session==null && Input.Text.Trim().Length==0){ShowBox(false);return;}
         if(mini || modal || check || fieldMode || !loaded || !IsVisible || IsActive || Options.IsVisible || Input.Text.Trim().Length>0)return;
+        // Windows may refuse to bring the menu to the front, for example when it was opened by voice while the
+        // person works in another app. That is not the person leaving it. A press elsewhere is.
+        if(Now-menuOpened<1500){WatchMenu();return;}
         SetMini(true);
+    }
+    long menuOpened=-10000;
+    System.Windows.Threading.DispatcherTimer? menuWatch;
+    void WatchMenu(){
+        if(menuWatch==null){
+            menuWatch=new(){Interval=TimeSpan.FromMilliseconds(50)};
+            menuWatch.Tick+=(_,_)=>{
+                if(mini || !IsVisible || IsActive){menuWatch.Stop();return;}
+                if(new[]{1,2,4}.All(key=>GetAsyncKeyState(key)>=0) || !DockArea.GetCursorPos(out var p))return;
+                WindowOwner(WindowUnder(p),out uint process);
+                if(process==(uint)Environment.ProcessId)return;
+                menuWatch.Stop();menuOpened=-10000;FoldMenu();
+            };
+            Closed+=(_,_)=>menuWatch.Stop();
+        }
+        menuWatch.Start();
     }
 }
