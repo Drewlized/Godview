@@ -578,6 +578,13 @@ partial class Popup{
         Hear(Room.Playing);var plain=Open();await plain.Say("turn on wi-fi");Is(plain.Done.Contains("wifi on"),"an ordinary request still runs");
         await WhileLoading();
         await OneReader();
+        // Somebody softer after a request is left out. What can be the person's own soft words never is.
+        string? Alone(string own,string rest,bool far=false,string? live=null)=>Beside.Own(live??(own+" "+rest).ToUpperInvariant().Replace(".","").Replace("?",""),own+" "+rest,own,far);
+        foreach(string rest in new[]{"Did you feed the dog yet?","Dinner is almost ready.","It's really cold in here.","What time do we eat?"})Is(Alone("Open YouTube.",rest)=="OPEN YOUTUBE","left out: "+rest);
+        foreach(string rest in new[]{"Stop.","No.","Nah.","Don't.","Please don't.","Hang on.","Leave it.","That's wrong.","Oops, wrong one.","Undo that.","Go back.","Halt.","Be quiet.","The other one.","The other one with music.","Later.","Music, I meant.","Rather Netflix.","Tomorrow at five in the morning."})
+            foreach(bool far in new[]{false,true})Is(Alone("Open YouTube.",rest,far)==null,$"kept, far={far}: {rest}");
+        Is(Alone("Open YouTube.","Stuff it is now.",true,"OPEN YOUTUBE STOP IT NOW")==null,"a stop that only the quick reader has is kept");
+        foreach(string own in new[]{"Delete the file.","Close the window.","Type hello Anna.","Send it to Anna."})Is(Alone(own,"How are you doing today?",true)==null,"every word of it counts: "+own);
         Console.WriteLine($"{passed} passed, {failed} failed");
         Environment.Exit(failed==0?0:1);
     }

@@ -1,0 +1,34 @@
+# Requests with a pause in the middle, in milliseconds, and whole ones that must not get slower. Run with -WordsOnly.
+Open YouTube.
+Open the calculator.
+Scroll down.
+Set a timer [500] for ten minutes.
+Set a timer [1000] for ten minutes.
+Remind me [500] to call my mother.
+Remind me [1000] to call my mother.
+Search YouTube [500] for cat videos.
+Search YouTube [1000] for cat videos.
+Take me [500] to my email.
+Take me [1000] to my email.
+Move the window [500] to the left side.
+Move the window [1000] to the left side.
+Schedule a meeting [500] for Friday morning.
+Schedule a meeting [1000] for Friday morning.
+Turn the volume [500] down a little.
+Turn the volume [1000] down a little.
+Send this photo [500] to my brother.
+Send this photo [1000] to my brother.
+Search Google for [500] a good pizza recipe.
+Search Google for [1000] a good pizza recipe.
+Add milk and eggs [500] to my shopping list.
+Add milk and eggs [1000] to my shopping list.
+Could you open the [500] calculator?
+Could you open the [1000] calculator?
+Turn the volume up.
+Close this window.
+Go back.
+Pause the video.
+Take a screenshot.
+Open the downloads folder.
+What time is it?
+Search YouTube for piano music.
