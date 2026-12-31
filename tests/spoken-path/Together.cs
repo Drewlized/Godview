@@ -52,7 +52,7 @@ partial class Popup{
                 var block=x[at..(at+512)];
                 bool removed=echo?.Process(block,new(0,Start+at+512+random.Next(96)))==true;
                 engine.Level.Apply(block,echo?.Playing==true);
-                clean.Process(block,removed?0:voice.OutputReference.Position);feed.Push(block);
+                clean.Process(block,removed?0:voice.OutputReference.Position);feed.Removing=removed && echo!.Playing;feed.Push(block);
                 engine.OverRoom?.Reading.Wait();Settle("usual");
                 if(ear!=null && ear.Push(echo!.Open,echo.Played,echo.Playing && !echo.Useless) is {} stop && once.Ear(Clock.Now)){Give(stop.Words,true,stop.Sound);Settle("ear");}
             }
@@ -66,7 +66,7 @@ partial class Popup{
             }
             var extra=did.Where((_,i)=>!used.Contains(i)).ToArray();
             // Words of a request that were heard wrong are one thing, something nobody said is another.
-            if(Environment.GetEnvironmentVariable("ALL")=="1")foreach(var d in did)Console.WriteLine($"   did {d.At/16000.0:F1} {d.How}: {d.What}");
+            if(Environment.GetEnvironmentVariable("ALL")=="1")foreach(var d in did)Console.WriteLine($"   did {d.At/16000.0:F1} {d.How}: {d.What}");if(Environment.GetEnvironmentVariable("ALL")=="1")Console.WriteLine("   steps "+string.Join("\n      ",p.Steps));
             int twice=extra.Count(d=>d.What=="STOP"),wrong=extra.Count(d=>d.What!="STOP" && marks.Any(m=>!m.Stop && d.At>=m.From && d.At<m.To+48000)),nobody=extra.Length-twice-wrong;
             Console.WriteLine($"{name,-13} OVER={(over?1:0)} ECHO={(removes?1:0)} requests {requests,2}/{asked} stops {stops,2}/{said} ({string.Join(", ",how.GroupBy(h=>h).OrderBy(g=>g.Key).Select(g=>g.Count()+" "+g.Key))}) stops nobody said {twice}, misheard requests {wrong}, other words taken {nobody}; {watch.ElapsedMilliseconds*512.0/x.Length:F0} ms each");
             if(show){Console.WriteLine("   missed: "+string.Join(" / ",missed));foreach(var d in extra)Console.WriteLine($"   extra {d.At/16000.0:F1} {d.How}: {d.What}");}

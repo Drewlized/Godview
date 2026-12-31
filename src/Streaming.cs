@@ -61,6 +61,8 @@ internal sealed class Streaming : IDisposable
         readonly Action<float[]?>? pause;
         /// <summary>Reading is catching up. The early second reading waits, because it needs the same processor.</summary>
         internal bool Behind;
+        /// <summary>This PC's own sound was just taken out of the microphone.</summary>
+        internal bool Removing{set=>near.Removing=value;}
         int quiet, endpoint=-1, voiced;bool pending;
         readonly Func<float[],Task<float>>? completion;
         Task<float>? probability;
@@ -398,7 +400,7 @@ internal sealed class Streaming : IDisposable
                     meter(Math.Clamp(MathF.Sqrt(MathF.Max(0,rms-.001f)*4.5f),0,1));
                     RequireCurrent();
                     Late=queue.Waiting*SpeechBacklog.PacketMs;
-                    feed.Behind=queue.Behind;
+                    feed.Removing=removed && echo!.Playing;feed.Behind=queue.Behind;
                     feed.Push(pcm);
                     // A second listener knows only "stop", from sound in which nothing was turned down.
                     if(ear!=null && !queue.Behind && ear.Push(echo!.Open,echo.Played,echo.Playing && !echo.Useless) is {} stop && once.Ear(Environment.TickCount64))

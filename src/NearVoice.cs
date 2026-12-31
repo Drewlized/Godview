@@ -29,6 +29,8 @@ internal sealed class NearVoice
     bool Alone=>alone && !(Known && blocks>=top.Length && top[^1]<Usual!()*.35);
     /// <summary>Another app plays sound, so a softer voice after a pause may be the video that goes on.</summary>
     internal Func<bool>? Playing;
+    /// <summary>This PC's own sound is being taken out of the microphone. Bits of it stay, too few to look like a voice.</summary>
+    internal bool Removing;
     /// <summary>Somebody else talks behind the person right now.</summary>
     internal bool Behind=>behind;
     /// <summary>How loud the person is, as far as this sentence, the last minute and earlier requests show.</summary>
@@ -66,11 +68,12 @@ internal sealed class NearVoice
         for(int j=n-1;j>=0;j--){since=recent[(oldest+j)%recent.Length]>=loud?0:since+1;if(since<=Own)own[j]=true;}
         for(int j=0;j<n;j++){float r=recent[(oldest+j)%recent.Length];if(r<voice*Soft && !own[j]){sorted[soft++]=r;if(r>Math.Max(.0009,voice*Silent))talk++;}}
         // While the person talks on without a pause there is nothing new to go by, and what was true stays true.
-        if(soft>=16)behind=talk>=soft*(behind?.45:.6);
+        bool left=Removing && Known && soft>=16 && talk>=6;
+        if(soft>=16)behind=left || talk>=soft*(behind?.45:.6);
         if(behind && soft>=16){
             // Talk rises and falls. A fan or a hum stays the same, and soft speech over it still counts.
             Array.Sort(sorted,0,soft);other=sorted[soft*9/10];
-            behind=sorted[soft*6/10]>sorted[soft*15/100]*1.4;
+            behind=left || sorted[soft*6/10]>sorted[soft*15/100]*1.4;
         }
         // The room was still just before the first word, so what gets softer or louder now is the same person. Looked at
         // again when somebody much louder comes in: over a video it wasn't still before them.
@@ -85,6 +88,7 @@ internal sealed class NearVoice
         }
         // A video on this PC that starts in the middle of the sentence is somebody else.
         if(alone && !along && Playing?.Invoke()==true)alone=false;
+        if(left)alone=false;
         if(Alone)behind=false;
         return !behind || rms>=Limit;
     }
