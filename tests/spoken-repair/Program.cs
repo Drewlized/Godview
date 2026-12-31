@@ -50,6 +50,14 @@ Check("make the mouse slower, no wait, faster", Kind.Rewritten, "make the mouse 
 Check("no, faster", Kind.Replace, "make the mouse faster", "make the mouse slower");
 Check("undo that, no, redo that", Kind.Rewritten, "redo that");
 Check("no, redo it", Kind.Replace, "redo it", "undo that", true);
+// "For me" is no name that could be replaced.
+Check("tap courses for me, hmm no, documents", Kind.Rewritten, "tap documents");
+Check("open my podcasts for me, I mean updates", Kind.Rewritten, "open my updates");
+Check("hit windows, I mean credits", Kind.Rewritten, "hit credits");
+Check("press audio for me, hmm no, memory", Kind.Rewritten, "press memory");
+Check("jump to updates, no wait, drive", Kind.Rewritten, "jump to drive");
+Check("press the save button, I mean print", Kind.Rewritten, "press the print");
+Check("open the settings for me", Kind.Same);
 // Why something may close is not part of the request.
 Check("close this tab, I don't need it anymore", Kind.Rewritten, "close this tab");
 Check("search for close friends, I don't need them", Kind.Same);
