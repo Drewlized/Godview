@@ -305,6 +305,7 @@ public partial class Popup : Window
     }
     void Thread(string question,string answer)
     {
+        question=asSaid.Show(question);
         CardFor(question,answer);
         Caption(answer.Replace("\n"," "));
         Welcome.Visibility=Visibility.Collapsed;
@@ -570,7 +571,7 @@ public partial class Popup : Window
         if(text==null && Follow.IsChecked==true && !hold.Active){BeginLive();return;}
         var target=previous=Desktop.Target(previous);
         Desktop.DisplayTarget.Value=null; // A queued request must not inherit the last one's window.
-        int request=attach;
+        int request=attach;asSaid.Begin(turn,text);
         EndTurn();Attach(request);ClearCard();
         using var current=new CancellationTokenSource();
         session=current;SteerableTask(text);
@@ -617,7 +618,7 @@ public partial class Popup : Window
             // "Head over to Amazon" is "go to Amazon". Only when the app doesn't know the first and does know the second.
             else if(request==0 && !mine && !check && !fieldMode && !conversationOnly && !AssistantAddress.Discussion(q) && !Sensitive(q) &&
                 await Task.Run(()=>SeveralThings.Everyday(q,PartApp),token) is string usual){
-                text=q=usual;TraceStep("everyday words");
+                text=q=asSaid.Form(usual);TraceStep("everyday words");
             }
             if(mine && partStart){
                 await OpenedInFront(partList!,token);
@@ -685,7 +686,7 @@ public partial class Popup : Window
                 predictions.Reset();TraceStep("from the conversation");
                 Thread(q,recalled);if(Live)Caption(recalled);return;
             }
-            if(follow!=null){TraceStep("follow-up");q=originalRequest=follow.Request;}
+            if(follow!=null){TraceStep("follow-up");q=originalRequest=asSaid.Form(follow.Request);}
             if(discussingName)predictions.Reset();
             if(!check && !fieldMode && !conversationOnly && !discussingName && request!=1 && due==null && await WatchForTurn(q,target,windowsAsked,token) is string watchForReply){
                 token.ThrowIfCancellationRequested();
@@ -732,9 +733,9 @@ public partial class Popup : Window
             recentPage=null;undoPage=priorPage;
             bool recover=Desktop.RecoveryRequest(q) || (priorPage!=null && priorPage.Window==target &&
                 Desktop.NavigationGoal(Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant(),"")=="back");
-            if(!discussingName && fromMic && !check && !conversationOnly && request!=1 && !recover)q=Desktop.FluentAction(q);
+            if(!discussingName && fromMic && !check && !conversationOnly && request!=1 && !recover)q=asSaid.Form(Desktop.FluentAction(q));
             TraceStep("route");askedOverSound=windowsAsked.Click || partList?.Click==true;
-            if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=SpokenSites.Normalize(q);
+            if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=asSaid.Form(SpokenSites.Normalize(q));
             string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
             if(StopWords(cmd)){StopSaid(cmd,stopTaken);return;}
             if(HoldNegatedSpeech(q,fromMic || spoken,originalRequest)){
@@ -811,7 +812,7 @@ public partial class Popup : Window
             screenTopic=null;
             var explicitControl=Regex.Match(q,@"^(?:orbit[ ,]+)?(?:control (?:the )?(?:desktop|computer)|desktop control)[, :]+(.+)",RegexOptions.IgnoreCase);
             if(explicitControl.Success){request=2;q=explicitControl.Groups[1].Value;}
-            if(Desktop.AtPointer(Actions.CommandText(q)))q=Actions.CommandText(q);
+            if(Desktop.AtPointer(Actions.CommandText(q)))q=asSaid.Form(Actions.CommandText(q));
             HideGuide();
             var screenLookup=conversationOnly || request==1 ? null : ScreenLookup.Parse(cmd);
             if(point?.QueuedControl!=null){
