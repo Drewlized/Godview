@@ -160,7 +160,7 @@ public partial class Popup
             await Parts("Turn night light and do not disturb on.");Is(Effects=="system:Night:on system:Quiet:on","“on” at the end counts for both");
             await Parts("Show hidden files and file extensions.");Is(Effects=="system:Files:show hidden system:Files:show endings","so does “show”");
             await Parts("Turn on night light and open Bluetooth settings and open sound settings.");Is(Effects=="system:Night:on path:ms-settings:bluetooth path:ms-settings:sound","a switch and two pages");
-            Fresh();await Turn("Clear my notifications.");Is(Effects=="" && Answer.Text.EndsWith("?"),"clearing the notifications asks first");await Turn("Yes.");Is(Effects=="system:Panel:clear notifications","and yes clears them");
+            Fresh();await Turn("Clear my notifications.");Is(Effects=="" && Answer.Text.StartsWith("Clear all your notifications?"),"clearing the notifications asks first");await Turn("Yes.");Is(Effects=="system:Panel:clear notifications","and yes clears them");
             await Parts("Clear my notifications and turn on do not disturb.");Is(Effects=="","in a longer sentence too");await Turn("Yes.");await Until(()=>parts==null);await Idle(mic);Is(Effects=="system:Panel:clear notifications system:Quiet:on","yes clears them and goes on");
             await Parts("Clear my notifications and turn on do not disturb.");await Turn("No.");Is(Effects=="" && parts==null,"no clears nothing");
             await Parts("Turn off Wi-Fi and minimize everything.");Is(Effects=="" && Answer.Text.Contains("After that comes “minimize everything”"),"a part that asks holds the rest back");

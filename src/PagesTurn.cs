@@ -19,19 +19,21 @@ public partial class Popup
     {
         if(Environment.TickCount64-pageShown<pageLook)Caption(next+" comes in a moment.");
         // A key that was down before doesn't count, only a new press.
-        var before=Desktop.Measure();
+        var before=LastInput();
         for(bool down=Desktop.InputHeld();Environment.TickCount64-pageShown<pageLook;){
             await Task.Delay(30,token);
             bool now=Desktop.InputHeld();
             if(now && !down)return false;
-            var after=Desktop.Measure();
+            var after=LastInput();
             // Something came in, but no key is down and the pointer stands still: the mouse wheel.
-            if(!now && !down && after.At!=before.At && after.Cursor==before.Cursor)return false;
+            if(!now && !down && before is {} b && after is {} a && a.At!=b.At && a.Cursor==b.Cursor)return false;
             before=after;down=now;
         }
         await TaskCheckpoint(token);RequireReadyToDispatch();
         return true;
     }
+    // Where Windows doesn't tell, such as behind its own secure screen, the pages just go on.
+    static Desktop.Activity? LastInput(){try{return Desktop.Measure();}catch(InputTakeoverException){return null;}}
     // Settings has one window, so the pages come one after the other. Who already works in one keeps it.
     async Task<string> ShowPages(string q,WindowsSettings.Page[] pages,CancellationToken token)
     {
