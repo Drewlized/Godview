@@ -39,6 +39,8 @@ Is("print selection lasts",MenuCheck.Lasting("Print selection"),true);Is("print 
 Is("nothing touched",MenuCheck.Same(new("","nothing"){Touched=()=>false},new("","nothing")),true);Is("touched since",MenuCheck.Same(new("","nothing"){Touched=()=>true},new("","nothing")),false);
 Is("a letter",SinceAsked.Matters('A',false,false,false),true);Is("a shortcut of the program",SinceAsked.Matters('A',true,false,false),true);Is("GODVIEW's own shortcut",SinceAsked.Matters(0x20,true,true,false),false);
 Is("marking words",SinceAsked.Matters(0x25,true,false,true),true);Is("Ctrl alone",SinceAsked.Matters(0x11,true,false,false),false);Is("Enter",SinceAsked.Matters(13,false,false,false),true);
+foreach(var (drawn,said) in new[]{("Rotate 900 counter-clockwise","Rotate 90° counter-clockwise"),("Rotate 1800","rotate 180"),("Rotate 90o clockwise","rotate 90 clockwise")})Fits(said,DrawnLabel.Degrees(drawn),3);
+foreach(string same in new[]{"Zoom 1800","Rotate 9000","900 px"})Is("no degrees in "+same,DrawnLabel.Degrees(same),same);
 Is("drawn bar with a lost letter",DrawnLabel.InBar("help",[W("File",10,40,18),W("Edit",42,40,20),W("View",80,40,22),W("Hel",120,40,18)])?.Box.Left,120f);
 Is("whole window",MenuCheck.Whole("Save as...\tCtrl+Shift+S"),true);Is("one thing",MenuCheck.Whole("Delete"),false);Is("question for the window",MenuCheck.Question("Save as",new("","window file Plan")),"Choose “Save as”?");
 Fits("about","About GIMP",2);Fits("about","Copy",0);
