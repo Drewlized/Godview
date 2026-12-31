@@ -161,12 +161,29 @@ static class ScreenTour{
         b.Save(Path.Combine(Folder,$"{Name}-{label.Replace(' ','-')}.png"),ImageFormat.Png);Shots++;
     }
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(nint h);
+    [DllImport("user32.dll")] static extern nint WindowFromPoint(Point p);
+    [DllImport("user32.dll")] static extern nint GetAncestor(nint h,uint kind);
     // Words that are laid out but not drawn: looks for light points in the first letters.
     internal static void Ink(FrameworkElement words,string label){
         var a=words.PointToScreen(new(0,0));var z=words.PointToScreen(new(40,18));using var b=new Bitmap((int)(z.X-a.X),(int)(z.Y-a.Y));
         using(var g=Graphics.FromImage(b))g.CopyFromScreen((int)a.X,(int)a.Y,0,0,b.Size);
         int light=0;for(int x=0;x<b.Width;x++)for(int y=0;y<b.Height;y++)if(b.GetPixel(x,y).GetBrightness()>.6)light++;
         if(light<20)Look($"{label}: the first letters are not drawn ({light} light points)");else Note($"  {label}: first letters drawn, {light} light points");
+    }
+    // Letters that hardly differ from what is behind them. Measured on the screen, so high contrast counts too.
+    static void Read(Window w,TextBlock t,string label){
+        // Only what is really in view: not scrolled away and not under another window.
+        foreach(double y in new[]{1,t.ActualHeight/2,t.ActualHeight-1}){
+            var at=t.TransformToAncestor(w).Transform(new(t.ActualWidth/2,y));
+            if(VisualTreeHelper.HitTest(w,at)?.VisualHit is not {} hit || hit!=t && !t.IsDescendantOf(hit))return;
+            var p=t.PointToScreen(new(t.ActualWidth/2,y));if(GetAncestor(WindowFromPoint(new((int)p.X,(int)p.Y)),2)!=OwnPlaces.Handle(w))return;
+        }
+        for(DependencyObject? up=t;up!=null;up=VisualTreeHelper.GetParent(up))if(up is UIElement{IsEnabled:false} or UIElement{Opacity:<1})return;
+        var a=t.PointToScreen(new(0,0));var z=t.PointToScreen(new(t.ActualWidth,t.ActualHeight));int wide=(int)(z.X-a.X),high=(int)(z.Y-a.Y);if(wide<4 || high<4)return;
+        using var b=new Bitmap(wide,high);using(var g=Graphics.FromImage(b))g.CopyFromScreen((int)a.X,(int)a.Y,0,0,b.Size);
+        double least=1,most=0;static double Part(byte v){double c=v/255.0;return c<=.03928?c/12.92:Math.Pow((c+.055)/1.055,2.4);}
+        for(int x=0;x<wide;x+=wide>200?2:1)for(int y=0;y<high;y++){var c=b.GetPixel(x,y);double l=.2126*Part(c.R)+.7152*Part(c.G)+.0722*Part(c.B);least=Math.Min(least,l);most=Math.Max(most,l);}
+        double ratio=(most+.05)/(least+.05);if(ratio<3)Look($"{label}: hard to read, {ratio:0.0} to 1, \"{t.Text}\"");
     }
     static IEnumerable<DependencyObject> Tree(DependencyObject from){
         yield return from;int n=from is Visual?VisualTreeHelper.GetChildrenCount(from):0;for(int i=0;i<n;i++)foreach(var more in Tree(VisualTreeHelper.GetChild(from,i)))yield return more;
@@ -175,6 +192,7 @@ static class ScreenTour{
     static void Words(Window w,string label){
         foreach(var item in Tree(w)){
             if(item is not FrameworkElement e || !e.IsVisible || e.ActualWidth<=0)continue;
+            if(e is TextBlock{Text.Length:>1} seen && e.ActualHeight>6)Read(w,seen,label);
             string tip=e.ToolTip as string??"",name=AutomationProperties.GetName(e)??"",text=e is TextBlock t0?t0.Text:"";
             foreach(string s in new[]{tip,name,text})if(Regex.IsMatch(s,@"\borbit\b|drew ?orbit|O R B I T",RegexOptions.IgnoreCase))Look($"{label}: old name \"{s}\"");
             if(item is not TextBlock t || t.Text.Trim().Length==0 || t.Text.All(c=>c>=0xE000 && c<0xF900))continue;
