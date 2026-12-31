@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 60
     env:
       REAL_MODEL: none
+      REAL_MINUTES: '25'
       ORBIT_DIRECT_PRESSES: '1'
       ORBIT_ANOTHER_WAY: '1'
       ORBIT_LONGER_JOBS: '1'

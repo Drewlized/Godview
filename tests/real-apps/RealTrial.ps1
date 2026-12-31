@@ -52,7 +52,7 @@ if($LASTEXITCODE){throw 'Build failed'}
 $page=Start-Process pwsh -ArgumentList '-NoProfile','-File',"$PSScriptRoot/page.ps1" -PassThru -WindowStyle Hidden
 try{
   $run=Start-Process "$work/app/DrewOrbit.exe" -WorkingDirectory $out -PassThru
-  if(!$run.WaitForExit(6600000)){$run.Kill($true);Add-Content "$out/verification.txt" 'FAIL the test took longer than 110 minutes'}
+  if(!$run.WaitForExit([int]($env:REAL_MINUTES ?? 110)*60000)){$run.Kill($true);Add-Content "$out/verification.txt" 'FAIL the test took too long'}
 }finally{Stop-Process $page -ErrorAction SilentlyContinue}
 Get-Content "$out/verification.txt" -Encoding utf8
 if((Get-Content "$out/verification.txt")[-1] -notlike 'END*'){throw 'The test did not finish'}
