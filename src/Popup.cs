@@ -151,7 +151,8 @@ public partial class Popup : Window
                 }
                 return;
             }
-            if(mode==0 && !Live && (Status.Text!="Mic off" || CaptionPill.IsVisible || PillTitle.Text!="Godview"))UpdateIdle();
+            if(mode==0 && !Live && (Status.Text!="Mic off" || CaptionPill.IsVisible ||
+                PillTitle.Text!="Godview" && !(miniStyle==QuickStyle && PillTitle.Text is "Ask Godview" or "Continue draft")))UpdateIdle();
             if(ModelsPane.IsVisible)UpdateModelStatus();
             BeginNews();PollNews();
             SyncEdges();
@@ -271,15 +272,22 @@ public partial class Popup : Window
     }
     void Keys(object s,KeyEventArgs e)
     {
+        if(e.Key==Key.OemComma && Keyboard.Modifiers==ModifierKeys.Control && !Options.IsVisible){
+            e.Handled=true;if(!e.IsRepeat)ShowPanel();return;
+        }
         if(e.Key==Key.Escape)
         {
             e.Handled=true;
+            if(e.IsRepeat)return;
             if(Options.IsVisible) CloseOptions();
-            else if(Live || session!=null || attach!=0) Cancel(s,e);
+            else if(Live || session!=null) Cancel(s,e);
+            else if(Input.IsKeyboardFocused && Input.Text.Length!=0)Input.Clear();
+            else if(attach!=0)Cancel(s,e);
             else if(boxOpen)ShowBox(false);
             else Dismiss(s,e);
         }
-        if(e.Key==Key.Enter && Input.IsKeyboardFocused){e.Handled=true;if(Input.Text.Trim().Length!=0)TalkClick(s,e);}
+        if(e.Key==Key.Enter && Input.IsKeyboardFocused)
+            e.Handled=ComposerEnter(Keyboard.Modifiers,e.IsRepeat);
     }
     void Mini(object? s,RoutedEventArgs e)
     {
@@ -367,16 +375,19 @@ public partial class Popup : Window
         bool has=Input.Text.Trim().Length>0;
         Placeholder.Visibility=VisibleIf(Input.Text.Length==0);
         MicIcon.Text=has?"\uE74A":Live && session==null?"\uE71A":mode==1?"\uE73E":"\uE720";
-        Talk.ToolTip=has?"Send · Enter":Live?session!=null?"Turn the microphone off · the task goes on":"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
+        Talk.ToolTip=has?"Send · Enter\nNew line · Shift + Enter\nSend and return · Ctrl + Enter":Live?session!=null?"Turn the microphone off · the task goes on":"End live session":mode==1?"Finish listening":speechSetupNeeded?"Set up speech models":"Start talking";
+        System.Windows.Automation.AutomationProperties.SetName(Talk,has?"Send to Godview":(string)Talk.ToolTip);
+        if(mini && miniStyle==QuickStyle && !Live && mode==0)UpdateQuickBar();
         Art.ToolTip=Live?"Stop live voice":mode==1?"Finish listening":"Talk to Godview";
     }
     void CoreClick(object s,MouseButtonEventArgs e){if(ReviewTarget.IsVisible && !mini)return;if(Live)Cancel(s,e);else if(mode==1) voice.Finish();else Run(null);}
     void TalkClick(object s,RoutedEventArgs e)
     {
+        if(s==PillMic && (Live || mode!=0 || session!=null)){Cancel(s,e);return;}
         var text=Input.Text.Trim();
         // The small bar's own button never sends text and never only mutes.
         bool box=boxOpen && s!=PillMic;
-        if(text.Length>0 && (!mini || box)){Input.Clear();if(session!=null && TakenBack(text,text,text,-(++typedId)))_=FinishTyping();else if(!SteerTyped(text)){ShowBox(false);Run(text);}}
+        if(text.Length>0 && (!mini || box))SubmitDraft(text,false);
         else if(MicSwitch(box))return;
         else if(Live || mini && mode is 2 or 3)Cancel(s,e);
         else if(mode==1)voice.Finish();else Run(null);
@@ -553,7 +564,7 @@ public partial class Popup : Window
         await Task.Delay(TimeSpan.FromMinutes(1));
         if(lastSpoken?.Time==time)lastSpoken=null;
     }
-    async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0)
+    async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0,bool reopen=false)
     {
         bool stopTaken=StopIsForSomethingElse;
         bool partStart=parts?.Starting==true;
@@ -608,7 +619,7 @@ public partial class Popup : Window
         int traceId=turn!=0?turn:-(++typedId);
         void TraceStep(string step)=>Flow(traceId,step);
         void RecordStop(Exception error){var cause=StopReasons.Of(error);TraceStep(StopReasons.Line(cause,Desktop.Program(cause,target),DateTime.Now));}
-        TraceStep(fromMic?"speech dispatched":"request");ownTurns++;
+        TraceStep(fromMic?"speech dispatched":"request");int requestNumber=++ownTurns;
         bool spoken=text==null,recalling=false,noWords=false,needsAi=false,installedOpen=false;string? unclear=null;
         var speechTurn=new SpeechTurn(this,token);
         PartList? partList=null;
@@ -1326,6 +1337,9 @@ public partial class Popup : Window
             if(session==current)
             {
                 TraceStep("end");PartsEnded(partList);await FinishWithSpeech(current);
+                if(reopen && ownTurns==requestNumber && session==null && pendingTurns.Count==0 &&
+                    !modal && !Options.IsVisible && !PanelOpen && IsVisible && IsActive && !cardReview && cardAction==null)
+                    OpenBox();
             }
             if(session==null){
                 BarEnds();

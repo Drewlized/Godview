@@ -15,7 +15,7 @@ public partial class Popup
     bool cardNote,cardReview,cardReady,boxPlaced;
     Action? cardAction;
     bool CardOpen=>mini && (cardNote || cardReview || boxOpen || newsOpen);
-    double SmallHeight=>(miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
+    double SmallHeight=>(miniStyle==QuickStyle?(QuickOrb?176:112):miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
 
     // A running task reports its steps. They never take away a question that still waits for yes or no.
     bool HeardWaits=>heardOpen is {} open && cardNote && cardAction!=null && Now-open.Asked<=HeardMs;

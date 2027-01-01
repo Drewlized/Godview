@@ -1650,6 +1650,73 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     Speak.IsChecked=savedSpeak;brain.Use(savedProvider);State(0,"Ready");
                 }
             }
+            // Use this fixture's real WPF controls. No hotkeys, activation,
+            // desktop input, provider dispatch or microphone startup.
+            {
+                int quickSavedStyle=miniStyle;
+                bool quickSavedMini=mini;
+                string quickSavedInput=Input.Text;
+                using var quickBarOwner=new CancellationTokenSource();
+                const string quickDraft="Draft stays here\r\nSecond line";
+                static string QuickName(DependencyObject item)=>System.Windows.Automation.AutomationProperties.GetName(item);
+                void LayoutQuick(){
+                    Pill.Measure(new Size(424,SmallHeight));
+                    Pill.Arrange(new Rect(0,0,424,SmallHeight));
+                }
+                try{
+                    ClearCard();ShowBox(false);Input.Clear();
+                    miniStyle=QuickStyle;SetMini(true);VisualOptions();State(0,"Ready");LayoutQuick();
+                    Assert(!Live && mode==0 && MiniArt.Visibility==Visibility.Collapsed &&
+                        Pill.RowDefinitions[0].Height.Value==0 && SmallHeight==112 && MiniBar.Height==44 &&
+                        MiniBar.ActualWidth>240 && MiniBar.ActualWidth<=424 && TypeHere.ActualWidth>=205 &&
+                        GlowMini.Visibility==Visibility.Collapsed,"Quick bar fits its idle surface without an orb or glow control");
+                    Assert(QuickName(TypeHere)=="Type to Godview" && QuickName(BarSettings)=="Settings" &&
+                        QuickName(PillMic).Length>0 && QuickName(Input)=="Ask Godview" &&
+                        System.Windows.Automation.AutomationProperties.GetHelpText(Input).Contains("Shift + Enter"),
+                        "Quick bar and editor expose names and keyboard instructions");
+                    foreach(int quickVariant in new[]{0,1,2,QuickStyle}){
+                        miniStyle=quickVariant;VisualOptions();RefreshPill();LayoutQuick();
+                        bool quickNow=quickVariant==QuickStyle;
+                        Assert(MiniArt.Visibility==VisibleIf(!quickNow) && TypeHere.MinWidth==(quickNow?206:0) &&
+                            System.Windows.Controls.Grid.GetRow(MiniBar)==(quickVariant==2?0:1) &&
+                            SmallHeight==(quickVariant switch{0=>249,1=>259,2=>135,_=>112}) && Height==SmallHeight,
+                            "Small bar restores geometry when switching to style "+quickVariant);
+                    }
+                    State(1,"Listening");LayoutQuick();
+                    Assert(MiniArt.Visibility==Visibility.Visible && SmallHeight==176 && Height==176 &&
+                        Pill.RowDefinitions[0].Height.Value==64 && QuickName(PillMic).Contains("Stop"),
+                        "Listening restores the compact orb and makes Stop discoverable");
+                    State(0,"Ready");PillTitle.Text="Godview";Input.Text=quickDraft;
+                    Assert(PillTitle.Text=="Continue draft" && !PillTitle.Text.Contains("Draft stays") &&
+                        QuickName(Talk)=="Send to Godview","Collapsed bar signals a draft without exposing its text");
+                    ShowBox(true);LayoutQuick();
+                    Assert(boxOpen && Composer.Parent==CardStack && !Controls.Children.Contains(Composer) &&
+                        SmallCard.Visibility==Visibility.Visible && ConfirmRow.Parent==CardStack && ReviewTarget.Parent==CardStack &&
+                        SmallHeight==112+CardRoom+64 && Input.Text==quickDraft,
+                        "Card hosts the same editor and review controls, with room for the draft");
+                    Assert(Input.AcceptsReturn && !ComposerEnter(System.Windows.Input.ModifierKeys.Shift,false) &&
+                        ComposerEnter(System.Windows.Input.ModifierKeys.None,true) &&
+                        ComposerEnter(System.Windows.Input.ModifierKeys.Control,true) &&
+                        Input.Text==quickDraft && session==null && boxOpen,
+                        "Shift Enter belongs to the multiline editor and held Enter cannot send a draft");
+                    session=quickBarOwner;State(2,"Working");
+                    Assert(QuickName(PillMic).Contains("Stop") && QuickName(Talk)=="Send to Godview" &&
+                        Stop.Visibility==Visibility.Visible,"Stop remains distinct from Send while the editor contains a draft");
+                    PillMic.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                    Assert(quickBarOwner.IsCancellationRequested && session==null && !boxOpen && mode==0 &&
+                        Composer.Parent==Controls && !CardStack.Children.Contains(Composer) && Input.Text==quickDraft &&
+                        SmallHeight==112 && SmallCard.Visibility==Visibility.Collapsed,
+                        "Quick bar Stop cancels the task, closes the card and preserves the unsent draft");
+                    ShowBox(true);SetMini(false);
+                    Assert(Composer.Parent==Controls && Controls.Children.IndexOf(Composer)==0 &&
+                        ConfirmRow.Parent==ThreadPane && ReviewTarget.Parent==Art && Input.Text==quickDraft && !boxOpen,
+                        "Returning to the full menu restores the single editor and review controls");
+                }finally{
+                    if(session==quickBarOwner)EndTurn();
+                    ShowBox(false);miniStyle=quickSavedStyle;SetMini(quickSavedMini);
+                    Input.Text=quickSavedInput;VisualOptions();State(0,"Ready");
+                }
+            }
             // End of isolated offline checks. Desktop integration follows.
             {
                 var data=System.Text.Encoding.UTF8.GetBytes("test secret");

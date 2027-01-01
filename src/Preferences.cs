@@ -38,8 +38,8 @@ public partial class Popup
                 p=JsonSerializer.Deserialize<Pref>(stream)
                     ??throw new JsonException("The preferences document contains JSON null.");
             }
-            catch(FileNotFoundException){/* First launch: no saved preferences yet. */}
-            catch(DirectoryNotFoundException){/* First launch: the preferences directory has not been created. */}
+            catch(FileNotFoundException){p=p with{MiniStyle=QuickStyle};}
+            catch(DirectoryNotFoundException){p=p with{MiniStyle=QuickStyle};}
             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or System.Security.SecurityException)
             {
                 // Never silently replace an unreadable settings document with defaults.
@@ -55,7 +55,7 @@ public partial class Popup
         ReplyStyle.Text=p.Reply??"";
         brain.Use(null);
         ModelInfo();
-        skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,OrbLooks.Last);miniStyle=Math.Clamp(p.MiniStyle,0,2);
+        skin=Math.Clamp(p.Skin,0,3);ListenEdges.IsChecked=p.ListenGlow;AnimateEdges.IsChecked=p.AnimateGlow??(brain.Profile!="Gaming");GlowButtons();design=Math.Clamp(p.Design,0,OrbLooks.Last);miniStyle=Math.Clamp(p.MiniStyle,0,QuickStyle);
         theme=Math.Clamp(p.Colors,0,14); Spark.IsChecked=p.Dust;Motion.IsChecked=p.Slow;FollowWindowsMotion.IsChecked=MotionPolicy.Follow(p.FollowWindowsMotion);Edge.IsChecked=p.Glow;Radius.Value=p.Corners;
         var voiceResolution=ResolveSavedVoice(p.Speaker,Voice.Voices,Voice.Voices[^1]);
         if(!Voice.IsVoiceAvailable(voiceResolution.Selected))
@@ -416,9 +416,7 @@ public partial class Popup
     {
         speechSetupNeeded=MissingSpeech();
         SpeechSetupLink.Content=speechSetupNeeded?"Microphone · Set up missing speech models":"Speech models ready · Manage downloads";
-        PillMic.ToolTip=speechSetupNeeded?"Set up microphone speech models":"Start voice";
-        PillMic.Content=speechSetupNeeded?"!":"\uE720";
-        System.Windows.Automation.AutomationProperties.SetName(PillMic,(string)PillMic.ToolTip);
+        UpdateBarButton();
         Typing(null,null);
     }
     void OnInstalled(string id)
@@ -620,7 +618,7 @@ public partial class Popup
     void ChooseMini(object s,RoutedEventArgs e){miniStyle=int.Parse((string)((Button)s).Tag);SetLook();}
     void VisualOptions(){
         var shapes=new[]{OriginalStyle,HaloStyle,KnotStyle,GyroStyle,Shape4,Shape5,Shape6,Shape7,Shape8,Shape9,Shape10,Shape11,Shape12,Shape13,Shape14,Shape15,Shape16};
-        var sizes=new[]{ClassicMini,GlassMini,DockMini};
+        var sizes=new[]{ClassicMini,GlassMini,DockMini,QuickMini};
         for(int i=0;i<shapes.Length;i++)Mark(shapes[i],i==design);
         for(int i=0;i<sizes.Length;i++)Mark(sizes[i],i==miniStyle);
         DesignTitle.Text=shapes[design].Content+"   ·   "+sizes[miniStyle].Content;
@@ -648,6 +646,7 @@ public partial class Popup
             MiniBar.BorderBrush=new System.Windows.Media.LinearGradientBrush(Brush("#FF5245").Color,Brush("#87041F").Color,32);
         }
         MiniBar.Effect=null;
+        UpdateQuickBar();
         if(mini)Height=SmallHeight;
     }
     // Bright only in two corners, so that the black stays calm.

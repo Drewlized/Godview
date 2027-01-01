@@ -138,7 +138,7 @@ public partial class Popup{
         if(session==null || mode!=2)return;
         var hold=Desktop.Typing;
         if(e.Key==Key.Enter){
-            if(hold.Open && Input.Text.Trim().Length==0){e.Handled=true;_=FinishTyping();}
+            if(Keyboard.Modifiers==ModifierKeys.None && hold.Open && Input.Text.Trim().Length==0){e.Handled=true;_=FinishTyping();}
             return;
         }
         if(e.Key is Key.Escape or Key.System || hold.Holding)return;

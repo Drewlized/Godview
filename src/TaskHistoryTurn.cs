@@ -22,12 +22,12 @@ public partial class Popup{
         if(command==null)return null;
         try{
             if(command=="on"){
-                pastTasks.TurnOn();
+                pastTasks.TurnOn();taskNotes?.RefreshNotes();
                 return "Task history is on. For 7 days it keeps what you asked for, with the apps I opened and the names of common buttons I pressed, like Save or Next. It is encrypted on this PC for your Windows account. Words you search for or ask me to type, write or send are left out. Requests that mention things like passwords, bank details or email addresses are skipped.";
             }
-            if(command=="off"){pastTasks.TurnOff();return "Task history is off and deleted.";}
+            if(command=="off"){pastTasks.TurnOff();taskNotes?.RefreshNotes();return "Task history is off and deleted.";}
             if(!pastTasks.Enabled)return "Task history is off. Say “turn on task history” to start saving it on this PC.";
-            if(command=="clear"){pastTasks.Clear();return "Task history cleared.";}
+            if(command=="clear"){pastTasks.Clear();taskNotes?.RefreshNotes();return "Task history cleared.";}
             var items=pastTasks.List();
             if(command=="show")return TaskHistoryRules.Describe(items,DateTimeOffset.UtcNow);
             var task=TaskHistoryRules.Unfinished(items);
