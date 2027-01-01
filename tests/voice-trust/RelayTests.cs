@@ -6,6 +6,7 @@ partial class Popup
 {
     static void RelayTests()
     {
+        CompressedRelay();
         var relay=new PlaybackRelay();
         float[] envelope=[.09f,.42f,.16f,.34f,.04f,.29f,.13f,.53f,.08f,.26f,.45f,.17f,.31f,.11f,.28f,.07f,.39f,.14f];
         const uint self=11,copy=22,video=33;
@@ -50,5 +51,42 @@ partial class Popup
         Learn(1);
         Tick(0,envelope[^1]*.55f);
         Is(Tick(0,.16f).ContainsKey(copy),"independent output after delayed speech remains visible");
+    }
+    static void CompressedRelay(){
+        var relay=new PlaybackRelay();
+        const uint me=10,monitor=20,browser=30,background=40;
+        var outputs=new Dictionary<uint,int>{{me,0},{monitor,1},{browser,0},{background,2}};
+        long now=0;
+        Dictionary<uint,float> Tick(float a,float b){
+            var scan=new Dictionary<uint,float>{{me,a},{monitor,b},{browser,.2f},{background,.22f}};
+            relay.Filter(scan,me,now,outputs);
+            now+=200;
+            return scan;
+        }
+        for(int i=0;i<10;i++)Tick(0,i==5?.008f:0);
+        // Adjacent meter samples from a compressed second output. The
+        // strongest peak can be in the following observation.
+        float[] spoken=[.35f,.088f,.32f,.25f,.16f,.077f,.19f,.24f,.32f,.11f,.013f,0];
+        float[] copied=[.002f,.28f,.21f,.29f,.23f,.23f,.22f,.21f,.22f,.23f,.056f,.0004f];
+        bool isolated=true;
+        for(int i=0;i<spoken.Length;i++){
+            var scan=Tick(spoken[i],copied[i]);
+            isolated&=scan.GetValueOrDefault(monitor)<.01f && scan[browser]==.2f && scan[background]==.22f;
+        }
+        Is(isolated,"compressed relay excluded without suppressing video or independent output");
+        Tick(0,0);Tick(0,0);
+        Is(Tick(0,.25f).ContainsKey(monitor),"same program is independent after the reply");
+        relay.Reset();
+        outputs[monitor]=outputs[me];
+        for(int i=0;i<10;i++)Tick(0,0);
+        bool shared=true;
+        for(int i=0;i<spoken.Length;i++){
+            var scan=Tick(spoken[i],copied[i]);
+            shared&=scan.GetValueOrDefault(monitor)<.01f && scan.ContainsKey(browser) && scan.ContainsKey(background);
+        }
+        Is(shared,"shared virtual endpoint preserves the independent source");
+        Tick(0,0);Tick(0,0);
+        Is(!Tick(.30f,.31f).ContainsKey(monitor) && !Tick(.32f,.24f).ContainsKey(monitor),
+            "monitor return after a sentence break is still our own voice");
     }
 }

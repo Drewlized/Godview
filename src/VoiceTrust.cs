@@ -136,6 +136,7 @@ internal static class OtherSound
     internal sealed class Scan{
         internal bool Failed;
         internal readonly Dictionary<uint,float> Observed=new();
+        internal readonly Dictionary<uint,int> Outputs=new();
         internal float Peak;
         internal uint Owner;
         internal void Each(int count,Action<int> inspect){
@@ -143,9 +144,11 @@ internal static class OtherSound
                 try{inspect(i);}catch(Exception){Failed=true;}
             }
         }
-        internal void Add(float value,uint pid){
+        internal void Add(float value,uint pid,int output=-1){
             if(!float.IsFinite(value) || value<0 || value>1){Failed=true;return;}
-            if(!Observed.TryGetValue(pid,out float previous) || value>previous)Observed[pid]=value;
+            if(!Observed.TryGetValue(pid,out float previous) || value>previous){
+                Observed[pid]=value;Outputs[pid]=output;
+            }
         }
     }
     [ThreadStatic] static Scan? sample;
@@ -185,7 +188,7 @@ internal static class OtherSound
                     if(approvalPeaks.Observe(sound?1f:0f,now))unsafeAt=now;
                     var self=(uint)Environment.ProcessId;
                     bool observedPrior=lastOwner!=0 && scan.Observed.ContainsKey(lastOwner);
-                    relay.Filter(scan.Observed,self,now);
+                    relay.Filter(scan.Observed,self,now,scan.Outputs);
                     foreach(var (pid,value) in scan.Observed)
                         if(pid!=self && value>scan.Peak){scan.Peak=value;scan.Owner=pid;}
                     if(observedPrior && !scan.Observed.ContainsKey(lastOwner) && scan.Peak<.01f)heard=Never;
@@ -229,7 +232,7 @@ internal static class OtherSound
                     if(state!=1 || session.IsSystemSoundsSession()==0)return;
                     if(session.GetProcessId(out uint owner)<0){scan.Failed=true;owner=0;}
                     ((IMeter)item).GetPeakValue(out float peak);
-                    scan.Add(peak,owner);
+                    scan.Add(peak,owner,i);
                 });
             });
             return Observe(scan);

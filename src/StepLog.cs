@@ -27,7 +27,8 @@ internal sealed class StepLog
         if(stage is "audio quiet" or "audio failed reading" or "audio no reading yet")return stage;
         if(System.Text.RegularExpressions.Regex.IsMatch(stage,@"\Aaudio playing [a-zA-Z0-9_ .-]{1,40}\z"))return stage;
         if(stage is "chat reported command" or "chat read-only" or "chat other sound" or "chat conversation" or
-           "route other sound" or "route unresolved" or "site dispatch" or "installed dispatch")return stage;
+           "route other sound" or "route unresolved" or "site dispatch" or "installed dispatch" or
+           "direct user control" or "local screen read" or "input takeover")return stage;
         if(stage.StartsWith("route ",StringComparison.Ordinal))return "route";
         if(stage.StartsWith("installed ",StringComparison.Ordinal))return "installed";
         if(CredentialText.Contains(stage))return null;
