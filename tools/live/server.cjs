@@ -20,13 +20,24 @@ function status(){
     last=Date.now();
   }
   try{
-    const results=JSON.parse(fs.readFileSync(path.join(root,"artifacts/live/results.json"),"utf8").replace(/^\uFEFF/,""));
+    let results={};
+    try{results=JSON.parse(fs.readFileSync(path.join(root,"artifacts/live/results.json"),"utf8").replace(/^\uFEFF/,""));}
+    catch(e){if(e.code!=="ENOENT")throw e;}
     if(!results || typeof results!=="object" || Array.isArray(results))throw Error("Invalid results");
+    delete results["windows-hosted"];
+    const hosted=path.join(root,"artifacts/live/hosted.json");
+    if(fs.existsSync(hosted)){
+      const item=JSON.parse(fs.readFileSync(hosted,"utf8"));
+      if(item && /^[0-9a-f]{40}$/.test(item.revision) && /^https:\/\/github\.com\/Drewlized\/Godview\/actions\/runs\/\d+$/.test(item.artifactUrl)){
+        if(item.state==="running" && Date.now()-Date.parse(item.at)>25*60*1000)item.state="interrupted";
+        results["windows-hosted"]=item;
+      }
+    }
     const running=fs.existsSync(path.join(root,"artifacts/live/verify.lock"));
     for(const item of Object.values(results)){
       if(!item || !/^[0-9a-f]{7,40}$/.test(item.revision))throw Error("Invalid revision");
       if(!info.head?.startsWith(item.revision))item.state="earlier";
-      else if(item.state==="running" && (!running || Date.now()-Date.parse(item.at)>20*60*1000))item.state="interrupted";
+      else if(item!==results["windows-hosted"] && item.state==="running" && (!running || Date.now()-Date.parse(item.at)>20*60*1000))item.state="interrupted";
     }
     return {...info,results,time:Date.now()};
   }catch(err){return {...info,results:{},error:err.code!=="ENOENT",time:Date.now()};}

@@ -575,10 +575,8 @@ public static partial class Desktop
     {
         Check(hwnd);
         if(FrontIsMenuOf(hwnd))return;
-        if(IsIconic(hwnd)) ShowWindowAsync(hwnd,9);
-        if(GetForegroundWindow()!=hwnd) SetForegroundWindow(hwnd);
-        if(!SpinWait.SpinUntil(()=>GetForegroundWindow()==hwnd && !IsIconic(hwnd),500))
-            throw Error("Windows kept another app in front. Click the app you want once, then ask again.",StopReason.WindowsRefused);
+        if(GetForegroundWindow()==hwnd && !IsIconic(hwnd))return;
+        new FocusLease(hwnd,CancellationToken.None).BringForward();
     }
 
     internal static void InspectPointer(IntPtr hwnd)
@@ -1528,25 +1526,3 @@ public static partial class Desktop
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder s,int len);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int attr,out int value,int length);
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -38,11 +38,52 @@ internal static partial class FocusWindow {
     static readonly string[] Scenarios={"behind","minimized","monitor","tab","bar","closed","popup","equal"};
     static readonly string[] Commands={"click Demo","type violet","scroll down","go back"};
     record Request(string Words,long Previous,bool Bar,bool Rename,int Delay);
-    record Reply(string? Message,int Questions,bool Chosen,bool Active,bool ControllerChanged,string? Error,long Elapsed);
+    record Reply(string? Message,int Questions,bool Chosen,bool Active,bool ControllerChanged,string? Error,long Elapsed,string[] Focus);
+    static void VerifyDriverParent(string[] args){
+        uint expected=uint.Parse(args[2]);
+        if(args[0]!="hosted-drive"){CheckParent(expected);return;}
+        using var self=Process.GetCurrentProcess();
+        using var parent=Process.GetProcessById(checked((int)expected));
+        var info=new nint[6];
+        if(!Hosted || fixture || parent.SessionId!=self.SessionId || parent.StartTime>self.StartTime ||
+           NtQueryInformationProcess(self.Handle,0,info,info.Length*nint.Size,out int size)!=0 ||
+           size!=info.Length*nint.Size || info[5]!=(nint)expected ||
+           !string.Equals(parent.MainModule?.FileName,Path.Combine(AppContext.BaseDirectory,"FocusWindow.exe"),StringComparison.OrdinalIgnoreCase) ||
+           !string.Equals(Environment.ProcessPath,Path.Combine(AppContext.BaseDirectory,"HostedDriver.exe"),StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Unverified hosted fixture process pair");
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct MouseData { public int x,y; public uint data,flags,time; public nuint extra; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct NativeInput { public uint kind; public MouseData mouse; }
+    [DllImport("user32.dll")] static extern nint WindowFromPoint(System.Drawing.Point point);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out System.Drawing.Point point);
+    [DllImport("user32.dll")] static extern uint SendInput(uint count,NativeInput[] events,int size);
+    static async Task ClickHostedNeutral(Window beta,Button neutral){
+        if(!Hosted || fixture || TestDesktop(true)!="Default")throw new Exception("Hosted input unavailable");
+        var pixel=neutral.PointToScreen(new Point(neutral.ActualWidth/2,neutral.ActualHeight/2));
+        var point=new System.Drawing.Point((int)pixel.X,(int)pixel.Y);
+        var hwnd=Handle(beta);
+        bool HitsBeta()=>GetForegroundWindow()==hwnd && WindowFromPoint(point)==hwnd &&
+            GetWindowThreadProcessId(hwnd,out uint owner)!=0 && owner==Environment.ProcessId;
+        if(!HitsBeta() || !SetCursorPos(point.X,point.Y))throw new Exception("Beta is not the foreground hit target");
+        await Task.Delay(120);
+        if(!neutral.IsMouseOver || !GetCursorPos(out var cursor) || cursor!=point || !HitsBeta())
+            throw new Exception("Neutral control hit test failed");
+        uint before=InputTick();
+        NativeInput[] click=[new(){mouse=new(){flags=2}},new(){mouse=new(){flags=4}}];
+        uint sent=SendInput(2,click,Marshal.SizeOf<NativeInput>());
+        if(sent!=2)throw new Exception($"Incomplete neutral input {sent}/2");
+        await Task.Delay(160);
+        uint after=InputTick();
+        if(!HitsBeta() || before==after)throw new Exception("Last input not verified on Beta");
+        Log($"INPUT Beta={hwnd} owner={Environment.ProcessId} hit={WindowFromPoint(point)} sent={sent} before={before} after={after}");
+    }
     static async Task Drive(string[] args){
         if(TestDesktop(args[0]=="hosted-drive")!=args[1])throw new Exception("Desktop mismatch");
         if(fixture)baseline=uint.Parse(args[3]);
-        CheckParent(uint.Parse(args[2]));
+        VerifyDriverParent(args);
         using var watch=WatchInput(null);
         var type=Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory,"Godview.dll")).GetType("DrewOrbit.Desktop",true)!;
         {
@@ -57,7 +98,7 @@ internal static partial class FocusWindow {
         Console.WriteLine("ready");
         while(await Task.Run(Console.ReadLine) is {} line){
             Check();
-            CheckParent(uint.Parse(args[2]));
+            VerifyDriverParent(args);
             var req=JsonSerializer.Deserialize<Request>(line)!;
             nint h=(nint)req.Previous;
             if(IsWindow(h) && (GetWindowThreadProcessId(h,out uint pid)==0 || pid!=uint.Parse(args[2])))throw new Exception("Non-fixture HWND");
@@ -74,6 +115,9 @@ internal static partial class FocusWindow {
                     .CreateDelegate<Action<int>>();
                 setDelay(req.Delay);
             }
+            var trace=new List<string>();
+            type.GetMethod("ObserveFocusTest",BindingFlags.Static|BindingFlags.NonPublic)!
+                .CreateDelegate<Action<Action<string>>>()(trace.Add);
             var elapsed=Stopwatch.StartNew();
             if(!req.Bar || active)try{
                 message=await Task.Run(()=>act(req.Words,h,async choices=>{
@@ -90,7 +134,7 @@ internal static partial class FocusWindow {
             }catch(Exception e){error=e.GetType().Name+" "+e.Message;}
             elapsed.Stop();
             setDelay?.Invoke(0);
-            Console.WriteLine(JsonSerializer.Serialize(new Reply(message,questions,chosen,active,controller.Changed,error,elapsed.ElapsedMilliseconds)));
+            Console.WriteLine(JsonSerializer.Serialize(new Reply(message,questions,chosen,active,controller.Changed,error,elapsed.ElapsedMilliseconds,trace.ToArray())));
         }
     }
     sealed class Surface{
@@ -122,17 +166,17 @@ internal static partial class FocusWindow {
     }
     static void Log(string s){File.AppendAllText("verification.txt",s+Environment.NewLine);if(Hosted)Console.WriteLine(s);}
     static async Task Matrix(string desktop,bool hosted){
-        using var child=new Process{StartInfo=new ProcessStartInfo(Environment.ProcessPath!){
+        using var child=new Process{StartInfo=new ProcessStartInfo(hosted?Path.Combine(AppContext.BaseDirectory,"HostedDriver.exe"):Environment.ProcessPath!){
             UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
             ArgumentList={fixture?"fixture-drive":hosted?"hosted-drive":"drive",desktop,Environment.ProcessId.ToString(),baseline.ToString()}}};
         child.Start();
         using var watch=WatchInput(child);
         var errors=child.StandardError.ReadToEndAsync();
-        async Task<Reply> Ask(string words,nint previous,bool bar=false,Action? rename=null,int delay=0){
+        async Task<Reply> Ask(string words,nint previous,bool bar=false,Action? rename=null,int delay=0,bool handoff=true){
             Check();
             // The foreground fixture can let its
             // own driver request foreground. Windows still arbitrates every transition.
-            if(hosted || fixture)Log($"HANDOFF allowed={AllowSetForegroundWindow(child.Id)} foreground={GetForegroundWindow()} previous={previous}");
+            if(handoff && (hosted || fixture))Log($"HANDOFF allowed={AllowSetForegroundWindow(child.Id)} foreground={GetForegroundWindow()} previous={previous}");
             await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new Request(words,previous,bar,rename!=null,delay)));
             string line=await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12))??throw new Exception(await errors);
             if(line=="rename" && rename!=null){
@@ -149,6 +193,31 @@ internal static partial class FocusWindow {
         try{
             if(await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(8))!="ready")
                 throw new Exception("Driver not ready "+await errors);
+            // Run first, before any other case can transfer foreground privileges.
+            if(hosted){
+                Log("START hosted last click");
+                var a=new Surface();var b=new Surface();
+                int neutralClicks=0;
+                var neutral=new Button{Content="Neutral test control",Height=42};
+                neutral.Click+=(_,_)=>neutralClicks++;
+                b.Panel.Children.Insert(0,neutral);
+                var alpha=Make("Alpha",a.Panel);var beta=Make("Beta",b.Panel);
+                try{
+                    alpha.Show();beta.Show();beta.Activate();
+                    await Task.Delay(250);
+                    int shell=SHQueryUserNotificationState(out int state);
+                    Log($"READY hosted Alpha={Handle(alpha)} Beta={Handle(beta)} foreground={GetForegroundWindow()} shell={shell} state={state} host={Environment.ProcessId} driver={child.Id}");
+                    await ClickHostedNeutral(beta,neutral);
+                    if(neutralClicks!=1 || a.Changed || b.Changed)throw new Exception("Neutral click did not land exclusively on Beta");
+                    var reply=await Ask("in Alpha, click Demo",Handle(beta),handoff:false);
+                    needless+=reply.Questions;
+                    bool ok=neutralClicks==1 && a.Right(0) && !b.Changed && !reply.ControllerChanged &&
+                        reply.Message!=null && reply.Error==null && reply.Questions==0 && GetForegroundWindow()==Handle(alpha);
+                    Log($"LASTCLICK {(ok?"pass":"fail")} | handoff=false neutral={neutralClicks} Alpha={a} Beta={b} foreground={GetForegroundWindow()} "+JsonSerializer.Serialize(reply));
+                }catch(Exception ex){
+                    Log("LASTCLICK fail | "+JsonSerializer.Serialize(ex.Message));
+                }finally{alpha.Close();beta.Close();}
+            }
             foreach(string scenario in Scenarios)for(int index=0;index<Commands.Length;index++){
                 Check();
                 string words=(index==3 || scenario is "closed" or "bar"?"":"in Alpha, ")+Commands[index];
@@ -208,7 +277,8 @@ internal static partial class FocusWindow {
                     if(scenario=="behind" && !Above(hb,ha)){Report("unsupported","Beta not above Alpha");continue;}
                     if(scenario=="monitor" && System.Windows.Forms.Screen.FromHandle(ha).DeviceName==System.Windows.Forms.Screen.FromHandle(hb).DeviceName){Report("unsupported","same monitor");continue;}
                     if(scenario=="minimized" && alpha.WindowState!=WindowState.Minimized){Report("unsupported","not minimized");continue;}
-                    Log($"READY Alpha={ha} Beta={hb} foreground={GetForegroundWindow()} tab={tabs.SelectedIndex} minimized={alpha.WindowState==WindowState.Minimized}");
+                    int shell=SHQueryUserNotificationState(out int notification);
+                    Log($"READY Alpha={ha} Beta={hb} foreground={GetForegroundWindow()} tab={tabs.SelectedIndex} minimized={alpha.WindowState==WindowState.Minimized} shell={shell} state={notification}");
                     var reply=await Ask(words,back?hb:scenario=="bar" || scenario=="closed" || tab?ha:hb,scenario=="bar");
                     needless+=Math.Max(0,reply.Questions-(scenario=="equal" && !back?1:0));
                     bool fallback=scenario=="closed" && !back;

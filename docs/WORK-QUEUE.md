@@ -1,6 +1,6 @@
 # GODVIEW work queue
 
-**First priority · IN-22** Resolve the requested window before acting. Restore it, check it again immediately before input and retry focus once. Verify clicks, typing, scrolling and returning to the previous target on real windows.
+**First priority · IN-22 · failing on Windows** The hosted test must prove that a background window became the foreground window and its intended control alone received the action. A passing simulation cannot close this item.
 
 Use one row at a time. The lead assigns the next open ID in each lane. Read its note, the named code and the relevant test. Skip past conversations. Return the ID, change, check and remaining risk before picking up the next row. Only the lead integrates and pushes.
 
@@ -10,7 +10,7 @@ The **Check** column names a test group on the [local dashboard](../tools/live/R
 
 | ID | Lane | Check | Task | Short note |
 | --- | --- | --- | --- | --- |
-| IN-22 | Lead | focus-recovery | Recover the intended target | Check the foreground control first for unnamed clicks. Prefer named windows and tabs for explicit requests. Restore focus once before input and never replay an action. |
+| IN-22 | Lead | windows-hosted | Recover the intended target | Require the hosted foreground and control checks. Record wrong-window input, no effects and needless questions separately. |
 | IN-24 | Lead | focus-tabs | Remember recent tabs | Preserve names containing dashes. Ignore notification counters. Browser Back moves through pages, while the other tab switches tabs. |
 | IN-25 | Lead | focus-command | Return unrecognized phrases | Give locations, languages and settings back to normal routing. A named app cannot fall through to a different window. |
 | IN-26 | Lead | focus-launch | Open an installed app | Use a unique installed entry only on a direct switch request. |

@@ -29,7 +29,7 @@ summary b{text-align:right;font-size:14px;font-weight:550}summary .state{justify
 @media(max-width:500px){header{height:62px}.brand{font-size:14px}.brand svg{width:26px}summary{font-size:13px;gap:6px;grid-template-columns:10px 1fr auto auto}summary .state{padding:3px 6px}.bar{grid-template-columns:44px 1fr 78px;gap:6px;font-size:12px}.head p{font-size:13px}nav{gap:6px}#time{display:none}button{padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #work{margin-top:18px}#work .split{flex-wrap:wrap}#work .sub{margin-top:5px}#work .group{flex-wrap:wrap}
-#queue{margin-top:14px;max-height:350px;overflow-y:auto;scrollbar-color:#394f68 transparent;padding:0 6px}
+#background{margin-top:12px;white-space:normal}#queue .state.failed{white-space:normal;text-align:center;max-width:128px}#queue{margin-top:14px;max-height:350px;overflow-y:auto;scrollbar-color:#394f68 transparent;padding:0 6px}
 #queue summary{grid-template-columns:12px 60px minmax(0,1fr) minmax(80px,auto)}#queue summary small{color:var(--cyan);font-size:12px}
 #queue p{max-width:850px;padding-left:92px}#queue .state{font-size:11px}#queue .lane{color:var(--ink);font-weight:600;margin-right:7px}
 #work progress{display:block;width:100%;height:7px;accent-color:var(--good);margin-top:16px;border:0;border-radius:6px;background:#213148;overflow:hidden}
@@ -38,18 +38,19 @@ summary b{text-align:right;font-size:14px;font-weight:550}summary .state{justify
 </style>
 <header><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#8cfade"/><stop offset="1" stop-color="#55a6ff"/></linearGradient></defs><g stroke="url(#g)" stroke-width="3.4" stroke-linecap="round"><path d="M35 13A16 16 0 1 0 35 26L35 20H22"/><path d="M12 20L19 28 30 9"/></g></svg>GODVIEW</div><nav><span class="sub">Windows · Release</span><span id="time" class="sub"></span><span id="link" class="chip waiting" role="status">Connecting</span></nav></header>
 <main>
-<div class="head"><div><h1>Performance &amp; checks</h1><p class="sub">Local test results and measured improvements</p></div><div><a id="commit" href="https://github.com/Drewlized/Godview/tree/main">View main ↗</a><p class="sub" id="branch"></p></div></div>
+<div class="head"><div><h1>Performance &amp; checks</h1><p class="sub">Local and hosted Windows checks with measured improvements</p></div><div><a id="commit" href="https://github.com/Drewlized/Godview/tree/main">View main ↗</a><p class="sub" id="branch"></p></div></div>
 <div class="top">
 <section class="verification"><div class="split"><h2>Verification</h2><span class="eyebrow" id="ratio">Reading test groups</span></div>
 <div class="dial"><svg viewBox="0 0 205 205" aria-hidden="true"><defs><linearGradient id="gauge"><stop stop-color="#52dcb6"/><stop offset="1" stop-color="#6ccaff"/></linearGradient></defs>
 <g fill="none" stroke-width="12" transform="rotate(-90 102 102)"><circle cx="102" cy="102" r="85" stroke="#213148"/><circle id="arc" cx="102" cy="102" r="85" stroke="url(#gauge)" pathLength="100" stroke-dasharray="0 100" stroke-linecap="round"/></g><circle cx="102" cy="102" r="99" fill="none" stroke="#516c88" stroke-width="2" stroke-dasharray="1 7"/></svg>
-<div class="value" aria-live="polite"><b id="count">—</b><small>checks passed</small></div></div>
-<div class="score" id="score"></div><p class="note">A test group contains related checks. Pending means testing hasn’t finished here for this build.</p></section>
+<div class="value" aria-live="polite"><b id="count">—</b><small>checks and actions passed</small></div></div>
+<div class="score" id="score"></div><p class="note">Each group contains related checks. The total includes verified hosted actions, even if the Windows group failed. Pending means there’s no completed result for this build.</p></section>
 <section><div class="split"><h2>Before and after</h2><div class="group" id="tabs" aria-label="Benchmark measure"><button aria-pressed="true">Median</button><button aria-pressed="false">P95</button><button aria-pressed="false">Memory</button></div></div>
 <div id="metrics" aria-live="polite"></div><p class="note" id="legend"></p></section></div>
 <section id="work" hidden>
 <div class="split"><div><h2>Work queue</h2><p class="sub" id="overview"></p></div>
 <div class="group" id="lanes" role="group" aria-label="Filter tasks by assignment"><button aria-pressed="true">All</button><button aria-pressed="false">Lead</button><button aria-pressed="false">Interface</button><button aria-pressed="false">Voice</button><button aria-pressed="false">Checks</button></div></div>
+<div id="background" class="chip failed" role="status">IN-22 · failing on Windows</div>
 <progress id="coverage" aria-label="Current tasks with passing checks or completed reviews"></progress>
 <div class="split"><p class="sub" id="queueHint">Select a task for its note and related check.</p><a href="https://github.com/Drewlized/Godview/blob/main/docs/WORK-QUEUE.md">Full list ↗</a></div>
 <div id="queue" role="region" tabindex="0" aria-label="Task notes"></div></section>
@@ -102,6 +103,9 @@ const suites=[
 ["personal-intent","Owner commands","Checks direct requests and exact control labels, including keyboard shortcuts."],
 ["online-turn","Screen requests","Counts captures, sends and local fallbacks for one request at a time."],
 ["online-window","Picture checks","Simulates visible fields, failed scans and changing windows before sharing."],
+["focus-activation","Window activation","Exercises focus changes, refusals and unresponsive targets using simulated window state."],
+["focus-pulse","Focus input guards","Checks simulated input and foreground changes with a recorder in place of Windows input."],
+["windows-hosted","Hosted Windows","Counts verified actions on a disposable Windows runner. IN-22 tracks the background action separately."],
 ["offline","Windows integration","Isolated Windows desktop with the actual application controls. Includes the Quick bar and editor."]];
 const bench=[
 ["Speech correction",[[1.9156,.0269],[3.8662,.0327],[1532817,1102]]],
@@ -121,11 +125,23 @@ for(const [key,title,note] of suites){
  d.innerHTML='<summary><span>'+title+'</span><b>—</b><span class="state waiting">Waiting</span></summary><p>'+note+'<small></small></p>';
  $("suites").append(d);
 }
-let tasks=[],lane="All",latest={},queueKey="";
+function hostedEvidence(data){
+ const item=data.results?.["windows-hosted"]||{};
+ const current=!data.error && /^[0-9a-f]{40}$/.test(data.head) && /^[0-9a-f]{7,40}$/.test(item.revision) && data.head.startsWith(item.revision);
+ const finished=current && ["passed","failed"].includes(item.state);
+ return {item,finished,background:finished && item.backgroundPassed===true,
+   state:!current && item.state?"earlier":item.state||"waiting"};
+}
+function hostedDetails(item){
+ const n=x=>Number.isSafeInteger(x)&&x>=0?num(x):"—";
+ return n(item.count)+" of "+n(item.total)+" hosted checks passed · Windows matrix "+n(item.right)+" right, "+n(item.wrong)+" wrong, "+n(item.noEffect)+" no effect, "+
+   n(item.unsupported)+" unsupported · "+n(item.needless)+" unnecessary questions · Browsers "+n(item.browserPassed)+"/"+n(item.browserTotal)+" · Other app clicked last "+(item.lastClickPassed?"passed":"unverified");
+}
+let tasks=[],lane="All",latest={},queueKey="",backgroundPassed=false;
 function drawQueue(){
  if(!tasks.length)return;
  const rows=tasks.filter(item=>lane==="All"||item.lane===lane);
- const states=rows.map(({check})=>["Reviewed","Hardware","Follow-up"].includes(check)?check:latest[check]?.state||"waiting");
+ const states=rows.map(({id,check})=>id==="IN-22"?(backgroundPassed?"passed":"failed"):["Reviewed","Hardware","Follow-up"].includes(check)?check:latest[check]?.state||"waiting");
  const key=JSON.stringify([rows,states]);
  if(key===queueKey)return;
  const status={passed:"Passed",earlier:"Earlier",running:"Running",failed:"Failed",waiting:"Pending",interrupted:"Stopped"};
@@ -146,7 +162,7 @@ function drawQueue(){
      box.append(d);
    }
    const badge=box.children[i].querySelector(".state");
-   badge.textContent=Object.hasOwn(status,state)?status[state]:state;
+   badge.textContent=id==="IN-22"?(backgroundPassed?"Verified on Windows":"failing on Windows"):Object.hasOwn(status,state)?status[state]:state;
    badge.className="state "+(state==="Reviewed"?"passed":later?"waiting":state==="passed"||state==="running"||state==="failed"?state:"pending");
  });
  const current=rows.length-future;
@@ -161,17 +177,28 @@ for(const button of $("lanes").children)button.onclick=()=>{
  drawQueue();$("queue").scrollTop=0;
 };
 function update(data){
- latest=data.results||{};drawQueue();
+ const hosted=hostedEvidence(data);
+ backgroundPassed=hosted.background;
+ $("background").textContent="IN-22 · "+(backgroundPassed?"Verified on Windows":"failing on Windows");
+ $("background").className="chip "+(backgroundPassed?"passed":"failed");
+ latest={...data.results,"windows-hosted":{...hosted.item,state:hosted.state}};drawQueue();
  const counts={passed:0,running:0,failed:0,waiting:0,earlier:0,interrupted:0};let total=0,recent=0;
  for(const [key] of suites){
-   const item=data.results[key]||{},state=Object.hasOwn(counts,item.state)?item.state:"waiting";
+   const item=latest[key]||{},state=Object.hasOwn(counts,item.state)?item.state:"waiting";
    counts[state]++;const d=$(key),s=d.querySelector(".state");
    const n=Number.isSafeInteger(item.count)&&item.count>=0?item.count:null;
-   if(state==="passed")total+=n||0;
+   if(key==="windows-hosted"?hosted.finished:state==="passed")total+=n||0;
    const at=Date.parse(item.at);if(at>recent)recent=at;
    d.querySelector("b").textContent=n==null?"—":num(n);
    s.className="state "+(state==="earlier"?"waiting":state==="interrupted"?"pending":state);s.textContent=({passed:"✓ Passed",running:"Running",waiting:"Waiting",failed:"Failed",earlier:"Earlier",interrupted:"Stopped"})[state];
-   d.querySelector("small").textContent=at?new Date(at).toLocaleString()+" · "+item.revision:"No local result yet";
+   const detail=d.querySelector("small");
+   detail.textContent=at?new Date(at).toLocaleString()+" · "+item.revision:item.revision||"No result yet";
+   if(key==="windows-hosted"){
+     detail.textContent+=" · "+hostedDetails(item);
+     if(/^https:\/\/github\.com\/Drewlized\/Godview\/actions\/runs\/\d+(?:\/artifacts\/\d+)?\/?$/i.test(item.artifactUrl)){
+       const link=document.createElement("a");link.href=item.artifactUrl;link.textContent="Windows evidence ↗";detail.append(" · ",link);
+     }
+   }
  }
  const n=counts.passed,m=suites.length;
  $("ratio").textContent=n+" of "+m+" test groups passed";$("arc").setAttribute("stroke-dasharray",n/m*100+" 100");
@@ -208,7 +235,7 @@ async function poll(){
    if(!r.ok)throw Error();const data=await r.json();update(data);
    $("link").className=data.error?"chip pending":"chip live";$("link").innerHTML=data.error?"Read error":'<i class="dot"></i>Live';
    $("time").textContent=new Date(data.time).toLocaleTimeString();
- }catch{$("link").className="chip pending";$("link").textContent="Disconnected";}
+ }catch{update({error:true,results:{}});$("link").className="chip pending";$("link").textContent="Disconnected";}
  setTimeout(poll,2000);
 }
 readQueue();setInterval(readQueue,10000);poll();

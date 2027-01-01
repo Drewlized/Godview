@@ -31,8 +31,7 @@ public static partial class Desktop{
             string? installed=FocusLaunchName(name);
             if(installed==null)return null;
             await ReadyForRequest(token).ConfigureAwait(false);
-            if(SHQueryUserNotificationState(out int state)!=0 || state is 1 or 2 or 3 or 4 ||
-               FullScreens(Monitors().Select(m=>m.Bounds).ToArray()).Length!=0)
+            if(SHQueryUserNotificationState(out int state)!=0 || OccupiedForeground(start.Window,state))
                 return "I left the full-screen app in front.";
             start.RequireUnchanged();
             token.ThrowIfCancellationRequested();

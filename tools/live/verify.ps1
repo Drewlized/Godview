@@ -10,7 +10,7 @@ $suites=@('spoken-repair','plain-speech','stop-phrases','speech-completion','win
           'live-capture','early-answer','task-notes','task-history','stream',
           'queued-bounds','move-there','steering','voice-trust','provider-wait','small-bar','settings-panel',
           'focus-command','focus-tabs','focus-recovery','focus-launch','focused-credential',
-          'credential-text','personal-intent','online-turn','online-window')
+          'credential-text','personal-intent','online-turn','online-window','focus-activation','focus-pulse')
 if($Offline){$suites+='offline'}
 
 function Get-CheckCount([string[]]$Lines,[string]$Suite){
@@ -22,6 +22,7 @@ function Get-CheckCount([string[]]$Lines,[string]$Suite){
         'move-there' {'^(\d+) of \d+ checks passed$'}
         'focus-command' {'^(\d+) of \1 checks passed$'}
         'focus-tabs' {'^(\d+) passed$'}
+        'focus-pulse' {'^(\d+) passed$'}
         'focus-recovery' {'^(\d+) checks passed\.$'}
         'focused-credential' {'^(\d+) checks passed$'}
         'personal-intent' {'^(\d+) passed, 0 failed$'}

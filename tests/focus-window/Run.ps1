@@ -11,6 +11,9 @@ $stage=Join-Path $PSScriptRoot ('obj/focus-'+[guid]::NewGuid().ToString('N'))
 dotnet publish "$PSScriptRoot/FocusWindow.csproj" -c Release --self-contained false -o "$stage/app"
 if($LASTEXITCODE){throw 'Fixture build failed'}
 Copy-Item -LiteralPath $dll -Destination "$stage/app/Godview.dll"
+if($HostedDesktop){
+    Copy-Item -LiteralPath "$stage/app/FocusWindow.exe" -Destination "$stage/app/HostedDriver.exe"
+}
 if($HostedDesktop -or $FixtureDesktop){
     $mode=if($HostedDesktop){"hosted"}else{"fixture"}
     $dir=New-Item -ItemType Directory -Path "$stage/run-$mode"
@@ -41,6 +44,9 @@ if($extra.Count -ne 7 -or ($extra -match '^EXTRA [^|]+\| [^|]+\| (fail|error) \|
 if(($HostedDesktop -or $FixtureDesktop) -and @($extra -match '^EXTRA [^|]+\| [^|]+\| pass \|').Count -ne 7){throw 'Missing foreground focus evidence'}
 if($rows -match '^CASE [^|]+\| [^|]+\| (wrong|error) \|'){throw 'Wrong action or fixture error detected'}
 if($HostedDesktop){
+    if(@($log -match '^INPUT Beta=.* sent=2 ').Count -ne 1 -or
+       @($log -match '^LASTCLICK pass .*handoff=false neutral=1 ').Count -ne 1 -or
+       $log -match '^LASTCLICK fail'){throw 'Hosted last-click verification failed'}
     # A single-monitor hosted runner cannot exercise the monitor rows.
     $misses=@($rows -notmatch '^CASE [^|]+\| [^|]+\| right \|' -notmatch '^CASE monitor \| [^|]+\| unsupported \| no second monitor$')
     if($misses.Count){throw "$($misses.Count) foreground checks did not demonstrate the requested action"}

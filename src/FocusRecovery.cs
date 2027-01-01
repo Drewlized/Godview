@@ -70,13 +70,15 @@ public static partial class Desktop{
                 if(tab!=null && ReadTab()!=tab)throw Changed();
             }
             // Do not switch away from a game, presentation or full-screen application.
-            if(SHQueryUserNotificationState(out int state)!=0 || state is 1 or 2 or 3 or 4 ||
-                FullScreens(Monitors().Select(m=>m.Bounds).ToArray()).Length!=0)throw NotReady();
+            if(SHQueryUserNotificationState(out int state)!=0 || OccupiedForeground(current.Window,state))
+                throw new InputTakeoverException("The active desktop is busy or full screen.",StopReason.Other);
             if(Quiet()!=current)throw NotReady();
             Identity();
             if(Quiet()!=current)throw NotReady();
-            try{Focus(window);}
-            catch(InvalidOperationException e)when(StopReasons.Of(e)==StopReason.WindowsRefused){throw NotReady();}
+            if(!ActivateForeground(window,pid,()=>Quiet(),token,FocusTrace)){
+                if(GetForegroundWindow()!=current.Window && !Front)throw NotReady();
+                throw new InputTakeoverException("Windows kept another window in front.",StopReason.WindowsRefused);
+            }
         }
         void Verify(bool newTab=false){
             Identity(newTab);

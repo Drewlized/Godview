@@ -96,7 +96,7 @@ public static partial class Desktop
     {
         var sample=new LastInput{Size=(uint)Marshal.SizeOf<LastInput>()};
         if(!GetLastInputInfo(ref sample)||!GetCursorPos(out var pt))throw new InputTakeoverException("I couldn’t check for a takeover. I stopped.");
-        var (at,x,y)=Typing.Cover(sample.Time,pt.X,pt.Y);
+        var (at,x,y)=Typing.Cover(CoverFocusPulse(sample.Time,pt),pt.X,pt.Y);
         return new(at,new(x,y),GetForegroundWindow());
     }
     // Target selection already checked availability. Re-read the identity after
@@ -235,4 +235,3 @@ internal sealed class VisualMemory
         return best;
     }
 }
-

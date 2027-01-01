@@ -250,6 +250,10 @@ public static partial class Desktop{
             return await Task.Run(()=>FocusInput(selected.Handle,command,lease,token),token);
         }catch(OperationCanceledException){throw;}
         catch(Exception e)when(FocusTabUnavailable(e) || e is InputTakeoverException or TimeoutException){
+            if(e is InputTakeoverException {Cause:StopReason.Other,Message:"The active desktop is busy or full screen."})return e.Message;
+            if(StopReasons.Of(e) is StopReason.NotInFront or StopReason.WindowsRefused)return "Windows kept another window in front.";
+            if(StopReasons.Of(e)==StopReason.Administrator)return "Windows won't let me control an administrator window.";
+            if(StopReasons.Of(e) is StopReason.HeldKey or StopReason.YourInput or StopReason.UnknownInput)return "I stopped because you were using the computer.";
             return "The target changed or wasn't ready, so I stopped.";
         }
     }

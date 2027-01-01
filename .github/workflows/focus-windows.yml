@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - 'src/Focus*.cs'
+      - 'src/Desktop.cs'
+      - 'src/FullScreenTurn.cs'
+      - 'src/Presence.cs'
+      - 'tools/live/hosted.cjs'
       - 'tests/focus-window/**'
       - 'tests/focus-browser/**'
       - 'tests/PrivateDesktop.ps1'

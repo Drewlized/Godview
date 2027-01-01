@@ -3,7 +3,7 @@ using System.Text;
 namespace DrewOrbit;
 
 // No Windows API, processes or physical input. Drive the production lease with fake windows.
-enum StopReason{NotInFront,TargetChanged,WindowsRefused}
+enum StopReason{NotInFront,TargetChanged,WindowsRefused,Other}
 static class StopReasons{
     internal static StopReason Of(Exception e)=>StopReason.WindowsRefused;
 }
@@ -35,9 +35,13 @@ public static partial class Desktop{
     record Monitor(Rectangle Bounds);
     static Monitor[] Monitors()=>[new(new(-1280,0,1280,1024)),new(new(0,0,1920,1080))];
     static int SHQueryUserNotificationState(out int value){value=state;return 0;}
-    static Rectangle[] FullScreens(Rectangle[] displays)=>fullscreen?displays:[];
+    static bool OccupiedForeground(nint h,int value)=>fullscreen || value is 1 or 3 or 4;
     static void RequireFocus(nint h){if(front!=h)throw new Exception("not in front");}
     static void Focus(nint h){calls++;if(!blocked){front=h;minimized=false;onFocus?.Invoke();}}
+    static Action<string>? FocusTrace=>null;
+    static bool ActivateForeground(nint h,uint process,Action guard,CancellationToken token,Action<string>? log){
+        guard();Focus(h);return front==h;
+    }
     static void Assert(bool yes){if(!yes)throw new Exception($"Failed check {count+1}");count++;}
     static void Refuse(Action act){
         try{act();}catch(InputTakeoverException){count++;return;}
@@ -56,6 +60,9 @@ public static partial class Desktop{
         front=2;l.BeforeInput();Assert(calls==2 && front==1);Refuse(l.BeforeInput);
         l=Start();l.BringForward();blocked=true;front=2;Refuse(l.BeforeInput);Refuse(l.BeforeInput);Assert(calls==2);
         l=Start();title="other";l.BringForward();title="song changed";l.BeforeInput();Assert(calls==1);
+        l=Start();state=2;l.BringForward();l.BeforeInput();Assert(calls==1);
+        l=Start();state=4;Refuse(l.BringForward);Assert(calls==0);
+        l=Start();state=1;Refuse(l.BringForward);Assert(calls==0);
         foreach(Action interfere in new Action[]{()=>held=true,()=>at++,()=>pid++,()=>front=0,()=>state=3,()=>fullscreen=true,()=>offscreen=true}){
             l=Start();interfere();Refuse(l.BringForward);Assert(calls==0);
         }

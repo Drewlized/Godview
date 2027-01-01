@@ -64,3 +64,20 @@ for(const invalid of [markdown.replace("P0-02","QA-01"),markdown.replace("Keep c
   assert.equal(request().code,503);
 }
 console.log("Passed queue checks for both tables, access restrictions and invalid rows.");
+const dashboard=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
+const inline=dashboard.split("<script>")[1].split("</script>")[0];
+new vm.Script(inline);
+const groups=JSON.parse(inline.split("const suites=")[1].split(";")[0]);
+assert.equal(groups.filter(([id])=>id==="windows-hosted").length,1);
+for(const name of ["focus-activation","focus-pulse"])assert.ok(groups.some(([id])=>id===name));
+const evidence=vm.runInNewContext(inline.slice(inline.indexOf("function hostedEvidence("),inline.indexOf("function hostedDetails("))+"\nhostedEvidence");
+const hostedCase=(state,backgroundPassed,revision=head)=>evidence({head,results:{"windows-hosted":{state,revision,backgroundPassed}}});
+assert.equal(evidence({head,results:{}}).background,false);
+for(const state of ["running","earlier","interrupted","waiting"])assert.equal(hostedCase(state,true).background,false);
+for(const flag of [false,undefined,"true",1])assert.equal(hostedCase("passed",flag).background,false);
+assert.equal(hostedCase("failed",true).state,"failed");
+assert.equal(hostedCase("failed",true).background,true);
+assert.equal(hostedCase("passed",true,head.slice(0,8)).background,true);
+assert.equal(hostedCase("passed",true,main).background,false);
+assert.equal(hostedCase("passed",true,main).finished,false);
+console.log("Passed hosted Windows and IN-22 evidence checks.");

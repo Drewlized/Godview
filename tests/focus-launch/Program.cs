@@ -9,7 +9,8 @@ static class Apps{
 }
 public static partial class Desktop{
     static readonly AsyncLocal<uint> focusScope=new();
-    record Activity{internal void RequireUnchanged(){}}
+    record Activity{internal void RequireUnchanged(){} internal nint Window=>1;}
+    static bool OccupiedForeground(nint window,int state)=>false;
     static Activity Measure()=>new();
     static Task ReadyForRequest(CancellationToken token)=>Task.CompletedTask;
     static int SHQueryUserNotificationState(out int state){state=5;return 0;}

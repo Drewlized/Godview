@@ -14,6 +14,33 @@ namespace DrewOrbit;
 public static partial class Desktop{
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")]static extern int FilmStyle(nint h,int index);
     [DllImport("user32.dll",EntryPoint="IsZoomed")]static extern bool FilmZoomed(nint h);
+    [DllImport("user32.dll")]static extern nint OpenInputDesktop(uint flags,bool inherit,uint access);
+    [DllImport("user32.dll")]static extern bool CloseDesktop(nint desktop);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern bool GetUserObjectInformationW(nint h,int index,StringBuilder name,int size,out int needed);
+    [DllImport("user32.dll",EntryPoint="SystemParametersInfoW")]static extern bool FocusSystemInfo(uint action,uint value,out int result,uint flags);
+    // A shell notification hint is not a focus lock. A second logged-on
+    // profile can report "not present" on an active interactive desktop.
+    // Never switch on a screen saver, a secure desktop or a failed check.
+    static bool InteractiveForeground(nint front){
+        if(front==0 || !IsWindowVisible(front) || !FocusSystemInfo(0x72,0,out var saver,0) || saver!=0)return false;
+        var desktop=OpenInputDesktop(0,false,1);
+        if(desktop==0)return false;
+        try{
+            var name=new StringBuilder(256);
+            return GetUserObjectInformationW(desktop,2,name,name.Capacity*2,out _) &&
+                name.ToString().Equals("Default",StringComparison.OrdinalIgnoreCase) && GetForegroundWindow()==front;
+        }finally{CloseDesktop(desktop);}
+    }
+    // The overlay deliberately hides even for a movie behind another app.
+    // A user-requested switch instead checks the app that would lose focus.
+    static bool OccupiedForeground(nint front,int state){
+        if(state is 3 or 4 || state==1 && !InteractiveForeground(front))return true;
+        if(front==0 || front==GetShellWindow())return false;
+        if(!ReplyRect(front,out var r) || r.R<=r.L || r.B<=r.T)return true;
+        var box=Rectangle.FromLTRB(r.L,r.T,r.R,r.B);
+        bool zoomed=FilmZoomed(front) && (FilmStyle(front,-16)&0x00040000)!=0;
+        return Monitors().Any(m=>FullScreen.Covers(new(box,zoomed,false,state==2 && !zoomed && box.Contains(m.Bounds)),m.Bounds));
+    }
     // Any thread. Programs that don't answer can't hold it up: nothing here asks a program itself.
     internal static Rectangle[] FullScreens(Rectangle[] displays){
         var front=GetForegroundWindow();
