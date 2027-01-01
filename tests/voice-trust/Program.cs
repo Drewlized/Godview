@@ -751,6 +751,7 @@ static class VisualMemory{internal static bool Reference(string q)=>false;}
 sealed record VideoGoal(string Mode){internal static object? Read(string q,bool open)=>null;internal static string Clean(string q)=>q.ToLowerInvariant().Trim('.',' ');}
 static class AppKnowledge{internal static string SpeechName(string q)=>q;}
 public static partial class Desktop{
+    internal static bool CredentialFieldFocused(nint previous)=>false;
     internal static string CloseRequested(IntPtr h,string what,CancellationToken t){Popup.Closing?.Invoke();return "Closed.";}
     internal static Pointing? Pointer;
     internal static Pointing? PointNow()=>Pointer is {} p?p with{At=Clock.Now}:null;

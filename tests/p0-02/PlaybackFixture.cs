@@ -4,6 +4,7 @@ using System.Text;
 using System.Globalization;
 using System.Diagnostics;
 using NAudio.Wave;
+using CredentialText=DrewOrbit.CredentialText;
 
 class PlaybackFixture
 {

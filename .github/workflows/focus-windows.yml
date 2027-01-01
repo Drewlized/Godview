@@ -28,6 +28,7 @@ jobs:
           FOCUS_RUNNER: ${{ runner.environment }}
         run: |
           if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Revision mismatch' }
+          Write-Output "Image $env:ImageOS, interactive $([Environment]::UserInteractive), build $([Environment]::OSVersion.Version.Build)"
           dotnet build src/DrewOrbit.csproj -c Release
           if ($LASTEXITCODE) { throw 'Release build failed' }
           pwsh -NoProfile -File tests/focus-window/Run.ps1 -HostedDesktop

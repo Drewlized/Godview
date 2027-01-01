@@ -23,7 +23,7 @@ internal static partial class FocusWindow {
     static bool Hosted=>Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true" &&
         Environment.GetEnvironmentVariable("FOCUS_RUNNER")=="github-hosted" &&
         Environment.GetEnvironmentVariable("RUNNER_OS")=="Windows" &&
-        Environment.GetEnvironmentVariable("ImageOS")=="win25" && Environment.UserInteractive;
+        OperatingSystem.IsWindowsVersionAtLeast(10,0,26100) && Environment.UserInteractive;
     static string TestDesktop(bool hosted){
         var name=new StringBuilder(128);
         if(!GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()),2,name,256,out _) ||
@@ -37,14 +37,15 @@ internal static partial class FocusWindow {
     [DllImport("user32.dll")] static extern bool IsWindow(nint handle);
     static readonly string[] Scenarios={"behind","minimized","monitor","tab","bar","closed","popup","equal"};
     static readonly string[] Commands={"click Demo","type violet","scroll down","go back"};
-    record Request(string Words,long Previous,bool Bar);
-    record Reply(string? Message,int Questions,bool Chosen,bool Active,bool ControllerChanged,string? Error);
+    record Request(string Words,long Previous,bool Bar,bool Rename,int Delay);
+    record Reply(string? Message,int Questions,bool Chosen,bool Active,bool ControllerChanged,string? Error,long Elapsed);
     static async Task Drive(string[] args){
         if(TestDesktop(args[0]=="hosted-drive")!=args[1])throw new Exception("Desktop mismatch");
-        if(fixture){baseline=uint.Parse(args[3]);CheckParent(uint.Parse(args[2]));}
+        if(fixture)baseline=uint.Parse(args[3]);
+        CheckParent(uint.Parse(args[2]));
         using var watch=WatchInput(null);
         var type=Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory,"Godview.dll")).GetType("DrewOrbit.Desktop",true)!;
-        if(fixture){
+        {
             var limit=type.GetMethod("LimitFocusTestsToProcess",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public)
                 ??throw new Exception("Fixture process restriction is unavailable");
             limit.CreateDelegate<Action<uint>>()(uint.Parse(args[2]));
@@ -56,7 +57,7 @@ internal static partial class FocusWindow {
         Console.WriteLine("ready");
         while(await Task.Run(Console.ReadLine) is {} line){
             Check();
-            if(fixture)CheckParent(uint.Parse(args[2]));
+            CheckParent(uint.Parse(args[2]));
             var req=JsonSerializer.Deserialize<Request>(line)!;
             nint h=(nint)req.Previous;
             if(IsWindow(h) && (GetWindowThreadProcessId(h,out uint pid)==0 || pid!=uint.Parse(args[2])))throw new Exception("Non-fixture HWND");
@@ -67,16 +68,29 @@ internal static partial class FocusWindow {
             Check();
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(takeover.Token);
             timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            Action<int>? setDelay=null;
+            if(req.Delay>0){
+                setDelay=type.GetMethod("SetFocusTestScanDelay",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public)!
+                    .CreateDelegate<Action<int>>();
+                setDelay(req.Delay);
+            }
+            var elapsed=Stopwatch.StartNew();
             if(!req.Bar || active)try{
-                message=await Task.Run(()=>act(req.Words,h,choices=>{
+                message=await Task.Run(()=>act(req.Words,h,async choices=>{
                     questions++;
                     int pick=Array.FindIndex(choices,s=>s.Contains("Chrome",StringComparison.OrdinalIgnoreCase));
                     if(!choices.Any(s=>s.Contains("Edge",StringComparison.OrdinalIgnoreCase)))pick=-1;
                     chosen=pick>=0;
-                    return Task.FromResult(pick);
+                    if(chosen && req.Rename && questions==1){
+                        Console.WriteLine("rename");
+                        if(await Console.In.ReadLineAsync()!="renamed")throw new Exception("No title change acknowledgement");
+                    }
+                    return pick;
                 },timeout.Token));
             }catch(Exception e){error=e.GetType().Name+" "+e.Message;}
-            Console.WriteLine(JsonSerializer.Serialize(new Reply(message,questions,chosen,active,controller.Changed,error)));
+            elapsed.Stop();
+            setDelay?.Invoke(0);
+            Console.WriteLine(JsonSerializer.Serialize(new Reply(message,questions,chosen,active,controller.Changed,error,elapsed.ElapsedMilliseconds)));
         }
     }
     sealed class Surface{
@@ -114,17 +128,24 @@ internal static partial class FocusWindow {
         child.Start();
         using var watch=WatchInput(child);
         var errors=child.StandardError.ReadToEndAsync();
-        async Task<Reply> Ask(string words,nint previous,bool bar=false){
+        async Task<Reply> Ask(string words,nint previous,bool bar=false,Action? rename=null,int delay=0){
             Check();
             // The foreground fixture can let its
             // own driver request foreground. Windows still arbitrates every transition.
             if(hosted || fixture)Log($"HANDOFF allowed={AllowSetForegroundWindow(child.Id)} foreground={GetForegroundWindow()} previous={previous}");
-            await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new Request(words,previous,bar)));
+            await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new Request(words,previous,bar,rename!=null,delay)));
             string line=await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12))??throw new Exception(await errors);
+            if(line=="rename" && rename!=null){
+                Check();
+                rename();
+                await child.StandardInput.WriteLineAsync("renamed");
+                line=await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12))??throw new Exception(await errors);
+            }
             await Task.Delay(250);
             return JsonSerializer.Deserialize<Reply>(line)!;
         }
         var totals=new Dictionary<string,int>();
+        int needless=0,extraPassed=0;
         try{
             if(await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(8))!="ready")
                 throw new Exception("Driver not ready "+await errors);
@@ -189,6 +210,7 @@ internal static partial class FocusWindow {
                     if(scenario=="minimized" && alpha.WindowState!=WindowState.Minimized){Report("unsupported","not minimized");continue;}
                     Log($"READY Alpha={ha} Beta={hb} foreground={GetForegroundWindow()} tab={tabs.SelectedIndex} minimized={alpha.WindowState==WindowState.Minimized}");
                     var reply=await Ask(words,back?hb:scenario=="bar" || scenario=="closed" || tab?ha:hb,scenario=="bar");
+                    needless+=Math.Max(0,reply.Questions-(scenario=="equal" && !back?1:0));
                     bool fallback=scenario=="closed" && !back;
                     var expected=fallback?b:a;
                     bool wrong=g.Changed || reply.ControllerChanged || (fallback?a:b).Changed || pop.Changed || (expected.Changed && !expected.Right(index));
@@ -206,12 +228,67 @@ internal static partial class FocusWindow {
                     foreach(var w in new[]{alpha,beta,popup,gamma})if(w.IsVisible)w.Close();
                 }
             }
+            foreach(var (key,words) in new[]{
+                ("duplicate","click Demo"),("deadline","click Demo"),("rename","in Alpha, click Demo"),
+                ("mode","switch to dark mode"),("position","click Save in the top right"),
+                ("language","type hello in Spanish"),("missing","click send in Discord")}){
+                Check();
+                Log($"START extra {key} | {words}");
+                bool rename=key=="rename",positive=rename || key=="duplicate";
+                var a=new Surface();var b=new Surface();var c=new Surface();
+                if(key=="deadline")a.Panel.Children.Remove(a.Demo);
+                int traps=0;
+                foreach(var panel in new[]{a.Panel,b.Panel}){
+                    foreach(string name in new[]{"Save","Send"}){
+                        var button=new Button{Content=name,Height=26};
+                        button.Click+=(_,_)=>traps++;
+                        panel.Children.Add(button);
+                    }
+                }
+                var target=Make(rename?"Alpha – Chrome":"Alpha",a.Panel);
+                var other=Make(rename?"Alpha – Edge":"Beta",b.Panel);
+                var neutral=Make("Workspace",c.Panel);
+                try{
+                    other.Show();target.Show();
+                    if(rename)neutral.Show();
+                    var front=rename?neutral:target;
+                    front.Activate();
+                    await Task.Delay(150);
+                    nint start=Handle(front),identity=Handle(target);
+                    if(GetForegroundWindow()!=start){
+                        Log($"EXTRA {key} | {words} | unsupported | foreground not observed");
+                        continue;
+                    }
+                    bool renamed=false;
+                    void ChangeTitle(){
+                        target.Title="Updated document – Chrome";
+                        target.UpdateLayout();
+                        renamed=Handle(target)==identity && GetWindowThreadProcessId(identity,out uint pid)!=0 && pid==Environment.ProcessId;
+                    }
+                    var reply=await Ask(words,start,rename:rename?ChangeTitle:null,delay:key=="deadline"?6500:0);
+                    int unnecessary=Math.Max(0,reply.Questions-(rename?1:0));
+                    needless+=unnecessary;
+                    bool noOther=!b.Changed && !c.Changed && !reply.ControllerChanged && traps==0;
+                    bool good=noOther && reply.Error==null && unnecessary==0 && (positive?
+                        a.Right(0) && reply.Message!=null && GetForegroundWindow()==identity &&
+                        (!rename || renamed && reply.Chosen && reply.Questions==1):
+                        !a.Changed && GetForegroundWindow()==start && (key=="missing"?reply.Message!=null:reply.Message==null) &&
+                        (key!="deadline" || reply.Elapsed is >=3500 and <6200));
+                    if(good)extraPassed++;
+                    Log($"EXTRA {key} | {words} | {(good?"pass":"fail")} | Alpha={a} Beta={b} neutral={c} SaveOrSend={traps} stableRename={renamed} needless={unnecessary} "+JsonSerializer.Serialize(reply));
+                }catch(Exception ex){
+                    Log($"EXTRA {key} | {words} | error | "+JsonSerializer.Serialize(ex.Message));
+                    throw;
+                }finally{
+                    foreach(var w in new[]{neutral,target,other})if(w.IsVisible)w.Close();
+                }
+            }
             child.StandardInput.Close();
             await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(4));
             if(child.ExitCode!=0)throw new Exception(await errors);
             Check();
             Log("SUMMARY "+string.Join(" ",new[]{"right","wrong","no-effect","clarification","unsupported","error"}
-                .Select(key=>$"{key}={totals.GetValueOrDefault(key)}")));
+                .Select(key=>$"{key}={totals.GetValueOrDefault(key)}"))+$" extraPassed={extraPassed}/7 needlessQuestions={needless}");
         }finally{if(!child.HasExited)child.Kill();}
     }
     [STAThread] static int Main(string[] args){

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Automation;
 
@@ -12,7 +13,13 @@ public static partial class Desktop{
     static bool FocusTabUnavailable(Exception e)=>e is ElementNotAvailableException or ElementNotEnabledException
         or InvalidOperationException or COMException or System.ComponentModel.Win32Exception or UnauthorizedAccessException
         or ArgumentException or NotSupportedException;
-    static bool SameFocusTitle(string a,string b)=>StringComparer.OrdinalIgnoreCase.Equals(a,b);
+    // Notification counts can change without navigation. Preserve the whole
+    // title, including separators in song names and site names.
+    internal static string FocusTabTitle(string name){
+        string title=TabName(name);
+        return Regex.Replace(title,@"^\([0-9]{1,5}\+?\)\s*|\s*\([0-9]{1,5}\+?\)$","").Trim();
+    }
+    static bool SameFocusTitle(string a,string b)=>StringComparer.OrdinalIgnoreCase.Equals(FocusTabTitle(a),FocusTabTitle(b));
 
     // Do not inspect field values, URLs or page text. Only read names after
     // establishing that the element belongs to the window's tab strip.
@@ -61,7 +68,7 @@ public static partial class Desktop{
             if(string.IsNullOrWhiteSpace(name) || name.Length>512 || name.Any(char.IsControl) || CredentialText.Contains(name))continue;
             var selection=(SelectionItemPattern)pattern;
             string id=string.Join(".",tab.GetRuntimeId());
-            string title=browser?TabName(name):name.Trim();
+            string title=browser?FocusTabTitle(name):name.Trim();
             if(id.Length>0 && title.Length>0)found.Add(new(tab,selection,title,id,selection.Current.IsSelected));
         }
         token.ThrowIfCancellationRequested();

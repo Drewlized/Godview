@@ -625,7 +625,8 @@ internal sealed class Brain : IDisposable
         bool send=remote!=null;
         // A raw frame has no proof that every sensitive pixel was obscured.
         if(send && picture!=null)throw new IOException("Screen images stay on this PC. Use a local model for pictures.");
-        if(CredentialText.Contains(prompt))throw new IOException("Private text cannot be sent to a model.");
+        if(send && CredentialText.Contains(prompt))throw new IOException("Private text cannot be sent to a provider.");
+        if(!send)prompt=CredentialText.Redact(prompt);
         string preferences=Preferences==null?"":await Preferences.Read(send,planner!=null,localFrame||picture!=null,token);
         token.ThrowIfCancellationRequested();
         RequireSelection(destination);
@@ -1064,8 +1065,3 @@ internal sealed class Brain : IDisposable
     }
     public void Dispose(){ Use(null); Release("application shutdown"); }
 }
-
-
-
-
-

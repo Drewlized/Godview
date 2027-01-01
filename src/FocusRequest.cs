@@ -14,7 +14,7 @@ public static partial class Desktop{
             get{
                 if(!Candidate(Handle))return false;
                 GetWindowThreadProcessId(Handle,out uint id);
-                return Pid==id && (Tab!=null || Title==Name(Handle));
+                return Pid==id;
             }
         }
         internal string Label=>Tab??App;
@@ -23,6 +23,11 @@ public static partial class Desktop{
     // The desktop test can narrow discovery to its host process. It cannot
     // grant access, substitute foreground state or skip any dispatch check.
     static readonly AsyncLocal<uint> focusScope=new();
+    static readonly AsyncLocal<int> testScanDelay=new();
+    internal static void SetFocusTestScanDelay(int milliseconds){
+        if(focusScope.Value==0 || milliseconds is <0 or >8000)throw new InvalidOperationException();
+        testScanDelay.Value=milliseconds;
+    }
     internal static void LimitFocusTestsToProcess(uint process){
         if(process==0 || focusScope.Value!=0)throw new ArgumentException(nameof(process));
         focusScope.Value=process;
@@ -44,7 +49,7 @@ public static partial class Desktop{
     static void RememberPlace(FocusPlace? place){
         if(place==null)return;
         lock(focusLock){
-            visited.RemoveAll(x=>x.Handle==place.Handle && (place.Tab==null || x.Tab==null || x.Tab==place.Tab));
+            visited.RemoveAll(x=>x.Handle==place.Handle && (place.Tab==null || x.Tab==null || SameFocusTitle(x.Tab,place.Tab)));
             visited.Insert(0,place);
             if(visited.Count>12)visited.RemoveRange(12,visited.Count-12);
         }
@@ -57,10 +62,12 @@ public static partial class Desktop{
             var place=PlaceOf(h);
             if(place==null)return;
             if(Browser(h)){
-                var name=Regex.Split(place.Title,@"\s[-–—]\s")[0].Trim();
-                if(name.Length>0)place=place with{Tab=name};
+                var name=SelectedFocusTab(h,CancellationToken.None)??FocusTabTitle(Regex.Replace(place.Title,
+                    @"(?i)\s[-–—]\s(?:Google Chrome|Microsoft Edge|Mozilla Firefox|Brave|Opera|Vivaldi)$",""));
+                if(name.Length==0 || CredentialText.Contains(name))return;
+                place=place with{Tab=name};
             }
-            RememberPlace(place);
+            if(h==GetForegroundWindow())RememberPlace(place);
         }catch(Exception e)when(e is InvalidOperationException or ArgumentException){}
     }
     sealed record FocusCommand(string Target,string Verb,string Value){
@@ -88,7 +95,7 @@ public static partial class Desktop{
             return new(target,"click",label);
         }
     }
-    static string FocusName(string value)=>Regex.Replace(value.ToLowerInvariant().Trim(),@"^(?:www\.|microsoft (?=edge)|google (?=chrome))|\.com$","");
+    static string FocusName(string value)=>Regex.Replace(FocusTabTitle(value).ToLowerInvariant().Trim(),@"^(?:www\.|microsoft (?=edge)|google (?=chrome))|\.com$","");
     static int FocusRank(string name,string key){
         name=FocusName(name);
         if(name==key)return 3;
@@ -102,13 +109,28 @@ public static partial class Desktop{
         return place.Label;
     }
     static FocusPlace[] FocusCandidates(FocusCommand command,nint previous,CancellationToken ct){
+        var front=PlaceOf(GetForegroundWindow());
+        var click=command.Verb=="click"?new PersonalIntent("click",command.Value):
+            command.Verb=="personal"?PersonalIntent.Parse(command.Value):null;
+        bool search=command.Target.Length==0 && click is {Kind:"click",Question:null};
+        // No enumeration, including other tab strips, before an unqualified
+        // click has first had a chance to bind to the active window.
+        if(front!=null && command.Target.Length==0){
+            if(command.Verb=="back" && command.Value=="" && Browser(front.Handle))return [front];
+            if(click?.Question!=null)return [front];
+            if(search && FindPersonal(front.Handle,click!,ct)!=null)return [front];
+        }
+        if(search && focusScope.Value!=0 && testScanDelay.Value>0){
+            ct.WaitHandle.WaitOne(testScanDelay.Value);
+            ct.ThrowIfCancellationRequested();
+        }
         var windows=Windows().Select(PlaceOf).OfType<FocusPlace>().ToArray();
         FocusPlace[] trail;
         lock(focusLock)trail=visited.ToArray();
-        var front=PlaceOf(GetForegroundWindow());
         var prior=windows.FirstOrDefault(p=>p.Handle==previous);
         if(command.Verb=="back"){
             var current=front??prior;
+            if(command.Value=="" && current!=null && Browser(current.Handle))return [current];
             string? tab=current==null?null:SelectedFocusTab(current.Handle,ct);
             foreach(var old in trail){
                 ct.ThrowIfCancellationRequested();
@@ -116,9 +138,10 @@ public static partial class Desktop{
                 if(old.Handle==current?.Handle && (old.Tab==null || SameFocusTitle(old.Tab,tab??"")))continue;
                 if(command.Value is "app" or "application" or "window" && old.Handle==current?.Handle)continue;
                 if(command.Value is "tab" or "site" or "website" && old.Tab==null && !Browser(old.Handle))continue;
-                if(old.Tab!=null && !IsIconic(old.Handle) && !FocusTabNames(old.Handle,ct).Contains(old.Tab,StringComparer.OrdinalIgnoreCase))continue;
+                if(old.Tab!=null && !IsIconic(old.Handle) && !FocusTabNames(old.Handle,ct).Any(name=>SameFocusTitle(name,old.Tab)))continue;
                 return [old];
             }
+            if(command.Value is "tab" or "site" or "website")return [];
             if(prior!=null && prior.Handle!=current?.Handle)return [prior];
             return windows.Where(w=>w.Handle!=current?.Handle && Viewable(w.Handle)).Take(1).ToArray();
         }
@@ -137,16 +160,16 @@ public static partial class Desktop{
             int max=ranked.Max(pair=>pair.Rank);
             return ranked.Where(pair=>pair.Rank==max).Select(pair=>pair.Place).ToArray();
         }
-        if(command.Verb=="click" || command.Verb=="personal" && PersonalIntent.Parse(command.Value) is {Kind:"click",Question:null}){
-            var match=command.Verb=="click"?new PersonalIntent("click",command.Value):PersonalIntent.Parse(command.Value)!;
+        if(search){
             var candidates=new List<FocusPlace>();
             foreach(var place in windows){
                 ct.ThrowIfCancellationRequested();
-                if(!Viewable(place.Handle))continue;
-                try{if(FindPersonal(place.Handle,match,ct)!=null)candidates.Add(place);}
+                if(place.Handle==front?.Handle || !Viewable(place.Handle))continue;
+                try{if(FindPersonal(place.Handle,click!,ct)!=null)candidates.Add(place);}
                 catch(Exception e)when(FocusTabUnavailable(e)){}
             }
             if(candidates.Count>0)return candidates.ToArray();
+            if(front!=null)return [front];
         }
         // No explicit target was lost. A closed or unavailable window is never
         // a reason to reuse its old control or coordinates.
@@ -156,17 +179,28 @@ public static partial class Desktop{
     internal static bool FocusCommandRequested(string words)=>FocusCommand.Parse(words)!=null;
     internal static Task<string?> FocusRequest(string words,nint previous,Func<string[],Task<int>> choose,CancellationToken token)=>
         RouteFocus(words,previous,choose,null,token);
-    internal sealed record FocusIdentity(nint Window,uint Pid,string Title,string? Tab);
+    internal sealed record FocusIdentity(nint Window,uint Pid,string? Tab);
     internal static async Task<string?> RouteFocus(string words,nint previous,Func<string[],Task<int>> choose,Func<string,Task>? confirm,CancellationToken token,
         Action<FocusIdentity[]>? retain=null,FocusIdentity? answer=null){
         var command=FocusCommand.Parse(words);
         if(command==null)return null;
         try{
             var matches=await focusScan.TryRead(ct=>FocusCandidates(command,previous,ct),TimeSpan.FromSeconds(4),token);
-            if(matches==null)return "The window list didn't respond in time.";
-            if(matches.Length==0)return command.Target.Length>0?"I couldn't find that window or tab.":"No other visible window is available.";
+            if(matches==null || matches.Length==0){
+                if(answer!=null)return "The chosen window or tab changed.";
+                if(command.Target.Length==0)return matches==null?null:"No other visible window is available.";
+                // A grammatical suffix can be a location, language or setting.
+                // Hand it back intact unless it actually identifies an app or site.
+                bool known=await Task.Run(()=>KnownFocusApp(command.Target) ||
+                    SkillApps.All.Any(a=>Regex.IsMatch(command.Target,@"\A(?:"+a.Said+@")\z",RegexOptions.IgnoreCase)) ||
+                    Intent.Sites.Keys.Any(site=>FocusName(site)==FocusName(command.Target)) ||
+                    Regex.IsMatch(command.Target,@"(?i)^[\w-]+(?:\.[\w-]+)+$"),token);
+                if(matches!=null && command.Verb=="switch" && known)
+                    return await OpenFocusApp(command.Target,token)??"That app isn't available to open.";
+                return known?"I couldn't verify the requested app or site.":null;
+            }
             int index=0;
-            var identities=matches.Select(m=>new FocusIdentity(m.Handle,m.Pid,m.Title,m.Tab)).ToArray();
+            var identities=matches.Select(m=>new FocusIdentity(m.Handle,m.Pid,m.Tab)).ToArray();
             if(answer!=null){
                 index=Array.IndexOf(identities,answer);
                 if(index<0 || identities.Count(i=>i==answer)!=1)return "The chosen window or tab changed.";
@@ -183,7 +217,8 @@ public static partial class Desktop{
                 token.ThrowIfCancellationRequested();
                 if(!selected.Valid || !FocusEligible(selected.Handle))throw Error("That window closed before I could use it.");
                 var origin=PlaceOf(GetForegroundWindow())??PlaceOf(previous);
-                if(origin!=null)RememberPlace(origin with{Tab=SelectedFocusTab(origin.Handle,token)});
+                if(origin!=null && (origin.Handle!=selected.Handle || command.Verb=="switch" || selected.Tab!=null))
+                    RememberPlace(origin with{Tab=SelectedFocusTab(origin.Handle,token)});
                 var binding=new FocusLease(selected.Handle,token);
                 binding.BringForward();
                 if(selected.Tab!=null && !SameFocusTitle(SelectedFocusTab(selected.Handle,token)??"",selected.Tab)){
@@ -196,6 +231,8 @@ public static partial class Desktop{
             },token);
             if(command.Verb is "switch" or "back"){
                 await Task.Run(lease.BeforeInput,token);
+                if(command.Verb=="back" && command.Value=="" && Browser(selected.Handle))
+                    return await Task.Run(()=>FollowResult(selected.Handle,"back",token,plainBack:true),token);
                 return "Switched to "+FocusLabel(selected)+".";
             }
             if(command.Verb is "personal" or "click"){
@@ -222,14 +259,15 @@ public static partial class Desktop{
             .Where(e=>!e.Current.IsPassword && InWindow(h,e)).ToArray();
         if(typing){
             var focus=AutomationElement.FocusedElement;
-            var edits=choices.Where(e=>!Regex.IsMatch(e.Current.Name+" "+e.Current.AutomationId,@"(?i)password|passcode|one.time|security code|verification code|\b(?:pin|otp|address bar|url|omnibox|address and search|command|shell)\b")).ToArray();
+            if(focus!=null && InWindow(h,focus) && CredentialControl(focus))return "Enter credentials directly in their field.";
+            var edits=choices.Where(e=>!CredentialControl(e) && !Regex.IsMatch(e.Current.Name+" "+e.Current.AutomationId,@"(?i)\b(?:address bar|url|omnibox|address and search|command|shell)\b")).ToArray();
             var field=edits.FirstOrDefault(e=>focus!=null && Automation.Compare(e,focus))??(edits.Length==1?edits[0]:null);
             if(field==null)return "I couldn't identify one editable field in that window.";
             var value=command.Value;
             if(value.Length==0 || CredentialText.Contains(value) || ProcessName(Check(h)) is "explorer" or "searchhost" or "searchapp" or "startmenuexperiencehost" ||
                 Regex.IsMatch(value,@"[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|(?i)^\s*(?:javascript|data|file|shell|ms-settings|powershell|cmd|vbscript)\s*:"))return "I couldn't use that text safely.";
             lease.BeforeInput();
-            if(field.Current.IsPassword || !field.Current.IsEnabled || field.Current.IsOffscreen || !InWindow(h,field))return "The text field changed.";
+            if(CredentialControl(field) || !field.Current.IsEnabled || field.Current.IsOffscreen || !InWindow(h,field))return "The text field changed.";
             if(field.TryGetCurrentPattern(ValuePattern.Pattern,out var vp) && vp is ValuePattern v && !v.Current.IsReadOnly && v.Current.Value==""){
                 RequireFocus(h);token.ThrowIfCancellationRequested();v.SetValue(value);
             }else{

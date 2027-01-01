@@ -8,7 +8,8 @@ $directory=Join-Path $root 'artifacts/live'
 $path=Join-Path $directory 'results.json'
 $suites=@('spoken-repair','plain-speech','stop-phrases','speech-completion','windows-intent',
           'live-capture','early-answer','task-notes','task-history','stream',
-          'queued-bounds','move-there','steering','voice-trust','provider-wait','small-bar','settings-panel')
+          'queued-bounds','move-there','steering','voice-trust','provider-wait','small-bar','settings-panel',
+          'focus-command','focus-tabs','focus-recovery')
 if($Offline){$suites+='offline'}
 
 function Get-CheckCount([string[]]$Lines,[string]$Suite){
@@ -18,6 +19,9 @@ function Get-CheckCount([string[]]$Lines,[string]$Suite){
         'steering' {'^PASS (\d+) steering checks$'}
         'queued-bounds' {'^(\d+) of \d+ queued bounds checks passed$'}
         'move-there' {'^(\d+) of \d+ checks passed$'}
+        'focus-command' {'^(\d+) of \1 checks passed$'}
+        'focus-tabs' {'^(\d+) passed$'}
+        'focus-recovery' {'^(\d+) checks passed\.$'}
         'small-bar' {'^PASS (\d+) small bar checks$'}
         'settings-panel' {'^(\d+) passed, \d+ failed$'}
         'voice-trust' {'^(\d+) passed, \d+ failed$'}
@@ -84,6 +88,8 @@ try{
             # Keep child output in memory only. Publish no transcript, test inputs or paths.
             $lines=switch($suite){
                 'provider-wait' {pwsh -NoProfile -File tests/provider-wait/Run.ps1 2>&1}
+                'focus-command' {pwsh -NoProfile -File tests/focus-command/Run.ps1 2>&1}
+                'focus-tabs' {pwsh -NoProfile -File tests/focus-tabs/Run.ps1 2>&1}
                 stream {pwsh -NoProfile -File tests/inference-load/Run-BrainStream.ps1 2>&1}
                 offline {pwsh -NoProfile -File tests/Offline.ps1 2>&1}
                 default {dotnet run -c Release --project "tests/$suite" 2>&1}

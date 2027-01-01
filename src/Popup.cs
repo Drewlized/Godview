@@ -595,7 +595,7 @@ public partial class Popup : Window
     }
     async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0,bool reopen=false)
     {
-        if(CredentialText.Contains(text)){Caption("Enter credentials directly in their field.");return;}
+        if(PrivateInput(text)){Caption("Enter credentials directly in their field.");return;}
         bool stopTaken=StopIsForSomethingElse;
         bool partStart=parts?.Starting==true;
         var windowsAsked=TakeWindowsTurn() with{Click=fromMic && clickTurns.Remove(turn)};
@@ -667,7 +667,7 @@ public partial class Popup : Window
                 token.ThrowIfCancellationRequested();
                 windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
                 if(string.IsNullOrWhiteSpace(text)){Home("I couldn’t make out any words","Nothing was changed");noWords=true;return;}
-                if(CredentialText.Contains(text)){Home("Enter credentials directly in their field.","Nothing was saved.");return;}
+                if(PrivateInput(text)){Home("Enter credentials directly in their field.","Nothing was saved.");return;}
                 var said=SpokenRepair.Resolve(text);
                 if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}
                 if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I couldn’t tell what to change","Nothing was changed");unclear=text;return;}
@@ -680,7 +680,7 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
-            if(CredentialText.Contains(q)){Caption("Enter credentials directly in their field.");return;}
+            if(PrivateInput(q)){Caption("Enter credentials directly in their field.");return;}
             if(!check && !fieldMode && !conversationOnly && request==0 && !mine &&
                (windowsAsked.Click || SpokenRepair.ReportsCommand(q) || SecondCheck.ReadOnlyRequest(q) && !LocalReading(q) && !AsksAboutScreen(q))){
                 // Keep the original sentence out of command splitting and all
@@ -1756,29 +1756,3 @@ public partial class Popup : Window
         return "Stopped.";
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

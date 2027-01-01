@@ -20,7 +20,7 @@ with TemporaryDirectory() as directory:
 <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><NuGetAudit>false</NuGetAudit></PropertyGroup>
 <ItemGroup><PackageReference Include="NAudio.WinMM" Version="2.2.1"/></ItemGroup>
 </Project>""", encoding="utf-8")
-    for name in ("Input48.cs", "MicHealth.cs", "SpeechBacklog.cs", "PacketOrder.cs", "AutoLevel.cs", "AppPaths.cs", "OldName.cs"):
+    for name in ("Input48.cs", "MicHealth.cs", "SpeechBacklog.cs", "PacketOrder.cs", "AutoLevel.cs", "AppPaths.cs", "OldName.cs", "CredentialText.cs"):
         (root / name).write_bytes((src / name).read_bytes())
     capture = Path(__file__).with_name("CaptureFixture.cs").read_text(encoding="utf-8")
     (root / "CaptureFixture.cs").write_text(capture.replace(

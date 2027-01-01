@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Text;
 using System.Threading;
 
 namespace DrewOrbit;
@@ -14,7 +13,6 @@ public static partial class Desktop{
         readonly CancellationToken token;
         readonly Activity start;
         readonly bool browser;
-        string title;
         string? tab;
         bool attempted,brought,issued,recovered;
 
@@ -24,17 +22,10 @@ public static partial class Desktop{
             token.ThrowIfCancellationRequested();
             start=Measure();
             pid=Check(window);
-            title=Title();
             browser=Browser(window);
             if(browser && !IsIconic(window))tab=ReadTab();
         }
 
-        string Title(){
-            var text=new StringBuilder(4096);
-            int n=GetWindowText(window,text,text.Capacity);
-            if(n<=0 || n>=text.Capacity-1)throw Changed();
-            return text.ToString();
-        }
         static InputTakeoverException Changed()=>new(TitleChanged,StopReason.TargetChanged);
         static InputTakeoverException NotReady()=>new(OtherWindow,StopReason.NotInFront);
         string ReadTab(){
@@ -45,7 +36,7 @@ public static partial class Desktop{
         }
         void Identity(bool newTab=false){
             token.ThrowIfCancellationRequested();
-            if(Check(window)!=pid || !newTab && Title()!=title)throw Changed();
+            if(Check(window)!=pid)throw Changed();
         }
         Activity Quiet(){
             token.ThrowIfCancellationRequested();
@@ -91,14 +82,12 @@ public static partial class Desktop{
             Identity(newTab);
             if(!Front || SHQueryUserNotificationState(out int state)!=0 || state==3)throw NotReady();
             Visible();
-            string expected=newTab?Title():title;
             string? selected=browser?ReadTab():null;
             if(!newTab && tab!=null && selected!=tab)throw Changed();
-            if(Check(window)!=pid || Title()!=expected)throw Changed();
+            if(Check(window)!=pid)throw Changed();
             RequireFocus(window);
             if(Quiet().Window!=window || !Front)throw NotReady();
             token.ThrowIfCancellationRequested();
-            if(newTab)title=expected;
             tab=selected;
         }
         void EnsureReady(bool initial){

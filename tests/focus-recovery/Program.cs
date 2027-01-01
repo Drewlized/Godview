@@ -55,7 +55,8 @@ public static partial class Desktop{
         minimized=true;l.BringForward();Assert(calls==1 && l.Ready && !minimized);
         front=2;l.BeforeInput();Assert(calls==2 && front==1);Refuse(l.BeforeInput);
         l=Start();l.BringForward();blocked=true;front=2;Refuse(l.BeforeInput);Refuse(l.BeforeInput);Assert(calls==2);
-        foreach(Action interfere in new Action[]{()=>held=true,()=>at++,()=>pid++,()=>title="other",()=>front=0,()=>state=3,()=>fullscreen=true,()=>offscreen=true}){
+        l=Start();title="other";l.BringForward();title="song changed";l.BeforeInput();Assert(calls==1);
+        foreach(Action interfere in new Action[]{()=>held=true,()=>at++,()=>pid++,()=>front=0,()=>state=3,()=>fullscreen=true,()=>offscreen=true}){
             l=Start();interfere();Refuse(l.BringForward);Assert(calls==0);
         }
         l=Start();l.BringForward();front=2;at++;Refuse(l.BeforeInput);Assert(calls==1);

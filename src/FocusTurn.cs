@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 namespace DrewOrbit;
 
 public partial class Popup{
+    bool PrivateInput(string? value)=>CredentialText.Contains(value) ||
+        CredentialText.Contains(value,true) && Desktop.CredentialFieldFocused(previous);
     sealed record WindowChoice(string Words,string[] Options,Desktop.FocusIdentity[] Identities,nint Prior,long Asked);
     WindowChoice? windowChoice;
 

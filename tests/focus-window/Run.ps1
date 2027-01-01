@@ -3,7 +3,7 @@ param([switch]$HostedDesktop,[switch]$FixtureDesktop,[string]$Assembly="$PSScrip
 $ErrorActionPreference='Stop'
 if($FixtureDesktop -and ($HostedDesktop -or $PSBoundParameters.ContainsKey('Assembly'))){throw 'Use the default Release assembly with FixtureDesktop only'}
 if($HostedDesktop -and ($env:GITHUB_ACTIONS -cne 'true' -or $env:FOCUS_RUNNER -cne 'github-hosted' -or
-    $env:RUNNER_OS -cne 'Windows' -or $env:ImageOS -cne 'win25' -or ![Environment]::UserInteractive)){
+    $env:RUNNER_OS -cne 'Windows' -or ![OperatingSystem]::IsWindowsVersionAtLeast(10,0,26100) -or ![Environment]::UserInteractive)){
     throw 'Hosted foreground checks require a disposable GitHub-hosted Windows 2025 runner.'
 }
 $dll=(Resolve-Path -LiteralPath $Assembly).Path
@@ -36,6 +36,9 @@ if($FixtureDesktop){Write-Output $log[-1]}
 $rows=@($log -match '^CASE ')
 $keys=@($rows | ForEach-Object { ($_ -split ' \| ',3)[0..1] -join ' | ' } | Sort-Object -Unique)
 if($rows.Count -ne 32 -or $keys.Count -ne 32 -or $log[-1] -notmatch '^SUMMARY '){throw 'Incomplete focus matrix'}
+$extra=@($log -match '^EXTRA ')
+if($extra.Count -ne 7 -or ($extra -match '^EXTRA [^|]+\| [^|]+\| (fail|error) \|')){throw 'Incomplete or failed focus checks'}
+if(($HostedDesktop -or $FixtureDesktop) -and @($extra -match '^EXTRA [^|]+\| [^|]+\| pass \|').Count -ne 7){throw 'Missing foreground focus evidence'}
 if($rows -match '^CASE [^|]+\| [^|]+\| (wrong|error) \|'){throw 'Wrong action or fixture error detected'}
 if($HostedDesktop){
     # A single-monitor hosted runner cannot exercise the monitor rows.

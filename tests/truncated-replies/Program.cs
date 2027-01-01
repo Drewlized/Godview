@@ -150,13 +150,47 @@ using(var stop=new CancellationTokenSource()){
     Check(await server.Left.WaitAsync(TimeSpan.FromSeconds(5)).ContinueWith(t=>t.IsCompletedSuccessfully),"chat: cancelling closes the connection so the server can stop","still connected");
 }
 
+Console.WriteLine("-- local prompt and incremental delivery");
+Forget();
+const string page="page with Password field, 2027-01-01, 20261231, password: ";
+const string fake="SyntheticValueQ41";
+server.Reply(Text("Page received."),End("stop"),Done);
+var request=server.CaptureNext();
+saw=await Outcome(()=>Call(brain,brainType,"Ask",page+fake,null,(Action<string>)(_=>{}),default(CancellationToken)));
+bool redacted=false;
+if(request.IsCompletedSuccessfully){
+    using var payload=JsonDocument.Parse(await request);
+    var user=payload.RootElement.GetProperty("messages").EnumerateArray().Last();
+    redacted=user.GetProperty("role").GetString()=="user" &&
+        user.GetProperty("content").GetString()==page+"[private]" &&
+        !payload.RootElement.GetRawText().Contains(fake,StringComparison.Ordinal);
+}
+Check(redacted && saw=="returned: Page received.","local request keeps the field label and dates and replaces only the password value",saw);
+Forget();
+
+// The next SSE event waits for the previous complete-word preview. The final
+// event cannot rescue a missing preview, even on a slow machine.
+var firstWord=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var nextWords=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var previews=new System.Collections.Concurrent.ConcurrentQueue<string>();
+server.Reply(Text("Paris is"),Text(" in Fra"),Text("nce."),End("stop"),Done);
+server.PauseAfter(firstWord.Task,nextWords.Task);
+saw=await Outcome(()=>Chat(stream:text=>{
+    previews.Enqueue(text);
+    if(text=="Paris")firstWord.TrySetResult();
+    if(text=="Paris is in")nextWords.TrySetResult();
+}));
+Check(!server.PreviewTimeout && previews.Take(2).SequenceEqual(new[]{"Paris","Paris is in"}) &&
+    previews.LastOrDefault()=="Paris is in France." && saw=="returned: Paris is in France.",
+    "local stream delivers complete words before the final reply",string.Join(" | ",previews)+" / "+saw);
+Forget();
+
 Console.WriteLine("-- remote provider path");
 var remoteType=T("Remote");
 var claude=Activator.CreateInstance(remoteType,"Claude","claude-sonnet-4-6",true,true,"placeholder")!;
 string Message(string text,string reason)=>JsonSerializer.Serialize(new{content=new[]{new{type="text",text}},stop_reason=reason});
-Task<object?> Claude(bool plan)=>remoteType.GetMethod("ClaudeReply",Any)!.GetParameters().Length>3
-    ?Call(claude,remoteType,"ClaudeReply",http,Array.Empty<byte>(),default(CancellationToken),!plan)
-    :Call(claude,remoteType,"ClaudeReply",http,Array.Empty<byte>(),default(CancellationToken));
+Task<object?> Claude(bool plan)=>Call(claude,remoteType,"ClaudeReply",http,
+    new List<object>{new {role="user",content="Tell me about Paris"}},default(CancellationToken),!plan);
 server.Json(Message("Paris is in France.","end_turn"));
 saw=await Outcome(()=>Claude(false));
 Check(saw=="returned: Paris is in France.","Messages API: end_turn is complete",saw);
@@ -181,6 +215,11 @@ sealed class Loopback:IDisposable
 {
     readonly TcpListener listener=new(IPAddress.Loopback,0);
     string[] parts=[];
+    TaskCompletionSource<byte[]>? capture;
+    Task[] pauses=[];
+    internal bool PreviewTimeout {get;private set;}
+    internal Task<byte[]> CaptureNext()=>(capture=new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+    internal void PauseAfter(params Task[] signals){pauses=signals;PreviewTimeout=false;}
     bool abort,hang,json;
     TaskCompletionSource left=new();
     internal Uri Address {get;}
@@ -209,9 +248,23 @@ sealed class Loopback:IDisposable
             head.Append((char)one[0]);
         }
         var size=head.ToString().Split("\r\n").FirstOrDefault(l=>l.StartsWith("Content-Length:",StringComparison.OrdinalIgnoreCase));
-        if(size!=null)await wire.ReadExactlyAsync(new byte[int.Parse(size.Split(':')[1])]);
+        var body=size==null?Array.Empty<byte>():new byte[int.Parse(size.Split(':')[1])];
+        if(body.Length>0)await wire.ReadExactlyAsync(body);
+        var pending=capture;capture=null;
+        pending?.TrySetResult(body);
+        var gates=pauses;pauses=[];
         await Write(wire,$"HTTP/1.1 200 OK\r\nContent-Type: {(json?"application/json":"text/event-stream")}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n");
-        foreach(var part in parts)await Write(wire,$"{Encoding.UTF8.GetByteCount(part):x}\r\n{part}\r\n");
+        int index=0;
+        foreach(var part in parts){
+            await Write(wire,$"{Encoding.UTF8.GetByteCount(part):x}\r\n{part}\r\n");
+            if(index<gates.Length){
+                try{await gates[index].WaitAsync(TimeSpan.FromSeconds(3));}
+                catch(TimeoutException){PreviewTimeout=true;}
+                // Give the 42 ms progress coalescer a separate frame.
+                await Task.Delay(100);
+            }
+            index++;
+        }
         if(hang){await wire.ReadAsync(one);left.TrySetResult();return;}
         if(!abort)await Write(wire,"0\r\n\r\n");
     }

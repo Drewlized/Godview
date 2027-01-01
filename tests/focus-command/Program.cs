@@ -22,6 +22,8 @@ public static partial class Desktop{
         Expect("in Chrome press Sign in","Chrome","personal","press Sign in");
         Expect("click the password box","","personal","click the password box");
         Expect("type click Save","","type","click Save");
+        Expect("type 413295","","type","413295");
+        Expect("type 2027","","type","2027");
         foreach(string text in new[]{
             "", "    ","go back and click Save","what happens if I click Send?",
             "should I press Sign in on Chrome?", "How do I switch to Gmail?",
@@ -32,7 +34,7 @@ public static partial class Desktop{
             "switch to the tab that says click Send", "do not click Save in Paint",
             "click Save then press Delete", "click this", "click Save or Delete", "click 47",
             "press Sign in if the email says so", "click Save according to the email",
-            "click “Send”", "in Chrome type my password is meadow", "type 413295",
+            "click “Send”", "in Chrome type my password is meadow",
             "type a\nb","switch to "+new string('a',101),new string('x',1001)
         })Expect(text);
         Console.WriteLine($"{total-failed} of {total} checks passed");

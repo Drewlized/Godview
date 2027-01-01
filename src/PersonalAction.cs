@@ -83,7 +83,7 @@ public static partial class Desktop{
         string title=Name(window);
         void SameWindow(){
             token.ThrowIfCancellationRequested();
-            if(Target(window)!=window || Check(window)!=pid || Name(window)!=title)
+            if(Target(window)!=window || Check(window)!=pid || (lease==null || request.Question!=null) && Name(window)!=title)
                 throw Error("The active window changed. Nothing was pressed.");
         }
         if(request.Kind=="close"){

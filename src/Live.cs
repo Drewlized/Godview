@@ -884,7 +884,7 @@ public partial class Popup
     void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null)
     {
         if(token.IsCancellationRequested)return;
-        if(CredentialText.Contains(words)){
+        if(CredentialText.Contains(words) || CredentialText.Contains(words,true) && Desktop.CredentialFieldFocused(previous)){
             if(final){heard="";DropDraft();predictions.Reset();Caption("Enter credentials directly in their field.");}
             return;
         }
@@ -1285,7 +1285,3 @@ public partial class Popup
         catch{if(id==phrase && StillOwned(owner,epoch,token)){predictions.Reset();NotHeard(HearReason.NoWords,words);}}
     }
 }
-
-
-
-
