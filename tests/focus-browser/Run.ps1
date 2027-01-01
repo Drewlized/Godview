@@ -6,5 +6,10 @@ if($env:GITHUB_ACTIONS -cne 'true' -or $env:FOCUS_RUNNER -cne 'github-hosted' -o
     throw 'Browser smoke requires an interactive disposable GitHub-hosted Windows 2025 runner.'
 }
 $dll=(Resolve-Path -LiteralPath $GodviewDll).Path
-dotnet run -c Release --project "$PSScriptRoot/FocusBrowser.csproj" -p:NuGetAudit=false -- "$dll"
-if($LASTEXITCODE){throw 'Browser focus regression'}
+$stage=Join-Path $PSScriptRoot ('obj/focus-'+[guid]::NewGuid().ToString('N'))
+dotnet publish "$PSScriptRoot/FocusBrowser.csproj" -c Release --self-contained false -o "$stage/app"
+if($LASTEXITCODE){throw 'Browser fixture build failed'}
+Copy-Item -LiteralPath $dll -Destination "$stage/app/Godview.dll"
+$dir=New-Item -ItemType Directory -Path "$stage/run"
+. "$PSScriptRoot/../HostedFocus.ps1"
+Invoke-HostedFocus "$stage/app/FocusBrowser.exe" $dir.FullName "$stage/app/Godview.dll"

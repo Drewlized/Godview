@@ -8,6 +8,7 @@ on:
       - 'tests/focus-window/**'
       - 'tests/focus-browser/**'
       - 'tests/PrivateDesktop.ps1'
+      - 'tests/HostedFocus.ps1'
       - '.github/workflows/focus-windows.yml'
 permissions:
   contents: read
