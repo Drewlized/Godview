@@ -775,10 +775,126 @@ internal sealed class Brain : IDisposable
             $"That step was cut off {why}, so I didn't run it. Try a shorter or simpler request.");
     }
 
-    // What llama-server says when the graphics card fails under it.
+    // Wait separately from transport cancellation. A handler can ignore its
+    // token. Dispose late streams and observe late read failures.
+    static async Task<T> WaitForTransport<T>(Task<T> work,CancellationToken token){
+        try{return await work.WaitAsync(token).ConfigureAwait(false);}
+        catch(OperationCanceledException) when(token.IsCancellationRequested){
+            _=DiscardLate(work);
+            throw;
+        }
+        static async Task DiscardLate(Task<T> pending){
+            try{if(await pending.ConfigureAwait(false) is IDisposable owned)owned.Dispose();}
+            catch(Exception error){Debug.WriteLine($"Abandoned model request: {error.GetType().Name}");}
+        }
+    }
+
+    // Private to one StreamReader. Its buffer is never reused after a
+    // cancelled read, even if the transport holds it until much later.
+    sealed class ReplyStream(Stream source):Stream{
+        public override bool CanRead=>source.CanRead;
+        public override bool CanSeek=>false;
+        public override bool CanWrite=>false;
+        public override long Length=>throw new NotSupportedException();
+        public override long Position{get=>throw new NotSupportedException();set=>throw new NotSupportedException();}
+        public override void Flush(){}
+        public override long Seek(long offset,SeekOrigin origin)=>throw new NotSupportedException();
+        public override void SetLength(long length)=>throw new NotSupportedException();
+        public override void Write(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
+        public override int Read(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default){
+            var read=source.ReadAsync(buffer,token);
+            return read.IsCompletedSuccessfully?read:new(WaitForTransport(read.AsTask(),token));
+        }
+        protected override void Dispose(bool disposing){
+            if(disposing)source.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    // The server's local error message can signal a lost GPU. Only examine a
+    // bounded diagnostic prefix and honor Stop during an unfinished error body.
     const string Compute="Compute error";
-    static async Task<bool> ComputeError(HttpResponseMessage reply,CancellationToken token)=>
-        (await reply.Content.ReadAsStringAsync(token).ConfigureAwait(false)).Contains(Compute,StringComparison.Ordinal);
+    static async Task<bool> ComputeError(HttpResponseMessage reply,CancellationToken token){
+        var body=await WaitForTransport(reply.Content.ReadAsStreamAsync(token),token).ConfigureAwait(false);
+        using var reader=new StreamReader(new ReplyStream(body));
+        var buffer=new char[4096];
+        int retained=0,remaining=65536;
+        while(remaining>0){
+            token.ThrowIfCancellationRequested();
+            int count=await reader.ReadAsync(buffer.AsMemory(retained,Math.Min(remaining,buffer.Length-retained)),token).ConfigureAwait(false);
+            if(count==0)return false;
+            remaining-=count;
+            int length=retained+count;
+            if(buffer.AsSpan(0,length).Contains(Compute,StringComparison.Ordinal))return true;
+            retained=Math.Min(length,Compute.Length-1);
+            buffer.AsSpan(length-retained,retained).CopyTo(buffer);
+        }
+        return false;
+    }
+
+    // A silence timeout alone cannot bound memory. A peer can send a line
+    // without a terminator, or keep extending the answer with small events.
+    const int MaxReplyChars=1<<20;
+    static async System.Collections.Generic.IAsyncEnumerable<string> ReplyLines(StreamReader reader,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+    {
+        var buffer=new char[4096];
+        var line=new StringBuilder();
+        // Current requests ask for at most 2400 tokens. Allow several events
+        // per token plus metadata, and four line endings per CRLF event.
+        // A byte-free delta or a comment still costs a parse and a blank
+        // line still consumes transport work, even if the answer never grows.
+        int linesLeft=16384,endingsLeft=4*linesLeft,charsLeft=16*MaxReplyChars;
+        while(true){
+            token.ThrowIfCancellationRequested();
+            int count=await reader.ReadAsync(buffer.AsMemory(),token).ConfigureAwait(false);
+            if(count==0)break;
+            charsLeft-=count;
+            if(charsLeft<0)throw new IOException("The reply stream was too large.");
+            int start=0;
+            while(start<count){
+                int length=buffer.AsSpan(start,count-start).IndexOfAny('\r','\n');
+                bool ended=length>=0;
+                if(!ended)length=count-start;
+                if(line.Length+length>MaxReplyChars)throw new IOException("The reply event was too large.");
+                line.Append(buffer,start,length);
+                // Empty lines, including the LF after CR, carry no data here.
+                if(ended && --endingsLeft<0)throw new IOException("The reply framing was too large.");
+                if(ended && line.Length!=0){
+                    if(--linesLeft<0)throw new IOException("The reply stream was too large.");
+                    yield return line.ToString();
+                    line.Clear();
+                }
+                start+=length+1;
+            }
+        }
+        if(line.Length!=0){
+            if(linesLeft==0)throw new IOException("The reply stream was too large.");
+            yield return line.ToString();
+        }
+    }
+    // The backreference can consume at most 180 characters before a mark.
+    // Keep those characters and a mandatory separator. Excess leading
+    // whitespace cannot participate in either sentence, but can otherwise
+    // make the matcher try hundreds of thousands of start positions.
+    static string SentencePair(StringBuilder answer,int boundary,int middle,int last){
+        int start=Math.Max(boundary,0);
+        string pair=answer.ToString(start,answer.Length-start);
+        int split=middle-start;
+        int excess=last-middle-182;
+        if(excess>0){
+            if(!pair.AsSpan(split+1,excess).IsWhiteSpace())return "";
+            pair=pair.Remove(split+1,excess);
+        }
+        // Without a preceding mark the first sentence must start at zero.
+        if(boundary<0)return middle>180?"":pair;
+        excess=split-182;
+        if(excess<=0)return pair;
+        return pair.AsSpan(1,excess).IsWhiteSpace()?pair.Remove(1,excess):"";
+    }
+
+
     // Callers that act on the reply keep the default and never see a partial one.
     internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null,TimeSpan? timeout=null,TimeProvider? timeProvider=null,Func<string?>? requestContext=null,bool partial=false)
     {
@@ -793,21 +909,27 @@ internal sealed class Brain : IDisposable
         using var deadline = new CancellationTokenSource(patience,clock);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token,deadline.Token);
         try{
-        using var req=new HttpRequestMessage(HttpMethod.Post,endpoint)
-        {
-            Content = new ByteArrayContent(payload)
-        };
-        req.Content.Headers.ContentType=new("application/json");
-        using var result=await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,limit.Token).ConfigureAwait(false);
+        // A handler that ignores cancellation still owns the request until
+        // SendAsync completes. WaitForTransport disposes a late response.
+        async Task<HttpResponseMessage> Send(CancellationToken ct){
+            ct.ThrowIfCancellationRequested();
+            using var req=new HttpRequestMessage(HttpMethod.Post,endpoint){Content=new ByteArrayContent(payload)};
+            req.Content.Headers.ContentType=new("application/json");
+            return await http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct).ConfigureAwait(false);
+        }
+        using var result=await WaitForTransport(Send(limit.Token),limit.Token).ConfigureAwait(false);
+        limit.Token.ThrowIfCancellationRequested();
         if(provider=="Local AI" && result.StatusCode==System.Net.HttpStatusCode.InternalServerError && await ComputeError(result,limit.Token).ConfigureAwait(false))
             throw new EngineFaultException("The local engine stopped working. Please try again.");
         if(!result.IsSuccessStatusCode) throw new IOException($"{provider} · {Remote.Failure((int)result.StatusCode)}");
-        using var reader = new StreamReader(await result.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false));
+        var body=await WaitForTransport(result.Content.ReadAsStreamAsync(limit.Token),limit.Token).ConfigureAwait(false);
+        using var reader=new StreamReader(new ReplyStream(body));
         var answer=new StringBuilder();
+        int thirdLast=-1,secondLast=-1,last=-1,duplicateEnd=-1;
         var frame=new Stopwatch();
         bool ended=false;
         string? reason=null;
-        while(await reader.ReadLineAsync(limit.Token).ConfigureAwait(false) is string line)
+        await foreach(var line in ReplyLines(reader,limit.Token).ConfigureAwait(false))
         {
             limit.Token.ThrowIfCancellationRequested();
             if(!line.StartsWith("data:",StringComparison.Ordinal))continue;
@@ -840,15 +962,25 @@ internal sealed class Brain : IDisposable
                 if(chunk.Length>0){
                     firstContentMs??=total.Elapsed.TotalMilliseconds;
                     contentChunks++;
+                    if(answer.Length+chunk.Length>MaxReplyChars)throw new IOException("The reply was too large.");
                     outputCharacters+=chunk.Length;
                     if(clock.GetElapsedTime(opened)<TimeSpan.FromMinutes(8))deadline.CancelAfter(patience);
                 }
-                answer.Append(chunk);
-                if(report!=null && answer.Length>16 && ".!?".Contains(answer[answer.Length-1])){
-                    var duplicate=System.Text.RegularExpressions.Regex.Match(answer.ToString(),@"(?i)(?:^|(?<=[.!?])\s+)(?<sentence>[^.!?\r\n]{8,180}[.!?])\s+\k<sentence>$");
-                    if(duplicate.Success){answer.Length=duplicate.Groups["sentence"].Index+duplicate.Groups["sentence"].Length;reason="stop";ended=true;break;}
+                // A repeated sentence ends with exactly two punctuation marks
+                // after its boundary. Include the preceding mark for lookbehind
+                // and keep all intervening whitespace, even across chunks.
+                if(report!=null){
+                    for(int i=0;i<chunk.Length;i++)
+                        if(chunk[i] is '.' or '!' or '?')
+                            (thirdLast,secondLast,last)=(secondLast,last,answer.Length+i);
                 }
-                if(report!=null && answer.Length!=0 && (!frame.IsRunning || frame.ElapsedMilliseconds>=42))
+                if(chunk.Length>0)duplicateEnd=-1;
+                answer.Append(chunk);
+                if(report!=null && chunk.Length>0 && secondLast>=0 && last==answer.Length-1 && answer.Length>16){
+                    var duplicate=System.Text.RegularExpressions.Regex.Match(SentencePair(answer,thirdLast,secondLast,last),@"(?i)(?:^|(?<=[.!?])\s+)(?<sentence>[^.!?\r\n]{8,180}[.!?])\s+\k<sentence>$");
+                    if(duplicate.Success)duplicateEnd=secondLast+1;
+                }
+                if(report!=null && chunk.Length!=0 && duplicateEnd<0 && answer.Length!=0 && (!frame.IsRunning || frame.ElapsedMilliseconds>=42))
                 {
                     report(answer.ToString().Trim());
                     frame.Restart();
@@ -856,6 +988,9 @@ internal sealed class Brain : IDisposable
             }
         }
         limit.Token.ThrowIfCancellationRequested();
+        // Repetition is a display hint. It cannot establish a successful finish,
+        // replace a provider refusal or discard a later correction.
+        if(duplicateEnd>=0)answer.Length=duplicateEnd;
         string response=answer.ToString().Trim();
         if(!ended || response.Length==0 && reason=="stop") throw new IOException("The reply was interrupted. Please try again.");
         string settled=Settle(response,reason,partial);

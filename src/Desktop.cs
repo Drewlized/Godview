@@ -593,7 +593,7 @@ public static partial class Desktop
         }
     }
     public static string Inspect(IntPtr hwnd,CancellationToken ct=default)=>InspectCore(hwnd,false,"",out _,ct);
-    internal static string VisibleLabels(IntPtr hwnd)=>InspectCore(hwnd,true,"",out _);
+    internal static string VisibleLabels(IntPtr hwnd,CancellationToken token)=>InspectCore(hwnd,true,"",out _,token);
     static string InspectCore(IntPtr hwnd,bool preview,string goal,out SeenControls seen,CancellationToken ct=default)
     {
         ct.ThrowIfCancellationRequested();

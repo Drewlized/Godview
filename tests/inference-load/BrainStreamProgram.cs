@@ -56,6 +56,110 @@ foreach(var invalid in new[]{
     try{await Brain.Complete(client,[],null,default);}catch(IOException){refused=true;}
     Check(refused,"invalid or incomplete compact stream cannot yield an action");
 }
+static string Event(string chunk)=>"data: "+JsonSerializer.Serialize(new {choices=new[]{new {delta=new {content=chunk}}}})+"\n";
+{
+    var sentences=Enumerable.Range(0,800).Select(i=>$" Unique sentence {i:D4} {new string('a',48)}.").ToArray();
+    var stream=string.Concat(sentences.Select(Event))+stopOnly;
+    var expected=string.Concat(sentences).Trim();
+    var samples=new List<double>();
+    long allocated=0;
+    for(int run=0;run<21;run++){
+        using var client=ReplayFrames(stream);
+        long before=GC.GetTotalAllocatedBytes(true);
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        string reply=await Brain.Complete(client,[],_=>{},default);
+        timer.Stop();
+        if(reply!=expected)throw new Exception("punctuated stream lost data");
+        if(run==0)continue;
+        allocated+=GC.GetTotalAllocatedBytes(true)-before;
+        samples.Add(timer.Elapsed.TotalMilliseconds);
+    }
+    Check(allocated/20<12_000_000,"punctuated replies avoid copying all prior text for each sentence");
+    samples.Sort();
+    Console.WriteLine($"PUNCTUATED 800 events n=20 p50={(samples[9]+samples[10])/2:F2} ms p95={samples[18]:F2} ms bytes_per_reply={allocated/20}");
+}
+const string end="data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n";
+foreach(var (parts,expected) in new[]{
+    (new[]{"This was clear."," This was clear."},"This was clear."),
+    (new[]{"This was clear. This was clear."," Correction follows."},"This was clear. This was clear. Correction follows."),
+    (new[]{"Intro? Yes! This was clear.","\nTHIS WAS CLEAR."},"Intro? Yes! This was clear."),
+    (new[]{"Intro?No break. No break."},"Intro?No break. No break."),
+    (new[]{"Keep both. This was clear. This was different."},"Keep both. This was clear. This was different.")
+}){
+    using var client=ReplayFrames(string.Concat(parts.Select(Event))+end);
+    Check(await Brain.Complete(client,[],_=>{},default)==expected,"duplicate sentence boundary: "+expected);
+}
+foreach(string cutoff in new[]{"length","content_filter","refusal"}){
+    string repeated=complete.Replace("hello world.","hello world. hello world.");
+    foreach(string frames in new[]{repeated.Replace("stop",cutoff), Event("hello world. hello world.")+end.Replace("stop",cutoff)}){
+        using var client=ReplayFrames(frames);
+        bool refused=false;
+        try{await Brain.Complete(client,[],_=>{},default);}
+        catch(Brain.IncompleteReplyException){refused=true;}
+        Check(refused,"duplicate text does not override "+cutoff);
+        using var reading=ReplayFrames(frames);
+        var resultText=await Brain.Complete(reading,[],_=>{},default,partial:true);
+        Check(resultText!="hello world." && Brain.WithoutNotice(resultText)=="hello world.","partial duplicate keeps cutoff notice");
+    }
+}
+using(var client=ReplayFrames(Event("hello world. hello world."))){
+    bool rejected=false;
+    try{await Brain.Complete(client,[],_=>{},default);}
+    catch(IOException){rejected=true;}
+    Check(rejected,"repetition alone is not a successful finish");
+}
+{
+    string spaces=new string(' ',300000);
+    string reply="Initial sentence."+spaces+"A long sentence."+spaces+"Another sentence.";
+    using var client=ReplayFrames(Event(reply)+end);
+    var timer=System.Diagnostics.Stopwatch.StartNew();
+    var output=await Brain.Complete(client,[],_=>{},default);
+    Console.WriteLine($"spacing: {timer.Elapsed.TotalMilliseconds:F2} ms");
+    Check(output==reply && timer.ElapsedMilliseconds<1500,"long spacing does not block parsing");
+    foreach(int length in new[]{180,181}){
+        string sentence=new string('x',length)+".";
+        string first="Initial sentence."+spaces+sentence;
+        string doubled=first+spaces+sentence;
+        using var repeated=ReplayFrames(Event(first)+Event(spaces)+Event(sentence)+end);
+        Check(await Brain.Complete(repeated,[],_=>{},default)==(length==180?first:doubled),
+            $"long spacing retains the {length}-character repetition boundary");
+    }
+}
+{
+    int failed=0;
+    foreach(var (line,count,label) in new[]{(Event("."),100000,"tiny"),(Event(""),100000,"empty"),
+        (":"+new string('x',65535)+"\n",300,"metadata"),(new string('\n',65536),300,"blank")}){
+        // A valid finish after the flood must never resurrect this turn.
+        var meter=new ReadMeter(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat(line,count))+complete));
+        using var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(meter)}));
+        var timer=System.Diagnostics.Stopwatch.StartNew();
+        bool rejected=false;
+        try{await Brain.Complete(client,[],_=>{},default);}
+        catch(IOException error){rejected=error.Message.Contains("too large",StringComparison.Ordinal);}
+        Console.WriteLine($"flood {label}: {timer.Elapsed.TotalMilliseconds:F2} ms, read {meter.Consumed}");
+        int limit=label=="blank"?65536:Math.Min((1<<24),line.Length*16385);
+        if(!rejected || meter.Consumed>limit+4096)failed++;
+    }
+    using var allowed=ReplayFrames(string.Concat(Enumerable.Repeat(Event("x").TrimEnd()+"\r\n\r\n",16383))+end.TrimEnd());
+    Check(await Brain.Complete(allowed,[],null,default)==new string('x',16383),"allow the full event budget including a final unterminated line");
+    Check(failed==0,"floods stop before excess events, metadata or empty framing exhaust the turn");
+}
+var oversized=new ReadMeter(Encoding.UTF8.GetBytes(":"+new string('x',2<<20)+"\n"+complete));
+using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(oversized)}))){
+    bool rejected=false;
+    try{await Brain.Complete(client,[],null,default);}
+    catch(IOException e){rejected=e.Message.Contains("too large",StringComparison.Ordinal);}
+    Check(rejected && oversized.Consumed<=(1<<20)+4096,"a giant event cannot accumulate without limit before the next newline");
+}
+using(var client=ReplayFrames(string.Concat(Enumerable.Repeat("data: {\"choices\":[{\"delta\":{\"content\":\""+new string('x',65536)+"\"}}]}\n",16))+complete)){
+    bool rejected=false;
+    try{await Brain.Complete(client,[],null,default);}
+    catch(IOException e){rejected=e.Message.Contains("too large",StringComparison.Ordinal);}
+    Check(rejected,"many individually valid chunks cannot grow the reply beyond its limit");
+}
+using(var client=ReplayFrames(":"+new string('x',4094)+"\r\n"+complete.TrimEnd())){
+    Check(await Brain.Complete(client,[],null,default)=="hello world.","accept split CRLF and an unterminated final line");
+}
 Brain.CompletionTiming? result=null;
 using(var client=Client(async token=>{await Task.Delay(40,token);return new(HttpStatusCode.OK){Content=new StringContent(complete,Encoding.UTF8,"text/event-stream")};})){
     string answer=await Brain.Complete(client,[],null,default,observe:timing=>result=timing);
@@ -67,7 +171,57 @@ Check(Brain.CancellationOutcome(new OperationCanceledException(),true,true,"appl
 Check(Brain.CancellationOutcome(new OperationCanceledException(),true,false,"model replacement")=="model replacement","model replacement reason is preserved");
 }
 
+// A transport can accept the request yet ignore cancellation before returning headers.
+foreach(bool userStop in new[]{true,false}){
+    using var stop=new CancellationTokenSource();
+    var headerClock=new ManualTimeProvider();
+    var pending=new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+    using var client=Client(_=>pending.Task);
+    var late=new DisposalProbe();
+    var work=Brain.Complete(client,[],null,stop.Token,timeProvider:headerClock);
+    if(userStop)stop.Cancel();else headerClock.FireTimers();
+    bool canceled=false;
+    try{await work.WaitAsync(TimeSpan.FromSeconds(1));}
+    catch(OperationCanceledException){canceled=true;}
+    catch(TimeoutException){}
+    finally{pending.SetResult(new HttpResponseMessage(HttpStatusCode.OK){Content=late});}
+    Check(canceled,(userStop?"stop":"deadline")+" releases a turn even when header delivery ignores cancellation");
+    await late.Closed.Task.WaitAsync(TimeSpan.FromSeconds(1));
+    Check(late.Closed.Task.IsCompletedSuccessfully,"late HTTP response discarded and disposed");
+}
 var pendingContent="data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n";
+// Both success streams and GPU diagnostics may stall during a read.
+foreach(var status in new[]{HttpStatusCode.OK,HttpStatusCode.InternalServerError})
+foreach(bool userStop in new[]{true,false}){
+    using var bodyStop=new CancellationTokenSource();
+    var bodyClock=new ManualTimeProvider();
+    var body=new StalledBody();
+    using var client=Client(_=>Task.FromResult(new HttpResponseMessage(status){Content=new StreamContent(body)}));
+    int reports=0;
+    var work=Brain.Complete(client,[],_=>reports++,bodyStop.Token,timeProvider:bodyClock);
+    await body.Started.Task.WaitAsync(TimeSpan.FromSeconds(1));
+    if(userStop)bodyStop.Cancel();else bodyClock.FireTimers();
+    bool canceled=false;
+    try{await work.WaitAsync(TimeSpan.FromSeconds(1));}
+    catch(OperationCanceledException){canceled=true;}
+    catch(TimeoutException){}
+    finally{body.Release.TrySetResult();}
+    Check(canceled && !body.CanRead && reports==0,(userStop?"stop":"deadline")+" closes a stalled "+status+" body without waiting for the transport");
+}
+{
+    var error=new ReadMeter(Encoding.UTF8.GetBytes(new string('x',1018)+"Compute error"+new string('x',100000)));
+    using var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError){Content=new StreamContent(error)}));
+    bool detected=false;
+    try{await Brain.Complete(client,[],null,default);}catch(Brain.EngineFaultException){detected=true;}
+    Check(detected && error.Consumed<=4096,"split compute diagnostic is detected without buffering the whole error response");
+}
+{
+    var error=new ReadMeter(new byte[200000]);
+    using var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError){Content=new StreamContent(error)}));
+    bool failed=false;
+    try{await Brain.Complete(client,[],null,default);}catch(IOException ex){failed=ex is not Brain.EngineFaultException;}
+    Check(failed && error.Consumed<=65536+4096,"unrelated local error response is bounded and does not misclassify GPU failures");
+}
 var streamRead=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 using(var canceled=new CancellationTokenSource())
 using(var client=Client(_=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=new StreamContent(new WaitingStream(Encoding.UTF8.GetBytes(pendingContent),streamRead))}))){
@@ -317,6 +471,16 @@ sealed class StubHandler(Func<CancellationToken,Task<HttpResponseMessage>> make)
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)=>make(token);
 }
 
+sealed class StalledBody:MemoryStream{
+    internal TaskCompletionSource Started {get;}=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal TaskCompletionSource Release {get;}=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default){
+        Started.TrySetResult();
+        await Release.Task;
+        return 0;
+    }
+}
+
 sealed class WaitingStream(byte[] prefix,TaskCompletionSource? firstRead=null):Stream
 {
     bool sent;
@@ -330,6 +494,14 @@ sealed class WaitingStream(byte[] prefix,TaskCompletionSource? firstRead=null):S
     public override Task<int> ReadAsync(byte[] buffer,int offset,int count,CancellationToken token)=>ReadAsync(buffer.AsMemory(offset,count),token).AsTask();
     public override void Flush()=>throw new NotSupportedException(); public override long Seek(long offset,SeekOrigin origin)=>throw new NotSupportedException();
     public override void SetLength(long value)=>throw new NotSupportedException(); public override void Write(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
+}
+
+sealed class DisposalProbe():ByteArrayContent([]){
+    internal TaskCompletionSource Closed {get;}=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    protected override void Dispose(bool disposing){
+        base.Dispose(disposing);
+        if(disposing)Closed.TrySetResult();
+    }
 }
 
 sealed class HeldContext:SynchronizationContext{
@@ -364,5 +536,14 @@ sealed class SteppedStream(int chunks,Action wait):MemoryStream{
         string line=sent<chunks?"data: {\"choices\":[{\"delta\":{\"content\":\"w"+sent+" \"}}]}\n":"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\ndata: [DONE]\n";
         sent++;
         return ValueTask.FromResult(Encoding.UTF8.GetBytes(line,buffer.Span));
+    }
+}
+
+sealed class ReadMeter(byte[] bytes):MemoryStream(bytes){
+    internal long Consumed {get; private set;}
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken token=default){
+        int read=await base.ReadAsync(buffer,token);
+        Consumed+=read;
+        return read;
     }
 }

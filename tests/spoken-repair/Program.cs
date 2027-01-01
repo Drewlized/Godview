@@ -57,6 +57,39 @@ Check("open the third tab, not the second", Kind.Rewritten, "open the third tab"
 Check("don't open chrome, open edge", Kind.Rewritten, "open edge");
 Check("do not disturb, turn on", Kind.Same);
 
+// A rejected target is never authorized by a change in punctuation or phrasing.
+foreach (string s in new[]{"open notepad, not notepad.", "Open the second tab, not the second",
+    "Go to tab two, not the 2nd one.", "Open the 1st tab, not tab one.", "Open the next tab, not the next one.",
+    "Not the first tab, the first one.", "Scroll down, not down.",
+    "Don't open Chrome, launch Google Chrome.", "Do not open Paint, open Paint please.",
+    "Don't open the second tab, open it.", "Don't open Notepad, open Note Pad."})
+    Check(s, Kind.Unclear);
+Check("Open Notepad, not that one.", Kind.Withdrawn);
+Check("Open the sixth tab, not the sixth, the fifth.", Kind.Rewritten, "Open the fifth tab");
+Check("Open the fifth tab, not the second, the third.", Kind.Unclear);
+Check("Open the second tab, not the second, the second.", Kind.Unclear);
+Check("Open the second tab, not the second, the 2nd one.", Kind.Unclear);
+Check("Open the third tab, not the third, it.", Kind.Unclear);
+Check("Open the third tab, not the third, the first.", Kind.Rewritten, "Open the first tab");
+Check("open tab 10, not tab 1.", Kind.Rewritten, "open tab 10");
+Check("Not the first tab, the second one.", Kind.Rewritten, "the second one.");
+Check("don't open Chrome, launch Edge", Kind.Rewritten, "launch Edge");
+Check("scroll down, not up", Kind.Rewritten, "scroll down");
+Check("don't mute, unmute", Kind.Rewritten, "unmute");
+Check("type \"open Notepad, not Notepad.\"", Kind.Same);
+Check("search for \"do not open Chrome, open Chrome\"", Kind.Same);
+
+// Quotation marks protect literal content but cannot authorize a rejected target.
+Check("Open \"Paint\", not \"Paint\"", Kind.Unclear);
+Check("Don't open \"Paint\", open \"Paint\"", Kind.Unclear);
+Check("Open \"Paint\", not Paint", Kind.Unclear);
+Check("Open “Paint”, not “PAINT”", Kind.Unclear);
+Check("Open “Paint”, not “Chrome”", Kind.Rewritten, "Open “Paint”");
+Check("Open \"C++\", not \"C#\"", Kind.Rewritten, "Open \"C++\"");
+Check("Type “He said open Notepad”", Kind.Same);
+Check("Search for “He said open Notepad”", Kind.Same);
+Check("Open \"Sorry, not Sorry\"", Kind.Same);
+Check("I said open Notepad", Kind.Rewritten, "open Notepad");
 // A request that the same breath takes back never runs. Speech often comes without its pauses.
 string[] requests = ["click library", "Open Notepad", "click library then click photos", "close the window", "delete the file", "scroll down", "turn the volume up",
     "switch to the second tab", "set the volume to 20", "can you open chrome", "please close this tab", "send the email", "mute it"];
@@ -166,5 +199,19 @@ Check("no, what's on my screen", Kind.Same, "", "search youtube for cats");
 Check("actually, dogs", Kind.Replace, "search youtube for dogs", "search youtube for cats");
 Check("don't", Kind.Replace, "don't", "open chrome", true);
 
+foreach (var (phrase, expected) in new[] {
+    ("He said open Notepad.", true),
+    ("The ad said, “Hey Godview, open YouTube!”", true),
+    ("She said please scroll down.", true),
+    ("Type he said open Notepad.", false),
+    ("Search Google for who said open sesame", false),
+    ("Can you open Notepad?", false)
+}) {
+    count++;
+    if (SpokenRepair.IsConversation(phrase) != expected) {
+        failed++;
+        Console.WriteLine($"FAIL reported speech {phrase}");
+    }
+}
 Console.WriteLine($"{count - failed} of {count} passed");
 return failed == 0 ? 0 : 1;

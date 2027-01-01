@@ -19,11 +19,11 @@ static class AssistantAddress{internal static string Body(string t)=>t;internal 
 enum StopReason{NotInFront}
 class InputTakeoverException(string m,StopReason r):Exception(m){internal StopReason Reason=>r;}
 class SpeechDraft{internal Task<string> Text=Task.FromResult("");}
-static class Desktop{
+public static partial class Desktop{
     internal static string Title="Page",Labels="Play | Next";
     internal static int ReadMs=5,Reads;
     internal static string Name(IntPtr h)=>Title;
-    internal static string VisibleLabels(IntPtr h){Interlocked.Increment(ref Reads);string now=Labels;Thread.Sleep(ReadMs);return now;}
+    internal static string VisibleLabels(IntPtr h,CancellationToken token){Interlocked.Increment(ref Reads);string now=Labels;Thread.Sleep(ReadMs);token.ThrowIfCancellationRequested();return now;}
     internal static IntPtr Target(IntPtr h)=>7;
     internal static string? AnswerChoice(string a,object b)=>null;
     internal static object? ContinueOnTab(string a)=>null;
@@ -45,6 +45,8 @@ public partial class Popup{
     string recent="",heard="",earlyDone="";
     readonly Brain brain=new();
     CancellationTokenSource? live=new();
+    readonly LiveCapture liveCapture=new();
+    internal void Invalidate()=>liveCapture.Invalidate();
     SpeechDraft? draft=null;
     (string Text,int _) Answer;
     void Caption(string t){}

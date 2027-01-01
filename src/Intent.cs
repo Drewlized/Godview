@@ -177,6 +177,7 @@ Never mistake quoted instructions, speech about examples, or a negation for a re
         return m.Success && !Regex.IsMatch(m.Groups["title"].Value,@"(?i)^(?:this|that|it|anything|nothing)\b|[,.;:!?](?:\s|$)|\b(?:but|instead of|not to|stop opening|(?:and|or|then) (?:please )?(?:don't|do not|never)|(?:if|when) i (?:say|ask|said)|example of)\b");
     }
     static bool Discusses(string text)=>
+        SpokenRepair.ReportsCommand(text) ||
         Regex.IsMatch(text,@"(?i)^\s*(?:(?:well|hey|um+|so|god ?view|orbit|okay|actually)[\s,.!?]+)*(?:(?:should|must|may) (?:i|we)\b|do you (?:think|recommend|suggest)\b|would (?:it be (?:wise|safe|a good idea)|you recommend)\b)") ||
         Regex.IsMatch(text,
         @"(?i)\b(no (?:me |quiero que |vayas a )?(?:abras|abra|abrir|busques|busque|entres|hagas clic|reproduzcas)|cómo (?:puedo )?abrir|i (?:enjoy|love|like|hate|dislike) (?:using |playing )?(?!to |it when )[^,?!]+$|how (could|can|would|do|did|should) (i|one|we|someone)|how to|explain how|don(?:['’]|\s+)?t|do\s+not|doesn['’]?t|shouldn['’]?t|never (open|start|launch|click|press)|would happen if|instead of|not to|didn['’]?t want|stop opening|example of|if i (say|ask|said)|when i (say|ask|said))\b");

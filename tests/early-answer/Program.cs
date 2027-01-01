@@ -53,4 +53,18 @@ Check(await p.Final(Words)==Words+" #1" && Desktop.Reads==1 && !Intent.Asked[0].
 
 p=Start();p.Say(Words,true);await Answered();Popup.Now+=700;p.Observe();
 Check(await p.Final(Words)==Words+" #1" && Asked()==1,"a newer list that reads the same keeps the answer");
+
+p=Start();p.Say(Words,true);await Answered();Popup.Now+=100;
+p.Invalidate();Desktop.Labels="Only the new controls";
+Check(await p.Final(Words)==Words+" #2" && Desktop.Reads==2 && Intent.Asked[1].Contains("Only the new controls"),
+    "invalidation retires even a young preview before the final request");
+
+p=Start();p.Say(Words,true);await Answered();
+p.Invalidate();Desktop.Labels="Replacement";p.Observe();
+Check(await p.Final(Words)==Words+" #2" && Desktop.Reads==2 && Intent.Asked[1].Contains("Replacement"),
+    "a refresh in the same clock tick cannot reuse a prediction for different labels");
+
+p=Start();p.Say(Words,true);await Answered();Popup.Now-=1;Desktop.Labels="Corrected clock";
+Check(await p.Final(Words)==Words+" #2" && Desktop.Reads==2 && Intent.Asked[1].Contains("Corrected clock"),
+    "a preview with a future timestamp cannot validate a prediction");
 Console.WriteLine(passed+" checks passed.");

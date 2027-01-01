@@ -65,6 +65,39 @@ foreach(var reason in new[]{"timeout","reset","stop"}){
     Check(await retry=="new",reason+" queued recovery");
 }
 
+foreach(string reason in new[]{"refresh","switch","stop","expire"}){
+    var capture=new LiveCapture();
+    capture.ObserveTarget(101);
+    using var owner=new CancellationTokenSource();
+    using var release=new ManualResetEventSlim();
+    var entered=new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+    int calls=0;
+    var blocked=capture.ReadLabels(ct=>{
+        Interlocked.Increment(ref calls);
+        entered.SetResult(ct);
+        release.Wait(limit);
+        return "retired labels";
+    },owner.Token);
+    var provider=await entered.Task.WaitAsync(limit);
+    Task<string> newest;
+    string Read(CancellationToken ct){Interlocked.Increment(ref calls);return "new labels";}
+    try{
+        Check(await capture.Read(()=>"frame",limit,default)=="frame","blocked labels never block screenshots "+reason);
+        var replaced=capture.ReadLabels(Read,owner.Token);
+        newest=capture.ReadLabels(Read,owner.Token);
+        Check(await blocked.WaitAsync(limit)=="" && await replaced.WaitAsync(limit)=="" && provider.IsCancellationRequested &&
+            !newest.IsCompleted && calls==1,"retire active and queued reads without overlapping providers "+reason);
+        if(reason=="switch"){capture.ObserveTarget(202);capture.ObserveTarget(101);}
+        if(reason=="stop")owner.Cancel();
+        if(reason!="refresh")
+            Check(await newest.WaitAsync(limit)=="" && !release.IsSet && calls==1,reason+" drops the waiting refresh before native release");
+    }finally{release.Set();}
+    if(reason!="refresh")newest=capture.ReadLabels(Read,default);
+    Check(await newest.WaitAsync(limit)=="new labels" && calls==2,reason+" admits only the newest labels after release");
+    Check(await capture.ReadLabels(_=>throw new IOException(),default)=="" &&
+        await capture.ReadLabels(Read,default)=="new labels",reason+" provider fault releases the slot");
+}
+
 var frameArea=new Rectangle(-1280,10,1280,700);
 var capturedWindow=new Desktop.Snapshot(10,3,"Inbox",frameArea,5000,"fixture");
 bool Publish(int handle=10,uint pid=3,string title="Inbox",Rectangle? bounds=null,bool minimized=false,long now=5001)=>

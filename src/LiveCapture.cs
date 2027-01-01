@@ -51,8 +51,34 @@ internal sealed class LiveCapture(TaskScheduler? scheduler=null){
     internal void Invalidate(){
         generation++;
         pending?.Cancel();
+        preview?.Cancel();
     }
     internal long Generation=>generation;
+
+    // UI Automation can block inside a provider. Keep its slot until the native
+    // call returns, but let the newest request replace any waiting refresh.
+    internal const int LabelLifetimeMs=900;
+    readonly SemaphoreSlim labelSlot=new(1,1);
+    CancellationTokenSource? preview;
+    internal async Task<string> ReadLabels(Func<CancellationToken,string> read,CancellationToken session){
+        preview?.Cancel();
+        using var owner=CancellationTokenSource.CreateLinkedTokenSource(session);
+        preview=owner;
+        owner.CancelAfter(LabelLifetimeMs);
+        var token=owner.Token;
+        try{
+            var labels=await ReadOnce().WaitAsync(token);
+            return token.IsCancellationRequested?"":labels;
+        }catch(OperationCanceledException)when(token.IsCancellationRequested){return "";}
+        finally{if(ReferenceEquals(preview,owner))preview=null;}
+
+        async Task<string> ReadOnce(){
+            await labelSlot.WaitAsync(token).ConfigureAwait(false);
+            try{return await Task.Run(()=>read(token),token).ConfigureAwait(false);}
+            catch{return "";}
+            finally{labelSlot.Release();}
+        }
+    }
 
     internal async Task<T?> Read<T>(Func<T> capture,TimeSpan timeout,CancellationToken token) where T:class{
         token.ThrowIfCancellationRequested();

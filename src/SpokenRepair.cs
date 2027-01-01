@@ -24,7 +24,9 @@ internal static partial class SpokenRepair{
     const string Verb=@"(?:(?!(?:play store|start menu|search bar|focus assist|google (?:chrome|maps|drive|docs|play|photos|calendar))\b)(?:open|launch|start|show|close|exit|quit|switch|go|scroll|click|press|tap|select|choose|pick|play|pause|resume|stop|skip|mute|unmute|turn|set|raise|lower|increase|decrease|adjust|change|search|google|look|find|type|write|dictate|insert|enter|copy|paste|move|drag|drop|minimi[sz]e|maximi[sz]e|restore|reload|refresh|zoom|bring|pull|take|visit|rename|save|delete|remove|send|create|make|draw|read|undo|redo|hide|run|reopen|navigate|jump|head|put|swap|flip|focus|use|cancel|download|upload|install|enable|disable|volume(?= (?:up|down|to|at|\d))))";
     const string Dictation=@"(?:type|dictate|insert|write|enter|copy|paste|rename|say|send)";
     const string Lookup=@"(?:search|google|look (?:up|for)|find)";
-    const string Polite=@"(?:please |just |kindly |go ahead and |(?:can|could|would|will) you (?:please |just )?|i (?:want|need|would like) (?:you )?to |i'd like (?:you )?to |let's |first,? )*";
+    // Each lead-in consumes exactly one phrase. A second way to consume
+    // please or just here doubles the failed parses for every repetition.
+    const string Polite=@"(?:please |just |kindly |go ahead and |(?:can|could|would|will) you |i (?:want|need|would like) (?:you )?to |i'd like (?:you )?to |let's |first,? )*";
     const string Pausing=@"(?:um+|uh+|erm*|hmm+|mm+)";
     // "mm" is also a unit and "er" also a name. In a title or a search only a pause makes them hesitations.
     const string PausingInTitle=@"(?:um+|uh+|erm+|hmm+|mmm+|(?:er|mm)(?=[,.]))";
@@ -49,7 +51,18 @@ internal static partial class SpokenRepair{
     // Questions about what happened, and reports of it, are conversation. They may contain
     // a complete command. Polite requests ("can you", "is there a way") are not included.
     static readonly Regex Conversation=new(@"^(?:(?:"+EditWord+@"|so|okay|ok|hey|and|but|orbit)[,.!]*\s+)*(?:why|who|whose|when|did|was|were|have|has|had|does|what (?:does|did|was|were|happens?|happened|would)|how (?:come|did|does)|(?:is|are) (?:the|my|that|this|those|these|it)|i (?:already |just |have |had |have already |was )*(?:opened|closed|clicked|scrolled|switched|typed|searched|muted|unmuted|launched|started|played|paused|saved|deleted|went|pressed|selected|said i)|(?!i\b|you\b)(?:(?:my|the|our|his|her|their) )?\w+(?: \w+)? (?:told|asked|said|says|reminded|wanted|wants) (?:me |us |you |that |to |i ))\b",Opt);
-    internal static bool IsConversation(string text)=>PlainSpeech.Remark(text) || Conversation.IsMatch(Mask(text.Trim().Replace('\u2019','\'')).Text);
+    internal static bool IsConversation(string text)=>PlainSpeech.Remark(text) || Conversation.IsMatch(Mask(text.Trim().Replace('\u2019','\'')).Text) || ReportsCommand(text);
+
+    // "She said open Notepad" may lack both quotation marks and a pause.
+    // A direct request can itself contain reported words as a title or payload.
+    static readonly Regex Report=new(@"\w\s+(?:said|says?|told|asked|heard)[\s,:;.!""“'’]+"
+        +@"(?:(?:me|us|you|that|to|hey|god ?view|orbit)[\s,:;.!""“'’]+)*"
+        +Polite+@"(?:"+Verb+@"|quotedspan\d+x)\b",Opt);
+    internal static bool ReportsCommand(string words){
+        if(!Report.IsMatch(words))return false;
+        string lead=Lead(words.Trim().Replace('\u2019','\''));
+        return !Command(lead) && !Is(lead,"^"+Polite+Dictation+@"\b");
+    }
 
     static readonly Regex Quoted=new("\"[^\"]*\"|\u201c[^\u201d]*\u201d",RegexOptions.CultureInvariant);
     static (string Text,List<string> Spans) Mask(string text){
@@ -62,15 +75,19 @@ internal static partial class SpokenRepair{
     }
     // One pair of quotation marks around the whole payload marks it as literal. It is not part of it.
     internal static string Unquote(string payload){
-        var m=Regex.Match(payload.Trim(),"^(?:\"(?<q>[^\"]+)\"|\u201c(?<q>[^\u201c\u201d]+)\u201d)(?:[,.!? ]|\\b(?:please|for me|thanks|thank you)\\b)*$",Opt);
+        var m=Rule("^(?:\"(?<q>[^\"]+)\"|\u201c(?<q>[^\u201c\u201d]+)\u201d)(?:[,.!? ]|\\b(?:please|for me|thanks|thank you)\\b)*$").Match(payload.Trim());
         return m.Success?m.Groups["q"].Value:payload;
     }
     // Words inside quotes are content, so they cannot turn a request into a discussion.
     internal static string OutsideQuotes(string text)=>
         text.IndexOfAny(['"','\u201c'])>=0 && Is(text.Trim(),"^"+Polite+@"(?:"+Dictation+"|"+Lookup+@")\b")?Quoted.Replace(text,"\"\""):text;
 
-    static bool Is(string text,string pattern)=>Regex.IsMatch(text,pattern,Opt);
-    static string Swap(string text,string pattern,string to)=>Regex.Replace(text,pattern,to,Opt);
+    // This grammar alone exceeds the shared regex cache. Keep only its fixed
+    // rules here, never a request, a captured word, or a parsed result.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,Regex> Rules=new(StringComparer.Ordinal);
+    static Regex Rule(string pattern)=>Rules.GetOrAdd(pattern,static p=>new Regex(p,Opt));
+    static bool Is(string text,string pattern)=>Rule(pattern).IsMatch(text);
+    static string Swap(string text,string pattern,string to)=>Rule(pattern).Replace(text,to);
     static string Bare(string text)=>Swap(text.Trim(),"^"+Polite,"");
     // "Make that Paint" names a replacement. It is not an action of its own.
     static bool Command(string text)=>Is(text,"^"+Polite+@"(?!make that\b)"+Verb+@"\b");
@@ -133,7 +150,7 @@ internal static partial class SpokenRepair{
             if(Remark.IsMatch(rest))return same;
             if(Pause(edit,rest,prior))return active?new(Kind.Withdrawn,""):same;
             if(Is(rest,@"^(?:also|and)\b"))return Done(Kind.Rewritten,Swap(rest,@"^(?:also|and(?: also)?)[, ]+",""));
-            var inner=Within(rest);
+            var inner=Within(rest,spans);
             if(inner.Kind is Kind.Withdrawn or Kind.Unclear)return inner;
             string body=inner.Kind==Kind.Rewritten?inner.Text:rest;
             if(!IsConversation(body) && !Negative(body)){
@@ -148,7 +165,7 @@ internal static partial class SpokenRepair{
         }
 
         if(active && (TakesBack.IsMatch(Trim(text)) || StopRequest.Enough(text)))return TakeBack(text);
-        var resolved=Within(text);
+        var resolved=Within(text,spans);
         if(resolved.Kind is Kind.Withdrawn or Kind.Unclear)return resolved;
         string request=resolved.Kind==Kind.Rewritten?resolved.Text:text;
         if(Dangling(prior)){
@@ -157,7 +174,7 @@ internal static partial class SpokenRepair{
                 return Done(Kind.Rewritten,Tidy(Trim(prior)+" "+request));
         }
         else if(prior.Length>0 && !Command(request) && !IsConversation(request)){
-            var next=Regex.Match(request,@"^(?:and then|and|then|also|now)[, ]+(?<rest>.+)$",Opt);
+            var next=Rule(@"^(?:and then|and|then|also|now)[, ]+(?<rest>.+)$").Match(request);
             if(expected || next.Success){
                 string part=next.Success?next.Groups["rest"].Value:request;
                 if(Slot(Last(prior).Clause,Fragment(part)) is {Length:>0} step)return Done(expected?Kind.Replace:Kind.Rewritten,step);
@@ -201,20 +218,21 @@ internal static partial class SpokenRepair{
         (!Is(request,@" of$") || Is(request,@"\b(?:made|composed|full|afraid|scared|proud|think|heard|capable) of$"));
 
     // Repairs contained in one utterance.
-    static Turn Within(string text){
+    static Turn Within(string text,List<string> spans){
         var same=new Turn(Kind.Same,text);
         if(IsConversation(text) || Is(text,@"^(?:what|where|how|which|if|suppose|imagine)\b"))return same;
         // "Click Library and scrap that" is over before it starts. "Scrap that, click Photos" goes on.
-        bool dictated=Is(Tidy(text),"^"+Polite+Dictation+@"\b");
+        string clean=Tidy(text);
+        bool dictated=Is(clean,"^"+Polite+Dictation+@"\b");
         var words=TakenBack.Sort(text);
         if(TakenBack.In(text,words,Command) is {} back){
             // Words to type or to send may really end like this, so it asks.
             if(back.Length==0)return new(words is TakenBack.Words.Dictated or TakenBack.Words.Message?Kind.Unclear:Kind.Withdrawn,"");
-            return Within(back) is {Kind:not Kind.Same} again?again:back.Contains(TakenBack.Instead,StringComparison.Ordinal)?new(Kind.Unclear,""):new(Kind.Rewritten,Tidy(Trim(back)));
+            return Within(back,spans) is {Kind:not Kind.Same} again?again:back.Contains(TakenBack.Instead,StringComparison.Ordinal)?new(Kind.Unclear,""):new(Kind.Rewritten,Tidy(Trim(back)));
         }
         if(dictated){
             // Dictated words may well contain "no wait". Only a restarted command replaces them.
-            var restart=Regex.Match(text,@"^.*[,.;!?\u2026\u2014\u2013]\s*(?:"+EditWord+Gap+@")*"+Correcting+Gap+@"(?:please |just )?(?<again>(?:type|dictate|insert|write|enter)\s+\S.*)$",Opt);
+            var restart=Rule(@"^.*[,.;!?\u2026\u2014\u2013]\s*(?:"+EditWord+Gap+@")*"+Correcting+Gap+@"(?:please |just )?(?<again>(?:type|dictate|insert|write|enter)\s+\S.*)$").Match(text);
             if(restart.Success)return new(Kind.Rewritten,restart.Groups["again"].Value);
             // A dictation that ends by taking itself back could be either. Do not type it.
             foreach(Match edit in Inner.Matches(text)){
@@ -224,26 +242,26 @@ internal static partial class SpokenRepair{
             }
             return Lead(text) is var plain && plain!=text?new(Kind.Rewritten,plain):same;
         }
-        bool lookup=Is(Tidy(text),"^"+Polite+Lookup+@"\b");
+        bool lookup=Is(clean,"^"+Polite+Lookup+@"\b");
         foreach(Match edit in Inner.Matches(text)){
             string mark=edit.Groups["edit"].Value,head=text[..edit.Index],tail=text[(edit.Index+edit.Length)..];
             if(!Is(mark,@"\b"+Correcting+@"\b"))continue;
             bool paused=edit.Groups["gap"].Value.Trim().Length>0;
             if(!paused && (lookup || !Strong.IsMatch(mark)))continue;
             // The last correction applies to whatever the earlier ones produced.
-            var before=Within(head);
+            var before=Within(head,spans);
             if(before.Kind is Kind.Unclear)return before;
             if(before.Kind==Kind.Withdrawn)head="";else if(before.Kind==Kind.Rewritten)head=before.Text;
             tail=Trim(tail);
             // "No. Yes, open Paint" takes the no back.
-            if(Regex.Match(tail,@"^(?:yes|yeah|yep)[,. ]+(?<rest>.+)$",Opt) is {Success:true} yes && Command(yes.Groups["rest"].Value))tail=yes.Groups["rest"].Value;
+            if(Rule(@"^(?:yes|yeah|yep)[,. ]+(?<rest>.+)$").Match(tail) is {Success:true} yes && Command(yes.Groups["rest"].Value))tail=yes.Groups["rest"].Value;
             if(tail.Length==0){
                 if(Is(mark,@"^actually$"))return new(Kind.Rewritten,Tidy(head));
                 return new(Kind.Withdrawn,"");
             }
             // "Click Library, wait, don't click Library" names what not to do. Nothing is left to do.
             if(TakesBack.IsMatch(tail) || Command(head) && Is(tail,@"^(?:please )?(?:don'?t|do not|never) "+Verb+@"\b[^,.;!?]*[.!]*$"))return new(Kind.Withdrawn,"");
-            var replacement=Within(tail);
+            var replacement=Within(tail,spans);
             if(replacement.Kind is Kind.Withdrawn or Kind.Unclear)return replacement;
             if(replacement.Kind==Kind.Rewritten)tail=replacement.Text;
             head=Tidy(Trim(head));
@@ -254,38 +272,66 @@ internal static partial class SpokenRepair{
             if(!paused && !Command(tail) && string.IsNullOrEmpty(Slot(Last(head).Clause,Fragment(tail))))continue;
             return Merge(head,tail,true);
         }
-        string clean=Tidy(text);
-        if(Regex.Match(clean,@"^(?<said>.+?)[,.;!?]\s*(?:and |but )?(?<back>[^,.;!?]+)[.!?]*$",Opt) is {Success:true} ending && Command(clean) &&
+        if(Rule(@"^(?<said>.+?)[,.;!?]\s*(?:and |but )?(?<back>[^,.;!?]+)[.!?]*$").Match(clean) is {Success:true} ending && Command(clean) &&
            Is(ending.Groups["back"].Value,@"^(?:please )?(?:never ?mind|forget (?:it|that)|(?:cancel|stop)(?: (?:it|that))?|don'?t(?: do (?:it|that))?)$"))return new(Kind.Withdrawn,"");
         // "Open Notepad, not now" puts it off. Without a pause those words may end a title.
         if(Command(clean) && !lookup && Is(clean,"(?:[,.;!?]"+(Is(clean,"^"+Polite+Media+@"\b")?"":"|\\w")+@")\s+(?:but )?not "+Timing+"[.!?]*$"))return new(Kind.Withdrawn,"");
         // "The sixth tab, not the sixth, the fifth" takes back what was just said and names its replacement.
-        var retold=Regex.Match(clean,@"^(?<head>[^,]+), (?:no,? )?not (?<drop>[^,]{1,60}), (?:but |just |make (?:it|that) )?(?<keep>[^,]+)$",Opt);
+        var retold=Rule(@"^(?<head>[^,]+), (?:no,? )?not (?<drop>[^,]{1,60}), (?:but |just |make (?:it|that) )?(?<keep>[^,]+)$").Match(clean);
         if(retold.Success && Command(clean) && !lookup){
             string head=retold.Groups["head"].Value,drop=Swap(Fragment(retold.Groups["drop"].Value),@"^(?:the|my) | ones?$",""),keep=Trim(retold.Groups["keep"].Value);
             // Only what the request really contained can be exchanged. Otherwise both halves disagree.
-            if(!Is(Last(head).Clause,@"(?<![\w-])"+Regex.Escape(drop)+@"(?![\w-])"))return new(Kind.Unclear,"");
+            if(Contrast(retold,spans).Kind==Kind.Unclear ||
+                !new Regex(@"(?<![\w-])"+Regex.Escape(drop)+@"(?![\w-])",Opt).IsMatch(Last(head).Clause))return new(Kind.Unclear,"");
             return Merge(head,keep,true);
         }
         // "The third, not the second" and "not the second, the third" name what is rejected.
-        var contrast=Regex.Match(clean,@"^(?<keep>[^,]+), (?:and )?not (?<drop>[^,]{1,60})$",Opt);
-        if(contrast.Success && Command(clean) && !lookup && !contrast.Groups["keep"].Value.EndsWith(" "+contrast.Groups["drop"].Value,StringComparison.OrdinalIgnoreCase))return new(Kind.Rewritten,contrast.Groups["keep"].Value);
-        contrast=Regex.Match(clean,@"^not (?!"+Verb+@"\b)(?<drop>[^,.]{1,60})[,.] (?:but )?(?<keep>[^,]+)$",Opt);
-        if(contrast.Success)return new(Kind.Rewritten,contrast.Groups["keep"].Value);
+        var contrast=Rule(@"^(?<keep>[^,]+), (?:and )?not (?<drop>[^,]{1,60})$").Match(clean);
+        if(contrast.Success && Command(clean) && !lookup){
+            // A repeated phrase can be the title itself ("play Sorry, Not Sorry").
+            if(Is(clean,"^"+Polite+Media+@"\b") && Trim(contrast.Groups["keep"].Value).EndsWith(" "+Trim(contrast.Groups["drop"].Value),StringComparison.OrdinalIgnoreCase))return same;
+            return Contrast(contrast,spans);
+        }
+        contrast=Rule(@"^not (?!"+Verb+@"\b)(?<drop>[^,.]{1,60})[,.] (?:but )?(?<keep>[^,]+)$").Match(clean);
+        if(contrast.Success)return Contrast(contrast,spans);
         // One rejected action followed by one wanted action. A list under the negation stays rejected.
-        contrast=Regex.Match(clean,@"^(?:i said )?"+Polite+@"(?:don'?t|do not|never) (?!disturb\b)(?<drop>[^,.]{1,80})(?:[,.;]| but)+ (?:but |instead,? |just |please )*(?<keep>"+Verb+@"\b[^,;]*)$",Opt);
-        if(contrast.Success && Trim(contrast.Groups["drop"].Value).Equals(Trim(contrast.Groups["keep"].Value),StringComparison.OrdinalIgnoreCase))return new(Kind.Unclear,"");
-        if(contrast.Success && !Is(contrast.Groups["keep"].Value,@"\b(?:or|nor|either)\b"))return new(Kind.Rewritten,contrast.Groups["keep"].Value);
+        contrast=Rule(@"^(?:i said )?"+Polite+@"(?:don'?t|do not|never) (?!disturb\b)(?<drop>[^,.]{1,80})(?:[,.;]| but)+ (?:but |instead,? |just |please )*(?<keep>"+Verb+@"\b[^,;]*)$").Match(clean);
+        if(contrast.Success && !Is(contrast.Groups["keep"].Value,@"\b(?:or|nor|either)\b"))return Contrast(contrast,spans);
         // "Open Notepad but don't type anything". Opening it cannot break the restriction.
-        contrast=Regex.Match(clean,@"^(?<keep>"+Polite+@"(?:open|launch|start|show|go|switch|scroll)\b[^,]*?),? but (?:please )?(?:don'?t|do not|without) (?<drop>type|write|typing|writing|click|clicking|press|pressing|scroll|scrolling|touch|touching|do|doing)\b[^,]*$",Opt);
-        if(contrast.Success && !Is(contrast.Groups["keep"].Value,@"\b(?:and|then)\b|\b"+Regex.Escape(contrast.Groups["drop"].Value)))return new(Kind.Rewritten,contrast.Groups["keep"].Value);
+        contrast=Rule(@"^(?<keep>"+Polite+@"(?:open|launch|start|show|go|switch|scroll)\b[^,]*?),? but (?:please )?(?:don'?t|do not|without) (?<drop>type|write|typing|writing|click|clicking|press|pressing|scroll|scrolling|touch|touching|do|doing)\b[^,]*$").Match(clean);
+        if(contrast.Success && !Regex.IsMatch(contrast.Groups["keep"].Value,@"\b(?:and|then)\b|\b"+Regex.Escape(contrast.Groups["drop"].Value),Opt))return new(Kind.Rewritten,contrast.Groups["keep"].Value);
         return clean==text?same:new(Kind.Rewritten,clean);
     }
 
+    // Compare the two targets before discarding a negation. Use these keys only to
+    // refuse an ambiguous edit. A clear replacement keeps its original wording.
+    static Turn Contrast(Match change,List<string> spans){
+        string keep=change.Groups["keep"].Value,drop=change.Groups["drop"].Value;
+        string TargetKey(string phrase){
+            string text=Bare(Trim(phrase)).ToLowerInvariant();
+            text=Swap(text,"^"+Verb+@"\s+(?:(?:over |back )?to )?","");
+            text=Swap(text,@"^(?:the|my|a|an) |(?:,? (?:instead|please|for me|thanks|thank you))+$","");
+            // Distinct quote placeholders can name the same target. Only unmask the
+            // comparison key so literal text never goes back through the command grammar.
+            if(spans.Count!=0)text=Unquote(Restore(text,spans)).Trim().ToLowerInvariant();
+            if(Is(text,@"^(?:it|that|this|those|these|them|one i (?:said|meant))\b"))return "";
+            text=Swap(text,@"^tab (?:number )?| (?:tab|ones?)$|(?<=\d)(?:st|nd|rd|th)\b","");
+            return text switch{
+                "one" or "first"=>"1","two" or "second"=>"2","three" or "third"=>"3","four" or "fourth"=>"4",
+                "five" or "fifth"=>"5","six" or "sixth"=>"6","seven" or "seventh"=>"7","eight" or "eighth"=>"8",
+                "nine" or "ninth"=>"9","ten" or "tenth"=>"10",_=>text
+            };
+        }
+        string a=TargetKey(keep),b=TargetKey(drop);
+        if(a.Length==0 || b.Length==0 || a.Replace(" ","")==b.Replace(" ","") ||
+           (" "+a+" ").Contains(" "+b+" ") || (" "+b+" ").Contains(" "+a+" "))return new(Kind.Unclear,"");
+        return new(Kind.Rewritten,keep);
+    }
+
     static (string Before,string Clause,bool Open) Last(string request){
-        var open=Regex.Match(request,@"[,\s]+(?:and then|then|and)[\s,]*$",Opt);
+        var open=Rule(@"[,\s]+(?:and then|then|and)[\s,]*$").Match(request);
         if(open.Success)request=request[..open.Index];
-        var joins=Regex.Matches(request,@"\s*[,;]?\s+(?:and then|then|and)\s+(?=(?:please |just )?"+Verb+@"\b)|[,;.]\s+(?=(?:then |please |just )?"+Verb+@"\b)",Opt);
+        var joins=Rule(@"\s*[,;]?\s+(?:and then|then|and)\s+(?=(?:please |just )?"+Verb+@"\b)|[,;.]\s+(?=(?:then |please |just )?"+Verb+@"\b)").Matches(request);
         if(joins.Count==0)return ("",Trim(request),open.Success);
         int at=joins[^1].Index+joins[^1].Length;
         return (request[..at],Trim(request[at..]),open.Success);
@@ -295,7 +341,7 @@ internal static partial class SpokenRepair{
     // A generic verb only repeats the action: "scroll up, actually go down".
     static string? Generic(string prior,string body,bool active){
         if(prior.Length==0)return null;
-        var m=Regex.Match(Bare(body),@"^(?:go|do|try|use|pick|make it|turn it)(?: to)? (?<rest>.+)$",Opt);
+        var m=Rule(@"^(?:go|do|try|use|pick|make it|turn it)(?: to)? (?<rest>.+)$").Match(Bare(body));
         if(!m.Success)return null;
         var (before,clause,_)=Last(prior);
         return Slot(clause,Fragment(m.Groups["rest"].Value)) is {Length:>0} step?(active?before:"")+step:null;
@@ -306,7 +352,7 @@ internal static partial class SpokenRepair{
         if(Generic(head,tail,active) is {} aligned)return new(Kind.Rewritten,Tidy(aligned));
         if(Command(tail)){
             string restart=Tidy(Swap(Swap(tail,@"^("+Verb+@"),\s+","$1 "),@"(?:,? instead)$",""));
-            string First(string s)=>Regex.Match(Bare(s),@"^\w+",Opt).Value.ToLowerInvariant();
+            string First(string s)=>Rule(@"^\w+").Match(Bare(s)).Value.ToLowerInvariant();
             if(open || before.Length==0)return new(Kind.Rewritten,restart);
             if(First(clause)==First(restart))return new(Kind.Rewritten,Tidy(before+restart));
             return Is(tail,@"^just ")?new(Kind.Rewritten,restart):new(Kind.Unclear,"");
@@ -335,9 +381,9 @@ internal static partial class SpokenRepair{
     // Null when the replacement is not of a kind this step contains, empty when it fits more than one place.
     static string? Slot(string clause,string part){
         foreach(string slot in Slots){
-            var value=Regex.Match(part,@"^(?<det>the |my )?(?<value>"+slot+@")(?!\w)(?<rest>(?: [\w%']+){0,3} ?%?)$",Opt);
+            var value=Rule(@"^(?<det>the |my )?(?<value>"+slot+@")(?!\w)(?<rest>(?: [\w%']+){0,3} ?%?)$").Match(part);
             if(!value.Success)continue;
-            var places=Regex.Matches(clause,@"(?<![\w-])(?<det>the |my )?(?<value>"+slot+@")(?![\w-])",Opt)
+            var places=Rule(@"(?<![\w-])(?<det>the |my )?(?<value>"+slot+@")(?![\w-])").Matches(clause)
                 .Where(m=>!Is(clause[..m.Index],@"(?:\b(?:this|that|the|which|"+Slots[0]+@")) $")).ToArray();
             if(places.Length==0)continue;
             if(places.Length>1)return "";
@@ -351,10 +397,10 @@ internal static partial class SpokenRepair{
     }
     static string? Target(string clause,string part){
         string place="";
-        if(Regex.Match(part,@"^(?<name>[^,]+), (?<place>(?:on|in|from) .+)$",Opt) is {Success:true} moved){part=moved.Groups["name"].Value;place=" "+moved.Groups["place"].Value;}
+        if(Rule(@"^(?<name>[^,]+), (?<place>(?:on|in|from) .+)$").Match(part) is {Success:true} moved){part=moved.Groups["name"].Value;place=" "+moved.Groups["place"].Value;}
         if(part.Contains(',') || part.Split(' ').Length>6 || Is(part,@"\bones?\b"))return null;
-        var named=Regex.Match(clause,@"^(?<lead>.* (?:for|about|called|named|titled) )(?<old>.+?)(?<place> (?:on|in) (?:youtube|google|wikipedia|github|reddit|amazon|bing|spotify|netflix|this \w+|the (?:web|internet|page|site)))?$",Opt);
-        var direct=Regex.Match(clause,"^(?<lead>"+Polite+@"(?:open(?: up)?|launch|start|show(?: me)?|close|switch(?: over)?(?: to)?|go(?: over| back)? to|visit|play|select|click(?: on)?|pull up|bring up|take me to|look up|google) (?:the |my )?)(?<old>(?:(?! (?:on|in|into|at|from|with|onto) ).)+)$",Opt);
+        var named=Rule(@"^(?<lead>.* (?:for|about|called|named|titled) )(?<old>.+?)(?<place> (?:on|in) (?:youtube|google|wikipedia|github|reddit|amazon|bing|spotify|netflix|this \w+|the (?:web|internet|page|site)))?$").Match(clause);
+        var direct=Rule("^(?<lead>"+Polite+@"(?:open(?: up)?|launch|start|show(?: me)?|close|switch(?: over)?(?: to)?|go(?: over| back)? to|visit|play|select|click(?: on)?|pull up|bring up|take me to|look up|google) (?:the |my )?)(?<old>(?:(?! (?:on|in|into|at|from|with|onto) ).)+)$").Match(clause);
         var m=named.Success?named:direct;
         if(!m.Success)return null;
         string lead=m.Groups["lead"].Value;
@@ -375,6 +421,11 @@ internal static partial class SpokenRepair{
     // Remove hesitation and restarted words. A search or a name can repeat a word on purpose,
     // so only words that carry structure are collapsed.
     static readonly Regex OwnText=new(@"^(?<head>.+?(?:[,;.]|\b(?:and|then))\s+(?:(?:"+Pausing+@"|like|also|then|please)[\s,]+)*)(?<own>(?:type|dictate|remind me)\s+\S.*)$",Opt);
+    static readonly string Structure=@"and|(?:can|could|would|will) you|i want to|go to|switch to|on|in|this|that|then|up|down|left|right|back|tabs?|window|page|please|"+Slots[0]+"|"+Verb;
+    static Regex RepeatWords(string words)=>new(@"(?<![\w'])("+words+@")(?:\s+\1(?![\w']))+",Opt);
+    static readonly Regex RepeatedAnd=RepeatWords("and"),RepeatedStructure=RepeatWords(Structure);
+    static Regex Pauses(string words)=>new(@"\s*,?\s*(?<![\w'])(?!mm\b(?<=(?:\d|\b"+Number+@") mm))"+words+@"\b[,.]*\s+(?!"+Correcting+@"\b)",Opt);
+    static readonly Regex TitlePause=Pauses(PausingInTitle),CommandPause=Pauses(Pausing);
     static string Tidy(string text){
         string original=text;
         // "Open Notepad and type um hello": what a later request types or remembers is the person's own text.
@@ -387,7 +438,7 @@ internal static partial class SpokenRepair{
         text=Lead(text);
         if(Is(text,"^"+Polite+Dictation+@"\b"))return text;
         bool lookup=Is(text,"^"+Polite+Lookup+@"\b"),media=Is(text,"^"+Polite+Media+@"\b");
-        text=Swap(text,@"\s*,?\s*(?<![\w'])(?!mm\b(?<=(?:\d|\b"+Number+@") mm))"+(lookup || media?PausingInTitle:Pausing)+@"\b[,.]*\s+(?!"+Correcting+@"\b)"," ").Trim();
+        text=(lookup || media?TitlePause:CommandPause).Replace(text," ").Trim();
         text=Lead(text);
         lookup=Is(text,"^"+Polite+Lookup+@"\b");media=Is(text,"^"+Polite+Media+@"\b");
         if(!lookup)text=Swap(text,@"\s*,\s*(?:like|you know|basically|i guess|maybe|well)\s*,\s*"," ");
@@ -396,8 +447,7 @@ internal static partial class SpokenRepair{
         text=Swap(text,@"(?<![\w'])(the|a|an|to|my|for|of)(?:[\s,]+\1(?![\w']))+","$1");
         // Titles repeat words: "play turn turn turn".
         if(media)text=Swap(text,"^("+Polite+@")(play|watch)(?:\s+\2)+(?=\s)","$1$2");
-        string structure=@"and"+(lookup || media?"":@"|(?:can|could|would|will) you|i want to|go to|switch to|on|in|this|that|then|up|down|left|right|back|tabs?|window|page|please|"+Slots[0]+"|"+Verb);
-        text=Swap(text,@"(?<![\w'])("+structure+@")(?:\s+\1(?![\w']))+","$1");
+        text=(lookup || media?RepeatedAnd:RepeatedStructure).Replace(text,"$1");
         if(!lookup)text=Swap(text,@",\s*(?:you know|i guess|i think|or something|or whatever)[.!?]*$","");
         // The reason for closing or deleting something is not part of the request.
         text=Swap(text,"^("+Polite+@"(?:close|exit|quit|delete|remove)\b[^,.;!?]+)[,.;]\s*(?:because |'?cause |since )?(?:i|we) (?:don'?t|do not) (?:need|want|use) (?:it|this|that|them)(?: (?:anymore|any more|any longer|now|right now))?[.!]*$","$1");
