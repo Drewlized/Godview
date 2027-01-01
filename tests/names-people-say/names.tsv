@@ -1,0 +1,301 @@
+name	official_url	spoken	mishearing	ask
+Google Search	https://google.com	google,search,google search page	goo gull	google,search,goo gull
+Bing	https://bing.com	microsoft bing,search	being	search,being
+DuckDuckGo	https://duckduckgo.com	duck duck go,duck,ddg	duck duck grow	duck duck grow
+Yahoo	https://yahoo.com	yahoo search,search	ya who	search,ya who
+Google Chrome	https://google.com/chrome/	chrome,google,browser	crow home	chrome,google,browser,crow home
+Microsoft Edge	https://microsoft.com/edge	edge,browser	etch	edge,browser,etch
+Mozilla Firefox	https://mozilla.org/firefox/	firefox,fire fox,browser	fire forks	browser,fire forks
+Brave Browser	https://brave.com	brave,browser	grave browser	brave,browser,grave browser
+Opera Browser	https://opera.com	opera,browser	oprah	opera,browser,oprah
+Vivaldi	https://vivaldi.com	vivaldi browser,browser	v valdi	browser,v valdi
+Tor Browser	https://torproject.org	tor,browser	tour browser	browser,tour browser
+Safari	https://apple.com/safari/	apple safari,browser	so far e	Safari,browser,so far e
+Wikipedia	https://wikipedia.org	wiki,the encyclopedia	wicky pedia	wiki,the encyclopedia,wicky pedia
+Wiktionary	https://wiktionary.org	wiki dictionary,dictionary	wick shun airy	wiki dictionary,dictionary,wick shun airy
+Internet Archive	https://archive.org	archive,archive dot org	internet ark hive	archive,internet ark hive
+Wayback Machine	https://web.archive.org	wayback,archive	weigh back	archive,weigh back
+Google Maps	https://maps.google.com	maps,g maps	google naps	maps,google naps
+Apple Maps	https://maps.apple.com	maps,iphone maps	apple naps	maps,apple naps
+OpenStreetMap	https://openstreetmap.org	open street map,maps,osm	open street mat	maps,open street mat
+Waze	https://waze.com	waze maps,maps	weighs	maps,weighs
+Google Earth	https://earth.google.com	earth,globe	google worth	earth,globe,google worth
+Google Translate	https://translate.google.com	translate,translator	google trains late	translate,translator,google trains late
+DeepL	https://deepl.com	deep l,translator	deep ell	translator,deep ell
+Google News	https://news.google.com	news,my news	google knews	news,my news,google knews
+BBC News	https://bbc.com/news	bbc,news	bee bee see	news,bee bee see
+CNN	https://cnn.com	c n n,news	see and then	news,see and then
+Reuters	https://reuters.com	reuters news,news	routers	news,routers
+Associated Press	https://apnews.com	ap news,ap,news	a pea news	ap,news,a pea news
+The New York Times	https://nytimes.com	the times,nyt,ny times	new york thyme	the times,new york thyme
+The Washington Post	https://washingtonpost.com	wapo,the post	washing ton post	the post,washing ton post
+The Guardian	https://theguardian.com	guardian,guardian news	guard ian	guard ian
+NPR	https://npr.org	n p r,public radio	in pea are	public radio,in pea are
+Forbes	https://forbes.com	forbes magazine,news	four bees	news,four bees
+Bloomberg	https://bloomberg.com	bloomberg news,markets	bloom burg	markets,bloom burg
+CNBC	https://cnbc.com	c n b c,markets	see and bee see	markets,see and bee see
+ESPN	https://espn.com	e s p n,sports	yes pea en	sports,yes pea en
+NFL	https://nfl.com	n f l,football	in eff ell	football,in eff ell
+NBA	https://nba.com	n b a,basketball	in bee ay	basketball,in bee ay
+MLB	https://mlb.com	m l b,baseball	em el bee	baseball,em el bee
+NHL	https://nhl.com	n h l,hockey	in aitch ell	hockey,in aitch ell
+YouTube	https://youtube.com	you tube,yt,videos	u tube	yt,videos,u tube
+YouTube Music	https://music.youtube.com	yt music,music	you too music	music,you too music
+YouTube Studio	https://studio.youtube.com	yt studio,studio	you too studio	studio,you too studio
+YouTube TV	https://tv.youtube.com	yt tv,tv	you too tv	tv,you too tv
+Netflix	https://netflix.com	net flix,flix	net flicks	net flicks
+Hulu	https://hulu.com	hulu tv,tv	who loo	tv,who loo
+Disney+	https://disneyplus.com	disney plus,disney	diz knee plus	diz knee plus
+Prime Video	https://primevideo.com	amazon video,prime	prime videos	prime,prime videos
+Apple TV	https://tv.apple.com	apple tv plus,tv	apple tee vee	tv,apple tee vee
+Paramount+	https://paramountplus.com	paramount plus,paramount	pair amount plus	pair amount plus
+Peacock	https://peacocktv.com	peacock tv,tv	pea cock	tv,pea cock
+Tubi	https://tubitv.com	tubi tv,tv	to be	tv,to be
+Pluto TV	https://pluto.tv	pluto,tv	blue toe tv	tv,blue toe tv
+Crunchyroll	https://crunchyroll.com	crunchy roll,anime	crunchy role	anime,crunchy role
+Twitch	https://twitch.tv	twitch tv,streams	switch	streams,switch
+Vimeo	https://vimeo.com	vimeo videos,videos	vim eo	videos,vim eo
+Dailymotion	https://dailymotion.com	daily motion,videos	daily ocean	videos,daily ocean
+Plex	https://plex.tv	plex tv,media	flex	media,flex
+Kodi	https://kodi.tv	kodi player,media	cody	media,cody
+VLC media player	https://videolan.org/vlc/	vlc,video lan,player	vee el see	player,vee el see
+Spotify	https://spotify.com	spotify music,music	spot a fly	music,spot a fly
+Apple Music	https://music.apple.com	itunes music,music	apple musick	music,apple musick
+Amazon Music	https://music.amazon.com	prime music,music	amazon muse sick	music,amazon muse sick
+SoundCloud	https://soundcloud.com	sound cloud,music	sound crowd	music,sound crowd
+Bandcamp	https://bandcamp.com	band camp,music	banned camp	music,banned camp
+Deezer	https://deezer.com	deezer music,music	diesel	music,diesel
+TIDAL	https://tidal.com	tidal music,music	title	music,title
+Pandora	https://pandora.com	pandora radio,radio	pan door ah	radio,pan door ah
+iHeartRadio	https://iheart.com	i heart,radio	eye heart radio	radio,eye heart radio
+TuneIn	https://tunein.com	tune in,radio	tuning	radio,tuning
+Audible	https://audible.com	amazon audible,audiobooks	audio bull	audiobooks,audio bull
+Apple Podcasts	https://podcasts.apple.com	podcasts,apple pods	apple pod casts	podcasts,apple pod casts
+Pocket Casts	https://pocketcasts.com	pocketcasts,podcasts	pocket cats	podcasts,pocket cats
+Shazam	https://shazam.com	apple shazam,song finder	sha zam	song finder,sha zam
+Last.fm	https://last.fm	last fm,music	last eff em	music,last eff em
+Genius	https://genius.com	rap genius,lyrics	jean us	lyrics,jean us
+IMDb	https://imdb.com	i m d b,movie database	i am db	i am db
+Rotten Tomatoes	https://rottentomatoes.com	tomatometer,movie reviews	rotten tomato	movie reviews,rotten tomato
+Letterboxd	https://letterboxd.com	letter boxed,movie reviews	letter box	movie reviews,letter box
+Goodreads	https://goodreads.com	good reads,books	good reeds	good reeds
+Facebook	https://facebook.com	fb,face book	face look	fb,face look
+Messenger	https://messenger.com	facebook messenger,messages	message her	Messenger,messages,message her
+Instagram	https://instagram.com	insta,ig	instant gram	ig,instant gram
+Threads	https://threads.com	instagram threads,meta threads	treads	Threads,instagram threads,treads
+WhatsApp	https://whatsapp.com	whats app,wa,messages	what's up	wa,messages,what's up
+Signal	https://signal.org	signal messenger,messages	single	Signal,messages,single
+Telegram	https://telegram.org	telegram messenger,messages	tele gram	messages,tele gram
+Discord	https://discord.com	discord chat,dc	this cord	dc,this cord
+Slack	https://slack.com	slack chat,work chat	slak	Slack,work chat,slak
+Microsoft Teams	https://microsoft.com/microsoft-teams/	teams,ms teams,work chat	teens	teams,work chat,teens
+Zoom	https://zoom.us	zoom meetings,meetings	soon	Zoom,meetings,soon
+Google Meet	https://meet.google.com	meet,hangouts,meetings	google meat	meet,hangouts,meetings,google meat
+Google Chat	https://chat.google.com	g chat,hangouts,chat	google chad	hangouts,chat,google chad
+Webex	https://webex.com	cisco webex,meetings	web x	meetings,web x
+LINE	https://line.me	line messenger,messages	lion	LINE,messages,lion
+WeChat	https://wechat.com	we chat,weixin	wee chat	wee chat
+Viber	https://viber.com	rakuten viber,messages	fiber	messages,fiber
+Snapchat	https://snapchat.com	snap,snap chat	snapped chat	snap,snapped chat
+TikTok	https://tiktok.com	tik tok,shorts	tick tock	shorts,tick tock
+Reddit	https://reddit.com	reddit.com,the front page	read it	reddit.com,the front page,read it
+X	https://x.com	twitter,x app	ex	X,ex
+Bluesky	https://bsky.app	blue sky,bsky	blue ski	blue ski
+Mastodon	https://joinmastodon.org	masto,join mastodon	master don	master don
+LinkedIn	https://linkedin.com	linked in,linkedin jobs	link thin	link thin
+Pinterest	https://pinterest.com	pin terest,pins	pin interest	pins,pin interest
+Tumblr	https://tumblr.com	tumblr blog,blog	tumbler	blog,tumbler
+Medium	https://medium.com	medium blog,blog	media um	Medium,blog,media um
+Substack	https://substack.com	sub stack,newsletters	sub stuck	newsletters,sub stuck
+Quora	https://quora.com	quora questions,q and a	cora	cora
+Patreon	https://patreon.com	patreon page,patron page	patron	patron
+Gmail	https://mail.google.com	g mail,google mail,mail	gee male	mail,gee male
+Outlook	https://outlook.live.com	hotmail,microsoft mail,mail	out look	Outlook,mail,out look
+Yahoo Mail	https://mail.yahoo.com	y mail,mail	yahoo male	mail,yahoo male
+Proton Mail	https://mail.proton.me	protonmail,mail	proton male	mail,proton male
+Thunderbird	https://thunderbird.net	mozilla mail,mail	thunder bird	mail,thunder bird
+Google Calendar	https://calendar.google.com	gcal,calendar	google calender	calendar,google calender
+Google Contacts	https://contacts.google.com	contacts,address book	google contracts	contacts,address book,google contracts
+Google Messages	https://messages.google.com	messages,android messages	google massages	messages,google massages
+Google Voice	https://voice.google.com	voice,google phone	google boys	voice,google boys
+GroupMe	https://groupme.com	group me,group chat	group knee	group knee
+Microsoft Word	https://microsoft.com/microsoft-365/word	word,ms word,docs	ward	word,docs,ward
+Microsoft Excel	https://microsoft.com/microsoft-365/excel	excel,ms excel,sheets	x cell	excel,sheets,x cell
+Microsoft PowerPoint	https://microsoft.com/microsoft-365/powerpoint	power point,ppt,slides	power pint	slides,power pint
+Microsoft OneNote	https://onenote.com	one note,notes	won note	notes,won note
+Microsoft OneDrive	https://onedrive.live.com	one drive,drive	won drive	drive,won drive
+Microsoft 365	https://microsoft365.com	office,office 365,ms office	office three six five	office,office three six five
+Microsoft To Do	https://to-do.office.com	to do,tasks	todo	to do,tasks,todo
+Microsoft Copilot	https://copilot.microsoft.com	copilot,co pilot	copy lot	copilot,co pilot,copy lot
+Google Docs	https://docs.google.com/document/	docs,google documents	google docks	docs,google docks
+Google Sheets	https://docs.google.com/spreadsheets/	sheets,google spreadsheets	google seats	sheets,google seats
+Google Slides	https://docs.google.com/presentation/	slides,presentations	google sides	slides,google sides
+Google Forms	https://docs.google.com/forms/	forms,surveys	google forums	forms,surveys,google forums
+Google Drive	https://drive.google.com	g drive,drive	google thrive	drive,google thrive
+Google Keep	https://keep.google.com	keep,notes	google key	keep,notes,google key
+Google Tasks	https://tasks.google.com	tasks,to do	google tax	tasks,to do,google tax
+Google Photos	https://photos.google.com	photos,pictures	google photo	photos,pictures,google photo
+Google Classroom	https://classroom.google.com	classroom,school	google class room	classroom,school,google class room
+Google Scholar	https://scholar.google.com	scholar,research	google collar	research,google collar
+Dropbox	https://dropbox.com	drop box,drive	drop blocks	drive,drop blocks
+Box	https://box.com	box drive,drive	bocks	Box,drive,bocks
+iCloud	https://icloud.com	apple cloud,cloud	eye cloud	apple cloud,cloud,eye cloud
+Proton Drive	https://drive.proton.me	proton cloud,drive	proton thrive	drive,proton thrive
+WeTransfer	https://wetransfer.com	we transfer,file transfer	wee transfer	file transfer,wee transfer
+Notion	https://notion.com	notion workspace,notes	ocean	Notion,notes,ocean
+Obsidian	https://obsidian.md	obsidian notes,notes	obsidian node	notes,obsidian node
+Evernote	https://evernote.com	ever note,notes	every note	notes,every note
+Todoist	https://todoist.com	todo list,tasks	to do east	todo list,tasks,to do east
+TickTick	https://ticktick.com	tick tick,tasks	tic tic	tasks,tic tic
+Trello	https://trello.com	trello boards,boards	cello	boards,cello
+Asana	https://asana.com	asana tasks,tasks	a sauna	tasks,a sauna
+Monday.com	https://monday.com	monday,monday dot com	monday dot calm	monday dot calm
+ClickUp	https://clickup.com	click up,tasks	click app	tasks,click app
+Jira	https://atlassian.com/software/jira	atlassian jira,issues	jeera	issues,jeera
+Confluence	https://atlassian.com/software/confluence	atlassian wiki,wiki	con fluence	wiki,con fluence
+Airtable	https://airtable.com	air table,tables	heir table	tables,heir table
+Miro	https://miro.com	miro board,whiteboard	mirror	whiteboard,mirror
+Calendly	https://calendly.com	calendly scheduling,scheduler	calendar lee	scheduler,calendar lee
+DocuSign	https://docusign.com	docu sign,signatures	doc you sign	signatures,doc you sign
+Grammarly	https://grammarly.com	grammar checker,grammar	grammar lee	grammar checker,grammar,grammar lee
+LibreOffice	https://libreoffice.org	libre office,office	library office	office,library office
+ChatGPT	https://chatgpt.com	chat gpt,gpt,chat	chat g p tea	chat,chat g p tea
+Claude	https://claude.ai	claude ai,anthropic chat	cloud	cloud
+Gemini	https://gemini.google.com	google gemini,bard	jiminy	jiminy
+Perplexity	https://perplexity.ai	perplexity ai,ai search	per plex city	ai search,per plex city
+Grok	https://grok.com	grok ai,x ai chat	crock	crock
+Hugging Face	https://huggingface.co	huggingface,hf	hugging phase	hf,hugging phase
+GitHub	https://github.com	git hub,gh	get hub	gh,get hub
+GitLab	https://gitlab.com	git lab,gl	get lab	gl,get lab
+Bitbucket	https://bitbucket.org	bit bucket,repos	big bucket	repos,big bucket
+Stack Overflow	https://stackoverflow.com	stackoverflow,stack	stack over flow	stack over flow
+Visual Studio Code	https://code.visualstudio.com	vs code,code,vscode,visual studio	vee yes code	code,visual studio,vee yes code
+Visual Studio	https://visualstudio.microsoft.com	vs,visual studio ide	visual studios	Visual Studio,vs,visual studios
+GitHub Copilot	https://github.com/features/copilot	copilot,co pilot	git hub copy lot	copilot,co pilot,git hub copy lot
+Cursor	https://cursor.com	cursor editor,code	curser	Cursor,code,curser
+Notepad++	https://notepad-plus-plus.org	notepad plus plus,npp,notepad	note pad plus plus	notepad,note pad plus plus
+Sublime Text	https://sublimetext.com	sublime,text editor	sub lime text	text editor,sub lime text
+Vim	https://vim.org	vim editor,text editor	vin	text editor,vin
+Neovim	https://neovim.io	neo vim,nvim	knee oh vim	knee oh vim
+Emacs	https://gnu.org/software/emacs/	gnu emacs,text editor	e max	text editor,e max
+IntelliJ IDEA	https://jetbrains.com/idea/	intellij,idea	intel a jay	idea,intel a jay
+PyCharm	https://jetbrains.com/pycharm/	py charm,python editor	pie charm	python editor,pie charm
+WebStorm	https://jetbrains.com/webstorm/	web storm,js editor	web store	js editor,web store
+Rider	https://jetbrains.com/rider/	jetbrains rider,c sharp editor	writer	Rider,c sharp editor,writer
+Android Studio	https://developer.android.com/studio	android ide,studio	android studios	studio,android studios
+Xcode	https://developer.apple.com/xcode/	x code,apple ide	ex coat	ex coat
+Docker Desktop	https://docker.com/products/docker-desktop/	docker,containers	doctor desktop	doctor desktop
+Postman	https://postman.com	postman api,api client	post men	Postman,api client,post men
+Insomnia	https://insomnia.rest	insomnia api,api client	in somnia	Insomnia,api client,in somnia
+Replit	https://replit.com	repl it,online ide	rep lit	online ide,rep lit
+CodePen	https://codepen.io	code pen,playground	code pin	playground,code pin
+JSFiddle	https://jsfiddle.net	js fiddle,playground	jay ess fiddle	playground,jay ess fiddle
+npm	https://npmjs.com	n p m,node packages	en pea em	en pea em
+PyPI	https://pypi.org	python package index,python packages	pie pie	pie pie
+Python	https://python.org	python language,python site	pie thon	Python,pie thon
+Node.js	https://nodejs.org	node,node js	note js	node,note js
+MDN Web Docs	https://developer.mozilla.org	mdn,mozilla docs	em dee in	em dee in
+Microsoft Learn	https://learn.microsoft.com	ms learn,microsoft docs	microsoft lurn	microsoft lurn
+Amazon Web Services	https://aws.amazon.com	aws,amazon cloud,cloud	a double u ess	cloud,a double u ess
+Microsoft Azure	https://azure.microsoft.com	azure,cloud	a sure	cloud,a sure
+Google Cloud	https://cloud.google.com	gcp,cloud	google crowd	cloud,google crowd
+Adobe Photoshop	https://adobe.com/products/photoshop.html	photoshop,ps	photo shop	ps,photo shop
+Adobe Illustrator	https://adobe.com/products/illustrator.html	illustrator,ai	illustrate her	ai,illustrate her
+Adobe Lightroom	https://adobe.com/products/photoshop-lightroom.html	lightroom,lr	light room	lr,light room
+Adobe Premiere Pro	https://adobe.com/products/premiere.html	premiere,pr,premiere pro	premier	pr,premier
+Adobe After Effects	https://adobe.com/products/aftereffects.html	after effects,ae	after affects	ae,after affects
+Adobe InDesign	https://adobe.com/products/indesign.html	indesign,id	in design	id,in design
+Adobe Acrobat Reader	https://adobe.com/acrobat/pdf-reader.html	acrobat reader,reader,pdf	acrobat reeder	reader,pdf,acrobat reeder
+Adobe Express	https://adobe.com/express/	express,adobe spark	adobe x press	adobe x press
+Adobe Firefly	https://firefly.adobe.com	firefly,adobe ai	fire fly	fire fly
+Canva	https://canva.com	canva design,design	canvas	design,canvas
+Figma	https://figma.com	figma design,design	sigma	design,sigma
+Sketch	https://sketch.com	sketch app,design	stretch	Sketch,design,stretch
+Inkscape	https://inkscape.org	ink scape,vector editor	ink escape	ink escape
+GIMP	https://gimp.org	gimp editor,image editor	gymp	image editor,gymp
+Krita	https://krita.org	krita paint,painting	creeta	creeta
+Paint.NET	https://getpaint.net	paint dot net,paint	paint dot met	paint,paint dot met
+Photopea	https://photopea.com	photo pea,image editor	photo pee	image editor,photo pee
+Blender	https://blender.org	blender 3d,3d editor	blunder	Blender,3d editor,blunder
+SketchUp	https://sketchup.com	sketch up,3d editor	ketchup	3d editor,ketchup
+AutoCAD	https://autodesk.com/products/autocad/overview	auto cad,cad	auto cat	cad,auto cat
+Autodesk Fusion	https://autodesk.com/products/fusion-360/overview	fusion 360,fusion,cad	fusion three sixty	cad,fusion three sixty
+Unity	https://unity.com	unity engine,game engine	you nitty	Unity,game engine,you nitty
+Unreal Engine	https://unrealengine.com	unreal,ue,game engine	un real engine	ue,game engine,un real engine
+Godot	https://godotengine.org	godot engine,game engine	go dough	game engine,go dough
+OBS Studio	https://obsproject.com	obs,o b s,studio	oh bee yes	obs,studio,oh bee yes
+Streamlabs Desktop	https://streamlabs.com	streamlabs,slobs,obs	stream laps	obs,stream laps
+DaVinci Resolve	https://blackmagicdesign.com/products/davinciresolve	resolve,davinci	da vinci result	resolve,da vinci result
+CapCut	https://capcut.com	cap cut,video editor	cat cut	video editor,cat cut
+Shotcut	https://shotcut.org	shot cut,video editor	shortcut	video editor,shortcut
+OpenShot	https://openshot.org	open shot,video editor	open shop	video editor,open shop
+HandBrake	https://handbrake.fr	hand brake,video converter	hand break	hand break
+Audacity	https://audacityteam.org	audacity editor,audio editor	odd a city	odd a city
+FL Studio	https://image-line.com	fruity loops,fl,studio	eff el studio	fl,studio,eff el studio
+Ableton Live	https://ableton.com/live/	ableton,live,daw	able ton live	live,daw,able ton live
+REAPER	https://reaper.fm	reaper daw,daw	reeper	REAPER,daw,reeper
+GarageBand	https://apple.com/mac/garageband/	garage band,daw	garage banned	daw,garage banned
+Logic Pro	https://apple.com/logic-pro/	logic,daw	logic bro	logic,daw,logic bro
+Final Cut Pro	https://apple.com/final-cut-pro/	final cut,fcp	final cat pro	final cat pro
+Pro Tools	https://avid.com/pro-tools	protools,daw	pro toles	Pro Tools,daw,pro toles
+MuseScore Studio	https://musescore.org	musescore,muse score	muse core	muse core
+Steam	https://store.steampowered.com	steam store,valve steam,games	steem	Steam,games,steem
+Epic Games Store	https://store.epicgames.com	epic,epic games,games	epoch games	epic,games,epoch games
+GOG	https://gog.com	good old games,gog store,games	gawg	games,gawg
+itch.io	https://itch.io	itch,itch dot io,games	itch dot eye oh	games,itch dot eye oh
+Xbox	https://xbox.com	x box,games	ex box	Xbox,games,ex box
+PlayStation	https://playstation.com	ps,play station,games	play stay shun	ps,games,play stay shun
+Nintendo	https://nintendo.com	nintendo games,switch	nin tendo	switch,nin tendo
+Battle.net	https://battle.net	battle net,blizzard	battle met	battle met
+EA app	https://ea.com/ea-app	ea,electronic arts,origin	ee ay	ea,origin,ee ay
+Ubisoft Connect	https://ubisoftconnect.com	ubisoft,uplay	you be soft	you be soft
+Roblox	https://roblox.com	roblox games,games	row blocks	games,row blocks
+Minecraft	https://minecraft.net	mine craft,mc	mind craft	mc,mind craft
+Fortnite	https://fortnite.com	fort night,fortnite game	fortnight	fortnight
+League of Legends	https://leagueoflegends.com	league,lol	league of leg ends	league,lol,league of leg ends
+VALORANT	https://playvalorant.com	val,play valorant	valor ant	val,valor ant
+Chess.com	https://chess.com	chess,chess dot com	chest dot com	chess,chest dot com
+Lichess	https://lichess.org	chess,li chess	lee chest	chess,lee chest
+Pokémon GO	https://pokemongo.com	pokemon go,pogo	poke a mon go	poke a mon go
+FINAL FANTASY XIV	https://finalfantasyxiv.com	ff14,final fantasy fourteen	final fantasy for teen	final fantasy for teen
+World of Warcraft	https://worldofwarcraft.blizzard.com	wow,warcraft	world of war craft	wow,world of war craft
+Amazon	https://amazon.com	amazon shopping,prime,shopping	am a zon	prime,shopping,am a zon
+eBay	https://ebay.com	e bay,auctions	e bae	auctions,e bae
+Etsy	https://etsy.com	etsy shop,shopping	betsy	shopping,betsy
+Walmart	https://walmart.com	wal mart,shopping	wall mart	shopping,wall mart
+Target	https://target.com	target store,shopping	tar get	Target,shopping,tar get
+Best Buy	https://bestbuy.com	bestbuy,electronics	best by	electronics,best by
+Costco	https://costco.com	costco wholesale,shopping	cost co	shopping,cost co
+The Home Depot	https://homedepot.com	home depot,hardware store	home de po	hardware store,home de po
+Lowe's	https://lowes.com	lowes,hardware store	lows	hardware store,lows
+IKEA	https://ikea.com	ikea store,furniture	eye key ah	furniture,eye key ah
+Wayfair	https://wayfair.com	way fair,furniture	way fare	furniture,way fare
+AliExpress	https://aliexpress.com	ali express,shopping	alley express	shopping,alley express
+Shopify	https://shopify.com	shopify admin,store admin	shop a fly	store admin,shop a fly
+PayPal	https://paypal.com	pay pal,payments	pay paul	payments,pay paul
+Venmo	https://venmo.com	ven mo,payments	van mo	payments,van mo
+Cash App	https://cash.app	cashapp,payments	cache app	payments,cache app
+Stripe	https://stripe.com	stripe dashboard,payments	stripes	payments,stripes
+Coinbase	https://coinbase.com	coin base,crypto	coin bass	crypto,coin bass
+Robinhood	https://robinhood.com	robin hood,stocks	rob in hood	stocks,rob in hood
+Yahoo Finance	https://finance.yahoo.com	yahoo stocks,stocks,markets	yahoo fine ants	stocks,markets,yahoo fine ants
+Uber	https://uber.com	uber rides,rides	oober	Uber,rides,oober
+Lyft	https://lyft.com	lyft rides,rides	lift	rides,lift
+Uber Eats	https://ubereats.com	uber food,food delivery	uber east	food delivery,uber east
+DoorDash	https://doordash.com	door dash,food delivery	door stash	food delivery,door stash
+Grubhub	https://grubhub.com	grub hub,food delivery	grub hug	food delivery,grub hug
+Instacart	https://instacart.com	insta cart,groceries	insta card	groceries,insta card
+Airbnb	https://airbnb.com	air bnb,stays	air bee and bee	stays,air bee and bee
+Booking.com	https://booking.com	booking,hotels	booking dot calm	booking,hotels,booking dot calm
+Expedia	https://expedia.com	expedia travel,hotels	ex pedia	hotels,ex pedia
+Tripadvisor	https://tripadvisor.com	trip advisor,travel	trip adviser	travel,trip adviser
+Kayak	https://kayak.com	kayak travel,flights	ky ack	flights,ky ack
+Google Flights	https://google.com/travel/flights	flights,google travel	google lights	flights,google lights
+Yelp	https://yelp.com	yelp reviews,reviews	help	reviews,help
+Duolingo	https://duolingo.com	duo,duo lingo	do a lingo	do a lingo
+Khan Academy	https://khanacademy.org	khan,online classes	con academy	online classes,con academy
+Coursera	https://coursera.org	coursera courses,online classes	course era	online classes,course era
+Udemy	https://udemy.com	udemy courses,online classes	you dummy	online classes,you dummy
+edX	https://edx.org	ed x,online classes	ed ex	online classes,ed ex
+Quizlet	https://quizlet.com	quiz let,flashcards	quiz lit	flashcards,quiz lit
+Anki	https://apps.ankiweb.net	anki cards,flashcards	on key	flashcards,on key
