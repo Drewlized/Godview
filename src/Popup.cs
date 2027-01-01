@@ -681,6 +681,20 @@ public partial class Popup : Window
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
             if(PrivateInput(q)){Caption("Enter credentials directly in their field.");return;}
+            // Only a final owner request can issue a picture. No interim speech,
+            // suggestions, scheduled tasks, web text or agent steps enter here.
+            if(brain.Online!=null && !check && !fieldMode && !conversationOnly && !mine && !partStart &&
+               !windowsAsked.Click && due==null && request is 0 or 1 && !SpokenRepair.ReportsCommand(q) &&
+               !AssistantAddress.Discussion(q) && (request==1 || WantsPicture(q))){
+                predictions.Reset();DropEarlyAnswer();Attach(0);
+                State(2,"Reading");Thread(q,"Reading the requested window…");
+                var reply=await AnswerPicture(q,AskedWindow(q,target,point),speechTurn,token);
+                token.ThrowIfCancellationRequested();
+                Thread(q,reply);if(Live)Caption(reply);
+                if(speechTurn.Active)await speechTurn.Finish(reply);
+                else if(Speak.IsChecked==true)await ReadAloud(reply,token);
+                return;
+            }
             if(!check && !fieldMode && !conversationOnly && request==0 && !mine &&
                (windowsAsked.Click || SpokenRepair.ReportsCommand(q) || SecondCheck.ReadOnlyRequest(q) && !LocalReading(q) && !AsksAboutScreen(q))){
                 // Keep the original sentence out of command splitting and all
@@ -698,7 +712,7 @@ public partial class Popup : Window
                 State(2,"Working");
                 bool reading=LocalReading(q);
                 string? directResult=reading?await ReadRequestedWindow(target,token):
-                    await RequestedFocus(q,lastUsed!=0?lastUsed:target,spoken,token);
+                    await RequestedFocus(q,lastUsed!=0?lastUsed:target,spoken,token,traceId);
                 token.ThrowIfCancellationRequested();
                 if(directResult!=null){
                     if(windowChoice==null)previous=Desktop.Target(previous);
@@ -1499,10 +1513,11 @@ public partial class Popup : Window
         }
         return await Operate(q,point.Window,token,traceId,anchor:point);
     }
-    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null)
+    async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,
+        PersonalIntent? ownerAction=null,bool ownerSpoken=false)
     {
         if(SecondCheck.ReadOnlyRequest(goal))return "No action taken. The request was read-only.";
-        if(intended==null && !SkillHint.Has){
+        if(ownerAction==null && intended==null && !SkillHint.Has){
             var picked=anchor==null?await PickSkill(goal,h,token,traceId):null;
             if(picked is {Asks:true})return await OfferSkill(goal,picked,h,token,traceId);
             SkillHint.Near(SkillPick.Hints(picked,await NearSkills(goal,h,token)));
@@ -1537,7 +1552,7 @@ public partial class Popup : Window
         var idle=await Desktop.ReadyForRequest(token);
         string lookedFor="";int from=steps.Count;
         // After a question the task goes on in the ordinary way.
-        if(intended==null && done==null && await KnownPart(goal,h,idle,steps,pressed,new(null,true),token,traceId) is var direct){
+        if(ownerAction==null && intended==null && done==null && await KnownPart(goal,h,idle,steps,pressed,new(null,true),token,traceId) is var direct){
             if(direct.Answer!=null)return direct.Answer;
             idle=direct.Idle;h=direct.Window;lookedFor=direct.Tried;
             // What was only looked at doesn’t use up the last step.
@@ -1580,6 +1595,7 @@ public partial class Popup : Window
                 idle.RequireUnchanged();
             }
             var (act,value,x,y)=plan;
+            if(ownerAction!=null && (act!="click" || value.Length==0))return "I couldn't verify a matching control.";
             if(act=="click")Flow(traceId,"click proposed");
             if(act=="done" && (evidence==null || verifiedDraftFields>0))HistoryComplete(traceId);
             if(evidence!=null && act=="done")
@@ -1605,11 +1621,16 @@ public partial class Popup : Window
             string? destination=act=="click" && !Operator.Sequence(goal)?await Task.Run(()=>Desktop.LinkDestination(h,value),token):null;
             var mouse=plan.Mouse?await Task.Run(()=>Desktop.JudgeMouse(h,act,value,plan.To,goal,gesture),token):null;
             if(mouse?.Refuse!=null)return mouse.Refuse;
+            SecondCheck.Step? approvedControl=null;
             if(act is "click" or "double" or "right" or "drag"){
                 var observed=await Task.Run(()=>Desktop.Facts(h,act,value),token);
                 // Only a direct request can start a consequential action. Neither a
                 // page label nor a model-generated intermediate step can request it.
-                if(PersonalIntent.Consequential(observed.Target))return "I need a direct request for that action.";
+                if(ownerAction!=null || PersonalIntent.Consequential(observed.Target)){
+                    if(ownerAction?.Question==null || !ownerAction.Authorizes(act,observed.Target))
+                        return "The proposed action doesn't match your request.";
+                    approvedControl=observed;
+                }
             }
             bool auto=mouse!=null?Navigate.IsChecked==true && (mouse.Auto || mouse.Place!="" && mouse.Place==dropsAllowed):(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose) || act=="open" && Apps.NamedLaunch(value,goal),token);
             // A yes to "The “Save” in the toolbar?" says which one. What can send, buy, delete or close is still reviewed below.
@@ -1619,7 +1640,17 @@ public partial class Popup : Window
             token.ThrowIfCancellationRequested();
             if(plan.Image!=null && Navigate.IsChecked!=true)MarkTarget(plan.Image,x,y);
             idle.RequireUnchanged();
-            if(!auto && mouse!=null){
+            if(approvedControl!=null){
+                auto=false;
+                long asked=job.Now;
+                await ConfirmDirect(goal,ownerAction!.Question!,ownerSpoken,token);
+                job.Waited(asked);
+                await HandOver(h,token);
+                idle=Desktop.Measure();
+                if(await Task.Run(()=>Desktop.Facts(h,act,value),token)!=approvedControl)
+                    return "The control changed before I could press it.";
+            }
+            else if(!auto && mouse!=null){
                 long asked=job.Now;
                 bool rest=mouse.Place!="" && MouseWords.Several(goal);
                 await Review(goal,step+"\n\n"+(mouse.Ask??desc)+(rest?"\nThe other items of this job go there too.":""),"Allow step",token,click:mouse.Ask!=null);
@@ -1676,6 +1707,8 @@ public partial class Popup : Window
                         idle.RequireUnchanged();
                         if(auto && Desktop.AtPointer(goal))anchor?.CheckClick(h);
                         if(act=="click")Flow(traceId,"click validating");
+                        if(approvedControl!=null && Desktop.Facts(h,act,value)!=approvedControl)
+                            throw new InvalidOperationException("The confirmed control changed.");
                         if(plan.Mouse){
                             // The real mouse moves here, so the rest is compared with the moment it was given back.
                             Desktop.MouseAct(h,act,value,plan.To,token,_=>{idle.RequireUnchanged();RequireReadyToDispatch();},plan.View,RequireReadyToDispatch);
@@ -1697,6 +1730,7 @@ public partial class Popup : Window
             if(independentDispatch || plan.Mouse)idle.RequireInput(afterDispatch,true);
             idle=afterDispatch;
             steps.Add(desc);job.Did(act,desc);
+            if(approvedControl!=null){HistoryComplete(traceId);return "Pressed the confirmed control.";}
             if(destination!=null){
                 Flow(traceId,"click checking destination");
                 bool arrived=await Task.Run(()=>Desktop.Arrived(h,destination,token),token);

@@ -65,6 +65,9 @@ summary b{text-align:right;font-size:14px;font-weight:550}summary .state{justify
 <div class="entry"><span>06</span><div><h3>Pointer accuracy</h3><p>A queued click stops if the pointer slips across a button edge. The new boundary checks improved from 6 to 26 passes out of 26.</p></div></div>
 <div class="entry"><span>07</span><div><h3>Follow-up handling</h3><p>A rejected, expired or withdrawn request can no longer supply the target of a later correction.</p></div></div>
 <div class="entry"><span>08</span><div><h3>Provider limits</h3><p>Nonstreaming replies and model lists have size limits. Stop can release a stalled request before the server responds.</p></div></div>
+<div class="entry"><span>09</span><div><h3>Window focus</h3><p>Unnamed clicks check the front window first. “Go back” in a browser follows page history. “The other tab” uses recent tabs.</p></div></div>
+<div class="entry"><span>10</span><div><h3>Online screen access</h3><p>One fresh picture per screen request. A visible password or code field sends the question to the local model.</p></div></div>
+<div class="entry"><span>11</span><div><h3>Voice approval</h3><p>Sending or deleting requires one matching request and one yes. Text on a page cannot provide approval.</p></div></div>
 </div><div class="caution"><h3>Still needs a live test</h3><p>Physical microphone accuracy, real desktop targeting and full response time with a live model.</p></div></section>
 </div>
 <section id="recent" hidden style="margin-bottom:18px"><h2>Latest changes</h2><div id="log" class="feed"></div></section>
@@ -93,17 +96,23 @@ const suites=[
 ["focus-command","Focus commands","Checks how sample requests are split into a target and an action."],
 ["focus-tabs","Tab matching","Checks tab names and tab strip geometry using simulated controls."],
 ["focus-recovery","Focus recovery","Simulates window changes and user input to check when actions should stop or resume."],
+["focus-launch","App discovery","Tests known app names and unknown phrases against a simulated installed app catalog."],
+["focused-credential","Credential fields","Checks password and code field metadata without reading values."],
+["credential-text","Text privacy","Checks value redaction, dates, ordinary numbers and streaming word boundaries."],
+["personal-intent","Owner commands","Checks direct requests and exact control labels, including keyboard shortcuts."],
+["online-turn","Screen requests","Counts captures, sends and local fallbacks for one request at a time."],
+["online-window","Picture checks","Simulates visible fields, failed scans and changing windows before sharing."],
 ["offline","Windows integration","Isolated Windows desktop with the actual application controls. Includes the Quick bar and editor."]];
 const bench=[
 ["Speech correction",[[1.9156,.0269],[3.8662,.0327],[1532817,1102]]],
-["Reply stream",[[713.18,7.03],[728.47,7.95],[48904606,1097553]]]];
+["Reply stream",[[713.18,2.99],[728.47,3.26],[48904606,1008098]]]];
 function values(i){
   const unit=x=>i===2?(x>=1e6?(x/1e6).toFixed(2)+" MB":(x/1e3).toFixed(2)+" KB"):x<1?+(x*1000).toFixed(2)+" µs":+x.toFixed(4)+" ms";
   $("metrics").innerHTML=bench.map(([name,pairs])=>{
     const [a,b]=pairs[i],bar=(label,x,kind)=>'<div class="bar '+kind+'"><span>'+label+'</span><i><em style="width:'+100*x/a+'%"></em></i><b>'+unit(x)+'</b></div>';
     return '<div class="metric"><div class="split"><h3>'+name+'</h3><span class="delta">'+(i===2?"":(a/b).toFixed(1)+"× speedup · ")+'↓ '+((1-b/a)*100).toFixed(2)+'% '+(i===2?"fewer bytes":"less time")+'</span></div>'+bar("Before",a,"")+bar("After",b,"now")+(i===2?"":'<div class="sub">'+Number((a-b).toFixed(4))+' ms saved</div>')+'</div>';
   }).join("");
-  $("legend").textContent=(i===2?"Mean managed allocation per operation. ":i===1?"95th percentile of local processing time. ":"Median local processing time. ")+"512 calls over four transcripts and 20 simulated replies of 800 events each. Separate scales. Recorded at bcaffc5d vs 897aa1dd.";
+  $("legend").textContent=(i===2?"Mean managed allocation per operation. ":i===1?"95th percentile of local processing time. ":"Median local processing time. ")+"512 local corrections and 800-event reply replays. Separate scales. Baseline 897aa1dd, speech bcaffc5d, stream e5c2b487.";
   [...$("tabs").children].forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
 }
 [...$("tabs").children].forEach((b,i)=>b.onclick=()=>values(i));values(0);

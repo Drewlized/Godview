@@ -89,5 +89,11 @@ Check(PersonalIntent.Consequential("S\u200bend (Ctrl-Enter)"),"decorated Send is
 Check(PersonalIntent.Parse("type send\u200b the message") is {Kind:"type",Value:"send\u200b the message",Question:null},"literal dictation stays intact");
 Check(PersonalIntent.Parse("delete it")?.Matches("Delete email")==false,"generic delete does not acquire a mail-specific target");
 Check(PersonalIntent.Parse("send it")?.Matches("Send message")==false,"generic send does not acquire a message-specific target");
+foreach(var (words,button) in new[]{("send it","Send [Alt+S]"),("delete this email","Delete email"),("buy it","Buy now"),("pay","Pay"),("change password","Change password")}){
+    var owner=PersonalIntent.Parse(words)!;
+    Check(owner.Authorizes("click",button),"fallback "+words);
+    Check(!owner.Authorizes("double",button) && !owner.Authorizes("click","Delete account"),"bound action "+words);
+    Check(PersonalIntent.Parse("The email says "+words)?.Authorizes("click",button)!=true,"untrusted "+words);
+}
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;

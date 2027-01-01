@@ -181,7 +181,7 @@ public static partial class Desktop{
         RouteFocus(words,previous,choose,null,token);
     internal sealed record FocusIdentity(nint Window,uint Pid,string? Tab);
     internal static async Task<string?> RouteFocus(string words,nint previous,Func<string[],Task<int>> choose,Func<string,Task>? confirm,CancellationToken token,
-        Action<FocusIdentity[]>? retain=null,FocusIdentity? answer=null){
+        Action<FocusIdentity[]>? retain=null,FocusIdentity? answer=null,Func<nint,PersonalIntent,Task<string>>? fallback=null){
         var command=FocusCommand.Parse(words);
         if(command==null)return null;
         try{
@@ -241,6 +241,10 @@ public static partial class Desktop{
                 if(request.Question!=null && confirm==null)return "This action needs your confirmation.";
                 if(request.Question==null && command.Verb=="click" && (LastingEffect(command.Value) || PersonalIntent.Consequential(command.Value)))return command.Target==""?null:"Name the specific action and the control.";
                 string? result=await ApplyPersonal(selected.Handle,request,q,confirm??(_=>Task.CompletedTask),token,lease);
+                if(result==null && request.Question!=null && fallback!=null){
+                    await Task.Run(lease.BeforeInput,token);
+                    return await fallback(selected.Handle,request);
+                }
                 return result??(command.Target.Length==0?null:"I couldn't find that control in the selected window.");
             }
             return await Task.Run(()=>FocusInput(selected.Handle,command,lease,token),token);

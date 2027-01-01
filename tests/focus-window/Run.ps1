@@ -16,11 +16,8 @@ if($HostedDesktop -or $FixtureDesktop){
     $dir=New-Item -ItemType Directory -Path "$stage/run-$mode"
     Push-Location $dir
     try{
-        if($HostedDesktop){
-            . "$PSScriptRoot/../HostedFocus.ps1"
-            Invoke-HostedFocus "$stage/app/FocusWindow.exe" $dir.FullName '--hosted'
-        }else{& "$stage/app/FocusWindow.exe" "--$mode"}
-        if(!$HostedDesktop -and $LASTEXITCODE){
+        & "$stage/app/FocusWindow.exe" "--$mode"
+        if($LASTEXITCODE){
             $code=$LASTEXITCODE
             if(Test-Path ./verification.txt){Get-Content ./verification.txt -Tail 4}
             throw "Focus fixture exited $code"

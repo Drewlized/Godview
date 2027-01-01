@@ -388,7 +388,7 @@
       <Border Background="#121516" Padding="10,6" CornerRadius="8" Margin="0,5,0,3">
        <PasswordBox x:Name="CloudKey" Foreground="#DBF7FF" Background="Transparent" CaretBrush="White" BorderThickness="0" MaxLength="450"/></Border>
       <CheckBox x:Name="BillingOff" Margin="1,5" FontSize="13" Content="My Gemini project has billing disabled"/>
-      <CheckBox x:Name="ShareScreen" Margin="1,5" FontSize="13" Content="Share window and desktop planning"/>
+      <CheckBox x:Name="ShareScreen" Margin="1,5" FontSize="13" Content="Online AI can see my screen" Click="ChangeOnlinePicture" ToolTip="Allow this provider to see screen images and controls when needed for your request."/>
       <TextBlock x:Name="Disclosure" FontSize="12" Foreground="#A7BFD5" LineHeight="16" TextWrapping="Wrap" Margin="0,1,0,5"/>
       <Button x:Name="ConnectCloud" Click="TryConnection" Foreground="#92F5FF" Background="#1C2628" FontWeight="SemiBold" Content="Test and use" Height="34"/>
       <TextBlock x:Name="CloudStatus" Margin="1,6,0,0" FontSize="12" Foreground="#FFCC94" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"/>
@@ -515,6 +515,10 @@
      </StackPanel>
     </Border>
    </Grid>
+   <Border x:Name="OnlinePictureBadge" Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="50"
+           HorizontalAlignment="Center" VerticalAlignment="Bottom" CornerRadius="8" Background="#442D12" Padding="8,2">
+    <TextBlock Text="Sending screen to online AI" FontSize="11" Foreground="#FFE0A1" AutomationProperties.LiveSetting="Polite"/>
+   </Border>
   </Grid>
  </Border>
 </Window>

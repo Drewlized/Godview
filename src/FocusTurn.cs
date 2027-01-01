@@ -11,7 +11,7 @@ public partial class Popup{
     sealed record WindowChoice(string Words,string[] Options,Desktop.FocusIdentity[] Identities,nint Prior,long Asked);
     WindowChoice? windowChoice;
 
-    async Task<string?> RequestedFocus(string words,nint prior,bool spoken,CancellationToken token){
+    async Task<string?> RequestedFocus(string words,nint prior,bool spoken,CancellationToken token,int traceId){
         var choice=windowChoice;
         windowChoice=null;
         Desktop.FocusIdentity? selected=null;
@@ -26,6 +26,7 @@ public partial class Popup{
             windowChoice=new(words,labels,identities,prior,Now);
             return Task.FromResult(-1);
         }
-        return await Desktop.RouteFocus(words,prior,Choose,question=>ConfirmDirect(words,question,spoken,token),token,ids=>identities=ids,selected);
+        return await Desktop.RouteFocus(words,prior,Choose,question=>ConfirmDirect(words,question,spoken,token),token,
+            ids=>identities=ids,selected,(h,request)=>Operate(words,h,token,traceId,ownerAction:request,ownerSpoken:spoken));
     }
 }

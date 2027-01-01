@@ -26,8 +26,8 @@ public partial class Popup
         CustomModel.Visibility=VisibleIf(paid);CustomModel.Clear();
         CatalogTitle.Text=paid?"Cloud · may cost money · optional ID below":"Cloud · free routes";
         RefreshModels.Visibility=VisibleIf(router); BillingOff.Visibility=VisibleIf(chosen==Remote.Google);
-        BillingOff.IsChecked=false;ShareScreen.IsChecked=false;
-        Disclosure.Text="Sends chat text, voice transcripts and recent online replies. Audio stays here. Sharing adds screenshots, app names and controls.";
+        BillingOff.IsChecked=false;ShareScreen.IsChecked=false;pictureChoice=null;
+        Disclosure.Text="Chat and transcripts go online. Audio stays here. Screen access adds images and controls. If undecided, you’ll be asked on first use.";
         CloudStatus.Text=brain.Online==null?"Local active. Windows protects a saved key for this user.":"Active • "+brain.Online;
         ConnectCloud.IsEnabled=true;
         SetChoices(router?Remote.Bundled().ToList():chosen switch {
@@ -50,7 +50,8 @@ public partial class Popup
         int i=CloudList.SelectedIndex;
         if(i<0 || i>=choices.Count || ShareScreen==null)return;
         ShareScreen.IsEnabled=choices[i].Vision;
-        if(!ShareScreen.IsEnabled)ShareScreen.IsChecked=false;
+        ShareScreen.IsChecked=ShareScreen.IsEnabled && (pictureChoice ??
+            (brain.Online is {} current && current.Provider==chosen && current.AllowWindow));
     }
     void GetKey(object s,RoutedEventArgs e){
         try{Process.Start(new ProcessStartInfo(chosen==Remote.OpenAI?"https://platform.openai.com/api-keys":chosen==Remote.Claude?"https://platform.claude.com/settings/keys":chosen==Remote.Router?"https://openrouter.ai/settings/keys":"https://aistudio.google.com/apikey"){UseShellExecute=true})?.Dispose();}
@@ -77,7 +78,9 @@ public partial class Popup
         if(key.Length<12 || key.Any(char.IsWhiteSpace)){CloudStatus.Text="Enter the provider key here. Keep it out of chat.";return;}
         var item=choices[CloudList.SelectedIndex];
         var id=CustomModel.IsVisible && !string.IsNullOrWhiteSpace(CustomModel.Text)?CustomModel.Text.Trim():item.Id;
-        var r=new Remote(chosen,id,item.Vision,ShareScreen.IsChecked==true,key);
+        var current=brain.Online;
+        bool pending=pictureChoice==null && (current==null || current.Provider!=chosen || current.WindowChoicePending);
+        var r=new Remote(chosen,id,item.Vision,ShareScreen.IsChecked==true,key){WindowChoicePending=pending};
         if(!r.Valid){CloudStatus.Text="Enter an ID for this provider.";return;}
         using var cancel=new CancellationTokenSource();network=cancel;
         CloudStatus.Text="Testing with a short greeting only…";ConnectCloud.IsEnabled=false;

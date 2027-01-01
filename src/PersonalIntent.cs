@@ -60,6 +60,13 @@ internal sealed record PersonalIntent(string Kind,string Value,string? Question=
         if(chat.Success && !Consequential(chat.Groups[1].Value) && !actions.Contains(chat.Groups[1].Value))return new("click",chat.Groups[1].Value);
         return null;
     }
+    internal bool Authorizes(string action,string label){
+        if(action!="click" || Question==null || Kind!="click")return false;
+        // A keyboard accelerator can decorate a button. Never authorize a
+        // different object just because it contains the same verb.
+        var clean=Regex.Replace(Key(label),@"\s*[\[(](?:(?:ctrl|alt|shift)[-+])+(?:enter|del|delete|[a-z])[\])]$","");
+        return Matches(clean);
+    }
     internal bool Matches(string label){
         string name=Key(label);
         if(name.Length==0)return false;

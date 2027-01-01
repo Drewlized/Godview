@@ -495,6 +495,10 @@ internal sealed class Brain : IDisposable
     public Task<string> InspectDisplays(string prompt,string? picture,Action<string> stream,CancellationToken token)
         => Generate(prompt,picture,stream,token,null,false,true);
 
+    // A read-only fallback leaves the selected provider and both histories intact.
+    internal Task<string> PrivateScreen(string prompt,Action<string> stream,CancellationToken token)
+        =>Generate(prompt,null,stream,token,null,localFrame:true,offlineOnly:true);
+
     public Task<string> Plan(string instructions,string prompt,string? picture,CancellationToken token,string goal="")
         => Generate(prompt,picture,_=>{},token,instructions,goal:goal);
     internal Task<string> LocalCards(string instructions,string prompt,string picture,CancellationToken token)
@@ -542,7 +546,7 @@ internal sealed class Brain : IDisposable
     async Task<string> GenerateSelected(ProviderChoice destination,string prompt,string? picture,Action<string> stream,CancellationToken token,
         string? planner,bool route,bool localFrame,string goal,bool offlineOnly,bool windows,string? screen,bool pick)
     {
-        bool local=destination.Provider==null;
+        bool local=destination.Provider==null || offlineOnly && localFrame;
         bool adaptive=local && Profile=="Balanced";
         if(adaptive)await switching.WaitAsync(token);
         try{
@@ -619,7 +623,7 @@ internal sealed class Brain : IDisposable
     async Task<string> GenerateCore(ProviderChoice destination,string prompt,string? picture,Action<string> stream,CancellationToken token,string? planner,bool route,bool localFrame,string wanted,bool offlineOnly=false,bool windows=false,string? screen=null)
     {
         RequireSelection(destination);
-        var remote=destination.Provider;
+        var remote=offlineOnly && localFrame?null:destination.Provider;
         if(offlineOnly && remote!=null)throw new OperationCanceledException("Local vision is no longer selected.");
         var context=SynchronizationContext.Current;
         bool send=remote!=null;

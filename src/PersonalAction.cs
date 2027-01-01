@@ -122,8 +122,7 @@ public static partial class Desktop{
             },token);
         }
         var target=await personalControls.TryRead<PersonalTarget>(ct=>FindPersonal(window,request,ct)!,TimeSpan.FromSeconds(4),token);
-        if(target==null)return request.Question!=null || request.Kind is "mail" or "password"?
-            "I couldn't identify one matching control in the active window.":null;
+        if(target==null)return null;
         if(lease==null || request.Question!=null)SameWindow();
         if(request.Question!=null){
             await confirm(request.Question);

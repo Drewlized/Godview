@@ -12,7 +12,7 @@ Open [the local dashboard](http://127.0.0.1:48137/). In another terminal, run th
 pwsh -NoProfile -File tools/live/verify.ps1 -Offline
 ```
 
-The browser reads local results every two seconds. Expand a row to see its scope, time and revision. Omit `-Offline` to run the 20 focused test groups alone. Scores show assertion counts. Tests can overlap. Neither a passing fixture nor the sum establishes accuracy on a real desktop.
+The browser reads local results every two seconds. Expand a row to see its scope, time and revision. Omit `-Offline` to run the 26 focused test groups alone. Scores show assertion counts. Tests can overlap. Neither a passing fixture nor the sum establishes accuracy on a real desktop.
 
 The current branch, five recent code changes and the local tracking reference update from Git. No automatic fetch runs. Earlier revisions are excluded from the current count. Run from a clean checkout for reproducible results because the revision label identifies HEAD, excluding uncommitted edits. The [before and after measurements](../../docs/verification/quick-bar.md) are recorded benchmarks, independent of the live test counts.
 

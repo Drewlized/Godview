@@ -11,5 +11,8 @@ dotnet publish "$PSScriptRoot/FocusBrowser.csproj" -c Release --self-contained f
 if($LASTEXITCODE){throw 'Browser fixture build failed'}
 Copy-Item -LiteralPath $dll -Destination "$stage/app/Godview.dll"
 $dir=New-Item -ItemType Directory -Path "$stage/run"
-. "$PSScriptRoot/../HostedFocus.ps1"
-Invoke-HostedFocus "$stage/app/FocusBrowser.exe" $dir.FullName "$stage/app/Godview.dll"
+Push-Location $dir
+try{
+    & "$stage/app/FocusBrowser.exe" "$stage/app/Godview.dll"
+    if($LASTEXITCODE){throw 'Browser focus regression'}
+}finally{Pop-Location}

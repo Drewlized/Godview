@@ -9,7 +9,8 @@ $path=Join-Path $directory 'results.json'
 $suites=@('spoken-repair','plain-speech','stop-phrases','speech-completion','windows-intent',
           'live-capture','early-answer','task-notes','task-history','stream',
           'queued-bounds','move-there','steering','voice-trust','provider-wait','small-bar','settings-panel',
-          'focus-command','focus-tabs','focus-recovery')
+          'focus-command','focus-tabs','focus-recovery','focus-launch','focused-credential',
+          'credential-text','personal-intent','online-turn','online-window')
 if($Offline){$suites+='offline'}
 
 function Get-CheckCount([string[]]$Lines,[string]$Suite){
@@ -22,6 +23,10 @@ function Get-CheckCount([string[]]$Lines,[string]$Suite){
         'focus-command' {'^(\d+) of \1 checks passed$'}
         'focus-tabs' {'^(\d+) passed$'}
         'focus-recovery' {'^(\d+) checks passed\.$'}
+        'focused-credential' {'^(\d+) checks passed$'}
+        'personal-intent' {'^(\d+) passed, 0 failed$'}
+        'online-turn' {'^(\d+) passed, 0 failed$'}
+        'online-window' {'^(\d+) passed$'}
         'small-bar' {'^PASS (\d+) small bar checks$'}
         'settings-panel' {'^(\d+) passed, \d+ failed$'}
         'voice-trust' {'^(\d+) passed, \d+ failed$'}

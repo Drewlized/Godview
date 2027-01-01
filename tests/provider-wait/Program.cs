@@ -25,7 +25,16 @@ class Program{
     static HttpResponseMessage Ok(HttpContent content)=>new(HttpStatusCode.OK){Content=content};
     static async Task Main(){
         const string json="""{"content":[{"type":"text","text":"Hi"},{"type":"text","text":" there"}],"stop_reason":"end_turn"}""";
+        await ImageChecks.Run(Check);
         var claude=new Remote(Remote.Claude,"claude-test",false,false,"fixture");
+        foreach(bool oldChoice in new[]{false,true}){
+            string legacy=System.Text.Json.JsonSerializer.Serialize(new{claude.Provider,claude.Model,Vision=true,AllowWindow=oldChoice,claude.Secret});
+            var restored=System.Text.Json.JsonSerializer.Deserialize<Remote>(legacy)!;
+            Check(!restored.WindowChoicePending && restored.AllowWindow==oldChoice,"preserve legacy screen choice "+oldChoice);
+        }
+        var pending=claude with{Vision=true,WindowChoicePending=true};
+        var saved=System.Text.Json.JsonSerializer.Serialize(pending);
+        Check(System.Text.Json.JsonSerializer.Deserialize<Remote>(saved) is {WindowChoicePending:true,AllowWindow:false},"untouched connection stays undecided until a screen request");
         foreach(var provider in new[]{claude,new Remote(Remote.OpenAI,"gpt-test",false,false,"fixture")}){
             foreach(object item in new object[]{
                 new{role="user",content="my password is sunflower"},

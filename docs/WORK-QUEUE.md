@@ -10,7 +10,16 @@ The **Check** column names a test group on the [local dashboard](../tools/live/R
 
 | ID | Lane | Check | Task | Short note |
 | --- | --- | --- | --- | --- |
-| IN-22 | Lead | Follow-up | Recover the intended target | Rank named apps, sites and tabs first, then visible controls, recent targets and eligible visible windows. Ask about ties and never replay a committed action. |
+| IN-22 | Lead | focus-recovery | Recover the intended target | Check the foreground control first for unnamed clicks. Prefer named windows and tabs for explicit requests. Restore focus once before input and never replay an action. |
+| IN-24 | Lead | focus-tabs | Remember recent tabs | Preserve names containing dashes. Ignore notification counters. Browser Back moves through pages, while the other tab switches tabs. |
+| IN-25 | Lead | focus-command | Return unrecognized phrases | Give locations, languages and settings back to normal routing. A named app cannot fall through to a different window. |
+| IN-26 | Lead | focus-launch | Open an installed app | Use a unique installed entry only on a direct switch request. |
+| IN-27 | Lead | online-turn | One picture per request | Check the saved preference before a fresh capture. Never send a background preview. |
+| UI-31 | Interface | online-window | Keep sensitive screens local | Inspect visible fields, verify the window and check the actual pixels before sharing. |
+| VO-16 | Voice | credential-text | Restore streaming words | Release complete words and keep possible secrets back. Preserve everyday numbers and dates. |
+| VO-17 | Voice | personal-intent | Match direct actions | Bind the user's verb to the requested control before the single approval question. |
+| QA-26 | Checks | focused-credential | Verify field context | Detect code entry from focused control metadata without reading its value. |
+| QA-27 | Checks | Hardware | Verify foreground targets | Record right, wrong, no effect and needless questions on disposable Windows applications and browsers. |
 | IN-21 | Lead | stream | Cut off repeated sentences | In Brain.cs compare adjacent sentences across event boundaries. Keep one copy, suppress repeated speech and preserve provider failures. Replay 40 copies and time 800 unique events. |
 | IN-23 | Lead | Reviewed | Use private windows on request | Test the local mail, account, password and private chat paths with a disposable window. A label cannot become a command. |
 | VO-14 | Voice | voice-trust | Accept one spoken yes | Bind both recognition results to one pending review. Reject a second yes, a late one or speech from media. |

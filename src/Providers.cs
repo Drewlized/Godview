@@ -13,6 +13,8 @@ using System.Threading.Tasks;
 namespace DrewOrbit;
 internal sealed record Remote(string Provider,string Model,bool Vision,bool AllowWindow,string Secret)
 {
+    // Older connections already have an explicit AllowWindow setting, including false.
+    public bool WindowChoicePending {get;init;}
     internal const string OpenAI="OpenAI",Claude="Claude";
     internal bool Premium=>Provider is OpenAI or Claude;
     public const string Router="OpenRouter",Google="Gemini",Auto="openrouter/free",Flash="gemini-3.1-flash-lite";
@@ -89,26 +91,53 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         ct.ThrowIfCancellationRequested();
         return list;
     }
-    public byte[] Payload(List<object> messages,bool plan){
+    // The caller issues this only after local inspection and explicit consent
+    // for this exact frame. Consume on attempt, even on validation failure.
+    internal sealed class ImagePermit(string picture){
+        string? pending=picture;
+        internal string Take()=>Interlocked.Exchange(ref pending,null)
+            ??throw new IOException("This image permission has expired.");
+    }
+    const string Jpeg="data:image/jpeg;base64,";
+    public byte[] Payload(List<object> messages,bool plan,ImagePermit? permit=null){
+        string? frame=permit?.Take();
         if(!Valid)throw new IOException("Unsupported model ID.");
-        // Rebuild from checked strings only. No image blocks, additional fields,
-        // or second serialization of the original (potentially mutable) message.
+        if(frame!=null && (!Vision || !AllowWindow || !frame.StartsWith("/9j/",StringComparison.Ordinal) ||
+            !System.Buffers.Text.Base64.IsValid(frame)))throw new IOException("This image cannot be sent.");
+        // Rebuild from inspected values only. Never forward caller-supplied
+        // links, additional fields or a second serialization of a mutable object.
         var safe=new List<object>();
         string system="";
+        bool userSeen=false,systemSeen=false;
+        bool used=false;
         foreach(var message in messages){
             var item=JsonSerializer.SerializeToElement(message);
             string? role=item.GetProperty("role").GetString();
             if(role is not ("system" or "user" or "assistant"))throw new IOException("Unsupported message role.");
+            if(frame!=null){
+                if(role=="system" && !systemSeen && !userSeen)systemSeen=true;
+                else if(role=="user" && !userSeen)userSeen=true;
+                else throw new IOException("Image requests cannot include previous turns.");
+            }
             var content=item.GetProperty("content");
             string text;
+            bool image=false;
             if(content.ValueKind==JsonValueKind.String)text=content.GetString()!;
             else{
-                if(content.ValueKind!=JsonValueKind.Array)throw new IOException("Only text can be sent to a provider.");
+                if(content.ValueKind!=JsonValueKind.Array)throw new IOException("Unsupported message.");
                 var parts=new StringBuilder();
                 foreach(var part in content.EnumerateArray()){
-                    if(!part.TryGetProperty("type",out var kind) || kind.GetString()!="text" ||
-                        !part.TryGetProperty("text",out var value) || value.ValueKind!=JsonValueKind.String)
-                        throw new IOException("Only text can be sent to a provider.");
+                    string? kind=part.GetProperty("type").GetString();
+                    if(kind=="image_url"){
+                        if(frame==null || used || role!="user")throw new IOException("The picture was not authorized.");
+                        string? uri=part.GetProperty("image_url").GetProperty("url").GetString();
+                        if(uri==null || !uri.StartsWith(Jpeg,StringComparison.Ordinal) ||
+                            !uri.AsSpan(Jpeg.Length).SequenceEqual(frame))throw new IOException("The picture changed.");
+                        used=image=true;
+                        continue;
+                    }
+                    if(kind!="text" || !part.TryGetProperty("text",out var value) || value.ValueKind!=JsonValueKind.String)
+                        throw new IOException("Unsupported message.");
                     parts.Append(value.GetString());
                 }
                 text=parts.ToString();
@@ -117,8 +146,14 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
             if(text.Contains("data:image/",StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Only text can be sent to a provider.");
             if(Provider==Claude && role=="system"){system=text;continue;}
-            safe.Add(new{role,content=text});
+            if(image){
+                object picture=Provider==Claude
+                    ?new{type="image",source=new{type="base64",media_type="image/jpeg",data=frame}}
+                    :new{type="image_url",image_url=new{url=Jpeg+frame}};
+                safe.Add(new{role,content=new object[]{picture,new{type="text",text}}});
+            }else safe.Add(new{role,content=text});
         }
+        if(frame!=null && !used)throw new IOException("The approved image was not supplied.");
         if(Provider==Claude)return JsonSerializer.SerializeToUtf8Bytes(new{model=Model,system,messages=safe,max_tokens=plan?600:1200});
         var body=new Dictionary<string,object>{{"messages",safe},{"model",Model},{"stream",true},{"max_tokens",plan?480:1200}};
         if(Provider==OpenAI){body.Remove("max_tokens");body["max_completion_tokens"]=plan?1400:2400;}
@@ -127,8 +162,8 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         return JsonSerializer.SerializeToUtf8Bytes(body);
     }
     internal static string Failure(int status)=>status switch{401 or 403=>"Check key and model access.",429=>"Rate limit or quota reached.",404=>"Model unavailable.",400=>"Check model ID, image and JSON support.",_=>"Service unavailable."};
-    internal async Task<string> ClaudeReply(HttpClient client,List<object> messages,CancellationToken ct,bool partial=false){
-        byte[] body=Payload(messages,!partial);
+    internal async Task<string> ClaudeReply(HttpClient client,List<object> messages,CancellationToken ct,bool partial=false,ImagePermit? permit=null){
+        byte[] body=Payload(messages,!partial,permit);
         using var data=await BufferedJson(client,"v1/messages",body,4*1024*1024,ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         var result=string.Concat(data.RootElement.GetProperty("content").EnumerateArray().Where(b=>b.GetProperty("type").ToString()=="text").Select(b=>b.GetProperty("text").ToString()));
@@ -137,7 +172,7 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         result=Brain.Settle(result,reason,partial);
         return result.Length>0?result:throw new IOException("Claude returned no text.");
     }
-    public async Task<string> Send(List<object> messages,bool plan,Action<string>? report,CancellationToken ct)
+    public async Task<string> Send(List<object> messages,bool plan,Action<string>? report,CancellationToken ct,ImagePermit? permit=null)
     {
         if(!Valid || string.IsNullOrWhiteSpace(Secret) || Secret.Any(char.IsWhiteSpace))throw new IOException("Enter a valid API key in Models.");
         using var http=NewClient();
@@ -147,8 +182,8 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         wait.CancelAfter(TimeSpan.FromSeconds(24));
         if(Provider==Claude){
             http.DefaultRequestHeaders.Add("x-api-key",Secret);http.DefaultRequestHeaders.Add("anthropic-version","2023-06-01");
-            return await ClaudeReply(http,messages,wait.Token,!plan);
+            return await ClaudeReply(http,messages,wait.Token,!plan,permit);
         }
-        return await Brain.Complete(http,Payload(messages,plan),report,wait.Token,Provider==Google?"chat/completions":"v1/chat/completions",Provider,partial:!plan);
+        return await Brain.Complete(http,Payload(messages,plan,permit),report,wait.Token,Provider==Google?"chat/completions":"v1/chat/completions",Provider,partial:!plan);
     }
 }

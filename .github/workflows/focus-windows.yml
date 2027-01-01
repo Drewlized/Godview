@@ -8,7 +8,8 @@ on:
       - 'tests/focus-window/**'
       - 'tests/focus-browser/**'
       - 'tests/PrivateDesktop.ps1'
-      - 'tests/HostedFocus.ps1'
+      - 'tests/windows-trial/AsUser.ps1'
+      - 'tests/windows-trial/Focus.ps1'
       - '.github/workflows/focus-windows.yml'
 permissions:
   contents: read
@@ -32,7 +33,8 @@ jobs:
           Write-Output "Image $env:ImageOS, interactive $([Environment]::UserInteractive), build $([Environment]::OSVersion.Version.Build)"
           dotnet build src/DrewOrbit.csproj -c Release
           if ($LASTEXITCODE) { throw 'Release build failed' }
-          pwsh -NoProfile -File tests/focus-window/Run.ps1 -HostedDesktop
+          $env:GIT_CONFIG_SYSTEM = Join-Path $env:RUNNER_TEMP 'focus-only.gitconfig'
+          & ./tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Focus.ps1 -ScriptArgs @('Windows') -Minutes 6
           if ($LASTEXITCODE) { throw 'WPF focus checks failed' }
       - name: Check browser focus on the hosted desktop
         if: ${{ !cancelled() && hashFiles('src/bin/Release/net10.0-windows10.0.19041.0/win-x64/Godview.dll') != '' }}
@@ -40,8 +42,8 @@ jobs:
         env:
           FOCUS_RUNNER: ${{ runner.environment }}
         run: |
-          $dll = (Resolve-Path src/bin/Release/net10.0-windows10.0.19041.0/win-x64/Godview.dll).Path
-          & ./tests/focus-browser/Run.ps1 -GodviewDll $dll
+          $env:GIT_CONFIG_SYSTEM = Join-Path $env:RUNNER_TEMP 'focus-only.gitconfig'
+          & ./tests/windows-trial/AsUser.ps1 -Script tests/windows-trial/Focus.ps1 -ScriptArgs @('Browsers') -Minutes 6
           if ($LASTEXITCODE) { throw 'Browser focus checks failed' }
       - name: Print partial diagnostics on failure
         if: failure()
