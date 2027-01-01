@@ -62,14 +62,48 @@ internal static class ModelInstaller
     internal static bool ComponentPresent(string id)=>id switch
     {
         "vad"=>FileSized(ModelStore.VoiceAsset(Files[id].File),Files[id].Bytes),
-        "parakeet"=>new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"}
-            .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("parakeet",name)))),
-        "zipformer-en"=>new[]{"encoder.int8.onnx","decoder.int8.onnx","joiner.onnx","tokens.txt"}
-            .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("stream",name)))),
+        "parakeet"=>ModelStore.Pack("parakeet").Directory!=null,
+        "zipformer-en"=>ModelStore.Pack("stream").Directory!=null,
         "kokoro-int8"=>KokoroPresent(),
         _=>WhisperPresent(id)
     };
     internal static bool SpeechCorePresent()=>Core.All(ComponentPresent);
+
+    // Serialize with the regular installer. Never patch individual files in
+    // place, since the old model may be shared with another installation.
+    internal static async Task<bool> RestoreLocalSpeech(string name,Func<string,bool> validate){
+        if(name is not ("stream" or "parakeet"))throw new ArgumentOutOfRangeException(nameof(name));
+        string root=ModelStore.ManagedVoiceRoot,target=Path.Combine(root,name);
+        var gate=Gates.GetOrAdd(target,_=>new SemaphoreSlim(1,1));
+        await gate.WaitAsync().ConfigureAwait(false);
+        try{
+            Directory.CreateDirectory(root);
+            using var lease=await Lease(target+".install.lock",Files[name=="stream"?"zipformer-en":"parakeet"],null,default).ConfigureAwait(false);
+            string local=Path.Combine(ModelStore.LegacyVoiceRoot,name);
+            var candidates=new[]{local}.Concat(Directory.GetDirectories(root,name+".previous-*")
+                .OrderByDescending(Directory.GetLastWriteTimeUtc));
+            foreach(string source in candidates){
+                if(!Directory.Exists(source) || (File.GetAttributes(source)&FileAttributes.ReparsePoint)!=0)continue;
+                var files=ModelStore.PackFiles(name,source);
+                if(files.Any(f=>!ModelStore.HasData(Path.Combine(source,f))))continue;
+                string stage=target+".repair-"+Guid.NewGuid().ToString("N");
+                Directory.CreateDirectory(stage);
+                try{
+                    foreach(string file in files)File.Copy(Path.Combine(source,file),Path.Combine(stage,file));
+                    if(!validate(stage))continue;
+                    string backup=target+".previous-"+Guid.NewGuid().ToString("N");
+                    bool hadOld=Directory.Exists(target);
+                    if(hadOld)Directory.Move(target,backup);
+                    try{Directory.Move(stage,target);}
+                    catch{if(hadOld && !Directory.Exists(target))Directory.Move(backup,target);throw;}
+                    return true;
+                }finally{
+                    if(Directory.Exists(stage))Directory.Delete(stage,true);
+                }
+            }
+            return false;
+        }finally{gate.Release();}
+    }
 
     static string DownloadPath(Asset asset)=>Path.Combine(
         asset.Id=="vad" || WhisperKnown(asset.Id) ? ModelStore.ManagedVoiceRoot : Path.Combine(ModelStore.Root,"Downloads"),
@@ -84,8 +118,7 @@ internal static class ModelInstaller
         catch(IOException){return 0;}catch(UnauthorizedAccessException){return 0;}
     }
 
-    internal static bool KokoroPresent()=>new[]{"model.onnx","voices.bin","tokens.txt","espeak-ng-data/en_dict"}
-        .All(name=>FileNonEmpty(ModelStore.VoiceAsset(Path.Combine("kokoro-multi-lang-v1_0",name))));
+    internal static bool KokoroPresent()=>ModelStore.Pack("kokoro-multi-lang-v1_0").Directory!=null;
     internal static bool EngineRuntimePresent()=>ManagedRuntimePresent()||ModelStore.LegacyRuntimePresent;
     // SHA256 of sorted "SHA256 filename" records from the pinned b13805 Vulkan zip.
     const string RuntimeDigest="6C7B5B12A95352B7F1B58A3BC073A11B221CB269228636E250296BF2D9E00E54";

@@ -40,9 +40,19 @@ internal static class ModelSafety
         "" or "-2B" or "-4B" or "-27B"=>["model"+suffix+".gguf","vision"+suffix+".gguf"],
         _=>[]
     };
-    internal static bool Present(string name)
+    static readonly string[][] profiles=new[]{"","-2B","-4B","-27B",Q4Suffix}.Select(Required).ToArray();
+    internal static bool Present(string name)=>profiles.FirstOrDefault(files=>files.Contains(name)) is {} required &&
+        ModelDirectory(required)!=null;
+
+    // A projector and every shard must come from one installation. Prefer a
+    // complete managed set, even when the legacy folder has some of its files.
+    static string? ModelDirectory(string[] required)=>CompleteRoot(required,HasPinnedSize,
+        ModelStore.ManagedEngineRoot,ModelStore.LegacyEngineRoot);
+    internal static string? CompleteRoot(string[] required,Func<string,string,bool> present,params string[] roots)=>
+        required.Length==0?null:roots.FirstOrDefault(root=>required.All(name=>present(root,name)));
+    static bool HasPinnedSize(string directory,string name)
     {
-        string path=ModelStore.EngineFile(name);
+        string path=Path.Combine(directory,name);
         try{return new FileInfo(path) is {Exists:true} file && file.Length==PinnedBytes(name);}
         catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
     }
@@ -88,7 +98,9 @@ internal static class ModelSafety
             string path=Path.Combine(ModelStore.ManagedEngineRoot,name);
             await ModelInstaller.InstallRemoteFileAsync(name,name,PinnedBytes(name),item.hash,item.url,path,progress,ct).ConfigureAwait(false);
         }
-        if(!await Verify(suffix,ct).ConfigureAwait(false))throw new InvalidDataException("The installed AI model failed its GGUF and SHA-256 checks.");
+        // An older working installation cannot establish that this install succeeded.
+        using var installed=await VerifyAndPin(suffix,ct,null,managedOnly:true).ConfigureAwait(false);
+        if(installed==null)throw new InvalidDataException("The installed AI model failed its GGUF and SHA-256 checks.");
     }
 
     internal static async Task<bool> Verify(string suffix,CancellationToken ct=default,Action<long>? progress=null)
@@ -100,16 +112,17 @@ internal static class ModelSafety
     // Keep the exact hashed files open with read-only sharing until the
     // backend is retired. This closes the verify-to-open replacement window
     // and prevents replacing memory-mapped weights while that server lives.
-    internal static async Task<VerifiedModelFiles?> VerifyAndPin(string suffix,CancellationToken ct=default,Action<long>? progress=null)
+    internal static Task<VerifiedModelFiles?> VerifyAndPin(string suffix,CancellationToken ct=default,Action<long>? progress=null)=>
+        VerifyAndPin(suffix,ct,progress,managedOnly:false);
+    static async Task<VerifiedModelFiles?> VerifyAndPin(string suffix,CancellationToken ct,Action<long>? progress,bool managedOnly)
     {
         ct.ThrowIfCancellationRequested();
         var required=Required(suffix);
-        if(required.Length==0||!required.All(Present))return null;
+        var directory=managedOnly?CompleteRoot(required,HasPinnedSize,ModelStore.ManagedEngineRoot):ModelDirectory(required);
+        if(directory==null)return null;
         var hashes=Pinned().ToDictionary(pair=>pair.Key,pair=>pair.Value.hash,StringComparer.Ordinal);
-        return await VerifyFilesAndPin(required,EnginePath,hashes,ct,progress).ConfigureAwait(false);
+        return await VerifyFilesAndPin(required,directory,hashes,ct,progress).ConfigureAwait(false);
     }
-
-    static string EnginePath(string name)=>ModelStore.EngineFile(name);
 
     internal static async Task<VerifiedModelFiles?> VerifyFilesAndPin(string[] required,string directory,
         IReadOnlyDictionary<string,string> hashes,CancellationToken ct,Action<long>? progress=null)
@@ -123,7 +136,9 @@ internal static class ModelSafety
         IReadOnlyDictionary<string,string> hashes,CancellationToken ct,Action<long>? progress=null)
     {
         ct.ThrowIfCancellationRequested();
-        if(required.Length==0||!required.All(name=>File.Exists(pathFor(name))))return null;
+        var paths=required.Select(name=>Path.GetFullPath(pathFor(name))).ToArray();
+        if(paths.Length==0 || !paths.All(File.Exists) ||
+            paths.Any(path=>Path.GetDirectoryName(path)!=Path.GetDirectoryName(paths[0])))return null;
         var handles=new FileStream?[required.Length];
         long verified=0;
         try
@@ -132,7 +147,7 @@ internal static class ModelSafety
             {
                 checkToken.ThrowIfCancellationRequested();
                 if(!hashes.TryGetValue(name,out var hash))return false;
-                var file=VerifyFileAndPin(pathFor(name),hash,checkToken,bytes=>progress?.Invoke(Interlocked.Add(ref verified,bytes)));
+                var file=VerifyFileAndPin(paths[index],hash,checkToken,bytes=>progress?.Invoke(Interlocked.Add(ref verified,bytes)));
                 handles[index]=file;
                 return file!=null;
             },checkToken)));

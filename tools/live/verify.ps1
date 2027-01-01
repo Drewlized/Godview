@@ -1,19 +1,36 @@
 #Requires -Version 7
 # Run from any directory. Add -Offline to publish and check the private desktop fixture.
-param([switch]$Offline)
+param([switch]$Offline,[string]$SpeechApp)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$false
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $directory=Join-Path $root 'artifacts/live'
 $path=Join-Path $directory 'results.json'
-$suites=@('spoken-repair','plain-speech','stop-phrases','speech-completion','windows-intent',
+$suites=@('speech-smoke','spoken-repair','plain-speech','stop-phrases','speech-completion','windows-intent',
           'live-capture','early-answer','task-notes','task-history','stream',
           'queued-bounds','move-there','steering','voice-trust','provider-wait','small-bar','settings-panel',
           'focus-command','focus-tabs','focus-recovery','focus-launch','focused-credential',
           'credential-text','personal-intent','online-turn','online-window','focus-activation','focus-pulse')
 if($Offline){$suites+='offline'}
 
+function Test-SpeechBuild([string]$App,[string]$Commit){
+    if(!$App -or ![IO.Path]::IsPathFullyQualified($App) -or [IO.Path]::GetFileName($App) -ine 'Godview.exe' -or
+       $Commit -notmatch '^[a-f0-9]{40}$'){return $false}
+    try{
+        foreach($file in @($App,[IO.Path]::ChangeExtension($App,'.dll'))){
+            if(![IO.File]::Exists($file)){return $false}
+            $version=[Diagnostics.FileVersionInfo]::GetVersionInfo($file).ProductVersion
+            if($version -notmatch ('[+.]'+$Commit+'$')){return $false}
+        }
+        return $true
+    }catch{return $false}
+}
+
 function Get-CheckCount([string[]]$Lines,[string]$Suite){
+    if($Suite -eq 'speech-smoke'){
+        if(@($Lines -cmatch '^PASS speech-smoke finals=[1-9]\d* characters=[1-9]\d*$').Count -eq 1){return 1}
+        return $null
+    }
     # These suites must finish their summary, even if individual checks printed PASS.
     $summary=switch($Suite){
         'provider-wait' {'^Verified (\d+) nonstreaming provider checks\.$'}
@@ -72,7 +89,9 @@ $lock=[IO.FileStream]::new((Join-Path $directory 'verify.lock'),[IO.FileMode]::O
     [IO.FileAccess]::ReadWrite,[IO.FileShare]::None,1,[IO.FileOptions]::DeleteOnClose)
 Push-Location -LiteralPath $root
 try{
-    $revision=git rev-parse --short HEAD
+    $commit=git rev-parse HEAD
+    if($LASTEXITCODE -ne 0){throw 'Unable to identify the current commit.'}
+    $revision=git rev-parse --short $commit
     if($LASTEXITCODE -ne 0){throw 'Unable to identify the current revision.'}
     $results=[ordered]@{}
     # Keep the previous optional run with its original timestamp and revision.
@@ -87,12 +106,18 @@ try{
     }
     $failed=@()
     foreach($suite in $suites){
+        if($suite -eq 'speech-smoke' -and !(Test-SpeechBuild $SpeechApp $commit)){
+            Set-SuiteResult $suite waiting $null
+            Write-Output 'speech-smoke pending (supply -SpeechApp with a matching published build)'
+            continue
+        }
         Set-SuiteResult $suite running $null
         $state='failed'
         $count=$null
         try{
             # Keep child output in memory only. Publish no transcript, test inputs or paths.
             $lines=switch($suite){
+                'speech-smoke' {pwsh -NoProfile -File tests/speech-smoke/Run.ps1 -App $SpeechApp 2>&1}
                 'provider-wait' {pwsh -NoProfile -File tests/provider-wait/Run.ps1 2>&1}
                 'focus-command' {pwsh -NoProfile -File tests/focus-command/Run.ps1 2>&1}
                 'focus-tabs' {pwsh -NoProfile -File tests/focus-tabs/Run.ps1 2>&1}
@@ -106,11 +131,13 @@ try{
             if($LASTEXITCODE -ne 0 -or $finished -ne $revision){
                 Write-Warning 'The revision changed during verification. Rerun against a stable checkout.'
                 $state='interrupted'
+            }elseif($suite -eq 'speech-smoke' -and !(Test-SpeechBuild $SpeechApp $commit)){
+                $state='waiting';$count=$null
             }elseif($code -eq 0 -and $count -gt 0){$state='passed'}
         }catch{Write-Warning "Could not complete $suite."}
         finally{Set-SuiteResult $suite $state $count}
         Write-Output "$suite $state $count"
-        if($state -ne 'passed'){$failed+=$suite}
+        if($state -notin 'passed','waiting'){$failed+=$suite}
         if($state -eq 'interrupted'){break}
     }
     if($failed.Count){throw "Failed suites: $($failed -join ', ')"}

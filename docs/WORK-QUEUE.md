@@ -1,6 +1,8 @@
 # GODVIEW work queue
 
-**First priority · IN-22 · failing on Windows** The hosted test must prove that a background window became the foreground window and its intended control alone received the action. A passing simulation cannot close this item.
+**First priority · VO-92 · Real speech** Run a short spoken WAV through the published executable and its production recognizer. Require a final transcript, then verify the microphone stays in Listening beyond the first decode.
+
+**IN-22 · Windows focus** Keep this marked failing on Windows until the current hosted run confirms the background window came forward and only the intended control received the click. [First passing run](https://github.com/Drewlized/Godview/actions/runs/53194101663).
 
 Use one row at a time. The lead assigns the next open ID in each lane. Read its note, the named code and the relevant test. Skip past conversations. Return the ID, change, check and remaining risk before picking up the next row. Only the lead integrates and pushes.
 
@@ -10,6 +12,7 @@ The **Check** column names a test group on the [local dashboard](../tools/live/R
 
 | ID | Lane | Check | Task | Short note |
 | --- | --- | --- | --- | --- |
+| VO-92 | Lead | speech-smoke | Decode a real spoken WAV | Select one complete speech folder. Test both joiners, incomplete folders and a conflicting fallback file. Run the published app on a WAV before release. |
 | IN-22 | Lead | windows-hosted | Recover the intended target | Require the hosted foreground and control checks. Record wrong-window input, no effects and needless questions separately. |
 | IN-24 | Lead | focus-tabs | Remember recent tabs | Preserve names containing dashes. Ignore notification counters. Browser Back moves through pages, while the other tab switches tabs. |
 | IN-25 | Lead | focus-command | Return unrecognized phrases | Give locations, languages and settings back to normal routing. A named app cannot fall through to a different window. |

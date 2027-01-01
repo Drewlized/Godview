@@ -134,6 +134,8 @@
      <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <TextBlock x:Name="Question" Foreground="#8DAAC0" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
      <TextBox x:Name="Answer" Grid.Row="1" FontSize="17" Foreground="#E7F3FB" BorderThickness="0" Background="Transparent" SelectionBrush="#30689C" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+     <Button x:Name="SpeechRepairButton" Grid.Row="2" Visibility="Collapsed" HorizontalAlignment="Right"
+             Content="Repair" Click="SpeechRepairClick" Padding="14,7" Margin="0,6,0,0" FontWeight="SemiBold"/>
      <Button x:Name="ReferenceLink" Visibility="Collapsed" Grid.Row="2" HorizontalAlignment="Left" Foreground="#78F4EA" Background="#16191B" Click="OpenCitation" Padding="10,5" Margin="0,4,0,0" MaxWidth="352"/>
      <StackPanel x:Name="ConfirmRow" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0" Visibility="Collapsed">
       <TextBlock x:Name="CodeHint" VerticalAlignment="Center" FontSize="12" Foreground="#FEC484" Margin="0,0,9,0"/>

@@ -37,7 +37,7 @@ public partial class Popup{
         // Never replace running work or an open live microphone.
         if(Live){Caption("Live voice is already listening.");return IntPtr.Zero;}
         if(session!=null){Caption("Finish or stop the current task first.");return IntPtr.Zero;}
-        if(MissingSpeech()){AskForVoiceSetup();return IntPtr.Zero;}
+        if(MissingSpeech()){OfferMissingSpeech();return IntPtr.Zero;}
         if(!hold.Press(Now))return IntPtr.Zero;
         if(!IsVisible){
             bool activate=ShowActivated;

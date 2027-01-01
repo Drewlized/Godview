@@ -13,6 +13,53 @@ void Check(bool condition,string name)
 var ct=CancellationToken.None;
 Check(ModelInstaller.CheckManifest(),"pinned speech, Whisper and llama.cpp setup manifest is complete");
 await SetupChecks.Run(Check);
+var speechSandbox=Directory.CreateTempSubdirectory("speech-restore-");
+AppPaths.UseIsolatedLocalDataRoot(speechSandbox.FullName);
+try{
+    if(Directory.Exists(Path.Combine(ModelStore.LegacyVoiceRoot,"stream")))
+        throw new InvalidOperationException("Run this fixture in a clean test output without bundled speech models.");
+    string root=ModelStore.ManagedVoiceRoot,target=Path.Combine(root,"stream"),previous=target+".previous-fixture";
+    string[] oldFiles=["encoder.int8.onnx","joiner.int8.onnx","obsolete.txt"];
+    string[] goodFiles=["encoder.int8.onnx","decoder.int8.onnx","joiner.onnx","tokens.txt"];
+    void Seed(string folder,string[] files,string prefix){
+        Directory.CreateDirectory(folder);
+        foreach(string file in files)File.WriteAllText(Path.Combine(folder,file),prefix+file);
+    }
+    bool Matches(string folder,string[] files,string prefix)=>Directory.GetFiles(folder).Length==files.Length &&
+        files.All(file=>File.ReadAllText(Path.Combine(folder,file))==prefix+file);
+    bool Clean()=>!Directory.EnumerateDirectories(root,"stream.repair-*").Any();
+    Seed(target,oldFiles,"old:");
+    Seed(previous,goodFiles,"good:");
+    int attempts=0;
+    bool Validate(string stage){
+        attempts++;
+        return stage.StartsWith(target+".repair-",StringComparison.Ordinal) &&
+            Matches(stage,goodFiles,"good:") && Matches(target,oldFiles,"old:");
+    }
+    bool rejected=await ModelInstaller.RestoreLocalSpeech("stream",stage=>{
+        Check(Validate(stage),"speech repair validates a separate complete stage before replacement");
+        return false;
+    });
+    Check(!rejected && attempts==1 && Clean() && Directory.GetDirectories(root).Length==2 &&
+        Matches(target,oldFiles,"old:") && Matches(previous,goodFiles,"good:"),
+        "rejected speech repair preserves both originals and discards staging");
+    bool restored=await ModelInstaller.RestoreLocalSpeech("stream",Validate);
+    Check(restored && attempts==2 && Clean() && Matches(target,goodFiles,"good:"),
+        "accepted speech repair replaces the entire set without stale files");
+    string backup=Directory.GetDirectories(root,"stream.previous-*").Single(path=>path!=previous);
+    Check(Matches(backup,oldFiles,"old:") && Matches(previous,goodFiles,"good:"),
+        "speech repair retains the displaced directory and the original source");
+}finally{speechSandbox.Delete(true);}
+foreach(var suffix in new[]{"-2B",ModelSafety.Q4Suffix}){
+    var files=ModelSafety.Required(suffix);
+    var available=files.Select((name,i)=>(Root:i==0?"managed":"legacy",Name:name)).ToHashSet();
+    string? Pick()=>ModelSafety.CompleteRoot(files,(dir,name)=>available.Contains((dir,name)),"managed","legacy");
+    Check(Pick()==null,"reject split model components "+suffix);
+    available.Add(("legacy",files[0]));
+    Check(Pick()=="legacy","complete legacy set beats partial managed "+suffix);
+    foreach(string name in files)available.Add(("managed",name));
+    Check(Pick()=="managed","prefer complete managed set "+suffix);
+}
 if(Environment.GetEnvironmentVariable("GODVIEW_TEST_RUNTIME_ZIP") is string archive){
     var sandbox=Directory.CreateTempSubdirectory("runtime-repair-");
     AppPaths.UseIsolatedLocalDataRoot(sandbox.FullName);
@@ -83,6 +130,13 @@ try{
         var validHashes=new Dictionary<string,string>(hashes){
             [names[1]]=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(siblingPath)))
         };
+        var other=Directory.CreateTempSubdirectory("gguf-projection-");
+        try{
+            var moved=Path.Combine(other.FullName,names[1]);
+            File.Copy(siblingPath,moved);
+            using var split=await ModelSafety.VerifyFilesAndPin(names,name=>name==names[0]?fixturePath:moved,validHashes,ct);
+            Check(split==null,"even correctly hashed model and projector cannot span installations");
+        }finally{other.Delete(true);}
         bool switched=false;
         string Resolve(string name)=>(name==names[0])^switched?fixturePath:siblingPath;
         using(var files=await ModelSafety.VerifyFilesAndPin(names,Resolve,validHashes,ct)){

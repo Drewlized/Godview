@@ -10,6 +10,12 @@ class PlaybackFixture
 {
     static readonly string Dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
     static string AssetPath(string relative)=>Path.Combine(Dir,relative);
+    static class ModelStore
+    {
+        internal static bool MissingModel,MissingRuntime;
+        internal static string? PiperModel(string relative)=>MissingModel?null:AssetPath(relative);
+        internal static string? PiperRuntime()=>MissingRuntime?null:AssetPath("piper");
+    }
     static class ModelInstaller { internal static bool KokoroPresent()=>true; }
     readonly SemaphoreSlim audio=new(1,1);
     readonly CancellationTokenSource shutdown=new();
@@ -246,6 +252,16 @@ class PlaybackFixture
         v.Loudness=100;
         var classic=PiperSettings(Classic.Name,1).ArgumentList;
         check(classic.Contains(Path.Combine(Dir,Classic.File)) && !classic.Contains("--speaker"),"single speaker model path");
+        foreach(bool missingModel in new[]{true,false})
+        {
+            ModelStore.MissingModel=missingModel;
+            ModelStore.MissingRuntime=!missingModel;
+            try { PiperSettings(Classic.Name,1);check(false,"incomplete Piper configuration accepted"); }
+            catch(FileNotFoundException){
+                check(!IsVoiceAvailable(Classic.Name),missingModel?"missing Piper model pair":"missing Piper runtime");
+            }
+            finally { ModelStore.MissingModel=ModelStore.MissingRuntime=false; }
+        }
         foreach(int id in new[]{0,2,903})
         {
             var choice=new PiperVoice($"Fixture {id}","studio/en_US-libritts-high.onnx",id);

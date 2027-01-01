@@ -56,6 +56,7 @@ public partial class Popup : Window
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [STAThread] static void Main(string[] args)
     {
+        if(args.Length>0 && args[0]=="--speech-smoke"){Environment.ExitCode=RunSpeechSmoke(args);return;}
 #if GODVIEW_LOCAL
         if(args.Contains("--local-browser") || args.Contains("--local-large") || args.Contains("--local-audio") || args.Contains("--prepare-local") || args.Contains("--verify-local")){
             RunLocalChecks(args);
@@ -633,7 +634,7 @@ public partial class Popup : Window
         if(text==null && mode==4 && !Live && !check && !fieldMode){Caption("Answer the question first, or press Cancel.");return;}
         if(text==null && !check && !fieldMode && MissingSpeech())
         {
-            AskForVoiceSetup();
+            OfferMissingSpeech();
             return;
         }
         if(text==null && Follow.IsChecked==true && !hold.Active){BeginLive();return;}

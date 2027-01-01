@@ -68,6 +68,8 @@ const dashboard=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
 const inline=dashboard.split("<script>")[1].split("</script>")[0];
 new vm.Script(inline);
 const groups=JSON.parse(inline.split("const suites=")[1].split(";")[0]);
+assert.equal(groups.length,31);
+assert.equal(groups.filter(([id])=>id==="speech-smoke").length,1);
 assert.equal(groups.filter(([id])=>id==="windows-hosted").length,1);
 for(const name of ["focus-activation","focus-pulse"])assert.ok(groups.some(([id])=>id===name));
 const evidence=vm.runInNewContext(inline.slice(inline.indexOf("function hostedEvidence("),inline.indexOf("function hostedDetails("))+"\nhostedEvidence");

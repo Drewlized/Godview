@@ -79,7 +79,12 @@ namespace DrewOrbit
 {
     enum HearReason { NotSpeech, TooShort, NoWords, ReadingsDiffer, SoundedLikeMe }
     static class AppPaths { internal static string LocalDataRoot = Path.Combine(Path.GetTempPath(), "busy-listening"); internal static string Data(string file) => Path.Combine(LocalDataRoot, file); }
-    static class ModelStore { internal static string Root = ""; internal static string VoiceAsset(string name) => Path.Combine(Root, Path.GetFileName(name)); }
+    static class ModelStore {
+        internal static string Root = "";
+        internal static string VoiceAsset(string name) => Path.Combine(Root, Path.GetFileName(name));
+        internal static string StreamFolder()=>Root;
+        internal static string StreamJoiner(string directory)=>"joiner.onnx";
+    }
     // The careful words on screen are not part of this test.
     sealed class ExactWords(Func<float[], (string, string[], float[])> read) { internal Action<string>? Shown; internal void Hear(List<float> recorded, bool talking, Func<float[], float[]>? only = null) { } internal void End() { } internal object Read => read; }
     sealed class Voice

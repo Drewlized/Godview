@@ -9,6 +9,9 @@ using SherpaOnnx;
 using NAudio.Wave;
 namespace DrewOrbit;
 
+internal sealed class SpeechModelException(Exception cause)
+    : Exception("The live speech model could not decode audio.",cause);
+
 internal sealed class Streaming : IDisposable
 {
     internal Action<float[]>? Observe;
@@ -28,25 +31,45 @@ internal sealed class Streaming : IDisposable
     internal static Func<bool>? Playing;
     readonly OnlineRecognizer decoder;
     internal Func<float[],Task<float>>? Completion;
-    public Streaming()
+    static string Folder(){
+        try{return ModelStore.StreamFolder();}
+        catch(FileNotFoundException ex){throw new SpeechModelException(ex);}
+    }
+    public Streaming():this(Folder()){}
+    // A transducer is a single model. Looking up each file separately can
+    // pair a 512-wide decoder with the other installation's 640-wide joiner.
+    internal Streaming(string directory)
     {
         var cfg=new OnlineRecognizerConfig();
-        string FileAt(string n)=>ModelStore.VoiceAsset(Path.Combine("stream",n));
+        string FileAt(string n)=>Path.Combine(directory,n);
         cfg.ModelConfig.Transducer.Encoder=FileAt("encoder.int8.onnx");
         cfg.ModelConfig.Transducer.Decoder=FileAt("decoder.int8.onnx");
-        string joiner=FileAt("joiner.int8.onnx");
-        if(!File.Exists(joiner))joiner=FileAt("joiner.onnx");
-        cfg.ModelConfig.Transducer.Joiner=joiner;
+        cfg.ModelConfig.Transducer.Joiner=FileAt(ModelStore.StreamJoiner(directory));
         cfg.ModelConfig.Tokens=FileAt("tokens.txt");
         foreach(string path in new[]{cfg.ModelConfig.Transducer.Encoder,cfg.ModelConfig.Transducer.Decoder,
             cfg.ModelConfig.Transducer.Joiner,cfg.ModelConfig.Tokens})
-            if(!File.Exists(path))throw new FileNotFoundException("Live speech models are not installed. Open Audio settings and install speech models.",path);
+            if(!File.Exists(path) || new FileInfo(path).Length==0)
+                throw new SpeechModelException(new InvalidDataException("Incomplete speech model."));
         cfg.ModelConfig.NumThreads=3;
         cfg.EnableEndpoint=1;
         cfg.Rule1MinTrailingSilence=2.2f;
         cfg.Rule2MinTrailingSilence=.43f;
         cfg.Rule3MinUtteranceLength=24;
-        decoder=new OnlineRecognizer(cfg);
+        try{
+            decoder=new OnlineRecognizer(cfg);
+            try{CheckDecode();}
+            catch{decoder.Dispose();throw;}
+        }catch(Exception ex)when(ex is System.Runtime.InteropServices.SEHException or InvalidDataException or ApplicationException){
+            throw new SpeechModelException(ex);
+        }
+    }
+
+    // Construction alone succeeds even when the files have incompatible shapes.
+    void CheckDecode(){
+        using var test=decoder.CreateStream();
+        test.AcceptWaveform(16000,new float[32000]);
+        if(!decoder.IsReady(test))throw new InvalidDataException("Speech model did not accept audio.");
+        decoder.Decode(test);
     }
 
     public sealed class Feed : IDisposable
@@ -159,7 +182,8 @@ internal sealed class Streaming : IDisposable
             stream.AcceptWaveform(16000,near.Quieted(buffer,mine));
             while(decoder.IsReady(stream))
             {
-                decoder.Decode(stream);
+                try{decoder.Decode(stream);}
+                catch(System.Runtime.InteropServices.SEHException ex){throw new SpeechModelException(ex);}
                 string words=decoder.GetResult(stream).Text.Trim();
                 if(words!="")pendingText=words;
                 if(words!="" && last!=words && Speech(false)){
@@ -525,5 +549,3 @@ internal sealed class MicrophoneFilter(PlaybackReference source)
         return rms*reduction*envelope;
     }
 }
-
-

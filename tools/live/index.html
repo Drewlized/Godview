@@ -77,6 +77,7 @@ summary b{text-align:right;font-size:14px;font-weight:550}summary .state{justify
 <script>
 const $=id=>document.getElementById(id),num=x=>x.toLocaleString("en-US");
 const suites=[
+["speech-smoke","Published app speech","Runs a synthetic WAV through the published recognizer. Pending until the runner receives a matching Godview build. No microphone or playback."],
 ["spoken-repair","Spoken corrections","Quoted names, contradictions and replacement requests."],
 ["plain-speech","Everyday speech","Conversational wording and literal instructions."],
 ["stop-phrases","Stop phrases","Distinguishes interruption from unrelated commands."],
@@ -190,7 +191,7 @@ function update(data){
    if(key==="windows-hosted"?hosted.finished:state==="passed")total+=n||0;
    const at=Date.parse(item.at);if(at>recent)recent=at;
    d.querySelector("b").textContent=n==null?"—":num(n);
-   s.className="state "+(state==="earlier"?"waiting":state==="interrupted"?"pending":state);s.textContent=({passed:"✓ Passed",running:"Running",waiting:"Waiting",failed:"Failed",earlier:"Earlier",interrupted:"Stopped"})[state];
+   s.className="state "+(state==="earlier"?"waiting":state==="interrupted"?"pending":state);s.textContent=({passed:"✓ Passed",running:"Running",waiting:"Pending",failed:"Failed",earlier:"Earlier",interrupted:"Stopped"})[state];
    const detail=d.querySelector("small");
    detail.textContent=at?new Date(at).toLocaleString()+" · "+item.revision:item.revision||"No result yet";
    if(key==="windows-hosted"){

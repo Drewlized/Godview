@@ -352,6 +352,7 @@ public partial class Popup
     async void BeginLive(bool keepTask=false)
     {
         if(Live)return;
+        if(repairingSpeech){Caption(SpeechRepairProgress);return;}
         if(Edition.MicrophoneTaken){Home("Microphone in use",Edition.MicrophoneHelp);NotHeard(HearReason.InstalledCopyOpen);NoteCard(Edition.MicrophoneHelp);return;}
         _=Prepare();TellAboutAi();
         keepTask&=session!=null;
@@ -441,6 +442,11 @@ public partial class Popup
         {
             if(live!=mic)return;
             Flow(phrase,"live voice failed "+ex.GetType().Name);
+            if(ex is SpeechModelException){
+                if(!keepTask || !MuteMic(true))StopSession();
+                OfferSpeechRepair((ex.InnerException as FileNotFoundException)?.FileName);
+                return;
+            }
             if(keepTask && MuteMic(true)){Caption("Voice unavailable. The task goes on. "+ex.Message);return;}
             StopSession();
             Thread("Voice unavailable",ex.Message+" Check the microphone in Settings → Audio devices.");

@@ -29,6 +29,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
           if (!(Test-Path artifacts/program/Godview.exe)) { throw 'Executable missing' }
           git rev-parse HEAD | Set-Content artifacts/program/source-revision.txt
+      - name: Verify published speech and managed model isolation
+        timeout-minutes: 10
+        shell: pwsh
+        run: ./tests/speech-smoke/PrepareHosted.ps1 -App artifacts/program/Godview.exe
       - uses: actions/upload-artifact@v4
         with:
           name: unverified-development-build-${{ github.sha }}
@@ -172,6 +176,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           pwsh -NoProfile -File tests/lead/StartupPreview.ps1 -AppDirectory artifacts/preview -Evidence artifacts/startup-evidence.json
           if ($LASTEXITCODE -ne 0) { throw 'Actual startup or shutdown acceptance failed' }
+      - name: Verify candidate speech and managed model isolation
+        id: speech_smoke
+        if: ${{ matrix.variant == 'candidate' }}
+        timeout-minutes: 10
+        shell: pwsh
+        run: ./tests/speech-smoke/PrepareHosted.ps1 -App artifacts/preview/Godview.exe
       - name: Upload startup evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -181,7 +191,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Upload startup-tested development preview (not production release)
-        if: ${{ success() && matrix.variant == 'candidate' }}
+        if: ${{ success() && matrix.variant == 'candidate' && steps.speech_smoke.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: Godview-dev-preview-windows-x64-${{ github.sha }}

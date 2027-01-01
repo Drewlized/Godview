@@ -77,17 +77,15 @@ public sealed class Voice : IDisposable
     static PiperVoice[] ReadStudio()
     {
         var voices=new List<PiperVoice>();
-        bool Available(string name)=>File.Exists(AssetPath(Path.Combine("studio",name+".onnx"))) &&
-            File.Exists(AssetPath(Path.Combine("studio",name+".onnx.json")));
-        if(Available("en_GB-cori-high"))
+        if(ModelStore.PiperModel("studio/en_GB-cori-high.onnx")!=null)
             voices.Add(new("Cori · Studio UK · Female", "studio/en_GB-cori-high.onnx"));
-        if(Available("en_US-ljspeech-high"))
+        if(ModelStore.PiperModel("studio/en_US-ljspeech-high.onnx")!=null)
             voices.Add(new("LJSpeech · Studio US · Female", "studio/en_US-ljspeech-high.onnx"));
-        if(Available("en_US-libritts-high"))
+        if(ModelStore.PiperModel("studio/en_US-libritts-high.onnx") is {} libri)
         {
             // Profile numbers are Piper speaker IDs. Keep labels stable across upgrades.
             string[] metadata=[];
-            try { metadata=File.ReadAllLines(AssetPath(Path.Combine("studio","profiles.txt"))); }
+            try { metadata=File.ReadAllLines(Path.Combine(Path.GetDirectoryName(libri)!,"profiles.txt")); }
             catch(IOException) { }
             catch(UnauthorizedAccessException) { }
             int[] featured=[2,0,6,9];
@@ -111,7 +109,8 @@ public sealed class Voice : IDisposable
     {
         if(name==Voices[^1])return true;
         if(Voices.Take(SpeakerNames.Length).Contains(name))return ModelInstaller.KokoroPresent();
-        return PiperChoices.TryGetValue(name,out var piper)&&File.Exists(AssetPath(piper.File));
+        return PiperChoices.TryGetValue(name,out var piper) && ModelStore.PiperRuntime()!=null &&
+            ModelStore.PiperModel(piper.File)!=null;
     }
     readonly object selectionLock = new();
     string selectedVoice = DefaultVoice;
@@ -433,9 +432,8 @@ public sealed class Voice : IDisposable
 
     static readonly Lazy<OfflineRecognizer> accurate=new(()=>{
         var cfg=new OfflineRecognizerConfig();
-        string F(string file)=>AssetPath(Path.Combine("parakeet",file));
-        foreach(string file in new[]{"encoder.int8.onnx","encoder.int8.weights","decoder.int8.onnx","joiner.int8.onnx","tokens.txt"})
-            if(!File.Exists(F(file)))throw new FileNotFoundException("The Parakeet speech model pack is incomplete. Open Audio settings and install speech models.",F(file));
+        string directory=ModelStore.Pack("parakeet").Require();
+        string F(string file)=>Path.Combine(directory,file);
         cfg.ModelConfig.Transducer.Encoder=F("encoder.int8.onnx");
         cfg.ModelConfig.Transducer.Decoder=F("decoder.int8.onnx");
         cfg.ModelConfig.Transducer.Joiner=F("joiner.int8.onnx");
@@ -715,9 +713,8 @@ public sealed class Voice : IDisposable
 
     static OfflineTts LoadKokoro()
     {
-        string Asset(string file) => AssetPath(Path.Combine("kokoro-multi-lang-v1_0",file));
-        foreach (string file in new[] {"model.onnx", "voices.bin", "tokens.txt", "espeak-ng-data/en_dict"})
-            if (!File.Exists(Asset(file))) throw new FileNotFoundException("Missing Kokoro component.", file);
+        string directory=ModelStore.Pack("kokoro-multi-lang-v1_0").Require();
+        string Asset(string file)=>Path.Combine(directory,file);
         var config = new OfflineTtsConfig();
         config.Model.Kokoro.Model = Asset("model.onnx");
         config.Model.Kokoro.Voices = Asset("voices.bin");
@@ -1014,8 +1011,9 @@ public sealed class Voice : IDisposable
 
     internal static ProcessStartInfo PiperSettings(string selected,double speed)
     {
-        var profile=PiperChoices[selected];
-        string folder = AssetPath("piper");
+        if(!PiperChoices.TryGetValue(selected,out var profile) || ModelStore.PiperModel(profile.File) is not {} model)
+            throw new FileNotFoundException("The selected Piper voice or its configuration is missing.");
+        string folder=ModelStore.PiperRuntime()??throw new FileNotFoundException("The Piper runtime is incomplete.");
         var settings = new ProcessStartInfo(Path.Combine(folder, "piper.exe"))
         {
             WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,
@@ -1023,7 +1021,7 @@ public sealed class Voice : IDisposable
             RedirectStandardOutput = true, RedirectStandardError = true
         };
         settings.ArgumentList.Add("-m");
-        settings.ArgumentList.Add(AssetPath(profile.File));
+        settings.ArgumentList.Add(model);
         if(profile.Speaker>=0)
         {
             settings.ArgumentList.Add("--speaker");
