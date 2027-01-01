@@ -18,7 +18,7 @@ section,.panel{border-radius:20px;border:1px solid var(--edge);background:linear
 .top,.bottom{display:grid;gap:18px}.top{grid-template-columns: .85fr 1.65fr}.bottom{grid-template-columns:1.55fr 1fr;margin:18px 0}
 .dial{height:186px;position:relative;margin:12px 0 2px}.dial svg{width:100%;height:100%}.dial .value{position:absolute;inset:0;display:grid;align-content:center;justify-items:center}.value b{font-size:45px;font-weight:620;letter-spacing:-.05em;line-height:1.16}.value small{font-size:13px}
 #arc{transition:stroke-dasharray .45s}.eyebrow{font:600 11px/1.3 "Segoe UI",sans-serif;letter-spacing:.115em;text-transform:uppercase;color:var(--dim)}
-.score{text-align:center;margin-top:11px}.score b{color:var(--good)}.score div{margin:5px 0;font-size:13px;color:var(--dim)}
+.verification .split,.metric .split{flex-wrap:wrap;row-gap:6px}.verification .note{margin-top:10px}.score{text-align:center;margin-top:11px}.score b{color:var(--good)}.score div{margin:5px 0;font-size:13px;color:var(--dim)}
 .group{background:#08111e;border-radius:11px;padding:3px;display:inline-flex;gap:2px}button{font:inherit;color:var(--dim);background:transparent;border:none;cursor:pointer;border-radius:8px;font-size:13px;padding:6px 11px}button[aria-pressed=true]{background:#24374d;color:var(--ink)}button:hover{color:var(--ink)}button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 .metric{margin:20px 0 0}.metric .split{margin-bottom:5px}.bar{display:grid;grid-template-columns:50px 1fr 92px;align-items:center;gap:11px;font-size:13px;margin:5px 0;color:var(--dim)}.bar b{font-weight:550;text-align:right;color:var(--ink)}.bar i{height:9px;display:block;border-radius:4px;background:#1e2d41;overflow:hidden}.bar em{display:block;height:100%;background:#7186a5;border-radius:4px}.bar.now em{background:linear-gradient(90deg,var(--cyan),var(--good));min-width:2px}.bar.now b,.bar.now{color:var(--good)}.delta{font-size:12px;padding:4px 9px}.note{margin-top:17px;font-size:12px;line-height:1.55}
 #suites{margin-top:12px}details{border-top:1px solid var(--edge)}summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:14px 1fr auto 86px;gap:10px;align-items:center;min-height:43px;padding:7px 0;font-size:14px}summary::-webkit-details-marker{display:none}summary:before{content:"›";color:var(--dim);font-size:19px;transition:transform .18s}details[open] summary:before{transform:rotate(90deg)}
@@ -28,27 +28,43 @@ summary b{text-align:right;font-size:14px;font-weight:550}summary .state{justify
 @media(max-width:880px){.top,.bottom{grid-template-columns:1fr}.dial{height:156px}.head{margin:23px 0 18px}.top,.bottom{gap:12px}.bottom{margin-top:12px}.split{flex-wrap:wrap}header .sub{display:none}}
 @media(max-width:500px){header{height:62px}.brand{font-size:14px}.brand svg{width:26px}summary{font-size:13px;gap:6px;grid-template-columns:10px 1fr auto auto}summary .state{padding:3px 6px}.bar{grid-template-columns:44px 1fr 78px;gap:6px;font-size:12px}.head p{font-size:13px}nav{gap:6px}#time{display:none}button{padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#work{margin-top:18px}#work .split{flex-wrap:wrap}#work .sub{margin-top:5px}#work .group{flex-wrap:wrap}
+#queue{margin-top:14px;max-height:350px;overflow-y:auto;scrollbar-color:#394f68 transparent;padding:0 6px}
+#queue summary{grid-template-columns:12px 60px minmax(0,1fr) minmax(80px,auto)}#queue summary small{color:var(--cyan);font-size:12px}
+#queue p{max-width:850px;padding-left:92px}#queue .state{font-size:11px}#queue .lane{color:var(--ink);font-weight:600;margin-right:7px}
+#work progress{display:block;width:100%;height:7px;accent-color:var(--good);margin-top:16px;border:0;border-radius:6px;background:#213148;overflow:hidden}
+#work progress::-webkit-progress-bar{background:#213148}#work progress::-webkit-progress-value{background:linear-gradient(90deg,var(--cyan),var(--good))}
+@media(max-width:530px){#queue summary{grid-template-columns:10px 1fr auto}#queue summary small{display:none}#queue p{padding-left:16px}#work button{padding:6px 8px}.delta{white-space:normal}}
 </style>
 <header><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#8cfade"/><stop offset="1" stop-color="#55a6ff"/></linearGradient></defs><g stroke="url(#g)" stroke-width="3.4" stroke-linecap="round"><path d="M35 13A16 16 0 1 0 35 26L35 20H22"/><path d="M12 20L19 28 30 9"/></g></svg>GODVIEW</div><nav><span class="sub">Windows · Release</span><span id="time" class="sub"></span><span id="link" class="chip waiting" role="status">Connecting</span></nav></header>
 <main>
 <div class="head"><div><h1>Performance &amp; checks</h1><p class="sub">Local test results and measured improvements</p></div><div><a id="commit" href="https://github.com/Drewlized/Godview/tree/main">View main ↗</a><p class="sub" id="branch"></p></div></div>
 <div class="top">
-<section><div class="split"><h2>Verification</h2><span class="eyebrow" id="ratio">11 suites</span></div>
+<section class="verification"><div class="split"><h2>Verification</h2><span class="eyebrow" id="ratio">Reading test groups</span></div>
 <div class="dial"><svg viewBox="0 0 205 205" aria-hidden="true"><defs><linearGradient id="gauge"><stop stop-color="#52dcb6"/><stop offset="1" stop-color="#6ccaff"/></linearGradient></defs>
 <g fill="none" stroke-width="12" transform="rotate(-90 102 102)"><circle cx="102" cy="102" r="85" stroke="#213148"/><circle id="arc" cx="102" cy="102" r="85" stroke="url(#gauge)" pathLength="100" stroke-dasharray="0 100" stroke-linecap="round"/></g><circle cx="102" cy="102" r="99" fill="none" stroke="#516c88" stroke-width="2" stroke-dasharray="1 7"/></svg>
 <div class="value" aria-live="polite"><b id="count">—</b><small>checks passed</small></div></div>
-<div class="score" id="score"></div></section>
+<div class="score" id="score"></div><p class="note">A test group contains related checks. Pending means testing hasn’t finished here for this build.</p></section>
 <section><div class="split"><h2>Before and after</h2><div class="group" id="tabs" aria-label="Benchmark measure"><button aria-pressed="true">Median</button><button aria-pressed="false">P95</button><button aria-pressed="false">Memory</button></div></div>
-<div id="metrics"></div><p class="note" id="legend"></p></section></div>
+<div id="metrics" aria-live="polite"></div><p class="note" id="legend"></p></section></div>
+<section id="work" hidden>
+<div class="split"><div><h2>Work queue</h2><p class="sub" id="overview"></p></div>
+<div class="group" id="lanes" role="group" aria-label="Filter tasks by assignment"><button aria-pressed="true">All</button><button aria-pressed="false">Lead</button><button aria-pressed="false">Interface</button><button aria-pressed="false">Voice</button><button aria-pressed="false">Checks</button></div></div>
+<progress id="coverage" aria-label="Current tasks with passing checks or completed reviews"></progress>
+<div class="split"><p class="sub" id="queueHint">Select a task for its note and related check.</p><a href="https://github.com/Drewlized/Godview/blob/main/docs/WORK-QUEUE.md">Full list ↗</a></div>
+<div id="queue" role="region" tabindex="0" aria-label="Task notes"></div></section>
 <div class="bottom">
-<section><div class="split"><h2>Test results</h2><span class="sub">Select a suite for details</span></div><div id="suites"></div></section>
+<section><div class="split"><h2>Test results</h2><span class="sub">Select a test group for details</span></div><div id="suites"></div></section>
 <section><div class="split"><h2>What changed</h2><a href="https://github.com/Drewlized/Godview/blob/main/docs/verification/quick-bar.md">Evidence ↗</a></div>
 <div class="feed">
 <div class="entry"><span>01</span><div><h3>Quick bar</h3><p>Click the title to type. Press Shift + Enter for another line or Ctrl + Enter to return after sending. Esc stops an active task.</p></div></div>
-<div class="entry"><span>02</span><div><h3>Voice corrections</h3><p>Repeated and quoted targets get checked before acting. The expanded set improved from 3,737 to 3,757 passes.</p></div></div>
+<div class="entry"><span>02</span><div><h3>Voice corrections</h3><p>Repeated and quoted targets get checked before acting. On the original matched set, passes rose from 3,737 to 3,757.</p></div></div>
 <div class="entry"><span>03</span><div><h3>Streamed replies</h3><p>Stop releases blocked waits. Long replies use bounded buffers and check only the latest sentence pair for repetition.</p></div></div>
 <div class="entry"><span>04</span><div><h3>Screen context</h3><p>The latest pending preview replaces older requests. Expired labels cannot supply a new answer.</p></div></div>
 <div class="entry"><span>05</span><div><h3>Task notes</h3><p>Browse, pin and copy saved task summaries. History stays off until you enable it.</p></div></div>
+<div class="entry"><span>06</span><div><h3>Pointer accuracy</h3><p>A queued click stops if the pointer slips across a button edge. The new boundary checks improved from 6 to 26 passes out of 26.</p></div></div>
+<div class="entry"><span>07</span><div><h3>Follow-up handling</h3><p>A rejected, expired or withdrawn request can no longer supply the target of a later correction.</p></div></div>
+<div class="entry"><span>08</span><div><h3>Provider limits</h3><p>Nonstreaming replies and model lists have size limits. Stop can release a stalled request before the server responds.</p></div></div>
 </div><div class="caution"><h3>Still needs a live test</h3><p>Physical microphone accuracy, real desktop targeting and full response time with a live model.</p></div></section>
 </div>
 <section id="recent" hidden style="margin-bottom:18px"><h2>Latest changes</h2><div id="log" class="feed"></div></section>
@@ -67,6 +83,13 @@ const suites=[
 ["stream","Reply streaming","Mock HTTP delivery, deadlines, interruptions and incomplete responses."],
 ["task-notes","Task notes","In-memory layout, selection, pinning and privacy behavior."],
 ["task-history","History rules","Redaction, retention and task outcomes with synthetic data."],
+["queued-bounds","Pointer boundaries","Checks both pointer positions against the original control, including negative desktop coordinates."],
+["move-there","Pointer movement","Tests what a spoken location refers to after the pointer moves."],
+["steering","Typing during a task","Checks how typing, microphone controls and task interruption interact."],
+["voice-trust","Voice routing","Replays microphone and background audio decisions without recording a real microphone."],
+["provider-wait","Provider cancellation","Simulates blocked headers, stalled bodies and oversized nonstreaming responses."],
+["small-bar","Small bar","Checks caption rules and docking geometry, then inspects the markup for Quick editor commands and the Escape hint."],
+["settings-panel","Settings panel","Exercises WPF navigation, choices, shortcuts and edits with in-memory settings and simulated events."],
 ["offline","Windows integration","Isolated Windows desktop with the actual application controls. Includes the Quick bar and editor."]];
 const bench=[
 ["Speech correction",[[1.9156,.0269],[3.8662,.0327],[1532817,1102]]],
@@ -75,7 +98,7 @@ function values(i){
   const unit=x=>i===2?(x>=1e6?(x/1e6).toFixed(2)+" MB":(x/1e3).toFixed(2)+" KB"):x<1?+(x*1000).toFixed(2)+" µs":+x.toFixed(4)+" ms";
   $("metrics").innerHTML=bench.map(([name,pairs])=>{
     const [a,b]=pairs[i],bar=(label,x,kind)=>'<div class="bar '+kind+'"><span>'+label+'</span><i><em style="width:'+100*x/a+'%"></em></i><b>'+unit(x)+'</b></div>';
-    return '<div class="metric"><div class="split"><h3>'+name+'</h3><span class="delta">↓ '+((1-b/a)*100).toFixed(2)+'% '+(i===2?"fewer bytes":"less time")+'</span></div>'+bar("Before",a,"")+bar("After",b,"now")+'</div>';
+    return '<div class="metric"><div class="split"><h3>'+name+'</h3><span class="delta">'+(i===2?"":(a/b).toFixed(1)+"× speedup · ")+'↓ '+((1-b/a)*100).toFixed(2)+'% '+(i===2?"fewer bytes":"less time")+'</span></div>'+bar("Before",a,"")+bar("After",b,"now")+(i===2?"":'<div class="sub">'+Number((a-b).toFixed(4))+' ms saved</div>')+'</div>';
   }).join("");
   $("legend").textContent=(i===2?"Mean managed allocation per operation. ":i===1?"95th percentile of local processing time. ":"Median local processing time. ")+"512 calls over four transcripts and 20 simulated replies of 800 events each. Separate scales. Recorded at bcaffc5d vs 897aa1dd.";
   [...$("tabs").children].forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
@@ -86,7 +109,47 @@ for(const [key,title,note] of suites){
  d.innerHTML='<summary><span>'+title+'</span><b>—</b><span class="state waiting">Waiting</span></summary><p>'+note+'<small></small></p>';
  $("suites").append(d);
 }
+let tasks=[],lane="All",latest={},queueKey="";
+function drawQueue(){
+ if(!tasks.length)return;
+ const rows=tasks.filter(item=>lane==="All"||item.lane===lane);
+ const states=rows.map(({check})=>["Reviewed","Hardware","Follow-up"].includes(check)?check:latest[check]?.state||"waiting");
+ const key=JSON.stringify([rows,states]);
+ if(key===queueKey)return;
+ const status={passed:"Passed",earlier:"Earlier",running:"Running",failed:"Failed",waiting:"Pending",interrupted:"Stopped"};
+ let reviewed=0,passed=0,future=0;
+ const box=$("queue"),replace=box.dataset.lane!==lane||box.dataset.items!==JSON.stringify(rows);
+ if(replace){box.replaceChildren();box.dataset.lane=lane;box.dataset.items=JSON.stringify(rows);}
+ rows.forEach(({id,lane,check,task,note},i)=>{
+   const state=states[i],later=state==="Hardware"||state==="Follow-up";
+   if(later)future++;else if(state==="Reviewed")reviewed++;else if(state==="passed")passed++;
+   if(replace){
+     const d=document.createElement("details");
+     d.innerHTML="<summary><small></small><span></span><span class='state'></span></summary><p><span class='lane'></span><small></small></p>";
+     const s=d.querySelector("summary"),p=d.querySelector("p");
+     s.children[0].textContent=id;s.children[1].textContent=task;
+     p.children[0].textContent=id+" · "+lane;p.insertBefore(document.createTextNode(note),p.lastChild);
+     const suite=suites.find(([k])=>k===check);
+     p.lastChild.textContent=suite?"Test group · "+suite[1]:later?"Further acceptance work":"Reviewed separately";
+     box.append(d);
+   }
+   const badge=box.children[i].querySelector(".state");
+   badge.textContent=Object.hasOwn(status,state)?status[state]:state;
+   badge.className="state "+(state==="Reviewed"?"passed":later?"waiting":state==="passed"||state==="running"||state==="failed"?state:"pending");
+ });
+ const current=rows.length-future;
+ $("overview").textContent=rows.length+" tasks · "+passed+" with passing checks · "+reviewed+" reviewed · "+future+" follow-ups";
+ $("coverage").max=current||1;$("coverage").value=passed+reviewed;
+ $("queueHint").textContent=(passed+reviewed)+" of "+current+" current tasks checked or reviewed. Select a task for its note.";
+ $("work").hidden=false;queueKey=key;
+}
+for(const button of $("lanes").children)button.onclick=()=>{
+ lane=button.textContent;
+ for(const b of $("lanes").children)b.setAttribute("aria-pressed",b===button);
+ drawQueue();$("queue").scrollTop=0;
+};
 function update(data){
+ latest=data.results||{};drawQueue();
  const counts={passed:0,running:0,failed:0,waiting:0,earlier:0,interrupted:0};let total=0,recent=0;
  for(const [key] of suites){
    const item=data.results[key]||{},state=Object.hasOwn(counts,item.state)?item.state:"waiting";
@@ -99,9 +162,9 @@ function update(data){
    d.querySelector("small").textContent=at?new Date(at).toLocaleString()+" · "+item.revision:"No local result yet";
  }
  const n=counts.passed,m=suites.length;
- $("ratio").textContent=n+" / "+m+" suites";$("arc").setAttribute("stroke-dasharray",n/m*100+" 100");
+ $("ratio").textContent=n+" of "+m+" test groups passed";$("arc").setAttribute("stroke-dasharray",n/m*100+" 100");
  $("count").textContent=num(total);
- $("score").innerHTML=(data.error?"Results unavailable":n===m?"<b>All suites passed</b>":counts.failed?"<strong>"+counts.failed+" failed</strong>":counts.running?"Verification in progress":counts.interrupted?"Verification interrupted":counts.earlier?"Earlier build results":"Awaiting results")+'<div>'+counts.running+' running &nbsp; · &nbsp; '+(counts.waiting+counts.earlier+counts.interrupted)+' pending &nbsp; · &nbsp; '+counts.failed+' failed</div>';
+ $("score").innerHTML=(data.error?"Results unavailable":n===m?"<b>All test groups passed</b>":counts.failed?"<strong>"+counts.failed+" failed</strong>":counts.running?"Verification in progress":counts.interrupted?"Verification interrupted":counts.earlier?"Earlier build results":"Awaiting results")+'<div>'+counts.running+' running &nbsp; · &nbsp; '+(counts.waiting+counts.earlier+counts.interrupted)+' pending &nbsp; · &nbsp; '+counts.failed+' failed</div>';
  $("last").textContent=recent?"Latest test update  ·  "+new Date(recent).toLocaleString():"Waiting for test results";
  if(/^[0-9a-f]{40}$/.test(data.head)){
    if($("log").dataset.head!==data.head && data.history?.length){
@@ -120,6 +183,13 @@ function update(data){
    $("branch").textContent=data.main===data.head?"Matches local origin/main":"Local revision";
  }
 }
+async function readQueue(){
+ try{
+   const r=await fetch("/queue",{cache:"no-store",signal:AbortSignal.timeout(3500)});
+   if(!r.ok)throw Error();
+   tasks=await r.json();drawQueue();
+ }catch{$("work").hidden=true;queueKey="";}
+}
 async function poll(){
  try{
    const r=await fetch("/status",{cache:"no-store",signal:AbortSignal.timeout(3500)});
@@ -129,5 +199,5 @@ async function poll(){
  }catch{$("link").className="chip pending";$("link").textContent="Disconnected";}
  setTimeout(poll,2000);
 }
-poll();
+readQueue();setInterval(readQueue,10000);poll();
 </script></html>

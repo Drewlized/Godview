@@ -7,10 +7,27 @@ $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $directory=Join-Path $root 'artifacts/live'
 $path=Join-Path $directory 'results.json'
 $suites=@('spoken-repair','plain-speech','stop-phrases','speech-completion','windows-intent',
-          'live-capture','early-answer','task-notes','task-history','stream')
+          'live-capture','early-answer','task-notes','task-history','stream',
+          'queued-bounds','move-there','steering','voice-trust','provider-wait','small-bar','settings-panel')
 if($Offline){$suites+='offline'}
 
-function Get-CheckCount([string[]]$Lines){
+function Get-CheckCount([string[]]$Lines,[string]$Suite){
+    # These suites must finish their summary, even if individual checks printed PASS.
+    $summary=switch($Suite){
+        'provider-wait' {'^Verified (\d+) nonstreaming provider checks\.$'}
+        'steering' {'^PASS (\d+) steering checks$'}
+        'queued-bounds' {'^(\d+) of \d+ queued bounds checks passed$'}
+        'move-there' {'^(\d+) of \d+ checks passed$'}
+        'small-bar' {'^PASS (\d+) small bar checks$'}
+        'settings-panel' {'^(\d+) passed, \d+ failed$'}
+        'voice-trust' {'^(\d+) passed, \d+ failed$'}
+    }
+    if($summary){
+        foreach($line in $Lines){
+            if($line -match $summary){return [int]$Matches[1]}
+        }
+        return $null
+    }
     # Some fixtures print one line per successful assertion. Others print only a summary.
     foreach($line in $Lines){
         if($line -match '^(\d+) of \d+ passed$' -or
@@ -66,12 +83,13 @@ try{
         try{
             # Keep child output in memory only. Publish no transcript, test inputs or paths.
             $lines=switch($suite){
+                'provider-wait' {pwsh -NoProfile -File tests/provider-wait/Run.ps1 2>&1}
                 stream {pwsh -NoProfile -File tests/inference-load/Run-BrainStream.ps1 2>&1}
                 offline {pwsh -NoProfile -File tests/Offline.ps1 2>&1}
                 default {dotnet run -c Release --project "tests/$suite" 2>&1}
             }
             $code=$LASTEXITCODE
-            $count=Get-CheckCount $lines
+            $count=Get-CheckCount $lines $suite
             $finished=git rev-parse --short HEAD
             if($LASTEXITCODE -ne 0 -or $finished -ne $revision){
                 Write-Warning 'The revision changed during verification. Rerun against a stable checkout.'

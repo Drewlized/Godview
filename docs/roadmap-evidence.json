@@ -246,6 +246,17 @@
         "result": "62 stop phrase and 128 simulated completion checks passed.",
         "limitations": "Text and simulated scheduling only. Acoustic interruption and real callback timing remain open.",
         "evidence": "docs/verification/quick-bar.md#speech-and-screen-context"
+      },
+      {
+        "revision": "c404c80881db092b7ede272c43e2b6e6e499985a",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run -c Release --project tests/speech-completion",
+          "dotnet run -c Release --project tests/steering"
+        ],
+        "result": "145 completion and 428 steering checks passed. A rejected or expired follow-up cannot turn a number into a detached replacement.",
+        "limitations": "Synthetic turn and queue state. Physical microphone interruption and timing remain open.",
+        "evidence": "docs/verification/quick-bar.md#corrections-and-pointing"
       }
     ]
   },
@@ -277,6 +288,16 @@
         "result": "Spoken repair passed 3,757 checks, up from 3,737 on the same fixtures. The plain speech and Windows intent projects passed 391 and 272 checks. Equivalent rejected targets include quoted names and alternate ordinal forms.",
         "limitations": "No live microphone or desktop dispatch. Similar names can trigger clarification.",
         "evidence": "docs/verification/quick-voice.md"
+      },
+      {
+        "revision": "c404c80881db092b7ede272c43e2b6e6e499985a",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run -c Release --project tests/spoken-repair"
+        ],
+        "result": "3,782 spoken repair checks passed, including named recipient changes and ambiguous or destructive alternatives.",
+        "limitations": "Text inputs. Real recognizer errors and speaker attribution need separate testing.",
+        "evidence": "docs/verification/quick-bar.md#corrections-and-pointing"
       }
     ]
   },
@@ -680,6 +701,17 @@
         "result": "[Pointer 13](https://github.com/Drewlized/Godview/actions/runs/52888730368/job/163735256954) passed on Windows. All three stable reads and all three fresh reads were accepted. All three same-label replacements were refused across a WinForms button, WPF button and WPF hyperlink. Both suites also reported zero decoy activations and an unchanged OS cursor.",
         "limitations": "Completed identity task at fixture coordinates. Full spoken queue and physical takeover remain open.",
         "evidence": "docs/verification/stream-and-input-replay.md#queued-control-identity"
+      },
+      {
+        "revision": "c404c80881db092b7ede272c43e2b6e6e499985a",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run -c Release --project tests/queued-bounds",
+          "dotnet run -c Release --project tests/move-there"
+        ],
+        "result": "26 of 26 control boundary cases and 77 movement checks passed. Both pointer positions must still be inside the captured bounds.",
+        "limitations": "Simulated control identities and coordinates. Live pointer movement remains unverified.",
+        "evidence": "docs/verification/quick-bar.md#corrections-and-pointing"
       }
     ]
   },
@@ -813,6 +845,16 @@
         "result": "83 stream and three timing checks passed. For 20 mock replies of 800 events, median fell from 713.18 to 7.03 ms, p95 from 728.47 to 7.95 ms and mean managed allocation from 48,904,606 to 1,097,553 bytes. Median text repair was 26.90 microseconds over 512 warm calls.",
         "limitations": "Local replay and parser timing only. No live inference, network, GPU, UI or end-to-end task measurement.",
         "evidence": "docs/verification/quick-bar.md#streamed-replies"
+      },
+      {
+        "revision": "c404c80881db092b7ede272c43e2b6e6e499985a",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/provider-wait/Run.ps1"
+        ],
+        "result": "17 checks passed for cancellation, timeouts, failure handling and bounded nonstreaming replies.",
+        "limitations": "Mock HTTP only. Larger responses can exceed the caps. Live service latency remains unmeasured.",
+        "evidence": "docs/verification/quick-bar.md#compact-editor-and-cancellation"
       }
     ]
   },
@@ -1224,6 +1266,18 @@
         "result": "594 offline checks passed, including 13 new assertions on the Quick bar, shared editor, draft indicator, layout, keyboard handling and Stop.",
         "limitations": "Private desktop. Physical input, audio, scaling, docking and persistence after restart need integrated checks.",
         "evidence": "docs/verification/quick-bar.md#quick-mini-view"
+      },
+      {
+        "revision": "c404c80881db092b7ede272c43e2b6e6e499985a",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1",
+          "dotnet run -c Release --project tests/small-bar",
+          "dotnet run -c Release --project tests/settings-panel"
+        ],
+        "result": "599 private Windows desktop checks, 143 small bar checks and 215 settings panel checks passed. The Quick editor, card navigation and context menu are covered.",
+        "limitations": "Some checks inspect markup. Physical input, screen readers, display scaling and restart behavior require live checks.",
+        "evidence": "docs/verification/quick-bar.md#compact-editor-and-cancellation"
       }
     ]
   },

@@ -40,6 +40,24 @@ The Windows mock HTTP run passed 83 stream checks and three timing checks. It co
 
 The replay measured local stream processing. It excludes live network delays, model inference, microphone capture and visible rendering. Unusually large or fragmented replies may hit the new limits.
 
+## Compact editor and cancellation
+
+The [next application revision](https://github.com/Drewlized/Godview/commit/c404c80881db092b7ede272c43e2b6e6e499985a) adds an inline Quick editor, an Escape hint and a menu for editing, settings and task notes. Returning to the editor clears the old notice tooltip. Keyboard focus on an ordinary notice defers its dismissal. An approval keeps its own deadline.
+
+The Release build had zero warnings and errors. The isolated Windows run passed 599 checks. The small-bar fixture passed 143 checks and the settings panel passed 215. The markup checks cover keyboard reachability and the menu, with physical keyboard navigation, screen reader output and clipboard behavior left for live acceptance.
+
+The nonstreaming provider fixture passed 17 checks with simulated HTTP responses. Header and body waits share the timeout. The response caps are 4 MiB for a message and 16 MiB for the catalog, including replies without a declared length. Larger legitimate responses also fail these limits. No provider account or live network was used.
+
+## Corrections and pointing
+
+The focused speech parser passed 3,782 checks. The larger set covers explicit replacements, repeated and vague recipients and changes that append another action. The same voice routing harness passed 2,097 checks against the original source. An intermediate version failed ten cases by discarding clear instructions such as “Don’t click that, click Save.” The corrected replay restored all ten. This is a regression recovery. It adds no measured gain over the original on that set.
+
+The completion fixture passed 145 checks, including a full queue followed by an unrelated rejection and “wait, 30.” The last accepted request remains queued but loses its implicit correction target. A fresh complete command is required. An expired queue also refuses the detached number. Steering passed 428 checks.
+
+Both pointer positions must remain in the same captured control. The focused bounds fixture improved from 6 to 26 passes on the same 26 examples. The movement fixture passed 77 checks. These results use synthetic identities and coordinates. Real adjacent controls and changing display scales need physical checks.
+
+The [work queue](../WORK-QUEUE.md) links these tasks to test groups. The Knowledge [execution ledger](https://github.com/Drewlized/GODVIEW-Knowledge/blob/main/engineering/RESEARCH-EXECUTION-LEDGER.md) informed the checks for interruption, queue limits, control identity and pointing. The production implementation uses GODVIEW controls. The reference application, bundled dependencies, demos and private settings are excluded from the repository.
+
 ## Commands
 
 Run from the repository root. The [speech checks](quick-voice.md#reproduce) have their own commands.
@@ -53,4 +71,6 @@ dotnet run -c Release --project tests/task-history
 dotnet run -c Release --project tests/live-capture
 dotnet run -c Release --project tests/early-answer
 pwsh -NoProfile -File tests/inference-load/Run-BrainStream.ps1
+pwsh -NoProfile -File tools/live/verify.ps1 -Offline
+node tools/live/check.cjs
 ```

@@ -9,10 +9,10 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-01 · Trace silent failures** — In progress · [Evidence](../docs/verification/inspection-and-toggle.md) · [Latest record](../docs/verification/quick-bar.md#task-notes)
 - [ ] **P0-02 · Microphone and English recognition** — In progress · [Evidence](../docs/verification/microphone-packet-gaps.md) · [Latest record](../docs/verification/interruptions-and-pointed-questions.md#matched-audio)
 - [ ] **P0-03 · Noise, echo and speaker filtering** — In progress · [Evidence](../docs/verification/echo-correlation.md) · [Latest record](../docs/verification/interruptions-and-pointed-questions.md#revised-stop-commands)
-- [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/quick-bar.md#speech-and-screen-context)
-- [ ] **P0-05 · Conversational intent** — In progress · [Evidence](../docs/verification/negative-commands.md) · [Latest record](../docs/verification/quick-voice.md)
+- [ ] **P0-04 · Turn boundaries and concurrent tasks** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/quick-bar.md#corrections-and-pointing)
+- [ ] **P0-05 · Conversational intent** — In progress · [Evidence](../docs/verification/negative-commands.md) · [Latest record](../docs/verification/quick-bar.md#corrections-and-pointing)
 - [ ] **P0-06 · Screen freshness and coverage** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/quick-bar.md#speech-and-screen-context)
-- [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/stream-and-input-replay.md#queued-control-identity)
+- [ ] **P0-07 · Accurate targeting** — In progress · [Evidence](../docs/verification/movement-and-cancellation.md) · [Latest record](../docs/verification/quick-bar.md#corrections-and-pointing)
 - [ ] **P0-08 · Video and content cards** — In progress · [Evidence](../docs/verification/card-retry.md) · [Latest record](../docs/verification/recovered-voice-fixes.md)
 - [ ] **P0-09 · Browser scope** — In progress · [Evidence](../docs/verification/display-search-routing.md)
 - [ ] **P0-10 · Browser history and tabs** — In progress · [Evidence](../docs/verification/tab-identity.md) · [Latest record](../docs/verification/vertical-tabs.md)
@@ -21,7 +21,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P0-13 · Independent pointer** — In progress · [Evidence](../docs/verification/endpoint-and-pointer.md)
 - [ ] **P0-14 · Takeover and recovery** — In progress · [Evidence](../docs/verification/input-takeover.md)
 - [ ] **P0-15 · Windows actions** — In progress · [Evidence](../docs/verification/controls-and-retries.md#keyboard-focus-at-dispatch)
-- [ ] **P0-16 · Load and response time** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md) · [Latest record](../docs/verification/quick-bar.md#streamed-replies)
+- [ ] **P0-16 · Load and response time** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md) · [Latest record](../docs/verification/quick-bar.md#compact-editor-and-cancellation)
 - [ ] **P0-17 · Permissions and task continuation** — In progress · [Evidence](../docs/verification/risky-labels.md) · [Latest record](../docs/verification/interruptions-and-pointed-questions.md#cancel-pending-provider-work)
 - [ ] **P0-18 · Voice and appearance settings** — In progress · [Evidence](../docs/verification/windows-motion.md) · [Latest record](../docs/verification/controls-and-retries.md#windows-settings-and-startup)
 - [ ] **P0-20 · General visual understanding** — In progress · [Evidence](../docs/verification/visual-context-and-timing.md) · [Latest record](../docs/verification/interruptions-and-pointed-questions.md#pointed-questions)
@@ -33,7 +33,7 @@ Check this page before work. Update the evidence record after verification and r
 - [ ] **P1-03 · Display geometry** — In progress · [Evidence](../docs/verification/display-sheet-coordinates.md)
 - [ ] **P1-04 · Camera control** — In progress · [Evidence](../docs/verification/gesture-display-identity.md)
 - [ ] **P1-05 · Grounded planning and adaptation** — Open
-- [ ] **P1-06 · Voice and appearance settings** — In progress · [Evidence](../docs/verification/audio-endpoint-refresh.md) · [Latest record](../docs/verification/quick-bar.md#quick-mini-view)
+- [ ] **P1-06 · Voice and appearance settings** — In progress · [Evidence](../docs/verification/audio-endpoint-refresh.md) · [Latest record](../docs/verification/quick-bar.md#compact-editor-and-cancellation)
 - [ ] **P1-07 · Knowledge and visual questions** — In progress · [Evidence](../docs/verification/interruptions-and-pointed-questions.md#provider-changes)
 
 ## P2
