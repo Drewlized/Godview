@@ -68,10 +68,10 @@ internal static class Program
     static void InstallVoiceFixture(string local)
     {
         string root=Path.Combine(local,"Godview","Models","voice","kokoro-multi-lang-v1_0");
-        Directory.CreateDirectory(Path.Combine(root,"espeak-ng-data"));
-        foreach(string name in new[]{"model.onnx","voices.bin","tokens.txt"})
+        Directory.CreateDirectory(Path.Combine(root,"espeak-ng-data","lang","gmw"));
+        foreach(string name in new[]{"model.onnx","voices.bin","tokens.txt","espeak-ng-data/en_dict",
+            "espeak-ng-data/phondata","espeak-ng-data/phonindex","espeak-ng-data/phontab","espeak-ng-data/lang/gmw/en"})
             File.WriteAllText(Path.Combine(root,name),"UI acceptance fixture");
-        File.WriteAllText(Path.Combine(root,"espeak-ng-data","en_dict"),"UI acceptance fixture");
     }
 
     static Window OpenAudioForAcceptance(Window popup)

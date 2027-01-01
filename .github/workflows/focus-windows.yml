@@ -9,6 +9,7 @@ on:
       - 'src/FullScreenTurn.cs'
       - 'src/Presence.cs'
       - 'src/Live.cs'
+      - 'src/AudioSetup.cs'
       - 'src/Popup.cs'
       - 'tools/live/verify.ps1'
       - 'tools/live/hosted.cjs'

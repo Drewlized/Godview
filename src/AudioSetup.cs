@@ -829,9 +829,15 @@ public sealed partial class AudioSetup : Window
         installSpeech.Content=ready==4?"Verify speech models":"Install speech models";
         var kokoro=ModelDownloads.Read("kokoro-int8");
         installVoice.IsEnabled=!kokoro.Active;
-        installVoice.Content=kokoro.Stage=="Installed"?"Verify Kokoro voice pack":"Install Kokoro voice pack";
+        installVoice.Content=kokoro.Stage=="Installed"?"Verify Kokoro voice pack":
+            PartialVoiceFile("kokoro-multi-lang-v1_0")!=null?"Repair Kokoro voice pack":"Install Kokoro voice pack";
         UpdateInstallHint();
         if(active>0||ModelDownloads.Busy)downloadClock.Start();else downloadClock.Stop();
+    }
+    static string? PartialVoiceFile(string name){
+        if(!Directory.Exists(Path.Combine(ModelStore.ManagedVoiceRoot,name)) &&
+           !Directory.Exists(Path.Combine(ModelStore.LegacyVoiceRoot,name)))return null;
+        return ModelStore.Pack(name).Missing;
     }
     void UpdateInstallHint()
     {
@@ -841,9 +847,13 @@ public sealed partial class AudioSetup : Window
         bool extra=selected!="default"&&!ModelInstaller.WhisperPresent(selected);
         readiness.Text=!core?"Install speech models":extra?"Whisper download needed":!micConnected?"Connect or select a mic":"Models ready · Check mic";
         readiness.Foreground=core&&!extra&&micConnected?cyan:amber;
-        installHint.Text=(!core?"Install the English speech pack to enable live recognition.":"English speech files are available.")+
+        string? missing=PartialVoiceFile("stream")??PartialVoiceFile("parakeet");
+        string? voiceFile=PartialVoiceFile("kokoro-multi-lang-v1_0");
+        installHint.Text=(missing!=null?"Missing "+missing+". Select Install speech models to repair it.":
+            !core?"Install the English speech pack to enable live recognition.":"English speech files are available.")+
             (extra?" Download "+selected+" below for this language or selection.":"")+
-            (ModelInstaller.KokoroPresent()?" Kokoro voices are available in Settings.":"");
+            (voiceFile!=null?" Missing "+voiceFile+". Select Repair Kokoro voice pack.":
+             ModelInstaller.KokoroPresent()?" Kokoro voices are available in Settings.":"");
     }
 
     static string PreserveCorruptSettings()
