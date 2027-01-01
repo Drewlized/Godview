@@ -54,8 +54,8 @@ public partial class Popup
         reviewBegan=Now;
         secondLook=true;
         try{
-            var open=Review(q,text,button,token);
-            if(Live){CodeHint.Text="Say “yes” or “no”";Caption(text);}
+            var open=Review(q,text,button,token,click:askedOverSound);
+            if(Live){CodeHint.Text=askedOverSound?ClickHint:"Say “yes” or “no”";Caption(text);}
             await open;
         }finally{secondLook=false;}
     }

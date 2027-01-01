@@ -47,9 +47,76 @@ public partial class Popup
         foreach(double l in levels)if(l>Math.Max(.0015,least*3))loud+=512;
         return loud;
     }
-    // Words that GODVIEW just said are its own echo only if the sound began while it was still speaking.
-    // Somebody who answers "Chrome or Edge?" with "Chrome" starts after it.
-    bool IsMine(string words,float[]? samples)=>IsEcho(words) && !StartedAfterSpeech(samples);
+    // Capture the playback clock before dispatch or a slower second reading.
+    // The weak key is the endpoint's existing array. No copy of the sound is kept.
+    sealed record PlaybackTiming(long End,long Played);
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<float[],PlaybackTiming> playbackTimes=new();
+    const int PlaybackTailMs=2500;
+    readonly object playbackGate=new();
+    long playbackBegin,playbackLast=long.MinValue/2;
+    // Meter callbacks continue while a sentence waits for recognition. Track
+    // the interval even if the player clears its reference on cancellation.
+    void ObservePlayback(){
+        long played=voice.OutputReference.LastSound;
+        lock(playbackGate){
+            if(played<=playbackLast)return;
+            if(played-playbackLast>PlaybackTailMs)playbackBegin=played;
+            playbackLast=played;
+        }
+    }
+    long PlaybackAt(long end){
+        ObservePlayback();
+        lock(playbackGate){
+            // A newer output packet can precede delivery of an older endpoint.
+            // Only include packets within playback, with one callback of jitter.
+            return end>=playbackBegin-64?Math.Min(end,playbackLast):long.MinValue/2;
+        }
+    }
+    void NotePlayback(float[] samples,long end){
+        if(samples.Length==0)return;
+        if(end<=0)end=Now;
+        playbackTimes.AddOrUpdate(samples,new(end,PlaybackAt(end)));
+    }
+    bool PlaybackWindow(){
+        long now=Now;
+        return now-PlaybackAt(now) is >=0 and <=PlaybackTailMs;
+    }
+    bool SafetyWords(string words)=>StopWords(words) || HeardRequest.Refuses(words) || HeardRequest.RefusesInput(words) ||
+        Regex.IsMatch(HeardWords(words),@"^(?:(?:please|hey|godview|okay) )*(?:no|nope|nah|dont|do not|wait|hold on|never mind|nevermind|quiet|be quiet)(?: please)?$") ||
+        mode==4 && OnlyRefuses(words);
+    // An empty partial carries no acoustic evidence. Let the next packet or
+    // endpoint decide whether to interrupt the reply. Never defer a stop.
+    bool WaitForEchoAudio(string words,float[]? samples)=>
+        (samples==null || samples.Length<512) && PlaybackWindow() && !SafetyWords(words);
+    bool LowPlaybackEcho(string words,float[]? samples){
+        if(samples==null || samples.Length<512)return false;
+        long end=Now,played;
+        if(playbackTimes.TryGetValue(samples,out var timing)){end=timing.End;played=timing.Played;}
+        else played=PlaybackAt(end);
+        if(end<played || end-played>PlaybackTailMs+samples.Length/16 || SafetyWords(words))return false;
+
+        // Compare actual 16 kHz packets with the time of the last audible
+        // playback, not the caption, OBS activity, or the recognizer's text.
+        // A quiet return can be misheard as an unrelated command. Two strong
+        // 32 ms packets protect a short nearby word even with long silence.
+        double energy=0;
+        int first=-1,strong=0;
+        for(int i=0;i<samples.Length;i+=512){
+            int limit=Math.Min(samples.Length,i+512);
+            double square=0;
+            for(int j=i;j<limit;j++)square+=samples[j]*samples[j];
+            energy+=square;
+            if(square>.001*.001*(limit-i) && first<0)first=i;
+            if(square>.011*.011*512 && ++strong>=2)return false;
+        }
+        if(first<0 || energy>.0056*.0056*samples.Length || end-(samples.Length-first)/16>played+PlaybackTailMs)return false;
+        // Keep a quiet microphone's established near voice, too.
+        return Loudness is not {Sure:true} known || known.Loudness(samples)<known.Usual*.50f;
+    }
+    // Keep the text check for louder, recognizable playback. Somebody who
+    // answers "Chrome or Edge?" with "Chrome" starts after the question.
+    bool IsMine(string words,float[]? samples)=>LowPlaybackEcho(words,samples) ||
+        IsEcho(words) && !SafetyWords(words) && !StartedAfterSpeech(samples);
     bool StartedAfterSpeech(float[]? samples){
         if(samples==null || samples.Length<4800 || mode==3 || voice.RecentOutput)return false;
         long end=voice.OutputReference.LastSound;

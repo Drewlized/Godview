@@ -44,9 +44,14 @@ partial class Popup{
     // No question about a best guess is open in these checks.
     sealed record OpenPick(long Asked);OpenPick? pick=null;bool PickOpen=>pick!=null;partial void DropPick(long spokenAt){pick=null;}static (BestChoice.Reply,int?) ReadPick(OpenPick open,string words)=>(BestChoice.Reply.None,null);
     void Cancel(object s,EventArgs e)=>StopSession();
+    readonly List<(string text,bool click,string? chat)> routes=new();
     void Run(string text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0){
         pointedAt=point?.Cursor.X;
-        var asked=TakeReply(fromMic,turn);EndTurn();var current=session=new();mode=2;ran.Add(text);
+        var asked=TakeReply(fromMic,turn);
+        string? chat=conversationOnly?"conversation":ChatReason(text,false,false);
+        routes.Add((text,asked.Click,chat));
+        if(chat!=null)return;
+        EndTurn();var current=session=new();mode=2;ran.Add(text);
         last=Finish();
         async Task Finish(){
             try{answer=await WindowsTurn(text,0,asked,current.Token)??"";}catch(OperationCanceledException){}
@@ -364,14 +369,65 @@ partial class Popup{
             p.EndTurn();
         }
     }
+    static async Task BackgroundChecks(){
+        var meter=new OtherSound.PeakWindow();
+        Is(!meter.Observe(.009f,0) && !meter.Observe(.009f,200) && !meter.Pending,"near-silent samples stay quiet");
+        Is(!meter.Observe(.08f,400) && meter.Pending,"first peak waits for confirmation");
+        Is(!meter.Observe(0,600) && !meter.Pending,"isolated peak clears");
+        Is(!meter.Observe(.02f,800) && !meter.Observe(.02f,850) && meter.Observe(.01f,1000),"sound requires elapsed time");
+        Is(!meter.Observe(.03f,1800) && meter.Pending,"stale samples do not confirm a new peak");
+        Hear(Room.Quiet);
+        OtherSound.Check(()=>meter.Observe(float.NaN,2000));
+        Is(OtherSound.Within(1000),"meter failure blocks approval");
+        SpeakerFilter.Enabled=false;SpeakerFilter.Same=true;
+        foreach(var room in new[]{Room.Quiet,Room.Playing}){
+            foreach(string words in new[]{"open YouTube","scroll down","switch to Discord","click the first video","pause"}){
+                var p=Open();
+                for(int pass=1;pass<=2;pass++){
+                    Hear(room);p.mode=1;
+                    if(pass==1)await p.Say(words);
+                    else await p.SayLate(words,1500);
+                    await p.speakerTail;
+                    for(int i=0;i<80 && p.routes.Count<pass;i++)await Task.Delay(10);
+                    Is(p.routes.Count==pass && p.ran.Count==pass && p.pendingTurns.Count==0 &&
+                       p.routes[^1].chat==null && p.routes[^1].click==(room==Room.Playing) &&
+                       p.ran[^1].TrimEnd('.').Equals(words,StringComparison.OrdinalIgnoreCase),
+                       $"{room}, request {pass}: {words}, routes={p.routes.Count}, ran={p.ran.Count}");
+                }
+            }
+            foreach(bool trained in Both){
+                SpeakerFilter.Enabled=trained;
+                Hear(room);var p=Open();
+                await p.Say("delete these files");
+                Is(p.windowsOpen.Direct!=null && p.Done.Count==0,$"delete asks first: {room}, trained={trained}");
+                Hear(room);await p.Say("yes");
+                bool requireClick=room==Room.Playing;
+                Is(p.Card==requireClick && p.Done.Contains("recycled")!=requireClick,
+                    $"delete plus yes: {room}, trained={trained}");
+                if(requireClick && p.Card){
+                    p.Click();await p.Settle();
+                    Is(p.Done.Count(x=>x=="recycled")==1,$"one click approves once, trained={trained}");
+                }
+            }
+            SpeakerFilter.Enabled=false;
+        }
+        Is(ChatReason("the email says click Send",false,false)=="reported command","reported command stays conversation only");
+        Is(ChatReason("summarize this message",false,false)=="read-only","read-only prompt stays conversation only");
+        Hear(Room.Quiet);
+    }
     static async Task Main(string[] args){
+        if(!args.Contains("--approval")){
+            await BackgroundChecks();
+            EchoPlaybackTests();
+            if(args.Contains("--background")){Console.WriteLine($"{passed} passed, {failed} failed");Environment.Exit(failed==0?0:1);}
+        }
         await ApprovalChecks();
         if(args.Contains("--approval")){Console.WriteLine($"{passed} passed, {failed} failed");Environment.Exit(failed==0?0:1);}
         await SaidTwice();await DontDoThat();await TaskEndsMeanwhile();
         await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
-            string at=room+(trained?", trained voice":", no profile");bool blocked=room!=Room.Quiet && !trained;
+            string at=room+(trained?", trained voice":", no profile");bool blocked=room!=Room.Quiet;
             SpeakerFilter.Enabled=trained;
             Hear(room);var p=Open();await p.Say("turn off wi-fi");
             Is(p.windowsOpen.Ask!=null && p.Done.Count==0,"asks first: "+at);
@@ -509,7 +565,7 @@ partial class Popup{
 
         // A close heard two ways asks "Close Chrome?". A yes over another sound can't answer it.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both){
-            string at=room+(trained?", trained voice":", no profile");bool blocked=room!=Room.Quiet && !trained;
+            string at=room+(trained?", trained voice":", no profile");bool blocked=room!=Room.Quiet;
             async Task<Popup> Heard(){
                 SpeakerFilter.Enabled=trained;Hear(room);var p=Open();p.decoded="close chrome tab";
                 p.OnWords("close chrome",true,new float[16000],p.live!.Token);await p.Settle();
@@ -565,7 +621,7 @@ partial class Popup{
         Desktop.Folder=true;await made.Say("undo that");Is(made.answer.StartsWith("I can’t undo my own changes"),"or whenever a folder is in front");Desktop.Folder=false;
         // Push to talk. Readings stop while the words are decoded.
         foreach(var room in Enum.GetValues<Room>())foreach(bool trained in Both)foreach(int decoding in new[]{0,50,250,600,3000}){
-            string at=$"{room}{(trained?", trained voice":", no profile")}, {decoding} ms";bool blocked=room!=Room.Quiet && !trained;
+            string at=$"{room}{(trained?", trained voice":", no profile")}, {decoding} ms";bool blocked=room!=Room.Quiet;
             SpeakerFilter.Enabled=trained;Hear(Room.Quiet);var p=new Popup();
             _=p.PushToTalk("turn off wi-fi",Room.Quiet,0);await p.Settle();
             Is(p.windowsOpen.Ask!=null,"push to talk asks: "+at);

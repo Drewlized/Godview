@@ -190,7 +190,7 @@ public partial class Popup : Window
         if(!check)WatchOtherSound();
         if(!check){OpeningSound.Speaker=()=>voice.ResolveDevice?.Invoke(false,voice.OutputDevice)??voice.OutputDevice;OpeningSound.Reference=voice.OutputReference;}
         if(!check && !fieldMode)SetupWaiting();
-        if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled;Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
+        if(!check){SpeakerFilter.Load();voice.AcceptSpeaker=SpeakerFilter.Allow;Streaming.PartialVoice=()=>SpeakerFilter.Enabled || PlaybackWindow();Streaming.Playing=()=>OtherSound.Within(1000);Brain.Vocabulary=q=>Lessons.Mine.Hint(q);}
         Operator.Locate=ScreenText.Locate;
         Restore();
         HistoryPrune();
@@ -441,7 +441,12 @@ public partial class Popup : Window
     void Accept(object s,RoutedEventArgs e){if(mode==4 && Now<expires)consent?.TrySetResult();}
     // One-shot microphone requests can answer the same prompt hands-free.
     // A typed request never turns the microphone on by itself.
-    async Task ConfirmDirect(string q,string question,bool spoken,CancellationToken token){
+    async Task ConfirmDirect(string q,string question,bool spoken,CancellationToken token,bool requireClick=false){
+        if(requireClick){
+            DropWindowsQuestion();
+            await Review(q,question,"Confirm",token,click:true);
+            return;
+        }
         var review=Agree(q,question,"Yes",token);
         if(!spoken || Live || review.IsCompleted){await review;return;}
         var pending=consent;
@@ -594,12 +599,22 @@ public partial class Popup : Window
         await Task.Delay(TimeSpan.FromMinutes(1));
         if(lastSpoken?.Time==time)lastSpoken=null;
     }
+    // Background audio changes the approval method, never what the user asked for.
+    internal static string? ChatReason(string q,bool localReading,bool asksAboutScreen){
+        if(SpokenRepair.ReportsCommand(q))return "reported command";
+        return !localReading && !asksAboutScreen && SecondCheck.ReadOnlyRequest(q)?"read-only":null;
+    }
+    static bool PlainAction(string words){
+        if(Intent.IsDiscussion(words) || SpokenRepair.ReportsCommand(words) || SecondCheck.ReadOnlyRequest(words))return false;
+        return Regex.IsMatch(Actions.CommandText(words),@"(?i)^(?:"+GuardedAction+@"|back|bring up|focus on|volume|skip|visit|pay|purchase|quit|exit|shut|next|previous|rewind|louder|quieter)\b");
+    }
     async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0,bool reopen=false)
     {
         if(PrivateInput(text)){Caption("Enter credentials directly in their field.");return;}
         bool stopTaken=StopIsForSomethingElse;
         bool partStart=parts?.Starting==true;
-        var windowsAsked=TakeWindowsTurn() with{Click=fromMic && clickTurns.Remove(turn)};
+        // Split and queued commands can share a turn. StampTurn bounds the set.
+        var windowsAsked=TakeWindowsTurn() with{Click=fromMic && clickTurns.Contains(turn)};
         if(partStart)windowsAsked=windowsAsked with{Click=parts!.Click};
         bool mine=text!=null && ContinuesParts(text,windowsAsked);
         // The sentence came over another app's sound, so a spoken yes to any of its parts needs the click too.
@@ -682,6 +697,8 @@ public partial class Popup : Window
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
             if(PrivateInput(q)){Caption("Enter credentials directly in their field.");return;}
+            askedOverSound=windowsAsked.Click || partList?.Click==true;
+            if(askedOverSound)TraceStep("route other sound");
             // Only a final owner request can issue a picture. No interim speech,
             // suggestions, scheduled tasks, web text or agent steps enter here.
             if(brain.Online!=null && !check && !fieldMode && !conversationOnly && !mine && !partStart &&
@@ -697,23 +714,28 @@ public partial class Popup : Window
                 return;
             }
             if(!check && !fieldMode && !conversationOnly && request==0 && !mine &&
-               (windowsAsked.Click || SpokenRepair.ReportsCommand(q) || SecondCheck.ReadOnlyRequest(q) && !LocalReading(q) && !AsksAboutScreen(q))){
-                // Keep the original sentence out of command splitting and all
-                // action routes. Never execute a reported or overheard imperative.
+               ChatReason(q,LocalReading(q),AsksAboutScreen(q)) is {} reason){
+                TraceStep("chat "+reason);
                 conversationOnly=true;
                 predictions.Reset();DropEarlyAnswer();
+            }
+            // Closing a window or discarding work can bypass the usual control
+            // review. Require a real click before any of the fixed close paths.
+            if(askedOverSound && !conversationOnly && request!=1 && !check && !fieldMode &&
+               !AssistantAddress.Discussion(q) && !SpokenRepair.IsConversation(q) &&
+               PlaybackRisk.Closes(q)){
+                await Review(q,"Close or discard this work?","Confirm",token,click:true);
             }
             // Bind this path to actual user input before resolving suggestions,
             // model plans, app content, prompts or scheduled tasks.
             if(!mine && !partStart && !check && !fieldMode && !conversationOnly && request==0 &&
                due==null && !AssistantAddress.Discussion(q) && !SpokenRepair.IsConversation(q) &&
                (Desktop.FocusCommandRequested(q) || LocalReading(q) || windowChoice!=null)){
-                if(windowsAsked.Click){predictions.Reset();Caption("I heard other audio. Nothing was changed.");return;}
                 predictions.Reset();DropEarlyAnswer();
                 State(2,"Working");
                 bool reading=LocalReading(q);
                 string? directResult=reading?await ReadRequestedWindow(target,token):
-                    await RequestedFocus(q,lastUsed!=0?lastUsed:target,spoken,token,traceId);
+                    await RequestedFocus(q,lastUsed!=0?lastUsed:target,spoken,token,traceId,askedOverSound);
                 token.ThrowIfCancellationRequested();
                 if(directResult!=null){
                     if(windowChoice==null)previous=Desktop.Target(previous);
@@ -878,7 +900,7 @@ public partial class Popup : Window
             bool recover=Desktop.RecoveryRequest(q) || (priorPage!=null && priorPage.Window==target &&
                 Desktop.NavigationGoal(Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant(),"")=="back");
             if(!discussingName && fromMic && !check && !conversationOnly && request!=1 && !recover)q=asSaid.Form(Desktop.FluentAction(q));
-            TraceStep("route");askedOverSound=windowsAsked.Click || partList?.Click==true;
+            TraceStep("route");
             if(!discussingName && !conversationOnly && request!=1 && !Actions.CommandText(q).StartsWith("copy ",StringComparison.OrdinalIgnoreCase))q=asSaid.Form(SpokenSites.Normalize(q));
             string cmd=Actions.CommandText(q).TrimEnd('.','?','!').ToLowerInvariant();
             if(StopWords(cmd)){StopSaid(cmd,stopTaken);return;}
@@ -1366,7 +1388,7 @@ public partial class Popup : Window
             string done=answer; // What this part alone did.
             // From here the part is over. Talking while the answer is read aloud must not end the sentence.
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
-            else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly)answer=Suggest(q,target,answer)??answer;
+            else if(answer.StartsWith("Stopped · ",StringComparison.Ordinal) && request==0 && !conversationOnly && !PlainAction(q))answer=Suggest(q,target,answer)??answer;
             TraceStep("response");bool proven=false;BarProof(answer,ref proven);Thread(q,answer);HistoryEnded(traceId);BarAnswers(answer,proven);
             if(recalling){recalling=false;RememberTurn(q,follow,windowsAsked,target,done);}
             if(!onlySuggested && Diagnostic(cmd)==null && !cmd.StartsWith("copy ") && !windowsPrivate)recent=q[..Math.Min(q.Length,300)]+" → "+answer[..Math.Min(260,answer.Length)];
@@ -1515,7 +1537,7 @@ public partial class Popup : Window
         return await Operate(q,point.Window,token,traceId,anchor:point);
     }
     async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,
-        PersonalIntent? ownerAction=null,bool ownerSpoken=false)
+        PersonalIntent? ownerAction=null,bool ownerSpoken=false,bool ownerClick=false)
     {
         if(SecondCheck.ReadOnlyRequest(goal))return "No action taken. The request was read-only.";
         if(ownerAction==null && intended==null && !SkillHint.Has){
@@ -1644,7 +1666,7 @@ public partial class Popup : Window
             if(approvedControl!=null){
                 auto=false;
                 long asked=job.Now;
-                await ConfirmDirect(goal,ownerAction!.Question!,ownerSpoken,token);
+                await ConfirmDirect(goal,ownerAction!.Question!,ownerSpoken,token,ownerClick);
                 job.Waited(asked);
                 await HandOver(h,token);
                 idle=Desktop.Measure();

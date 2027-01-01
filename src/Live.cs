@@ -172,7 +172,14 @@ public partial class Popup
                 Attach(2);
                 return await Operate(q,target,token,traceId);
         }
-        if(intent.Kind=="chat" && request==0 && Suggest(q,target,null) is string near)return near;
+        if(request==0 && PlainAction(q)){
+            Flow(traceId,"route unresolved");
+            return "I couldn't find a safe way to carry out that request.";
+        }
+        if(intent.Kind=="chat"){
+            Flow(traceId,askedOverSound?"chat other sound":"chat conversation");
+            if(request==0 && Suggest(q,target,null) is string near)return near;
+        }
         string? picture=null;
         if(intent.Kind=="see" || Live && intent.Kind=="chat" && ChatNeedsWindow(q) && (brain.Online==null || brain.OnlineVision) && Desktop.Viewable(target))
         {
@@ -412,10 +419,15 @@ public partial class Popup
                 await Task.Run(async ()=>{
                     try{
                         await Streaming.Listen(engineLoad,voice,(words,final,samples)=>{
-                            if(final)SoundCame(samples,Streaming.SoundEnd);
+                            if(final){
+                                long end=Streaming.SoundEnd;
+                                SoundCame(samples,end);
+                                NotePlayback(samples,end);
+                            }
                             var stamp=StampDelivery();int waited=Streaming.Late;bool half=Streaming.Half;
                             if(CurrentAttempt())_=Dispatcher.InvokeAsync(()=>{if(CurrentAttempt())DeliverWords(stamp,words,final,samples,token,waited,half);});
                         },v=>{
+                            ObservePlayback();
                             if(v>=LivePictures.Audible)Interlocked.Exchange(ref soundAt,Now);
                             if(CurrentAttempt() && mode!=3)hearMeter.Offer(Orb.Input=SmallOrb.Input=v);
                         },token,samples=>{
@@ -515,7 +527,7 @@ public partial class Popup
     {
         if(token.IsCancellationRequested)return;
         DropDraft();
-        if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsEcho(heard))return;
+        if(voice.Language!="en" || SpeakerFilter.Enabled || standby || mode==4 || samples==null || heard=="" || earlyDone!="" || (session!=null && mode!=2) || IsMine(heard,samples))return;
         // A pause after "yes" cannot stand in for the complete answer.
         if(heardOpen!=null || NeedsCompleteSpeech(heard))return;
         var source=CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -592,10 +604,10 @@ public partial class Popup
     long lastInterruption;
     async Task HearOverSpeech(string text,float[] audio,CancellationToken ct){
         var previousTurn=session;
-        if(audio.Length<14400 || previousTurn==null || Now-lastInterruption<400 || IsEcho(text))return;
+        if(audio.Length<14400 || previousTurn==null || Now-lastInterruption<400 || IsMine(text,audio))return;
         lastInterruption=Now;
         bool accepted=await Task.Run(()=>SpeakerFilter.Allow(audio));
-        if(!ct.IsCancellationRequested && accepted && mode==3 && session==previousTurn && !IsEcho(text)){
+        if(!ct.IsCancellationRequested && accepted && mode==3 && session==previousTurn && !IsMine(text,audio)){
             EndTurn();State(1,"Listening");Caption("Listening…"); // The written answer stays until a request is accepted.
         }
     }
@@ -689,8 +701,8 @@ public partial class Popup
             if(!Valid())return;
             Flow(phrase,$"local decode {language} {Now-start}ms");
             if(string.IsNullOrWhiteSpace(text)){Caption(NoSpeech);return;}
-            if(IsEcho(text))return;
             string normalized=TaskLanguage.Normalize(text,language);
+            if(!StopWords(normalized) && IsMine(text,samples)){Flow(phrase,"echo translated");return;}
             if(StaleApproval(questionAtArrival,normalized)){Flow(phrase,"stale multilingual confirmation");return;}
             // "Stop" may be read only after the task it was meant for has begun. It still stops that task.
             var previousPoint=spokenPoint;
@@ -707,6 +719,16 @@ public partial class Popup
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
+        // Don't interrupt, queue, speculate or approve on a quiet return of
+        // our output. A partial stop is always handled without waiting.
+        if(!final && WaitForEchoAudio(words,samples))return;
+        if(words.Length!=0 && LowPlaybackEcho(words,samples)){
+            if(final){
+                Flow(++phrase,"echo quiet playback");
+                heard="";spokenPoint=null;DropDraft();predictions.Reset();
+            }
+            return;
+        }
         Hearing(words,final);WordDuringOpening(words);if(!ExactOn)BarHears(Tidy(words));
         if(draft!=null && (heardOpen!=null || !draft.Matches(LivePlanner.Key(words)))){
             DropDraft();
@@ -828,11 +850,11 @@ public partial class Popup
             if(!ok){if(!standby && session==null && ticket==matching && heard.Length==0)Caption(SpeakerFilter.Waiting);return;}
             if(held!=null){
                 if(revision!=holdRevision || possibleStop!=held || session!=owner || owner==null || owner.IsCancellationRequested)return;
-                if(IsEcho(words) || samples.Length<4800)return;
+                if(IsMine(words,samples) || samples.Length<4800)return;
                 string result=await (prepared?.Text??Refine(samples,token)).WaitAsync(token);
                 if(token.IsCancellationRequested || epoch!=speechEpoch || session!=owner ||
                    owner.IsCancellationRequested || possibleStop!=held || revision!=holdRevision)return;
-                if(Now-holdStarted>=StopDeadlineMs || string.IsNullOrWhiteSpace(result) || IsEcho(result))return;
+                if(Now-holdStarted>=StopDeadlineMs || string.IsNullOrWhiteSpace(result) || IsMine(result,samples))return;
                 if(StopWords(result) || RepairKind(result)==stopPrefix){
                     Cancel(this,new());return;
                 }
@@ -853,7 +875,7 @@ public partial class Popup
                 if(samples.Length is <4800 or >64000 || possibleStop!=null)return;
                 var recovered=await (prepared?.Text??Refine(samples,token)).WaitAsync(TimeSpan.FromSeconds(8),token); // A busy PC reads slowly, and a late stop still helps.
                 if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null &&
-                   !IsEcho(recovered) && RecoveredInterruption(recovered))Cancel(this,new());
+                   !IsMine(recovered,samples) && RecoveredInterruption(recovered))Cancel(this,new());
                 else if(StillOwned(owner,epoch,token) && mode==2 && session==owner && possibleStop==null && !IsMine(recovered,samples) &&
                    recovered.Contains(' ') && !SmallTalk(recovered)){
                     if(!await ReadOnceCounts(recovered,samples,token) || !StillOwned(owner,epoch,token) || session!=owner || possibleStop!=null)return;
@@ -862,7 +884,7 @@ public partial class Popup
                 }
                 return;
             }
-            if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
+            if(!standby && mode==3 && session!=null && !IsMine(words,samples))EndTurn();
             if(StaleApproval(questionAtArrival,words)){Flow(ticket,"stale queued confirmation");return;}
             // Verification may finish after another action has opened its own review.
             if(StaleReview(codeAtArrival,words)){Flow(ticket,"stale queued review");return;}
@@ -1239,7 +1261,7 @@ public partial class Popup
             if(owner!=null && repair=="" && !StopWords(words) &&
                await RetryInterruption(streaming,decoded,samples,owner,epoch,token))return;
             if(!StillOwned(owner,epoch,token))return;
-            if(owner!=null && repair!="" && !IsEcho(decoded)){
+            if(owner!=null && repair!="" && !IsMine(decoded,samples)){
                 // No reinterpretation against a replacement task, even if its mic token is shared.
                 if(session!=owner || owner.IsCancellationRequested || mode!=2)return;
                 if(RepairKind(streaming)==repair){
@@ -1258,7 +1280,7 @@ public partial class Popup
                         try{
                             var confirmation=await voice.Whisper(samples,limit.Token).WaitAsync(limit.Token);
                             if(!limit.IsCancellationRequested && epoch==speechEpoch && session==owner &&
-                               pausedTask==hold && mode==2 && !IsEcho(confirmation) &&
+                               pausedTask==hold && mode==2 && !IsMine(confirmation,samples) &&
                                confirmation.Trim().TrimEnd('.', '!').Equals(repair,StringComparison.OrdinalIgnoreCase)){
                                 Flow(id,"local decoder confirmed interruption");Cancel(this,new());
                             }

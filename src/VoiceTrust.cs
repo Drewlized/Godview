@@ -9,12 +9,11 @@ namespace DrewOrbit;
 public partial class Popup
 {
     /// <summary>
-    /// May these words approve something, or open an app before the sentence ends?
-    /// Yes when no other app was playing sound, or when the voice matched the trained profile.
-    /// "matched" needs SpeakerFilter.Matches on this audio. SpeakerFilter.Allow is also true without a profile.
-    /// Pass everything heard since the sentence began. Never ask this before a stop.
+    /// Approval requires quiet even for a trained voice. Speaker recognition
+    /// identifies the speaker, not which person or recording supplied a yes.
+    /// Never ask this before a stop.
     /// </summary>
-    bool TrustsVoice(float[] audio,bool matched)=>matched || !OtherSoundDuring(audio);
+    bool TrustsVoice(float[] audio,bool matched)=>!OtherSoundDuring(audio) && (check || !OtherSound.Unsettled);
 
     // A final carries the answer from the moment it arrived, because decoding can outlast the sound.
     bool OtherSoundDuring(float[] audio)=>
@@ -30,7 +29,7 @@ public partial class Popup
     void StampTurn(int id,float[] audio)
     {
         clickTurns.RemoveWhere(x=>x<id-32);
-        // With a profile, every final that gets this far has matched it.
+        // Keep the original approval requirement through delayed decoding.
         if(!TrustsVoice(audio,SpeakerFilter.Enabled))clickTurns.Add(id);
     }
     // Push to talk. The answer is kept when the microphone closes, because readings stop
@@ -38,8 +37,8 @@ public partial class Popup
     long micOpened;
     volatile bool micSound;
     void OpenSpokenTurn(){micOpened=Now;micSound=true;}
-    void EndSpokenTurn()=>micSound=OtherSound.Within(Now-micOpened);
-    bool SpokenTurnNeedsClick=>!check && !SpeakerFilter.Enabled && micSound;
+    void EndSpokenTurn()=>micSound=OtherSound.Unsettled || OtherSound.Within(Now-micOpened);
+    bool SpokenTurnNeedsClick=>!check && (micSound || OtherSound.Unsettled);
 
     // Refusing is always safe, so these count from any voice and over any sound.
     const string No=@"(?:no+|nope|nah|no (?:way|thanks|thank you)|(?:absolutely|certainly|definitely|of course|please|not|rather|better|let'?s) not|not (?:now|yet|that|this|today|really)|"+
@@ -81,6 +80,25 @@ internal static class OtherSound
     const long Never=long.MinValue/2;
     static long heard=Never,read=Never;
     static int busy;
+    // One observation per timer tick, never one per device or audio session.
+    // Two sounds within the same enumeration cannot confirm each other.
+    internal sealed class PeakWindow{
+        long first=Never,last=Never;
+        internal bool Pending{get;private set;}
+        internal bool Observe(float peak,long now){
+            if(!float.IsFinite(peak) || peak<0 || peak>1)throw new InvalidOperationException("Invalid audio meter reading.");
+            if(peak<.01f){Reset();return false;}
+            if(now<last || now-last>450)first=now;
+            last=now;
+            Pending=now-first<100;
+            return !Pending;
+        }
+        internal void Reset(){first=last=Never;Pending=false;}
+    }
+    static readonly PeakWindow peaks=new();
+    // A single tick does not classify a sentence as background sound, but
+    // cannot be used to approve an action or launch an app speculatively.
+    internal static bool Unsettled{get{lock(peaks)return peaks.Pending;}}
     // A reading that failed or stopped coming counts as sound.
     internal static bool Within(long ms)
     {
@@ -104,11 +122,15 @@ internal static class OtherSound
     }
 
     // The microphone is closed, so a later gap means nothing.
-    internal static void Rest()=>Interlocked.Exchange(ref read,Never);
+    internal static void Rest(){
+        lock(peaks)peaks.Reset();
+        Interlocked.Exchange(ref read,Never);
+    }
 
     internal static bool Playing()
     {
         var used=new List<object>();
+        float loudest=0;
         T Keep<T>(T item){if(item!=null)used.Add(item);return item;}
         try{
             var devices=Keep((IDevices)Activator.CreateInstance(Type.GetTypeFromCLSID(new("BCDE0395-E52F-467C-8E3D-C4579291692E"))!)!);
@@ -129,10 +151,11 @@ internal static class OtherSound
                     if(state!=1 || session.IsSystemSoundsSession()==0)continue;
                     if(session.GetProcessId(out uint owner)>=0 && owner==(uint)Environment.ProcessId)continue;
                     ((IMeter)item).GetPeakValue(out float peak);
-                    if(peak>.002f)return true;
+                    if(!float.IsFinite(peak) || peak<0 || peak>1)throw new InvalidOperationException("Invalid audio meter reading.");
+                    loudest=Math.Max(loudest,peak);
                 }
             }
-            return false;
+            lock(peaks)return peaks.Observe(loudest,Environment.TickCount64);
         }finally{
             for(int i=used.Count-1;i>=0;i--)Marshal.ReleaseComObject(used[i]);
         }

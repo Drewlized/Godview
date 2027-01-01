@@ -22,9 +22,11 @@ public partial class Popup
             if(id==phrase && heard==words && early==null && EarlyAllowed(words))StartEarly(words,true,token);
         }
     }
-    // A voice profile must hear the whole sentence first, and a waiting question owns the next words.
+    // Both immediate and delayed guesses need quiet. Recheck on the worker
+    // because playback can start while the launch is waiting to run.
+    bool EarlyQuiet()=>!voice.RecentOutput && !OtherSound.Unsettled && !OtherSound.Within(2000);
     bool EarlyAllowed(string words)=>Live && !check && !fieldMode && !standby && mode==1 && session==null && consent==null && pendingChoice==null &&
-        pausedTask==null && possibleStop==null && numberBoard==null && attach==0 && Navigate.IsChecked==true && !SpeakerFilter.Enabled && !IsEcho(words);
+        pausedTask==null && possibleStop==null && numberBoard==null && attach==0 && Navigate.IsChecked==true && !SpeakerFilter.Enabled && !IsEcho(words) && EarlyQuiet();
     bool StartEarly(string words,bool settled,CancellationToken token)
     {
         if(token.IsCancellationRequested || !Apps.CatalogReady || EarlyLaunch.App(words,settled,Apps.EarlyName,Apps.LongerName) is not {} found)return false;
@@ -32,7 +34,7 @@ public partial class Popup
         early=(app,found.Said,Desktop.Target(previous),Now);
         Flow(phrase,"app opened early");
         Caption("Opening "+app);
-        _=Task.Run(()=>Apps.OpenEarly(app));
+        _=Task.Run(()=>{if(!token.IsCancellationRequested && EarlyQuiet())Apps.OpenEarly(app);});
         return true;
     }
     // Called once with the finished request, or null when it was withdrawn or stopped.
