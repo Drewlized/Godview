@@ -1,0 +1,72 @@
+name: Windows voice and desktop regression
+on:
+  push:
+    branches: ['windows-tests/voice-regression-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    name: ${{ matrix.title }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - title: Owner voice and consent
+            suites: 'voice-trust'
+          - title: Voice and requests
+            suites: 'spoken-repair plain-speech stop-phrases speech-completion windows-intent live-capture early-answer task-notes'
+          - title: Playback and routing
+            suites: 'task-history stream queued-bounds move-there steering'
+          - title: Control and focus
+            suites: 'provider-wait small-bar settings-panel focus-command focus-tabs focus-recovery focus-launch'
+          - title: Credentials and screen
+            suites: 'focused-credential credential-text personal-intent online-turn online-window focus-activation focus-pulse'
+          - title: Speech recovery
+            suites: 'speech-packs model-safety setup-reliability second-check-turn dashboard hosted-parser'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run production regression suites
+        shell: pwsh
+        env:
+          SUITES: ${{ matrix.suites }}
+          DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Revision mismatch' }
+          "Tested commit $env:GITHUB_SHA" | Add-Content $env:GITHUB_STEP_SUMMARY
+          "Production source tree $(git rev-parse HEAD:src)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          @('', '| Suite | Result | Seconds |', '|---|---|---:|') | Add-Content $env:GITHUB_STEP_SUMMARY
+          $failed = @()
+          foreach ($suite in ($env:SUITES -split ' ')) {
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            Write-Host "::group::$suite"
+            $ok = $false
+            try {
+              switch ($suite) {
+                'stream' { pwsh -NoProfile -File tests/inference-load/Run-BrainStream.ps1 }
+                'model-safety' { dotnet run -c Release --project tests/inference-load/ModelSafetyChecks.csproj }
+                'setup-reliability' { pwsh -NoProfile -File tests/setup-reliability/Run.ps1 }
+                'dashboard' { node tools/live/check.cjs }
+                'hosted-parser' { node tools/live/hosted.test.cjs }
+                { $_ -in 'provider-wait','focus-tabs','focus-command' } { pwsh -NoProfile -File "tests/$suite/Run.ps1" }
+                default { dotnet run -c Release --project "tests/$suite" }
+              }
+              $ok = $LASTEXITCODE -eq 0
+            } catch { Write-Host $_.Exception.Message }
+            Write-Host "::endgroup::"
+            $result = if ($ok) { 'PASS' } else { $failed += $suite; 'FAIL' }
+            $seconds = [math]::Round($watch.Elapsed.TotalSeconds,1)
+            Write-Host "RESULT $suite $result ($seconds s)"
+            "| $suite | $result | $seconds |" | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+          if ($failed.Count) { throw "Failed suites: $($failed -join ', ')" }
+          exit 0
