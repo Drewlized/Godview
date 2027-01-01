@@ -1,5 +1,7 @@
 # GODVIEW work queue
 
+**First priority · IN-21** Stop a looping reply on its second identical sentence. Replay 40 repeats and the 800-event speed test.
+
 Use one row at a time. The lead assigns the next open ID in each lane. Read its note, the named code and the relevant test. Skip past conversations. Return the ID, change, check and remaining risk before picking up the next row. Only the lead integrates and pushes.
 
 The **Check** column names a test group on the [local dashboard](../tools/live/README.md). A passing group covers the stated check on that revision. It does not certify the entire [roadmap](ROADMAP.md). **Reviewed** means a completed review or historical comparison. **Follow-up** and **Hardware** are separate acceptance work. A hardware row requires a suitable physical setup. See [measurements and limits](verification/quick-bar.md) and [acceptance criteria](BACKLOG.md).
@@ -8,6 +10,7 @@ The **Check** column names a test group on the [local dashboard](../tools/live/R
 
 | ID | Lane | Check | Task | Short note |
 | --- | --- | --- | --- | --- |
+| IN-21 | Lead | stream | Cut off repeated sentences | In Brain.cs compare adjacent sentences across event boundaries. Keep one copy, suppress repeated speech and preserve provider failures. Replay 40 copies and time 800 unique events. |
 | IN-01 | Lead | Reviewed | Account for the reference | Inventory the supplied folder by relative path and hash. Check all ten XAML templates and the three demo clips. Keep third-party assets out of the app. |
 | IN-02 | Lead | Reviewed | Apply the research | Match the Knowledge ledger T-059, T-087, T-128 and T-153 to dispatch, interruption, pointing and queue behavior. Review the actual code before editing. |
 | IN-03 | Lead | offline | Offer a Quick layout | In QuickBar.cs default new profiles to Quick. Preserve saved mini styles and check the old layouts in Verify.cs. |

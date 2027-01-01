@@ -79,6 +79,26 @@ static string Event(string chunk)=>"data: "+JsonSerializer.Serialize(new {choice
     Console.WriteLine($"PUNCTUATED 800 events n=20 p50={(samples[9]+samples[10])/2:F2} ms p95={samples[18]:F2} ms bytes_per_reply={allocated/20}");
 }
 const string end="data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n";
+{
+    const string sentence="The same reply is looping.";
+    var parts=Enumerable.Repeat(sentence+" ",40).ToArray();
+    foreach(var (form,frames) in new[]{
+        ("events",string.Concat(parts.Select(s=>Event(s.TrimEnd())+Event(" ")))),
+        ("packed",Event(string.Concat(parts).TrimEnd())),
+        ("split",string.Concat(parts.Select(s=>Event(s[..10])+Event(s[10..])))),
+        ("one per event",string.Concat(parts.Select((s,i)=>Event((i==0?"":" ")+s.TrimEnd()))))
+    }){
+        using var client=ReplayFrames(frames+end);
+        var previews=new List<string>();
+        string repeatedReply=await Brain.Complete(client,[],previews.Add,default);
+        Check(repeatedReply==sentence && previews.All(p=>sentence.StartsWith(p,StringComparison.Ordinal)),
+            "40 repeated sentences yield one answer and no repeated preview, "+form);
+    }
+    using var chat=ReplayFrames(string.Concat(parts.Select(s=>Event(s)))+end);
+    int chunks=0;
+    var spoken=await Brain.Complete(chat,[],_=>{},default,partial:true,observe:t=>chunks=t.ContentChunks);
+    Check(spoken==sentence && chunks==3,"stop conversational decoding after the original and two repeats out of 40");
+}
 foreach(var (parts,expected) in new[]{
     (new[]{"This was clear."," This was clear."},"This was clear."),
     (new[]{"This was clear. This was clear."," Correction follows."},"This was clear. This was clear. Correction follows."),

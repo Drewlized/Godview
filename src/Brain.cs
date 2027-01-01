@@ -874,26 +874,42 @@ internal sealed class Brain : IDisposable
             yield return line.ToString();
         }
     }
-    // The backreference can consume at most 180 characters before a mark.
-    // Keep those characters and a mandatory separator. Excess leading
-    // whitespace cannot participate in either sentence, but can otherwise
-    // make the matcher try hundreds of thousands of start positions.
-    static string SentencePair(StringBuilder answer,int boundary,int middle,int last){
-        int start=Math.Max(boundary,0);
-        string pair=answer.ToString(start,answer.Length-start);
-        int split=middle-start;
-        int excess=last-middle-182;
-        if(excess>0){
-            if(!pair.AsSpan(split+1,excess).IsWhiteSpace())return "";
-            pair=pair.Remove(split+1,excess);
+    // Track one bounded sentence and a possible copy. Each new character is
+    // visited once, regardless of how the server splits or batches its events.
+    sealed class SentenceLoop{
+        int start=-1,previousEnd=-1;
+        string previous="";
+        bool separated=true,prefix;
+        internal int CutAt{get;private set;}=-1;
+        internal bool Looping{get;private set;}
+        internal bool Hold=>CutAt>=0 || prefix;
+        internal void Observe(StringBuilder answer,int offset,string chunk){
+            if(Looping)return;
+            for(int i=0;i<chunk.Length;i++){
+                char ch=chunk[i];int at=offset+i;
+                if(start<0){
+                    if(char.IsWhiteSpace(ch)){separated=true;continue;}
+                    start=at;prefix=separated && previous.Length!=0;
+                }
+                int index=at-start;
+                if(prefix && (index>=previous.Length || char.ToUpperInvariant(previous[index])!=char.ToUpperInvariant(ch)))prefix=false;
+                if(!prefix)CutAt=-1;
+                if(ch is not ('.' or '!' or '?'))continue;
+                if(prefix && index+1==previous.Length){
+                    // Retain the first copy. A third identical sentence confirms
+                    // a loop, even when all three arrive in a single event.
+                    if(CutAt>=0){Looping=true;return;}
+                    CutAt=previousEnd;
+                }else{
+                    CutAt=-1;
+                    previous=separated && index is >=8 and <=180?answer.ToString(start,index+1):"";
+                    if(previous.IndexOfAny(['\r','\n'])>=0)previous="";
+                }
+                previousEnd=at+1;
+                start=-1;separated=prefix=false;
+            }
         }
-        // Without a preceding mark the first sentence must start at zero.
-        if(boundary<0)return middle>180?"":pair;
-        excess=split-182;
-        if(excess<=0)return pair;
-        return pair.AsSpan(1,excess).IsWhiteSpace()?pair.Remove(1,excess):"";
     }
-
 
     // Callers that act on the reply keep the default and never see a partial one.
     internal static async Task<string> Complete(HttpClient http,byte[] payload,Action<string>? report,CancellationToken token,string endpoint="v1/chat/completions",string provider="Local AI",Action<CompletionTiming>? observe=null,TimeSpan? timeout=null,TimeProvider? timeProvider=null,Func<string?>? requestContext=null,bool partial=false)
@@ -925,7 +941,7 @@ internal sealed class Brain : IDisposable
         var body=await WaitForTransport(result.Content.ReadAsStreamAsync(limit.Token),limit.Token).ConfigureAwait(false);
         using var reader=new StreamReader(new ReplyStream(body));
         var answer=new StringBuilder();
-        int thirdLast=-1,secondLast=-1,last=-1,duplicateEnd=-1;
+        var sentences=report==null?null:new SentenceLoop();
         var frame=new Stopwatch();
         bool ended=false;
         string? reason=null;
@@ -966,21 +982,15 @@ internal sealed class Brain : IDisposable
                     outputCharacters+=chunk.Length;
                     if(clock.GetElapsedTime(opened)<TimeSpan.FromMinutes(8))deadline.CancelAfter(patience);
                 }
-                // A repeated sentence ends with exactly two punctuation marks
-                // after its boundary. Include the preceding mark for lookbehind
-                // and keep all intervening whitespace, even across chunks.
-                if(report!=null){
-                    for(int i=0;i<chunk.Length;i++)
-                        if(chunk[i] is '.' or '!' or '?')
-                            (thirdLast,secondLast,last)=(secondLast,last,answer.Length+i);
-                }
-                if(chunk.Length>0)duplicateEnd=-1;
+                int offset=answer.Length;
                 answer.Append(chunk);
-                if(report!=null && chunk.Length>0 && secondLast>=0 && last==answer.Length-1 && answer.Length>16){
-                    var duplicate=System.Text.RegularExpressions.Regex.Match(SentencePair(answer,thirdLast,secondLast,last),@"(?i)(?:^|(?<=[.!?])\s+)(?<sentence>[^.!?\r\n]{8,180}[.!?])\s+\k<sentence>$");
-                    if(duplicate.Success)duplicateEnd=secondLast+1;
+                sentences?.Observe(answer,offset,chunk);
+                // Only conversational replies can finish locally. Action callers
+                // still require a complete provider response and its finish reason.
+                if(partial && sentences is {Looping:true} && !ended){
+                    reason="stop";ended=true;break;
                 }
-                if(report!=null && chunk.Length!=0 && duplicateEnd<0 && answer.Length!=0 && (!frame.IsRunning || frame.ElapsedMilliseconds>=42))
+                if(report!=null && chunk.Length!=0 && !sentences!.Hold && answer.Length!=0 && (!frame.IsRunning || frame.ElapsedMilliseconds>=42))
                 {
                     report(answer.ToString().Trim());
                     frame.Restart();
@@ -988,9 +998,8 @@ internal sealed class Brain : IDisposable
             }
         }
         limit.Token.ThrowIfCancellationRequested();
-        // Repetition is a display hint. It cannot establish a successful finish,
-        // replace a provider refusal or discard a later correction.
-        if(duplicateEnd>=0)answer.Length=duplicateEnd;
+        // A supplied finish reason still wins over duplicate suppression.
+        if(sentences is {CutAt:>=0})answer.Length=sentences.CutAt;
         string response=answer.ToString().Trim();
         if(!ended || response.Length==0 && reason=="stop") throw new IOException("The reply was interrupted. Please try again.");
         string settled=Settle(response,reason,partial);
