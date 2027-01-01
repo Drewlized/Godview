@@ -36,6 +36,17 @@
         "result": "Selected-text and numbered-control reads have one deadline, run one at a time and discard late results.",
         "limitations": "Private desktop with a stalled test window. While one app is hung, numbers are refused for others.",
         "evidence": "docs/verification/recovered-voice-fixes.md"
+      },
+      {
+        "revision": "bcaffc5db9f2cd17be7a13861db4c8d3dd72a3f3",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run -c Release --project tests/task-notes",
+          "dotnet run -c Release --project tests/task-history"
+        ],
+        "result": "14 offscreen notes checks and 156 task history checks passed, including redaction and removal of stale details after a failed refresh.",
+        "limitations": "Synthetic records only. Typed and spoken desktop outcomes and actual clipboard delivery remain open.",
+        "evidence": "docs/verification/quick-bar.md#task-notes"
       }
     ]
   },
@@ -224,6 +235,17 @@
         "result": "Playback stopped while the continuation was open. The interrupted read returned zero bytes and a cleared buffer. A new utterance completed on the same voice instance.",
         "limitations": "System synthesis with a silent sink. No real microphone, driver, or acoustic latency.",
         "evidence": "docs/verification/interruptions-and-pointed-questions.md#speech-output-interrupted-during-a-read"
+      },
+      {
+        "revision": "bcaffc5db9f2cd17be7a13861db4c8d3dd72a3f3",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run -c Release --project tests/stop-phrases",
+          "dotnet run -c Release --project tests/speech-completion"
+        ],
+        "result": "62 stop phrase and 128 simulated completion checks passed.",
+        "limitations": "Text and simulated scheduling only. Acoustic interruption and real callback timing remain open.",
+        "evidence": "docs/verification/quick-bar.md#speech-and-screen-context"
       }
     ]
   },
@@ -243,6 +265,18 @@
         "result": "90 of 102 written spoken requests reach the intended final action, 3 a wrong one and 9 are left to the model. Before the fix 22 passed and 23 were wrong. Of 34 held-out phrases 27 passed at first scoring.",
         "limitations": "Text only. No speech recognition or model run. The same author wrote both parts.",
         "evidence": "docs/verification/spoken-corrections.md"
+      },
+      {
+        "revision": "bcaffc5db9f2cd17be7a13861db4c8d3dd72a3f3",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run -c Release --project tests/spoken-repair",
+          "dotnet run -c Release --project tests/plain-speech",
+          "dotnet run -c Release --project tests/windows-intent"
+        ],
+        "result": "Spoken repair passed 3,757 checks, up from 3,737 on the same fixtures. The plain speech and Windows intent projects passed 391 and 272 checks. Equivalent rejected targets include quoted names and alternate ordinal forms.",
+        "limitations": "No live microphone or desktop dispatch. Similar names can trigger clarification.",
+        "evidence": "docs/verification/quick-voice.md"
       }
     ]
   },
@@ -404,6 +438,17 @@
         "result": "[Windows 266](https://github.com/Drewlized/Godview/actions/runs/52893468267) passed 478 offline checks including a stable target, a switch away and back during a blocked read, and recovery.",
         "limitations": "Synthetic target transitions. Physical switch delay and transitions between polls remain open.",
         "evidence": "docs/verification/stream-and-input-replay.md#foreground-switches-during-capture"
+      },
+      {
+        "revision": "bcaffc5db9f2cd17be7a13861db4c8d3dd72a3f3",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run -c Release --project tests/live-capture",
+          "dotnet run -c Release --project tests/early-answer"
+        ],
+        "result": "158 capture and 16 early answer checks passed. Invalidated, expired and replaced label reads cannot validate a stale prediction in these fixtures.",
+        "limitations": "Simulated controls and clocks. Native provider stalls, physical display coverage and frame pacing remain open.",
+        "evidence": "docs/verification/quick-bar.md#speech-and-screen-context"
       }
     ]
   },
@@ -757,6 +802,17 @@
         "result": "Windows 291 and 292 completed twelve launches and clean shutdowns. Candidate median tray readiness was 1111.48 ms and 1506.26 ms.",
         "limitations": "Separate hosts, idle tray only. Repeat on the same hardware during actual inference.",
         "evidence": "docs/verification/interruptions-and-pointed-questions.md#startup-and-shutdown-observations"
+      },
+      {
+        "revision": "bcaffc5db9f2cd17be7a13861db4c8d3dd72a3f3",
+        "scope": "fixture",
+        "checks": [
+          "dotnet run -c Release --project tests/repair-speed",
+          "pwsh -NoProfile -File tests/inference-load/Run-BrainStream.ps1"
+        ],
+        "result": "83 stream and three timing checks passed. For 20 mock replies of 800 events, median fell from 713.18 to 7.03 ms, p95 from 728.47 to 7.95 ms and mean managed allocation from 48,904,606 to 1,097,553 bytes. Median text repair was 26.90 microseconds over 512 warm calls.",
+        "limitations": "Local replay and parser timing only. No live inference, network, GPU, UI or end-to-end task measurement.",
+        "evidence": "docs/verification/quick-bar.md#streamed-replies"
       }
     ]
   },
@@ -1157,7 +1213,19 @@
     ],
     "result": "Release build passed without warnings. Six isolated checks cover deferred, coalesced and subsequent device notifications.",
     "limitations": "Physical USB and Bluetooth hot-plug behavior during audio checks remains unverified.",
-    "evidence": "docs/verification/audio-endpoint-refresh.md"
+    "evidence": "docs/verification/audio-endpoint-refresh.md",
+    "additionalEvidence": [
+      {
+        "revision": "bcaffc5db9f2cd17be7a13861db4c8d3dd72a3f3",
+        "scope": "fixture",
+        "checks": [
+          "pwsh -NoProfile -File tests/Offline.ps1"
+        ],
+        "result": "594 offline checks passed, including 13 new assertions on the Quick bar, shared editor, draft indicator, layout, keyboard handling and Stop.",
+        "limitations": "Private desktop. Physical input, audio, scaling, docking and persistence after restart need integrated checks.",
+        "evidence": "docs/verification/quick-bar.md#quick-mini-view"
+      }
+    ]
   },
   "P1-04": {
     "status": "in-progress",
