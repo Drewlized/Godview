@@ -74,6 +74,9 @@ public static partial class Desktop{
     internal static async Task<string?> PersonalAction(IntPtr window,string words,Func<string,Task> confirm,CancellationToken token){
         var request=PersonalIntent.Parse(words);
         if(request==null)return null;
+        return await ApplyPersonal(window,request,words,confirm,token,null);
+    }
+    static async Task<string?> ApplyPersonal(IntPtr window,PersonalIntent request,string words,Func<string,Task> confirm,CancellationToken token,FocusLease? lease){
         if(window==0)return request.Question==null?null:"There’s no active window for that action.";
         token.ThrowIfCancellationRequested();
         uint pid=Check(window);
@@ -92,6 +95,7 @@ public static partial class Desktop{
                 var root=AutomationElement.FromHandle(window);
                 if(!root.TryGetCurrentPattern(WindowPattern.Pattern,out var pattern))return "The window has no close control.";
                 SameWindow();
+                lease?.BeforeInput();
                 ((WindowPattern)pattern).Close();
                 return "Requested close.";
             },token);
@@ -120,12 +124,22 @@ public static partial class Desktop{
         var target=await personalControls.TryRead<PersonalTarget>(ct=>FindPersonal(window,request,ct)!,TimeSpan.FromSeconds(4),token);
         if(target==null)return request.Question!=null || request.Kind is "mail" or "password"?
             "I couldn't identify one matching control in the active window.":null;
-        SameWindow();
-        if(request.Question!=null)await confirm(request.Question);
+        if(lease==null || request.Question!=null)SameWindow();
+        if(request.Question!=null){
+            await confirm(request.Question);
+            // The user's approval click is expected input. Rebind the input
+            // clock, then verify the original window and control again below.
+            SameWindow();
+            if(lease!=null){
+                lease=await Task.Run(()=>new FocusLease(window,token),token);
+                await Task.Run(lease.BringForward,token);
+            }
+        }
         token.ThrowIfCancellationRequested();
         return await Task.Run(()=>{
             // UI Automation invokes only the bound element. Never redirect
             // keyboard or mouse input to activate a control in another window.
+            lease?.BeforeInput();
             SameWindow();
             var item=target.Element;
             var c=item.Current;

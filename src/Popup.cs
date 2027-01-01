@@ -637,6 +637,7 @@ public partial class Popup : Window
             return;
         }
         if(text==null && Follow.IsChecked==true && !hold.Active){BeginLive();return;}
+        var lastUsed=previous;
         var target=previous=Desktop.Target(previous);
         Desktop.DisplayTarget.Value=null; // A queued request must not inherit the last one's window.
         int request=attach;asSaid.Begin(turn,text);
@@ -681,7 +682,7 @@ public partial class Popup : Window
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
             if(CredentialText.Contains(q)){Caption("Enter credentials directly in their field.");return;}
             if(!check && !fieldMode && !conversationOnly && request==0 && !mine &&
-               (windowsAsked.Click || SpokenRepair.ReportsCommand(q) || SecondCheck.ReadOnlyRequest(q) && !LocalReading(q))){
+               (windowsAsked.Click || SpokenRepair.ReportsCommand(q) || SecondCheck.ReadOnlyRequest(q) && !LocalReading(q) && !AsksAboutScreen(q))){
                 // Keep the original sentence out of command splitting and all
                 // action routes. Never execute a reported or overheard imperative.
                 conversationOnly=true;
@@ -691,18 +692,20 @@ public partial class Popup : Window
             // model plans, app content, prompts or scheduled tasks.
             if(!mine && !partStart && !check && !fieldMode && !conversationOnly && request==0 &&
                due==null && !AssistantAddress.Discussion(q) && !SpokenRepair.IsConversation(q) &&
-               (PersonalIntent.Parse(q)!=null || LocalReading(q))){
+               (Desktop.FocusCommandRequested(q) || LocalReading(q) || windowChoice!=null)){
                 if(windowsAsked.Click){predictions.Reset();Caption("I heard other audio. Nothing was changed.");return;}
                 predictions.Reset();DropEarlyAnswer();
                 State(2,"Working");
                 bool reading=LocalReading(q);
                 string? directResult=reading?await ReadRequestedWindow(target,token):
-                    await Desktop.PersonalAction(target,q,question=>ConfirmDirect(q,question,spoken,token),token);
+                    await RequestedFocus(q,lastUsed!=0?lastUsed:target,spoken,token);
                 token.ThrowIfCancellationRequested();
                 if(directResult!=null){
+                    if(windowChoice==null)previous=Desktop.Target(previous);
                     TraceStep(reading?"local screen read":"direct user control");
                     Thread(q,directResult);if(Live)Caption(directResult);
-                    if(reading && Speak.IsChecked==true)await ReadAloud(directResult,token);
+                    if((reading || windowChoice!=null || directResult.StartsWith("I couldn't") || directResult.StartsWith("The target")) && Speak.IsChecked==true)
+                        await ReadAloud(directResult,token);
                     return;
                 }
             }

@@ -1,0 +1,57 @@
+name: Windows focus targeting
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/Focus*.cs'
+      - 'tests/focus-window/**'
+      - 'tests/focus-browser/**'
+      - 'tests/PrivateDesktop.ps1'
+      - '.github/workflows/focus-windows.yml'
+permissions:
+  contents: read
+jobs:
+  foreground:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build Release and exercise real foreground windows
+        shell: pwsh
+        env:
+          FOCUS_RUNNER: ${{ runner.environment }}
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Revision mismatch' }
+          dotnet build src/DrewOrbit.csproj -c Release
+          if ($LASTEXITCODE) { throw 'Release build failed' }
+          pwsh -NoProfile -File tests/focus-window/Run.ps1 -HostedDesktop
+          if ($LASTEXITCODE) { throw 'WPF focus checks failed' }
+      - name: Check browser focus on the hosted desktop
+        if: ${{ !cancelled() && hashFiles('src/bin/Release/net10.0-windows10.0.19041.0/win-x64/Godview.dll') != '' }}
+        shell: pwsh
+        env:
+          FOCUS_RUNNER: ${{ runner.environment }}
+        run: |
+          $dll = (Resolve-Path src/bin/Release/net10.0-windows10.0.19041.0/win-x64/Godview.dll).Path
+          & ./tests/focus-browser/Run.ps1 -GodviewDll $dll
+          if ($LASTEXITCODE) { throw 'Browser focus checks failed' }
+      - name: Print partial diagnostics on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem tests/focus-window/obj/focus-*/run-*/verification.txt -ErrorAction SilentlyContinue |
+            ForEach-Object { Get-Content -LiteralPath $_.FullName }
+      - name: Preserve the per-case WPF evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: focus-window-results
+          path: tests/focus-window/obj/focus-*/run-*/verification.txt
+          if-no-files-found: warn
+          retention-days: 7
