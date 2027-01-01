@@ -95,6 +95,10 @@ public static partial class Desktop{
             return new(target,"click",label);
         }
     }
+    // A changing range alone can move the percentage without scrolling.
+    static bool ScrollMoved(double start,double beforeSize,double end,double afterSize,bool up)=>
+        start is >=0 and <=100 && end is >=0 and <=100 && beforeSize is >0 and <100 &&
+        beforeSize==afterSize && (up ? end<start : end>start);
     static string FocusName(string value)=>Regex.Replace(FocusTabTitle(value).ToLowerInvariant().Trim(),@"^(?:www\.|microsoft (?=edge)|google (?=chrome))|\.com$","");
     static int FocusRank(string name,string key){
         name=FocusName(name);
@@ -182,23 +186,29 @@ public static partial class Desktop{
         RouteFocus(words,previous,choose,null,token);
     internal sealed record FocusIdentity(nint Window,uint Pid,string? Tab);
     internal static async Task<string?> RouteFocus(string words,nint previous,Func<string[],Task<int>> choose,Func<string,Task>? confirm,CancellationToken token,
-        Action<FocusIdentity[]>? retain=null,FocusIdentity? answer=null,Func<nint,PersonalIntent,Task<string>>? fallback=null){
+        Action<FocusIdentity[]>? retain=null,FocusIdentity? answer=null,Func<nint,PersonalIntent,Task<string>>? fallback=null,Action<string>? evidence=null){
         var command=FocusCommand.Parse(words);
         if(command==null)return null;
+        bool scrolling=command.Verb=="scroll";
+        string? outcome=command.Verb switch{"scroll"=>"scroll unavailable","switch" or "back"=>"focus unavailable",_=>null};
+        string? Defer(){if(outcome!=null)outcome=scrolling?"scroll deferred":"focus deferred";return null;}
         try{
             var matches=await focusScan.TryRead(ct=>FocusCandidates(command,previous,ct),TimeSpan.FromSeconds(4),token);
             if(matches==null || matches.Length==0){
                 if(answer!=null)return "The chosen window or tab changed.";
-                if(command.Target.Length==0)return matches==null?null:"No other visible window is available.";
+                if(command.Target.Length==0)return matches==null?Defer():"No other visible window is available.";
                 // A grammatical suffix can be a location, language or setting.
                 // Hand it back intact unless it actually identifies an app or site.
                 bool known=await Task.Run(()=>KnownFocusApp(command.Target) ||
                     SkillApps.All.Any(a=>Regex.IsMatch(command.Target,@"\A(?:"+a.Said+@")\z",RegexOptions.IgnoreCase)) ||
                     Intent.Sites.Keys.Any(site=>FocusName(site)==FocusName(command.Target)) ||
                     Regex.IsMatch(command.Target,@"(?i)^[\w-]+(?:\.[\w-]+)+$"),token);
-                if(matches!=null && command.Verb=="switch" && known)
-                    return await OpenFocusApp(command.Target,token)??"That app isn't available to open.";
-                return known?"I couldn't verify the requested app or site.":null;
+                if(matches!=null && command.Verb=="switch" && known){
+                    var launch=await OpenFocusApp(command.Target,token);
+                    if(launch?.StartsWith("Opening ",StringComparison.Ordinal)==true)outcome="focus launch requested";
+                    return launch??"That app isn't available to open.";
+                }
+                return known?"I couldn't verify the requested app or site.":Defer();
             }
             int index=0;
             var identities=matches.Select(m=>new FocusIdentity(m.Handle,m.Pid,m.Tab)).ToArray();
@@ -211,7 +221,7 @@ public static partial class Desktop{
                     labels=matches.Select((w,i)=>FocusLabel(w)+" "+(i+1)).ToArray();
                 retain?.Invoke(identities);
                 index=await choose(labels);
-                if(index<0 || index>=matches.Length)return string.Join(" or ",labels)+"?";
+                if(index<0 || index>=matches.Length){outcome="focus choice required";return string.Join(" or ",labels)+"?";}
             }
             var selected=matches[index];
             var lease=await Task.Run(()=>{
@@ -232,6 +242,7 @@ public static partial class Desktop{
             },token);
             if(command.Verb is "switch" or "back"){
                 await Task.Run(lease.BeforeInput,token);
+                outcome="focus verified";
                 if(command.Verb=="back" && command.Value=="" && Browser(selected.Handle))
                     return await Task.Run(()=>FollowResult(selected.Handle,"back",token,plainBack:true),token);
                 return "Switched to "+FocusLabel(selected)+".";
@@ -248,17 +259,18 @@ public static partial class Desktop{
                 }
                 return result??(command.Target.Length==0?null:"I couldn't find that control in the selected window.");
             }
-            return await Task.Run(()=>FocusInput(selected.Handle,command,lease,token),token);
-        }catch(OperationCanceledException){throw;}
+            return await Task.Run(()=>FocusInput(selected.Handle,command,lease,token,label=>outcome=label),token);
+        }catch(OperationCanceledException){if(outcome!=null)outcome=scrolling?"scroll cancelled":"focus cancelled";throw;}
         catch(Exception e)when(FocusTabUnavailable(e) || e is InputTakeoverException or TimeoutException){
             if(e is InputTakeoverException {Cause:StopReason.Other,Message:"The active desktop is busy or full screen."})return e.Message;
             if(StopReasons.Of(e) is StopReason.NotInFront or StopReason.WindowsRefused)return "Windows kept another window in front.";
             if(StopReasons.Of(e)==StopReason.Administrator)return "Windows won't let me control an administrator window.";
             if(StopReasons.Of(e) is StopReason.HeldKey or StopReason.YourInput or StopReason.UnknownInput)return "I stopped because you were using the computer.";
             return "The target changed or wasn't ready, so I stopped.";
-        }
+        }finally{if(outcome!=null)evidence?.Invoke(outcome);}
     }
-    static string? FocusInput(nint h,FocusCommand command,FocusLease lease,CancellationToken token){
+    static readonly BoundedReader focusScrollRead=new();
+    static async Task<string?> FocusInput(nint h,FocusCommand command,FocusLease lease,CancellationToken token,Action<string> evidence){
         var root=Browser(h)?TabPage(h):AutomationElement.FromHandle(h);
         var visible=new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty,false),new PropertyCondition(AutomationElement.IsEnabledProperty,true));
         bool typing=command.Verb=="type";
@@ -293,8 +305,25 @@ public static partial class Desktop{
         var scroll=(ScrollPattern)owner.GetCurrentPattern(ScrollPattern.Pattern);
         lease.BeforeInput();
         if(!InWindow(h,owner) || owner.Current.IsOffscreen)return "The scroll area changed.";
+        bool up=command.Value=="up";
+        double start=scroll.Current.VerticalScrollPercent,size=scroll.Current.VerticalViewSize;
         RequireFocus(h);token.ThrowIfCancellationRequested();
-        scroll.Scroll(ScrollAmount.NoAmount,command.Value=="up"?ScrollAmount.LargeDecrement:ScrollAmount.LargeIncrement);
+        evidence("scroll unconfirmed");
+        scroll.Scroll(ScrollAmount.NoAmount,up?ScrollAmount.LargeDecrement:ScrollAmount.LargeIncrement);
+        // Only the read may outlive the deadline. Never retry a dispatched input.
+        var moved=await focusScrollRead.TryRead(ct=>{
+            for(int i=0;i<8;i++){
+                ct.ThrowIfCancellationRequested();
+                if(GetForegroundWindow()!=h || !InWindow(h,owner) || owner.Current.IsOffscreen)break;
+                double end=scroll.Current.VerticalScrollPercent,afterSize=scroll.Current.VerticalViewSize;
+                if(ScrollMoved(start,size,end,afterSize,up) && GetForegroundWindow()==h)return "verified";
+                if(end!=start || afterSize!=size)break;
+                Thread.Sleep(35);
+            }
+            return "";
+        },TimeSpan.FromMilliseconds(400),token).ConfigureAwait(false);
+        if(moved!="verified")return "I couldn't verify that the scroll moved.";
+        evidence("scroll verified");
         return "Scrolled "+command.Value+".";
     }
 }

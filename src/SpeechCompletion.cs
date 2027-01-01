@@ -34,6 +34,27 @@ internal sealed class AsSaid{
 
 public partial class Popup{
     readonly AsSaid asSaid=new();
+    // Only observations and proposals run here. Never abandon a press,
+    // a confirmation or a human pause on a timer.
+    // Ordinary UIA timeouts may be handled by the focus router. This one
+    // must unwind to the turn owner to invalidate dependent requests.
+    sealed class PlanningTimeout : Exception { }
+    static async Task<T> ControlPlan<T>(Func<CancellationToken,Task<T>> read,CancellationToken owner,int limitMs=12000){
+        owner.ThrowIfCancellationRequested();
+        using var budget=CancellationTokenSource.CreateLinkedTokenSource(owner);
+        budget.CancelAfter(limitMs);
+        try{
+            var work=read(budget.Token);
+            var result=await work.WaitAsync(budget.Token);
+            budget.Token.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch(Exception error) when(!owner.IsCancellationRequested &&
+            (budget.IsCancellationRequested || error is TimeoutException)){
+            budget.Cancel();
+            throw new PlanningTimeout();
+        }
+    }
     // Already accepted follow-ups may depend on the interrupted action.
     // Invalidate in-flight decoders too, without stopping the microphone.
     bool EndForTakeover(CancellationTokenSource owner){

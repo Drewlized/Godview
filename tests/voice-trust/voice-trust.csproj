@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="Program.cs"/>
     <Compile Include="EchoPlaybackTests.cs"/>
+    <Compile Include="StepEvidenceTests.cs"/>
     <Compile Include="RelayTests.cs"/>
     <Compile Include="$(Godview)/src/PlaybackRelay.cs"/>
     <Compile Include="$(Godview)/src/SecondCheck.cs"/>

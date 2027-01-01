@@ -1180,6 +1180,7 @@ public partial class Popup : Window
                 State(2,"Scrolling");TraceStep("independent scroll");
                 await TaskCheckpoint(token);
                 answer=await Uncovered(target,token,()=>Desktop.NavigateScroll(target,direction,token,RequireReadyToDispatch));
+                TraceStep("scroll verified");
                 read=false;
             }
             else if(!check && !conversationOnly && request!=1 && Desktop.UpdateCheck(q)){
@@ -1348,7 +1349,8 @@ public partial class Popup : Window
             else if(request==2 || request==0 && (Desktop.AtPointer(q) || Desktop.DirectLabel(q).Length>0) && !Intent.IsDiscussion(q))
             {
                 Attach(2);
-                var choice=request==2 && !Desktop.AtPointer(q) && Desktop.DirectLabel(q)==""?await RouteSpoken(q,target,token):null;
+                async Task<Intent> Classify(CancellationToken token)=>await RouteSpoken(q,target,token);
+                var choice=request==2 && !Desktop.AtPointer(q) && Desktop.DirectLabel(q)==""?await ControlPlan(Classify,token,PlanningLimit):null;
                 answer=choice?.Kind is "app" or "site" or "system" or "search" or "youtube" or "navigation"
                     ?await Understand(q,target,request,speechTurn,token,point,traceId,choice)
                     :await Operate(q,target,token,traceId,choice?.Kind=="view"?choice.Value:null,point);
@@ -1409,6 +1411,17 @@ public partial class Popup : Window
             TraceStep("cancelled");HistoryEnded(traceId,TaskOutcome.Stopped);
             // Nothing else has started. Say how far the sentence got.
             if(partList!=null && session==null){if(ReferenceEquals(parts,partList))parts=null;Caption(partList.Stopped()+partList.UnderWay);}
+        }
+        catch(PlanningTimeout)
+        {
+            HistoryEnded(traceId,TaskOutcome.Failed);
+            bool queued=pendingTurns.Count>0;
+            if(!EndForTakeover(current))return;
+            TraceStep("control planning timed out");
+            if(queued)TraceStep("control queue cleared");
+            string message=queued?"Planning took too long, so I stopped and cleared queued requests.":"Planning took too long, so I stopped.";
+            Thread(text??"Voice input",message);
+            if(Live)Caption(message);
         }
         catch(InputTakeoverException ex)
         {
@@ -1482,6 +1495,7 @@ public partial class Popup : Window
         var outcome=await Uncovered(target,deadline,()=>Desktop.UsePage(target,pageRequest,point,deadline,Gate,RequireReadyToDispatch,replyTo));
         token.ThrowIfCancellationRequested();
         if(session!=current)throw new OperationCanceledException(token);
+        if(outcome.Several!=null || outcome.Choices!=null)TraceStep("page choice required");
         if(outcome.Several is {} several && !pageRequest.Copies)
             return AskPick(several.Things,several.Order,0,several.Clues,(n,ct,trace)=>{
                 // The same title can be there twice. Then its place among those counts.
@@ -1537,10 +1551,14 @@ public partial class Popup : Window
         }
         return await Operate(q,point.Window,token,traceId,anchor:point);
     }
+    // A cold large model can take 12 seconds just to classify a live turn.
+    // Keep a finite deadline without discarding that first usable result.
+    int PlanningLimit=>brain.Model=="27B" || ModelSafety.IsQwen4(brain.Model)?24000:12000;
     async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null,
         PersonalIntent? ownerAction=null,bool ownerSpoken=false,bool ownerClick=false)
     {
         if(SecondCheck.ReadOnlyRequest(goal))return "No action taken. The request was read-only.";
+        Flow(traceId,"control requested");
         if(ownerAction==null && intended==null && !SkillHint.Has){
             var picked=anchor==null?await PickSkill(goal,h,token,traceId):null;
             if(picked is {Asks:true})return await OfferSkill(goal,picked,h,token,traceId);
@@ -1568,6 +1586,7 @@ public partial class Popup : Window
         if(done!=null)steps=done;
         if(before!=null)pressed=before; // The second check still knows what was pressed.
         await HandOver(h,token);
+        Flow(traceId,"control checking input");
         var job=going??new LongTask(); // After a question the same count goes on.
         var gesture=LongerJobs.On?MouseWords.Read(Actions.CommandText(goal)):null;
         string dropsAllowed=""; // One yes for "drag all photos to Trip" covers the same place for the rest of this job.
@@ -1595,7 +1614,15 @@ public partial class Popup : Window
             async Task<Proposal> Plan(){
                 Proposal next;
                 using(var view=await ClearView.Begin(this,h,token))
-                    try{next=await Operator.Next(brain,purpose,h,steps,token,evidence,()=>{view.Dispose();Thinking(true);},job);}
+                    try{
+                        Flow(traceId,"control observing");
+                        next=await ControlPlan(ct=>Operator.Next(brain,purpose,h,steps,ct,evidence,()=>{
+                            if(ct.IsCancellationRequested)return;
+                            Flow(traceId,"control observed");
+                            view.Dispose();Thinking(true);
+                        },job),token,PlanningLimit);
+                        Flow(traceId,"control planned");
+                    }
                     // A slow app can fail after the person takes over. The takeover
                     // decides what happens next, so queued requests stay cleared.
                     catch(Exception) when(!token.IsCancellationRequested){await TaskCheckpoint(token);idle.RequireUnchanged();throw;}

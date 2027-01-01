@@ -113,8 +113,12 @@ public partial class Popup
     {
         bool auto=Navigate.IsChecked==true;
         bool visual=Regex.IsMatch(q,@"(?i)\b(what (?:do|can) you see|what(?: is|[’']s) (?:this|that|on (?:my |the )?(?:screen|display|monitor))|can you (?:see|read) (?:it|this|that|my screen))\b") && !Regex.IsMatch(q,@"(?i)\b(click|press|open|type|switch|scroll)\b");
+        async Task<Intent> Classify(){
+            Flow(traceId,"classifying request");
+            return Live?await ControlPlan(ct=>RouteSpoken(q,target,ct),token,PlanningLimit):await RouteSpoken(q,target,token);
+        }
         var intent=request==1 || visual || (Live && VisualMemory.AskAboutPoint(q) && !Intent.IsDiscussion(q)) || Desktop.DisplayQuestion(q)?new Intent("see"):
-            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await RouteSpoken(q,target,token);
+            !Intent.IsDiscussion(q) && Regex.IsMatch(Actions.CommandText(q),@"(?i)^(type|insert|dictate)\s")?new Intent("control"):resolved??await Classify();
         token.ThrowIfCancellationRequested();
         Flow(traceId,"intent "+intent.Kind+" / "+brain.ActiveModel);understood=intent;
         if(await SecondLook(q,intent,token,traceId) is {} objection)return objection;
@@ -177,7 +181,9 @@ public partial class Popup
             return "I couldn't find a safe way to carry out that request.";
         }
         if(intent.Kind=="chat"){
-            Flow(traceId,askedOverSound?"chat other sound":"chat conversation");
+            // Playback is an approval condition, not a reason to choose chat.
+            // "route other sound" was already recorded at the start of this turn.
+            Flow(traceId,"chat conversation");
             if(request==0 && Suggest(q,target,null) is string near)return near;
         }
         string? picture=null;

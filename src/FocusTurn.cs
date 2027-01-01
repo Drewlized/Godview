@@ -27,6 +27,7 @@ public partial class Popup{
             return Task.FromResult(-1);
         }
         return await Desktop.RouteFocus(words,prior,Choose,question=>ConfirmDirect(words,question,spoken,token,requireClick),token,
-            ids=>identities=ids,selected,(h,request)=>Operate(words,h,token,traceId,ownerAction:request,ownerSpoken:spoken,ownerClick:requireClick));
+            ids=>identities=ids,selected,(h,request)=>Operate(words,h,token,traceId,ownerAction:request,ownerSpoken:spoken,ownerClick:requireClick),
+            label=>Flow(traceId,label));
     }
 }

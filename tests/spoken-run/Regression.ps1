@@ -38,6 +38,7 @@ try {
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$work/PrivateDesktop.ps1"
     if($LASTEXITCODE){throw 'Private desktop launcher failed'}
     $report=Get-Content -Path 'run-*/verification.txt'
+    if(@($report -match '^REPLAY PASS ').Count -ne 12 -or ($report -match '^REPLAY FAIL ')){throw 'Playback regression incomplete or failed'}
     if(@($report -match '^PASS ').Count -ne 11 -or $report[-1] -ne 'COMPLETE 11/11'){throw 'Voice regression incomplete or failed'}
 } finally {
     Pop-Location

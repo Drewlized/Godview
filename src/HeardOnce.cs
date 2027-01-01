@@ -97,14 +97,17 @@ public partial class Popup
 
         // Compare actual 16 kHz packets with the time of the last audible
         // playback, not the caption, OBS activity, or the recognizer's text.
-        // A quiet return can be misheard as an unrelated command. Two strong
-        // 32 ms packets protect a short nearby word even with long silence.
+        // Limit outliers only in this estimate, never in the recognizer's PCM.
+        // A sub-millisecond transient straddling a packet boundary can otherwise
+        // put both packets over the nearby-voice threshold. Sustained syllables
+        // still protect short commands even with long silence on either side.
+        const double limitPower=.018*.018;
         double energy=0;
         int first=-1,strong=0;
         for(int i=0;i<samples.Length;i+=512){
             int limit=Math.Min(samples.Length,i+512);
             double square=0;
-            for(int j=i;j<limit;j++)square+=samples[j]*samples[j];
+            for(int j=i;j<limit;j++)square+=Math.Min(limitPower,samples[j]*samples[j]);
             energy+=square;
             if(square>.001*.001*(limit-i) && first<0)first=i;
             if(square>.011*.011*512 && ++strong>=2)return false;

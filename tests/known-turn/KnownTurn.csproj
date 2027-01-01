@@ -23,8 +23,8 @@
       int At(string text,string what,int from){int i=text.IndexOf(what,from,StringComparison.Ordinal);if(i<0)throw new Exception("No longer connected: "+what);return i;}
       int operate=At(popup,"async Task<string> Operate(",0),part=At(popup,"await KnownPart(goal,h,idle,steps,pressed,new(null,true),token,traceId) is var direct",operate);
       At(popup,"if(direct.Answer!=null)return direct.Answer;",part);
-      At(popup,"await Operator.Next(brain,",part);
-      if(popup.IndexOf("await Operator.Next(brain,",operate,StringComparison.Ordinal)<part)throw new Exception("The model is asked before the known part.");
+      At(popup,"await ControlPlan(ct=>Operator.Next(brain,",part);
+      if(popup.IndexOf("Operator.Next(brain,",operate,StringComparison.Ordinal)<part)throw new Exception("The model is asked before the known part.");
       // Before a sentence is split into several requests, too.
       if(At(popup,"await KnownPresses(q,target,token)",0)>At(popup,"await SplitRequest(q,",0))throw new Exception("The presses are split first.");
       int turn=popup.LastIndexOf("await KnownPresses(q,target,token)",StringComparison.Ordinal);

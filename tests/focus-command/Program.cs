@@ -37,6 +37,23 @@ public static partial class Desktop{
             "click “Send”", "in Chrome type my password is meadow",
             "type a\nb","switch to "+new string('a',101),new string('x',1001)
         })Expect(text);
+        void Movement(double start,double size,double end,double after,bool up,bool expected){
+            total++;
+            if(ScrollMoved(start,size,end,after,up)==expected)return;
+            failed++;
+            Console.WriteLine($"FAIL scroll evidence {start}/{size} to {end}/{after} up={up}");
+        }
+        Movement(0,20,5,20,false,true);
+        Movement(25,20,0,20,true,true);
+        Movement(95,20,100,20,false,true);
+        Movement(100,20,100,20,false,false);
+        Movement(0,20,0,20,true,false);
+        Movement(25,20,30,20,true,false);
+        Movement(25,20,24,20,false,false);
+        Movement(25,20,30,22,false,false);
+        Movement(-1,20,5,20,false,false);
+        Movement(0,20,double.NaN,20,false,false);
+        Movement(50,100,75,100,false,false);
         Console.WriteLine($"{total-failed} of {total} checks passed");
         return failed==0?0:1;
     }

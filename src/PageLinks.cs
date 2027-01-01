@@ -266,20 +266,34 @@ public static partial class Desktop
     }
     internal static LinkOutcome UsePage(nint h,PageRequest request,Pointing? anchor,CancellationToken ct,Action? checkpoint=null,Action? dispatchGuard=null,PageChoice? replyTo=null)
     {
+        bool video=request is {Operation:"open",Kind:"video",Menu:false};
+        var reads=new PageReadGuard(video,ct);
+        return reads.RunOnce(()=>UsePageCore(h,request,anchor,ct,checkpoint,dispatchGuard,replyTo,reads),
+            message=>new LinkOutcome(message));
+    }
+    static LinkOutcome UsePageCore(nint h,PageRequest request,Pointing? anchor,CancellationToken ct,Action? checkpoint,Action? dispatchGuard,PageChoice? replyTo,PageReadGuard reads)
+    {
         ct.ThrowIfCancellationRequested();
         BrowserFocus(h,ct);
         var start=Measure();
         var bounds=Bounds(h);
         bool independent=!request.Point && !request.Copies && request.NeedsLink && (request.Title!="" || request.Index!=0);
-        AutomationElement page;
-        for(int i=0;;i++){
-            try{page=WebPage(h);break;}
-            catch(InvalidOperationException)when(i<4){
-                if(ct.WaitHandle.WaitOne(150))ct.ThrowIfCancellationRequested();
-                RequireFocus(h);GuardLinkInput(start,bounds,independent,false);
+        void RecheckWindow(){
+            RequireFocus(h);
+            if(bounds!=Bounds(h))throw Error("The window changed. I stopped.");
+            GuardLinkInput(start,bounds,independent,reads.ActivationStarted);
+        }
+        AutomationElement ReadyPage(){
+            for(int i=0;;i++){
+                try{return WebPage(h);}
+                catch(InvalidOperationException)when(i<4){
+                    if(ct.WaitHandle.WaitOne(150))ct.ThrowIfCancellationRequested();
+                    RequireFocus(h);GuardLinkInput(start,bounds,independent,false);
+                }
             }
         }
-        string origin=Val(page);
+        var page=reads.Read(ReadyPage,RecheckWindow);
+        string origin=reads.Read(()=>Val(page),RecheckWindow);
         var tab=CurrentTabKey(h,page);
         void CheckPage(){
             ct.ThrowIfCancellationRequested();
@@ -300,7 +314,8 @@ public static partial class Desktop
         var point=replyTo==null && anchor?.Window==h?anchor.Cursor:(System.Drawing.Point?)null;
         string[]? choices=null;
         WebLink[]? several=null;Doubt? unsure=null;
-        List<WebLink> CurrentLinks(){
+        List<WebLink> CurrentLinks()=>reads.Read(ReadLinks,CheckPage);
+        List<WebLink> ReadLinks(){
             var current=PageCandidates(page,ct);
             return request.Detail==null?current:FilterMedia(page,current,request.Detail,ct);
         }
@@ -345,7 +360,8 @@ public static partial class Desktop
             chosen=chosen with{Box=box};p=ActionPoint(a);
             return true;
         }
-        void Validate(){
+        void Validate()=>reads.Read(()=>{ValidateLink();return true;},RecheckWindow);
+        void ValidateLink(){
             CheckPage();
             if(anchored || request.Point)anchor!.CheckClick(h);
             if(request.Point && !anchored && !PassiveCardPoint(page,point!.Value))
@@ -451,22 +467,28 @@ public static partial class Desktop
         Validate();
         if(!a.Current.HasKeyboardFocus)throw Error("The link lost focus.");
         GuardLinkInput(start,bounds,independent,false);ct.ThrowIfCancellationRequested();
-        if(!WebAccessible(h,chosen,p,true,ct,BeforeInput)){
+        void BeforeActivation(){
+            BeforeInput();
+            reads.Activating();
+        }
+        if(!WebAccessible(h,chosen,p,true,ct,BeforeActivation)){
             if(!a.TryGetCurrentPattern(InvokePattern.Pattern,out var invoke))throw Error("The link is no longer available.");
-            BeforeInput();((InvokePattern)invoke).Invoke();
+            BeforeActivation();((InvokePattern)invoke).Invoke();
         }
         var clock=System.Diagnostics.Stopwatch.StartNew();
         while(clock.ElapsedMilliseconds<4000){
             if(ct.WaitHandle.WaitOne(90))ct.ThrowIfCancellationRequested();
             RequireFocus(h);GuardLinkInput(start,bounds,independent,true);
             try{
-                var after=WebPage(h);
-                var url=Val(after);var title=after.Current.Name;
+                var (after,url,title)=reads.Read(()=>{
+                    var document=WebPage(h);
+                    return (document,Val(document),document.Current.Name);
+                },RecheckWindow);
                 if(url==origin || !SameVideo(url,chosen.Url) || string.IsNullOrWhiteSpace(title) ||
                     Regex.IsMatch(title,@"(?i)site can.t be reached|privacy error|access denied|page not found"))continue;
                 if(ct.WaitHandle.WaitOne(90))ct.ThrowIfCancellationRequested();
                 RequireFocus(h);
-                if(Val(WebPage(h))!=url || after.Current.IsOffscreen)continue;
+                if(!reads.Read(()=>Val(WebPage(h))==url && !after.Current.IsOffscreen,RecheckWindow))continue;
                 return new("Opened "+ShortTitle(title)+".",null,tab!="" && CurrentTabKey(h,after)==tab?
                     new PageStep(h,Check(h),tab,origin,url,Environment.TickCount64):null);
             }catch(ElementNotAvailableException){}catch(InvalidOperationException){}

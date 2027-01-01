@@ -205,7 +205,9 @@ public partial class Popup
     // Said by the live reading alone, these still end the work. A refusal needs no second reading.
     bool EndsWork(string live)=>StopWords(live) || Steering.EndsTask(live) || HeardRequest.Refuses(live) ||
         SpokenRepair.Resolve(live,priorSpeech,true).Kind==SpokenRepair.Kind.Withdrawn;
-    sealed record HeardOpen(string Words,Desktop.Pointing? Point,long Asked,int Turn);
+    sealed record HeardOpen(string Words,Desktop.Pointing? Point,long Asked,int Turn,bool NeedsClick);
+    const string HeardClickHint="Click Yes to confirm, say no to cancel, or give a new request.";
+    partial void UpdateHeardHint(string hint);
     const int HeardMs=45000;
     HeardOpen? heardOpen;
     void AskHeard(string words,Desktop.Pointing? point,int id){
@@ -214,9 +216,9 @@ public partial class Popup
         DropWindowsQuestion();
         predictions.Reset();
         words=AppKnowledge.SpeechName(words);
-        var open=new HeardOpen(words,point,Now,id);
+        var open=new HeardOpen(words,point,Now,id,clickTurns.Contains(id));
         string question=HeardRequest.Question(words);
-        Notice(question,"I wasn’t sure I heard that right. Say yes or no.","Yes",()=>{
+        Notice(question,open.NeedsClick?HeardClickHint:"I wasn’t sure I heard that right. Say yes or no.","Yes",()=>{
             if(ReferenceEquals(heardOpen,open) && Now-open.Asked<=HeardMs)AcceptHeard();
         });
         heardOpen=open; // After the card, because a new card ends the question of the old one.
@@ -226,6 +228,8 @@ public partial class Popup
     void AcceptHeard(){
         if(heardOpen is not {} open)return;
         heardOpen=null;negativeUntil=0;ClearCard();
+        // The microphone history may have rolled over while the card was open.
+        if(open.NeedsClick)clickTurns.Add(open.Turn);
         SubmitSpeech(open.Words,open.Point,open.Turn);
     }
     static bool Approves(HeardOpen question,string words)=>
@@ -243,10 +247,12 @@ public partial class Popup
         if(current && WindowsControl.Heard(Actions.CommandText(words)) && WindowsControl.YesNo(words)==null){Caption(HeardRequest.Question(open.Words));return true;}
         // Over another app's sound a spoken yes can't close anything. The question stays, and its button works.
         // The whole request said again is a new request. It is checked like any other below.
-        if(current && clickTurns.Contains(id) && WindowsControl.YesNo(words)==true){
-            Caption(ClickHint);Flow(id,"heard request needs a click");return true;
+        bool click=open.NeedsClick || clickTurns.Contains(id);
+        if(current && click && WindowsControl.YesNo(words)==true){
+            UpdateHeardHint(HeardClickHint);
+            Caption(HeardClickHint);Flow(id,"heard request needs a click");return true;
         }
-        if(current && Approves(open,words) && !clickTurns.Contains(id)){
+        if(current && Approves(open,words) && !click){
             Flow(id,"heard request confirmed");AcceptHeard();return true;
         }
         heardOpen=null;ClearCard();

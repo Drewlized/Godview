@@ -19,6 +19,9 @@ public partial class Popup
 
     // A running task reports its steps. They never take away a question that still waits for yes or no.
     bool HeardWaits=>heardOpen is {} open && cardNote && cardAction!=null && Now-open.Asked<=HeardMs;
+    partial void UpdateHeardHint(string hint){
+        if(HeardWaits && mode!=4)CardText.Text=hint;
+    }
     void CardFor(string question,string answer){
         if(HeardWaits && mode!=4)return;
         heardOpen=null;cardAction=null;

@@ -41,6 +41,37 @@ public partial class Popup{
         Console.WriteLine("PASS "+name);
     }
     static async Task Main(){
+        foreach(string outcome in new[]{"late","takeover","replace","inner timeout","ready"}){
+            var p=new Popup();
+            using var owner=p.session!;
+            using var replacement=new CancellationTokenSource();
+            for(int i=0;i<3;i++)p.QueueSpeech("queued "+i,null,i);
+            Check(p.pendingTurns.Count==3,"three dependent requests "+outcome);
+            var delayed=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            CancellationToken read=default;
+            int actions=0;
+            async Task Attempt(){
+                try{
+                    actions+=await ControlPlan(ct=>{
+                        read=ct;
+                        if(outcome=="inner timeout")throw new TimeoutException();
+                        return outcome=="ready"?Task.FromResult(1):delayed.Task;
+                    },owner.Token,outcome=="late"?40:2000);
+                }catch(PlanningTimeout){
+                    p.EndForTakeover(owner);
+                }catch(OperationCanceledException)when(owner.IsCancellationRequested){}
+            }
+            var attempt=Attempt();
+            if(outcome=="takeover")p.EndForTakeover(owner);
+            if(outcome=="replace"){p.session=replacement;owner.Cancel();}
+            await attempt.WaitAsync(TimeSpan.FromSeconds(1));
+            delayed.TrySetResult(1);
+            bool interrupted=outcome!="ready",replaced=outcome=="replace";
+            Check(actions==(interrupted?0:1) && read.IsCancellationRequested==interrupted &&
+                p.pendingTurns.Count==(interrupted && !replaced?0:3) && p.dispatches==0 &&
+                (!replaced || p.session==replacement && !replacement.IsCancellationRequested),
+                "control proposal cannot act late or clear a new session "+outcome);
+        }
         foreach(var correction in new[]{"scratch that","Scratch that.","actually…","No, I meant:","instead!","correction —","scratch that!\t"}){
             var p=new Popup();
             using var owner=p.session!;

@@ -101,7 +101,9 @@ partial class Popup{
     void StopSaid(string words)=>Cancel(this,EventArgs.Empty);
     // The small card and its Yes button.
     Action? cardYes;
-    void Notice(string text,string more,string button,Action yes)=>cardYes=yes;
+    string noticeHint="";
+    void Notice(string text,string more,string button,Action yes){noticeHint=more;cardYes=yes;}
+    partial void UpdateHeardHint(string hint)=>noticeHint=hint;
     void ClearCard()=>cardYes=null;
     readonly VoiceOnset onset=new();
     static void ConsiderEarly(string words,CancellationToken token){}
@@ -443,6 +445,19 @@ partial class Popup{
         if(!args.Contains("--approval")){
             await BackgroundChecks();
             EchoPlaybackTests();
+            var card=Open();card.clickTurns.Add(50);
+            card.AskHeard("close chrome tab",null,50);
+            Is(card.noticeHint==HeardClickHint,"click-only card never asks for a spoken yes");
+            card.clickTurns.Clear();
+            for(int i=1;i<=4;i++)
+                Is(card.AnswerHeard("yes",50+i) && card.heardOpen!=null && card.ran.Count==0,
+                    "original approval guard preserved after turn history expires "+i);
+            Is(!card.AnswerHeard("open YouTube",55) && card.heardOpen==null,"new request leaves the old card");
+            card.AskHeard("close chrome tab",null,56);
+            Is(card.noticeHint.Contains("Say yes or no"),"quiet card allows spoken answer");
+            card.clickTurns.Add(57);
+            Is(card.AnswerHeard("yes",57) && card.noticeHint==HeardClickHint,"playback starting during approval updates the card");
+            Is(card.AnswerHeard("no",58) && card.heardOpen==null && card.ran.Count==0,"refusal always works");
             if(args.Contains("--background")){Console.WriteLine($"{passed} passed, {failed} failed");Environment.Exit(failed==0?0:1);}
         }
         await ApprovalChecks();
@@ -597,7 +612,7 @@ partial class Popup{
             }
             var h=await Heard();await h.Say("yes");
             Is(h.ran.Contains("close chrome tab")!=blocked && (h.heardOpen!=null)==blocked,"yes to an unsure close: "+at);
-            if(blocked){Is(h.caption==ClickHint,"unsure close hint: "+at);h.cardYes!();await h.Settle();Is(h.ran.Contains("close chrome tab"),"unsure close by click: "+at);}
+            if(blocked){Is(h.caption==HeardClickHint,"unsure close hint: "+at);h.cardYes!();await h.Settle();Is(h.ran.Contains("close chrome tab"),"unsure close by click: "+at);}
             h=await Heard();await h.Say("no");Is(h.ran.Count==0 && h.heardOpen==null,"no to an unsure close: "+at);
             // "The “Save” in the toolbar?" is a question too. A no in either reading never becomes a yes to it.
             foreach(var (live,full,taken) in new[]{("no","Yes.",false),("nope","Yeah.",false),("no","Mm.",false),("yes","Yes.",true),("the one in notes","The one in notes.",true)}){

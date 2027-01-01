@@ -4,6 +4,7 @@ partial class Popup
 {
     static void EchoPlaybackTests(){
         RelayTests();
+        StepEvidenceTests();
         var prior=Heard.Level;
         Heard.Level=null;
         try{

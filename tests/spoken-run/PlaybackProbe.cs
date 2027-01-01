@@ -70,6 +70,29 @@ public partial class Popup
                 IsMine(misheard,delayed)==soft,
                 FormattableString.Invariant($"Kokoro rms={measured:F1}dB peak={peak:F1}dB during={during} delayed={after}"));
         }
+        // Recreate the measured level and peak, without using a recording.
+        // Six high samples on either side of a packet boundary used to turn
+        // a single brief transient into two apparent nearby-voice packets.
+        var spiked=new float[Math.Max(16000,source.Length)];
+        source.CopyTo(spiked,0);
+        int boundary=spiked.Length/1024*512;
+        Array.Clear(spiked,boundary-6,12);
+        double spike=Math.Pow(10,-18/20d);
+        double remaining=Math.Pow(10,-46/10d)*spiked.Length-12*spike*spike;
+        double scale=Math.Sqrt(remaining/spiked.Sum(s=>(double)s*s));
+        for(int i=0;i<spiked.Length;i++)spiked[i]=(float)(spiked[i]*scale);
+        for(int i=boundary-6;i<boundary+6;i++)spiked[i]=(float)(i%2==0?spike:-spike);
+        NotePlayback(spiked,played);
+        double spikedDb=20*Math.Log10(Rms(spiked));
+        double peakDb=20*Math.Log10(spiked.Max(s=>Math.Abs(s)));
+        Check(Math.Abs(spikedDb+46)<.1 && Math.Abs(peakDb+18)<.1 &&
+            IsMine(misheard,spiked) && !IsMine("stop",spiked) && !IsMine("don't click",spiked),
+            FormattableString.Invariant($"transient across packets rms={spikedDb:F1}dB peak={peakDb:F1}dB"));
+        // A short voiced interruption still passes despite low whole-clip RMS.
+        var shortWord=new float[32000];
+        for(int i=0;i<2048;i++)shortWord[i]=(float)(.024*Math.Sin(Math.Tau*170*i/16000));
+        NotePlayback(shortWord,played);
+        Check(!LowPlaybackEcho("scroll down",shortWord),"short nearby command with long silence passes");
         var quiet=AtLevel(-53);
         NotePlayback(quiet,played+duration+500);
         reference.Clear();
