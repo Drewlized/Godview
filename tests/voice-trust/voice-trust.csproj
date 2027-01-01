@@ -9,7 +9,7 @@
     <Godview Condition="'$(Godview)'==''">../..</Godview>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(Godview)/src/StepLog.cs"/><Compile Include="$(Godview)/src/HeardOnce.cs"/><Compile Include="$(Godview)/src/CloseName.cs"/><Compile Include="Program.cs"/>
+    <Compile Include="Program.cs"/>
     <Compile Include="$(IntermediateOutputPath)Taken.cs"/>
     <Compile Include="$(IntermediateOutputPath)VoiceTrust.cs"/>
     <Compile Include="$(Godview)/src/AssistantAddress.cs"/>
@@ -68,6 +68,8 @@
       }
       var all="using System.Text.RegularExpressions;\nnamespace DrewOrbit;\n"+
         "static class LivePlanner{\n"+Cut("LivePlanner.cs","internal static string Key(")+"}\n"+
+        "static class AudioControlAgreement{\n"+Cut("AudioControlAgreement.cs","internal static bool IsCandidate(")+
+          Cut("AudioControlAgreement.cs","internal static string Resolve(")+"}\n"+
         "static partial class Actions{\n"+Cut("Actions.cs","internal static string CommandText(")+"}\n"+
         Cut("CloseRequest.cs","internal static class CloseRequest")+
         "partial class Popup{\n"+Cut("Popup.cs","const string GuardedAction=");
@@ -85,6 +87,8 @@
           "void ResetTurns(",
           "void OnWords(",
           "static bool CanResumeAfterPrefix(",
+          "static bool WithdrawsStop(",
+          "static bool RecoveredInterruption(",
           "async Task CheckSpeaker(",
           "void QueueSpeakerFinal(",
           "static bool NeedsCompleteSpeech(",
@@ -93,6 +97,7 @@
           "static string RepairKind(",
           "static bool ConflictingPolarity(",
           "internal static string ChooseSpeech(",
+          "static bool FallbackAgrees(",
           "async Task FinalizeWords(",
           "const int StopDeadlineMs",
           "bool StrongHold=>"})all+=Cut("Live.cs",head);

@@ -25,6 +25,8 @@ public partial class Popup{
     nint frameTarget,handle;
     long Now,issuedAt,expires;
     int mode=2,phrase=1,typedId,speechEpoch,speakerPending,reviewCode=7,nextReview=7,finished,cancels,escKeys;
+    bool modal,loaded=true,returning;
+    readonly Panel Options=new();sealed class Panel{internal bool IsVisible;}
     bool boxOpen;readonly object PillMic=new();void ShowBox(bool on)=>boxOpen=on;
     bool mini,standby,cancelKey,missing,StrongHold;
     string lastLive="",heard="",earlyDone="",workingText="",caption="";
@@ -48,7 +50,7 @@ public partial class Popup{
     }
     void Cancel(object? sender,object args){cancels++;var mic=live;live=null;micMuted=false;ResetTurns();mic?.Cancel();EndTurn();}
     // The same first lines as the real Run. A typed follow-up keeps the rest of the queue.
-    void Run(string? words,bool fromMic=false,Desktop.Pointing? point=null,int turn=0){
+    void Run(string? words,bool fromMic=false,Desktop.Pointing? point=null,int turn=0,bool reopen=false){
         if(!fromMic && turn==0)ResetTurns();
         EndTurn();
         runs.Add((words??"",fromMic,turn));session=new();mode=2;workingText=words??"";

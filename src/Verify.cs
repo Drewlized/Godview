@@ -1692,15 +1692,28 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                     ShowBox(true);LayoutQuick();
                     Assert(boxOpen && Composer.Parent==CardStack && !Controls.Children.Contains(Composer) &&
                         SmallCard.Visibility==Visibility.Visible && ConfirmRow.Parent==CardStack && ReviewTarget.Parent==CardStack &&
-                        SmallHeight==112+CardRoom+64 && Input.Text==quickDraft,
+                        SmallHeight==112 && Input.Text==quickDraft,
                         "Card hosts the same editor and review controls, with room for the draft");
+                    Assert(MiniBar.Visibility==Visibility.Collapsed && CardHeader.Visibility==Visibility.Collapsed &&
+                        Input.ActualWidth>260 && Composer.ActualHeight==52 && Input.Text==quickDraft,
+                        "Quick editing keeps one surface and gives the draft the width of the bar");
+                    Assert(Input.ContextMenu?.Items.OfType<System.Windows.Controls.MenuItem>().Any(item=>
+                        item.Command==System.Windows.Input.ApplicationCommands.Paste)==true,
+                        "Right-click editing keeps native Paste alongside Godview controls");
+                    cardNote=true;SyncCard();LayoutQuick();
+                    Assert(CardHeader.Visibility==Visibility.Visible && MiniBar.Visibility==Visibility.Visible &&
+                        SmallHeight==112+CardRoom+64 && Input.Text==quickDraft,"A new notice restores the card without losing the draft");
+                    CardTitle.ToolTip="Previous notice";
+                    cardNote=false;SyncCard();LayoutQuick();
+                    Assert(CardTitle.ToolTip==null,"Returning to the editor clears the previous notice tooltip");
+                    Assert(SmallHeight==112 && CardHeader.Visibility==Visibility.Collapsed,"Dismissing a notice returns to in-place editing");
                     Assert(Input.AcceptsReturn && !ComposerEnter(System.Windows.Input.ModifierKeys.Shift,false) &&
                         ComposerEnter(System.Windows.Input.ModifierKeys.None,true) &&
                         ComposerEnter(System.Windows.Input.ModifierKeys.Control,true) &&
                         Input.Text==quickDraft && session==null && boxOpen,
                         "Shift Enter belongs to the multiline editor and held Enter cannot send a draft");
                     session=quickBarOwner;State(2,"Working");
-                    Assert(QuickName(PillMic).Contains("Stop") && QuickName(Talk)=="Send to Godview" &&
+                    Assert(MiniBar.Visibility==Visibility.Visible && QuickName(PillMic).Contains("Stop") && QuickName(Talk)=="Send to Godview" &&
                         Stop.Visibility==Visibility.Visible,"Stop remains distinct from Send while the editor contains a draft");
                     PillMic.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
                     Assert(quickBarOwner.IsCancellationRequested && session==null && !boxOpen && mode==0 &&

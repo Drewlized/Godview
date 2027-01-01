@@ -9,6 +9,8 @@ public partial class Popup
 {
     const int QuickStyle=3;
     bool QuickOrb=>Live || mode==1;
+    bool InlineDraft=>mini && miniStyle==QuickStyle && boxOpen && !cardNote && !cardReview &&
+        !newsOpen && !Live && mode==0 && session==null;
 
     void UpdateBarButton(){
         if(PillMic==null)return;
@@ -30,6 +32,7 @@ public partial class Popup
         TypeHere.MinWidth=quick && !QuickOrb && mode==0?206:0;
         PillTitle.TextAlignment=quick?TextAlignment.Left:TextAlignment.Center;
         TypeHere.HorizontalContentAlignment=quick?HorizontalAlignment.Left:HorizontalAlignment.Center;
+        StopKeys.Visibility=VisibleIf(quick && (Live || mode!=0 || session!=null) && (cancelKey || IsActive));
         if(!quick)return;
         GlowMini.Visibility=Visibility.Collapsed;
         MiniArt.Width=SmallOrb.Width=104;
@@ -42,7 +45,8 @@ public partial class Popup
         MiniBar.Margin=new Thickness(0,QuickOrb?-4:6,0,0);
         MiniBar.CornerRadius=new CornerRadius(22);
         MiniBar.Height=44;
-        PillTitle.MaxWidth=CaptureLabel.Visibility==Visibility.Visible?164:270;
+        // Leave the stop button reachable even at the longest capture label.
+        PillTitle.MaxWidth=CaptureLabel.Visibility==Visibility.Visible?124:250;
         if(!Live && mode==0 && session==null && PillTitle.Text is "Godview" or "Continue draft" or "Ask Godview")
             PillTitle.Text=Input.Text.Length>0?"Continue draft":"Ask Godview";
     }

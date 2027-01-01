@@ -12,10 +12,10 @@ public partial class Popup
 {
     const double CardRoom=360;
     readonly DispatcherTimer cardTimer=new();
-    bool cardNote,cardReview,cardReady,boxPlaced;
+    bool cardNote,cardReview,cardReady,boxPlaced,inlinePlaced;
     Action? cardAction;
     bool CardOpen=>mini && (cardNote || cardReview || boxOpen || newsOpen);
-    double SmallHeight=>(miniStyle==QuickStyle?(QuickOrb?176:112):miniStyle==2?135:miniStyle==0?249:259)+(CardOpen?CardRoom+(boxOpen?64:0):0);
+    double SmallHeight=>(miniStyle==QuickStyle?(QuickOrb?176:112):miniStyle==2?135:miniStyle==0?249:259)+(CardOpen && !InlineDraft?CardRoom+(boxOpen?64:0):0);
 
     // A running task reports its steps. They never take away a question that still waits for yes or no.
     bool HeardWaits=>heardOpen is {} open && cardNote && cardAction!=null && Now-open.Asked<=HeardMs;
@@ -36,14 +36,20 @@ public partial class Popup
         CloseNews();
         CardTitle.Text=title;CardTitle.ToolTip=title;
         CardText.Text=text.Trim();CardScroll.ScrollToTop();
+        if(CardAction.IsKeyboardFocusWithin)ReturnCardFocus();
         CardAction.Visibility=Visibility.Collapsed;
         if(!cardReady){cardReady=true;cardTimer.Tick+=(_,_)=>CardTick();Closed+=(_,_)=>cardTimer.Stop();}
         cardTimer.Stop();
         // A review has its own time limit.
         if(!cardReview){cardTimer.Interval=TimeSpan.FromMilliseconds(lifetime);cardTimer.Start();}
     }
+    void ReturnCardFocus(){
+        if(boxOpen && Input.IsVisible && Input.Focus())return;
+        if(!TypeHere.Focus())Keyboard.ClearFocus();
+    }
     void CardTick(){
-        if(cardNote && SmallCard.IsMouseOver){cardTimer.Interval=TimeSpan.FromSeconds(3);return;}
+        if(cardNote && (SmallCard.IsMouseOver || (!cardReview && mode!=4 && heardOpen==null &&
+            (CardAction.IsKeyboardFocusWithin || CardClose.IsKeyboardFocusWithin)))){cardTimer.Interval=TimeSpan.FromSeconds(3);return;}
         ClearCard();
     }
     // One message with one button, for a problem that needs a settings page.
@@ -73,17 +79,31 @@ public partial class Popup
         if(SmallCard==null)return;
         if(mode!=4)cardReview=false;
         bool open=CardOpen;
+        if((CardClose.IsKeyboardFocusWithin && (!open || cardReview || InlineDraft)) ||
+           (CardAction.IsKeyboardFocusWithin && (!open || !cardNote)))ReturnCardFocus();
         CardClose.Visibility=VisibleIf(!cardReview);
         CardScroll.Visibility=VisibleIf(cardNote || cardReview);
         if(newsPane!=null)newsPane.Visibility=VisibleIf(newsOpen);
         // With only the text box open, the title line carries the caption.
         if(boxOpen && !cardNote && !cardReview && !newsOpen){
             CardAction.Visibility=Visibility.Collapsed;
+            CardTitle.ToolTip=null;
             CardTitle.Text=Now<quietUntil?PillText.Text:"Type to Godview";
         }
         if(open){CaptionPill.Visibility=Visibility.Collapsed;ShowNewsLine(false);}
         bool shown=SmallCard.Visibility==VisibleIf(open);
-        if(shown && boxPlaced==boxOpen)return;
+        bool inline=InlineDraft;
+        if(shown && boxPlaced==boxOpen && inlinePlaced==inline)return;
+        if(inlinePlaced!=inline){
+            // Edit in place while idle. Bring status and the stop control back
+            // immediately for tasks, questions and microphone sessions.
+            inlinePlaced=inline;
+            MiniBar.Visibility=CardHeader.Visibility=VisibleIf(!inline);
+            SmallCard.Padding=inline?new Thickness(0):new Thickness(14,8,10,12);
+            SmallCard.BorderThickness=new(inline?0:1);
+            SmallCard.Background=inline?System.Windows.Media.Brushes.Transparent:System.Windows.Media.Brushes.Black;
+            if(boxOpen)Composer.Margin=inline?new Thickness(0):new Thickness(0,8,4,0);
+        }
         boxPlaced=boxOpen;
         SmallCard.Visibility=VisibleIf(open);
         if(open && !shown)Fade(SmallCard);

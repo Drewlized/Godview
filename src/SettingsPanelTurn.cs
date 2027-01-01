@@ -26,13 +26,17 @@ public partial class Popup
 
     void SetupPanel(){
         // A right-click on the bar opens settings. Its old menu stays on the tray icon.
-        Pill.ContextMenuOpening+=(_,e)=>{e.Handled=true;ShowPanel();};
+        Pill.ContextMenuOpening+=(_,e)=>{
+            if(boxOpen && (Input.IsMouseOver || e.CursorLeft<0 && Input.IsKeyboardFocusWithin))return;
+            e.Handled=true;ShowPanel();
+        };
         panelWatch.Tick+=(_,_)=>WatchPanel();
         // An open panel must never keep a closed Godview running.
         Closing+=(_,_)=>panel?.Leave(true);
         Closed+=(_,_)=>{panelWatch.Stop();panel?.Leave(true);};
         IsVisibleChanged+=(_,_)=>{if(!IsVisible)panel?.Leave(true);};
     }
+    void ComposerNotes(object sender,RoutedEventArgs e){if(!modal && mode!=4)ShowTaskNotes();}
     // Pressing the button already closed an open panel, because the click was outside it.
     void TogglePanel(object? s,RoutedEventArgs e){if(PanelOpen)panel!.Leave();else if(Now-panelLeft>400)ShowPanel();}
     void ShowPanel(string page=""){

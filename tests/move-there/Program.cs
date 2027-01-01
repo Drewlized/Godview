@@ -139,3 +139,9 @@ foreach(int rows in new[]{1,2,3,5,12})foreach(int travel in new[]{250,400,650}){
     Is(trail.Since(t).Length==2 && trail.Since(t)[^1].Under!.Window==2,"a new window under a still mouse is seen");
 }
 Console.WriteLine($"{checks-bad} of {checks} checks passed");return bad==0?0:1;
+
+namespace DrewOrbit{
+    public static partial class Desktop{
+        static ControlIdentity? ReadControl(Pointing point)=>throw new InvalidOperationException("No UI Automation in the pointer trail fixture");
+    }
+}

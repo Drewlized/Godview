@@ -76,6 +76,25 @@ Check("Not the first tab, the second one.", Kind.Rewritten, "the second one.");
 Check("don't open Chrome, launch Edge", Kind.Rewritten, "launch Edge");
 Check("scroll down, not up", Kind.Rewritten, "scroll down");
 Check("don't mute, unmute", Kind.Rewritten, "unmute");
+// A pronoun can refer to the rejected action while the replacement is explicit.
+Check("don't click that, click Save", Kind.Rewritten, "click Save");
+Check("don't send it, save it as a draft", Kind.Rewritten, "save it as a draft");
+Check("don't send it to Anna, send it to Maria", Kind.Rewritten, "send it to Maria");
+Check("don't send to Anna, send it to Maria", Kind.Rewritten, "send it to Maria");
+Check("don't send it to Anna, send to Maria", Kind.Rewritten, "send to Maria");
+Check("don't send it to \"Anna\", send it to \"Maria\"", Kind.Rewritten, "send it to \"Maria\"");
+foreach (string s in new[]{"don't send to Anna, send it to Anna", "don't send it to Anna, send to Anna",
+    "don't send it to \"Anna\", send it to \"ANNA\"", "don't send it to \"Anna\", send it to Anna",
+    "don't send it to Anna, send it to \"her\"", "don't send it to Anna, send it to her",
+    "don't send it to Anna, send it to him", "don't send it to Anna, send it to someone",
+    "don't send it to Anna, send it to the other one", "don't send it to Anna, send it to Maria and Anna",
+    "don't send it to Anna, send it to Maria and delete it", "don't send it to Anna, delete the file"})
+    Check(s, Kind.Unclear);
+Check("don't click it, scroll down", Kind.Rewritten, "scroll down");
+Check("don't mute it, turn it down", Kind.Rewritten, "turn it down");
+foreach (string s in new[]{"don't send it to Anna, send it to Anna", "don't send it, delete it",
+    "don't click that, click it", "don't click Save, click that", "don't send it to Anna, send it to them"})
+    Check(s, Kind.Unclear);
 Check("type \"open Notepad, not Notepad.\"", Kind.Same);
 Check("search for \"do not open Chrome, open Chrome\"", Kind.Same);
 

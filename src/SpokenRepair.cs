@@ -296,7 +296,7 @@ internal static partial class SpokenRepair{
         if(contrast.Success)return Contrast(contrast,spans);
         // One rejected action followed by one wanted action. A list under the negation stays rejected.
         contrast=Rule(@"^(?:i said )?"+Polite+@"(?:don'?t|do not|never) (?!disturb\b)(?<drop>[^,.]{1,80})(?:[,.;]| but)+ (?:but |instead,? |just |please )*(?<keep>"+Verb+@"\b[^,;]*)$").Match(clean);
-        if(contrast.Success && !Is(contrast.Groups["keep"].Value,@"\b(?:or|nor|either)\b"))return Contrast(contrast,spans);
+        if(contrast.Success && !Is(contrast.Groups["keep"].Value,@"\b(?:or|nor|either)\b"))return Contrast(contrast,spans,explicitActions:true);
         // "Open Notepad but don't type anything". Opening it cannot break the restriction.
         contrast=Rule(@"^(?<keep>"+Polite+@"(?:open|launch|start|show|go|switch|scroll)\b[^,]*?),? but (?:please )?(?:don'?t|do not|without) (?<drop>type|write|typing|writing|click|clicking|press|pressing|scroll|scrolling|touch|touching|do|doing)\b[^,]*$").Match(clean);
         if(contrast.Success && !Regex.IsMatch(contrast.Groups["keep"].Value,@"\b(?:and|then)\b|\b"+Regex.Escape(contrast.Groups["drop"].Value),Opt))return new(Kind.Rewritten,contrast.Groups["keep"].Value);
@@ -305,15 +305,23 @@ internal static partial class SpokenRepair{
 
     // Compare the two targets before discarding a negation. Use these keys only to
     // refuse an ambiguous edit. A clear replacement keeps its original wording.
-    static Turn Contrast(Match change,List<string> spans){
+    static Turn Contrast(Match change,List<string> spans,bool explicitActions=false){
         string keep=change.Groups["keep"].Value,drop=change.Groups["drop"].Value;
+        const string destination=@"^send (?:it )?to ";
+        bool recipients=explicitActions && (Is(keep,destination) || Is(drop,destination));
+        if(recipients && (!Is(keep,destination) || !Is(drop,destination)))return new(Kind.Unclear,"");
         string TargetKey(string phrase){
             string text=Bare(Trim(phrase)).ToLowerInvariant();
-            text=Swap(text,"^"+Verb+@"\s+(?:(?:over |back )?to )?","");
+            // "Send it to Anna" names Anna as the destination. Compare the two
+            // destinations even when only one half includes the word "it".
+            text=Swap(text,recipients?destination:"^"+Verb+@"\s+(?:(?:over |back )?to )?","");
             text=Swap(text,@"^(?:the|my|a|an) |(?:,? (?:instead|please|for me|thanks|thank you))+$","");
+            if(recipients && Is(text,@"\b(?:"+Verb+@"|and|then|or|but|also|instead|never|not)\b"))return "";
             // Distinct quote placeholders can name the same target. Only unmask the
             // comparison key so literal text never goes back through the command grammar.
             if(spans.Count!=0)text=Unquote(Restore(text,spans)).Trim().ToLowerInvariant();
+            if(recipients && (!Is(text,@"^[\p{L}\p{M}\d'-]+(?: [\p{L}\p{M}\d'-]+){0,4}$") ||
+                Is(text,@"^(?:(?:the )?other|him|her|me|you|us|anyone|anybody|everyone|everybody|someone|somebody|nobody|no one|one|there)\b")))return "";
             if(Is(text,@"^(?:it|that|this|those|these|them|one i (?:said|meant))\b"))return "";
             text=Swap(text,@"^tab (?:number )?| (?:tab|ones?)$|(?<=\d)(?:st|nd|rd|th)\b","");
             return text switch{
@@ -323,6 +331,16 @@ internal static partial class SpokenRepair{
             };
         }
         string a=TargetKey(keep),b=TargetKey(drop);
+        // A refused gesture may be vague when the replacement is self-contained.
+        // Keep a narrow set of changes that retain the same implicit object.
+        if(explicitActions && !recipients && b.Length==0){
+            string rejected=Trim(drop).ToLowerInvariant(),wanted=Trim(keep).ToLowerInvariant();
+            if(Is(rejected,@"^(?:click|press|tap) (?:that|it|this)$") &&
+                 (Is(wanted,@"^scroll (?:up|down)$") ||
+                  a.Length>0 && Is(wanted,@"^(?:click|press|tap) ") && !Is(wanted,@"\b(?:then|and|but|don'?t|not|never)\b")) ||
+               rejected=="send it" && Is(wanted,@"^save it as (?:a )?draft$") ||
+               rejected=="mute it" && wanted=="turn it down")return new(Kind.Rewritten,keep);
+        }
         if(a.Length==0 || b.Length==0 || a.Replace(" ","")==b.Replace(" ","") ||
            (" "+a+" ").Contains(" "+b+" ") || (" "+b+" ").Contains(" "+a+" "))return new(Kind.Unclear,"");
         return new(Kind.Rewritten,keep);
@@ -338,6 +356,8 @@ internal static partial class SpokenRepair{
     }
     static string Fragment(string text)=>Swap(Swap(Trim(text),@"^(?:just |please |to |(?:what|how) about |make (?:that|it) (?=(?:the |my |a )?\w)|(?:i (?:want|need)|i'd like|let's (?:do|try)|try|do) (?=the\b))+",""),@"(?:,? (?:instead|please|then|thanks))+$","");
 
+    internal static bool BareSlot(string words)=>IsSlot(Fragment(words));
+    static bool IsSlot(string part)=>Slots.Any(s=>Is(part,@"^(?:the |my )?"+s+@"(?: ones?)?$"));
     // A generic verb only repeats the action: "scroll up, actually go down".
     static string? Generic(string prior,string body,bool active){
         if(prior.Length==0)return null;
@@ -371,7 +391,7 @@ internal static partial class SpokenRepair{
         string? step=Slot(clause,part);
         if(step=="")return new(Kind.Unclear,"");
         if(step==null){
-            if(Slots.Any(s=>Is(part,@"^(?:the |my )?"+s+@"(?: ones?)?$")))return null;
+            if(IsSlot(part))return null;
             if(Chatter.IsMatch(part))return active?new(Kind.Unclear,""):null;
             step=Target(clause,part);
             if(step==null)return new(Kind.Unclear,"");

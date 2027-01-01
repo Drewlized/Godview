@@ -43,17 +43,50 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         }
     }
     static HttpClient NewClient()=>new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromSeconds(18)};
+    // Keep a single budget across headers and body. ResponseHeadersRead alone
+    // would end HttpClient's 18-second timeout as soon as headers arrived.
+    static async Task<JsonDocument> BufferedJson(HttpClient client,string uri,byte[]? payload,int byteLimit,CancellationToken caller){
+        caller.ThrowIfCancellationRequested();
+        using var stop=CancellationTokenSource.CreateLinkedTokenSource(caller);
+        stop.CancelAfter(client.Timeout);
+        var token=stop.Token;
+        async Task<HttpResponseMessage> SendRequest(){
+            using var request=new HttpRequestMessage(payload==null?HttpMethod.Get:HttpMethod.Post,uri);
+            if(payload!=null){
+                request.Content=new ByteArrayContent(payload);
+                request.Content.Headers.ContentType=new("application/json");
+            }
+            return await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token).ConfigureAwait(false);
+        }
+        using var response=await Brain.WaitForTransport(SendRequest(),token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        if(!response.IsSuccessStatusCode)throw new IOException((payload==null?Router:Claude)+" · "+Failure((int)response.StatusCode));
+        async Task<JsonDocument> ReadBody(){
+            // Enforce the limit even for chunked replies with no Content-Length.
+            await response.Content.LoadIntoBufferAsync(byteLimit,token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            var bytes=await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return JsonDocument.Parse(bytes);
+        }
+        return await Brain.WaitForTransport(ReadBody(),token).ConfigureAwait(false);
+    }
     public static async Task<List<(string,bool)>> Catalog(CancellationToken ct){
         using var http=NewClient();
-        using var data=JsonDocument.Parse(await http.GetByteArrayAsync("https://openrouter.ai/api/v1/models",ct));
+        return await ReadCatalog(http,ct).ConfigureAwait(false);
+    }
+    internal static async Task<List<(string,bool)>> ReadCatalog(HttpClient http,CancellationToken ct){
+        using var data=await BufferedJson(http,"https://openrouter.ai/api/v1/models",null,16*1024*1024,ct).ConfigureAwait(false);
         var list=new List<(string,bool)>{(Auto,true)};
         foreach(var m in data.RootElement.GetProperty("data").EnumerateArray()){
+            ct.ThrowIfCancellationRequested();
             string id=m.GetProperty("id").ToString();
             if(!id.EndsWith(":free") || !new Remote(Router,id,false,false,"").Valid)continue;
             var p=m.GetProperty("pricing");
             if(p.GetProperty("prompt").ToString()!="0" || p.GetProperty("completion").ToString()!="0")continue;
             list.Add((id,m.GetProperty("architecture").GetProperty("input_modalities").EnumerateArray().Any(x=>x.ToString()=="image")));
         }
+        ct.ThrowIfCancellationRequested();
         return list;
     }
     public byte[] Payload(List<object> messages,bool plan){
@@ -85,12 +118,11 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
     }
     internal static string Failure(int status)=>status switch{401 or 403=>"Check key and model access.",429=>"Rate limit or quota reached.",404=>"Model unavailable.",400=>"Check model ID, image and JSON support.",_=>"Service unavailable."};
     internal async Task<string> ClaudeReply(HttpClient client,byte[] body,CancellationToken ct,bool partial=false){
-        using var content=new ByteArrayContent(body);content.Headers.ContentType=new("application/json");
-        using var response=await client.PostAsync("v1/messages",content,ct);
-        if(!response.IsSuccessStatusCode)throw new IOException(Claude+" · "+Failure((int)response.StatusCode));
-        using var data=JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
+        using var data=await BufferedJson(client,"v1/messages",body,4*1024*1024,ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
         var result=string.Concat(data.RootElement.GetProperty("content").EnumerateArray().Where(b=>b.GetProperty("type").ToString()=="text").Select(b=>b.GetProperty("text").ToString()));
         string? reason=data.RootElement.TryGetProperty("stop_reason",out var stop) && stop.ValueKind==JsonValueKind.String?stop.GetString():null;
+        ct.ThrowIfCancellationRequested();
         result=Brain.Settle(result,reason,partial);
         return result.Length>0?result:throw new IOException("Claude returned no text.");
     }

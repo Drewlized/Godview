@@ -69,11 +69,23 @@ Check(popup.Contains("if(!check)window.Opacity=0;"),"the start does not flash th
 
 var xaml=XDocument.Load(Path.Combine(src,"Popup.xaml"));
 XName x=XName.Get("Name","http://schemas.microsoft.com/winfx/2006/xaml");
-XElement Named(string name)=>xaml.Descendants().Single(e=>(string?)e.Attribute(x)==name);
+XElement Named(string name)=>xaml.Descendants().Single(e=>(string?)(e.Attribute(x)??e.Attribute("Name"))==name);
 var pill=Named("Pill");
 Check(Named("SmallCard").Ancestors().Contains(pill),"the card belongs to the bar");
 foreach(var name in new[]{"CardTitle","CardText","CardAction","CardClose","CardStack"})Check(Named(name).Ancestors().Contains(Named("SmallCard")),name+" is in the card");
-Check(pill.Descendants().Count(e=>(string?)e.Attribute("Click")=="TogglePanel" && (string?)e.Attribute("ToolTip")=="Settings")==1 && !pill.Descendants().Any(e=>(string?)e.Attribute("Click")=="Mini") && !xaml.ToString().Contains("ExpandClick"),"one clearly named button on the bar opens the small settings panel, never the big menu");
+Check(pill.Descendants().Count(e=>(string?)e.Attribute("Click")=="TogglePanel" && (string?)e.Attribute("AutomationProperties.Name")=="Settings" && (string?)e.Attribute("ToolTip")=="Settings · Ctrl + ,")==1 && !pill.Descendants().Any(e=>(string?)e.Attribute("Click")=="Mini") && !xaml.ToString().Contains("ExpandClick"),"one clearly named button on the bar opens the small settings panel, never the big menu");
+var commands=Named("Input").Descendants().Where(e=>e.Name.LocalName=="MenuItem").ToArray();
+Check(commands.Any(e=>(string?)e.Attribute("Command")=="ApplicationCommands.Paste") && commands.Any(e=>(string?)e.Attribute("Click")=="ComposerNotes") && commands.Any(e=>(string?)e.Attribute("Click")=="TogglePanel"),"Quick editor keeps Paste, task notes and settings together");
+Check(Named("StopKeys").Descendants().Any(e=>(string?)e.Attribute("Text")=="Esc") && Named("StopKeys").Ancestors().Contains(pill),"Quick bar exposes the Escape hint beside its controls");
+foreach(var name in new[]{"CardAction","CardClose"}){
+    var button=Named(name);
+    Check((string?)button.Attribute("Focusable")=="True" && (string?)button.Attribute("IsTabStop")=="True",name+" is keyboard reachable");
+    string? label=(string?)button.Attribute("AutomationProperties.Name");
+    Check(name=="CardAction"?label?.Contains("Binding Content")==true:label=="Close card",name+" has an accessible name");
+}
+var tick=Body(code["SmallCard.cs"],"void CardTick(");
+Check(tick.Contains("CardAction.IsKeyboardFocusWithin") && tick.Contains("CardClose.IsKeyboardFocusWithin") &&
+    tick.Contains("heardOpen==null") && tick.Contains("mode!=4"),"Focused notices pause without extending approval deadlines");
 // Requests are ignored while "modal" is set or the old Settings page is open. The panel sets neither.
 Check(!Regex.IsMatch(code["SettingsPanelTurn.cs"],@"modal\s*=|ShowDialog|IsEnabled\s*=") && !code["SettingsPanel.xaml.cs"].Contains("ShowDialog"),"voice and typing keep working while the small panel is open");
 Check(code["Live.cs"].Contains("if(action==\"--settings\")ShowPanel();"),"Settings from the taskbar opens the small panel");

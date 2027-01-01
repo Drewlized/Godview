@@ -160,7 +160,21 @@
       <TextBox x:Name="Input" VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="#52E2EF" FontSize="15" TextChanged="Typing" MaxLength="2000"
                TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Padding="2,2" SelectionBrush="#327A99"
                AutomationProperties.Name="Ask Godview" AutomationProperties.HelpText="Enter sends. Shift + Enter adds a line. Ctrl + Enter returns here after a request. Escape stops a task or clears an idle draft."
-               ToolTip="Enter to send  ·  Shift + Enter for a new line&#x0a;Ctrl + Enter to return after sending  ·  Ctrl + , for settings"/>
+               ToolTip="Enter to send  ·  Shift + Enter for a new line&#x0a;Ctrl + Enter to return after sending  ·  Ctrl + , for settings">
+       <TextBox.ContextMenu>
+        <ContextMenu>
+         <MenuItem Header="_Undo" Command="ApplicationCommands.Undo"/>
+         <Separator/>
+         <MenuItem Header="Cu_t" Command="ApplicationCommands.Cut"/>
+         <MenuItem Header="_Copy" Command="ApplicationCommands.Copy"/>
+         <MenuItem Header="_Paste" Command="ApplicationCommands.Paste"/>
+         <MenuItem Header="Select _all" Command="ApplicationCommands.SelectAll"/>
+         <Separator/>
+         <MenuItem Header="Task _notes" Click="ComposerNotes"/>
+         <MenuItem Header="Godview _settings" InputGestureText="Ctrl+," Click="TogglePanel"/>
+        </ContextMenu>
+       </TextBox.ContextMenu>
+      </TextBox>
       <Button Grid.Column="1" Style="{StaticResource Symbol}" x:Name="Stop" Visibility="Collapsed" Content="&#xE71A;" Foreground="#FFBD75" ToolTip="Stop · Esc" AutomationProperties.Name="Stop task and voice" Click="Cancel" Margin="0,0,6,0"/>
       <Button Grid.Column="2" x:Name="Talk" Width="44" Height="44" Padding="0" Click="TalkClick" ToolTip="Start talking" AutomationProperties.Name="Talk or send">
        <Button.Template><ControlTemplate TargetType="Button"><Grid>
@@ -478,6 +492,9 @@
        <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="#ECF6FF" RenderTransformOrigin="0.5,0.5"/>
       </StackPanel>
       <Button Name="GlowMini" Click="ToggleGlow" FontSize="11" Height="24" Width="63" Padding="2,0" Margin="0,0,4,0"/>
+      <Border Name="StopKeys" Visibility="Collapsed" Background="#293341" CornerRadius="4" Margin="2,0,6,0" Padding="5,1" VerticalAlignment="Center" IsHitTestVisible="False">
+       <TextBlock Text="Esc" FontWeight="SemiBold" Foreground="#E1EDFC" FontSize="11" AutomationProperties.Name="Escape stops the task"/>
+      </Border>
       <TextBlock x:Name="CaptureLabel" MaxWidth="96" TextTrimming="CharacterEllipsis" Visibility="Collapsed" Margin="1,0,8,0" Foreground="#8BCCE1" FontSize="12" VerticalAlignment="Center"/><Button x:Name="PillMic" Content="&#xE720;" Style="{StaticResource Symbol}" FontSize="14" Background="#79EDF6" Foreground="#082334" Width="25" Height="25" Padding="0" Click="TalkClick" ToolTip="Start live voice"/>
       <Button x:Name="BarSettings" Style="{StaticResource Symbol}" Content="&#xE713;" FontSize="13" Width="26" Height="26" Padding="0" ToolTip="Settings · Ctrl + ," AutomationProperties.Name="Settings" Click="TogglePanel"/>
      </StackPanel>
@@ -487,14 +504,14 @@
     </Border>
     <Border Grid.Row="3" x:Name="SmallCard" Visibility="Collapsed" Width="372" Margin="0,6,0,0" Padding="14,8,10,12" CornerRadius="16" Background="#000000" BorderBrush="#25292B" BorderThickness="1" HorizontalAlignment="Center">
      <StackPanel x:Name="CardStack">
-      <DockPanel MinHeight="26">
-       <Button x:Name="CardClose" DockPanel.Dock="Right" Style="{StaticResource Symbol}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Padding="0" Focusable="False" ToolTip="Close" AutomationProperties.Name="Close" Click="CloseCard"/>
+      <DockPanel x:Name="CardHeader" MinHeight="26">
+       <Button x:Name="CardClose" DockPanel.Dock="Right" Style="{StaticResource Symbol}" Content="&#xE8BB;" FontSize="10" Width="26" Height="26" Padding="0" Focusable="True" IsTabStop="True" ToolTip="Close card" AutomationProperties.Name="Close card" Click="CloseCard"/>
        <TextBlock x:Name="CardTitle" FontSize="13" Foreground="#8DAAC0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
       </DockPanel>
       <ScrollViewer x:Name="CardScroll" MaxHeight="128" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
        <TextBlock x:Name="CardText" FontSize="15" Foreground="#E7F3FB" TextWrapping="Wrap" Margin="0,2,6,2" AutomationProperties.LiveSetting="Assertive"/>
       </ScrollViewer>
-      <Button x:Name="CardAction" Visibility="Collapsed" HorizontalAlignment="Right" Background="#1C2628" Foreground="#92F5FF" Padding="12,6" Margin="0,8,4,0" Focusable="False" Click="CardActionClick"/>
+      <Button x:Name="CardAction" Visibility="Collapsed" HorizontalAlignment="Right" Background="#1C2628" Foreground="#92F5FF" Padding="12,6" Margin="0,8,4,0" Focusable="True" IsTabStop="True" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" Click="CardActionClick"/>
      </StackPanel>
     </Border>
    </Grid>

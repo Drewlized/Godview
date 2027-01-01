@@ -777,7 +777,7 @@ internal sealed class Brain : IDisposable
 
     // Wait separately from transport cancellation. A handler can ignore its
     // token. Dispose late streams and observe late read failures.
-    static async Task<T> WaitForTransport<T>(Task<T> work,CancellationToken token){
+    internal static async Task<T> WaitForTransport<T>(Task<T> work,CancellationToken token){
         try{return await work.WaitAsync(token).ConfigureAwait(false);}
         catch(OperationCanceledException) when(token.IsCancellationRequested){
             _=DiscardLate(work);

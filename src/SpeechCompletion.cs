@@ -104,22 +104,27 @@ public partial class Popup{
     }
     readonly Queue<(string words,Desktop.Pointing? point,long at,int id)> pendingTurns=new();
     const int TypedLifetimeMs=10*60*1000;
+    void ForgetCorrection(){priorSpeech="";priorAt=0;replacementExpected=false;}
     void ClearQueuedSpeech(){
+        // A failed pointer check may have already removed the final entry.
+        ForgetCorrection();
         // The last accepted follow-up may now be retried with fresh audio.
         if(pendingTurns.Count==0)return;
         pendingTurns.Clear();
         lastLive="";
         issuedAt=0;
     }
-    bool ExpireQueuedSpeech(long now){
+    string? ExpiredFollowUp(long now){
         // A task often takes longer than 15 seconds, and the request still counts then. Only words about
         // what was on the screen, or a lasting change, are too old by that time. A typed request waits longer.
-        var first=pendingTurns.FirstOrDefault(x=>now-x.at>(x.id<0?TypedLifetimeMs:
-            x.point!=null && Desktop.RequiresQueuePoint(x.words) || AboutNow(x.words)?15000:QueueLife));
-        if(first.words==null)return false;
+        return pendingTurns.FirstOrDefault(x=>now-x.at>(x.id<0?TypedLifetimeMs:
+            x.point!=null && Desktop.RequiresQueuePoint(x.words) || AboutNow(x.words)?15000:QueueLife)).words;
+    }
+    bool ExpireQueuedSpeech(long now){
+        if(ExpiredFollowUp(now) is not {} first)return false;
         // Later steps may depend on the expired one. Keep the sequence together.
         ClearQueuedSpeech();
-        NotHeard(HearReason.QueueExpired,first.words);
+        NotHeard(HearReason.QueueExpired,first);
         return true;
     }
     const int QueueLife=120000,MostQueued=8;
@@ -139,9 +144,9 @@ public partial class Popup{
     static bool NewScreen(string words,string prior){const string screen=@"(?i)\b(?:screen|monitor|display)\b";return Regex.IsMatch(words,screen) && !Regex.IsMatch(prior,screen);}
     partial void DropLateWindowsAnswer(long spokenAt);
     partial void AnswerWindowsTurn(string words,ref string prior);
-    // Stop everything pending, but remember what a bare target would replace.
+    // A running request can take a replacement. A withdrawn follow-up cannot.
     void TakeBackSpeech(){
-        string prior=priorSpeech;
+        string prior=pendingTurns.Count==0?priorSpeech:"";
         CutReply();
         ResetTurns();
         EndTurn();
@@ -154,6 +159,9 @@ public partial class Popup{
         // Typed requests have negative ids. They also wait behind a step review,
         // and never answer it.
         bool active=session!=null && (mode==2 || id<0 && mode==4);
+        // Check before parsing. Otherwise a bare number can resurrect a stale request
+        // before QueueSpeech gets to reject it. Keep the expiry notice at admission.
+        if(pendingTurns.Count!=0 && ExpiredFollowUp(Now)!=null)ForgetCorrection();
         // A pause before the target is short. A finished request stays correctable a little longer.
         string prior=Now-priorAt<=(SpokenRepair.Dangling(priorSpeech)?8000:12000) || active && !SpokenRepair.Dangling(priorSpeech)?priorSpeech:"";
         // "No" to an open Windows question is its answer, not a correction of the request.
@@ -169,6 +177,15 @@ public partial class Popup{
         // "Don't send it, save it as a draft": what is under way ends first, and the second half is done instead.
         bool corrects=false;if(active && id>=0 && turn.Kind is SpokenRepair.Kind.Rewritten or SpokenRepair.Kind.Same)CorrectsRunning(words,ref corrects);
         if(corrects)turn=turn with{Kind=SpokenRepair.Kind.Replace};
+        // After rejection or expiry, "wait, 30" has no target. Do not let
+        // the standalone replacement clear a queue that still has work.
+        if(active && !answering && prior.Length==0 && pendingTurns.Count!=0 &&
+           turn.Kind==SpokenRepair.Kind.Replace && SpokenRepair.BareSlot(turn.Text)){
+            if(!ExpireQueuedSpeech(Now))NotHeard(HearReason.Unclear,words);
+            SettleEarly(null);
+            Flow(id,"correction missing a queued target");
+            return;
+        }
         // "No, the second monitor" is clear when it is known what was just opened.
         // After "open Notepad" it is about the window. "Open the second monitor" is never meant.
         // Asked only when it matters, because it looks at the open windows.
@@ -204,13 +221,13 @@ public partial class Popup{
         string[] next=[];
         if(!answering && PlainSpeech.Read(words,PlainName) is {Length:>0} plain && !OnVideoPage(plain) && !HasParts(plain,words)){words=plain[0];next=plain[1..];Flow(id,"request found in the sentence");}
         asSaid.Keep(id,words,transcript,part:next.Length>0);foreach(var later in next)asSaid.Keep(id,later,transcript,part:true);
-        priorSpeech=next.Length>0?next[^1]:words;priorAt=Now;
         SettleEarly(words);
         if(active && session!=null){
             QueueSpeech(words,point,id);
             foreach(var later in next)QueueSpeech(later,null,id);
             return;
         }
+        priorSpeech=next.Length>0?next[^1]:words;priorAt=Now;
         issuedAt=Now;lastLive=transcript;
         Run(words,fromMic:id>=0,point:point,turn:id);
         foreach(var later in next)if(session!=null)QueueSpeech(later,null,id);else Run(later,fromMic:id>=0,point:null,turn:id);
@@ -232,6 +249,7 @@ public partial class Popup{
             return;
         }
         if(pendingTurns.Count>=MostQueued){
+            ForgetCorrection();
             Flow(id,"follow-up declined at capacity");
             NotHeard(HearReason.QueueFull,words);
             return;
@@ -239,6 +257,8 @@ public partial class Popup{
         if(point!=null && Desktop.NeedsControlIdentity(words))
             point=point with{QueuedControl=point.ObserveControl(session!.Token)};
         pendingTurns.Enqueue((words,point,now,id));
+        // Publish correction context only after this follow-up was admitted.
+        priorSpeech=words;priorAt=now;
         issuedAt=now;lastLive=words;
         Flow(id,"follow-up queued depth="+pendingTurns.Count);
         Caption("Next · "+asSaid.Waiting(id,words));

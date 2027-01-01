@@ -17,14 +17,17 @@
     <Compile Include="../../src/Pointing.cs" />
     <Compile Include="../../src/QueuedControl.cs" />
   </ItemGroup>
-  <!-- The button test runs the real TalkClick, taken from Popup.cs. -->
+  <!-- The button test uses the production click and submission handlers. -->
   <Target Name="TalkClick" BeforeTargets="CoreCompile">
     <PropertyGroup>
       <Source>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/Popup.cs'))</Source>
       <Body>$([System.Text.RegularExpressions.Regex]::Match($(Source), '    void TalkClick\([^{]*\{[\s\S]*?\n    \}').Value)</Body>
+      <Quick>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../src/QuickBar.cs'))</Quick>
+      <Submit>$([System.Text.RegularExpressions.Regex]::Match($(Quick), '    void SubmitDraft\([^{]*\{[\s\S]*?\n    \}').Value)</Submit>
     </PropertyGroup>
     <Error Condition="'$(Body)' == ''" Text="TalkClick was not found in Popup.cs" />
-    <WriteLinesToFile File="$(IntermediateOutputPath)TalkClick.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit%3B public partial class Popup{'));$([MSBuild]::Escape($(Body)));}" />
+    <Error Condition="'$(Submit)' == ''" Text="SubmitDraft was not found in QuickBar.cs" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)TalkClick.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit%3B public partial class Popup{'));$([MSBuild]::Escape($(Body)));$([MSBuild]::Escape($(Submit)));}" />
     <ItemGroup><Compile Include="$(IntermediateOutputPath)TalkClick.cs" /></ItemGroup>
   </Target>
 </Project>

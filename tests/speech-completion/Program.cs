@@ -63,6 +63,72 @@ public partial class Popup{
         var literal=new Popup();
         literal.SubmitSpeech("type scratch that",null,5);
         Check(literal.pendingTurns.Peek().words=="type scratch that" && literal.ends==0,"literal dictation");
+        // A queued request is a correction target only while the request survives.
+        foreach(string outcome in new[]{"accepted","capacity","expiry","discarded","withdrawn","unclear","fresh after expiry"}){
+            var p=new Popup{Now=100};
+            using var owner=p.session!;
+            if(outcome=="capacity")for(int i=0;i<MostQueued;i++)p.SubmitSpeech("queued "+i,null,i);
+            if(outcome=="fresh after expiry"){p.SubmitSpeech("click save",null,1);p.Now+=15001;}
+            p.SubmitSpeech("set the volume to 20",null,10);
+            if(outcome=="expiry")p.ExpireQueuedSpeech(p.Now+QueueLife+1);
+            if(outcome=="discarded")p.ClearQueuedSpeech();
+            if(outcome=="withdrawn")p.SubmitSpeech("scratch that",null,11);
+            if(outcome=="unclear")p.SubmitSpeech("open the first tab, not the first one",null,11);
+            bool accepted=outcome is "accepted" or "fresh after expiry";
+            var fix=SpokenRepair.Resolve("wait, 30",p.priorSpeech,true,p.replacementExpected);
+            Check((fix.Text=="set the volume to 30")==accepted && p.dispatches==0 &&
+                (accepted || p.priorSpeech=="" && !p.replacementExpected) &&
+                p.pendingTurns.Count==(accepted?1:outcome=="capacity"?MostQueued:0),
+                "correction context after "+outcome);
+        }
+        {
+            var p=new Popup{Now=100};
+            using var owner=p.session!;
+            for(int i=0;i<MostQueued-1;i++)p.SubmitSpeech("queued "+i,null,i);
+            p.SubmitSpeech("set the volume to 20",null,10);
+            var accepted=p.pendingTurns.ToArray();
+            p.SubmitSpeech("open Notepad",null,11);
+            Check(p.caption==BarStory.Text(HearReason.QueueFull) && p.said=="open Notepad" &&
+                accepted.Length==MostQueued && accepted[^1]==("set the volume to 20",null,100L,10),
+                "unrelated request rejected after volume request fills queue");
+            p.SubmitSpeech("wait, 30",null,12);
+            Check(p.pendingTurns.SequenceEqual(accepted) && p.dispatches==0 && !owner.IsCancellationRequested,
+                "fragment after rejection cannot retarget the last accepted volume request");
+        }
+        foreach(int id in new[]{5,-5}){
+            var p=new Popup{Now=100};
+            using var owner=p.session!;
+            p.SubmitSpeech("set the volume to 20",null,id);
+            p.Now+=id<0?TypedLifetimeMs:QueueLife;
+            Check(!p.ExpireQueuedSpeech(p.Now) && p.priorSpeech=="set the volume to 20","kept through lifetime "+id);
+            p.Now++;
+            p.SubmitSpeech("then 30",null,6);
+            Check(p.pendingTurns.All(q=>q.words!="set the volume to 30") && p.priorSpeech!="set the volume to 30" && p.dispatches==0,
+                "expired request cannot rewrite a fresh fragment "+id);
+        }
+        {
+            var p=new Popup{Now=100};
+            using var owner=p.session!;
+            p.SubmitSpeech("set the volume to 20",null,10);
+            p.Now+=QueueLife+1;
+            p.SubmitSpeech("wait, 30",null,11);
+            Check(p.caption==BarStory.Text(HearReason.QueueExpired) && p.pendingTurns.Count==0 && p.dispatches==0,
+                "numeric correction after expiry reports the expired queue without dispatch");
+        }
+        {
+            var p=new Popup{Now=100,priorSpeech="set the volume to 20",priorAt=100};
+            using var owner=p.session!;
+            p.TakeBackSpeech();
+            Check(SpokenRepair.Resolve("30",p.priorSpeech,false,p.replacementExpected).Text=="set the volume to 30",
+                "an explicit correction of the current task still accepts a replacement value");
+        }
+        {
+            var p=new Popup{Now=100};
+            using var owner=p.session!;
+            p.SubmitSpeech("click save",null,4);p.Now+=15001;
+            p.SubmitSpeech("type this",null,5);
+            Check(p.priorSpeech=="" && p.pendingTurns.Count==0 && p.dispatches==0,"dependent request declined after expiry");
+        }
         var full=new Popup{Now=100};
         var pointer=new Desktop.Pointing(1,new(-10,20),new(-1200,0,1200,800),100,5,"Document");
         Check(pointer.Matches(pointer with{At=8099,Cursor=new(-4,26)}),"negative display and tolerated drift");
@@ -121,22 +187,24 @@ public partial class Popup{
             await completing.WaitAsync(TimeSpan.FromSeconds(2));
             Check(p.dispatches==(state is "present" or "pause"?1:0),"initial read outcome "+state);
         }
-        foreach(string scenario in new[]{"stable","missing","lost","changed title","expired","drift","different process"}){
+        foreach(string scenario in new[]{"stable","missing","lost","changed title","expired","drift","different process","neighbor"}){
             var p=new Popup{expected="click that",Now=100};
             using var owner=p.session!;
-            p.QueueSpeech("click that",scenario=="missing"?null:pointer,5);
+            Desktop.Reader=()=>scenario=="neighbor"?original with{Width=11}:original;
+            p.SubmitSpeech("click that",scenario=="missing"?null:pointer,5);
             p.QueueSpeech("dependent",null,6);
             Desktop.Observation=scenario switch{
                 "lost"=>null,
                 "changed title"=>pointer with{Title="New tab"},
                 "expired"=>pointer with{At=8100},
                 "drift"=>pointer with{Cursor=new(-20,20)},
+                "neighbor"=>pointer with{Cursor=new(-9,20)},
                 "different process"=>pointer with{Process=10},
                 _=>pointer
             };
             await p.FinishWithSpeech(owner);
             Check(scenario=="stable"?p.dispatches==1 && p.pendingTurns.Count==1:
-                p.dispatches==0 && p.pendingTurns.Count==0 && p.caption==BarStory.Text(HearReason.PointerMoved) && p.lastLive=="",
+                p.dispatches==0 && p.pendingTurns.Count==0 && p.caption==BarStory.Text(HearReason.PointerMoved) && p.lastLive=="" && p.priorSpeech=="",
                 "queued pointer "+scenario);
         }
         Desktop.Observation=null;
