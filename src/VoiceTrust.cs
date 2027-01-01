@@ -13,7 +13,7 @@ public partial class Popup
     /// identifies the speaker, not which person or recording supplied a yes.
     /// Never ask this before a stop.
     /// </summary>
-    bool TrustsVoice(float[] audio,bool matched)=>!OtherSoundDuring(audio) && (check || !OtherSound.Unsettled);
+    bool TrustsVoice(float[] audio,bool matched)=>!OtherSoundDuring(audio) && (check || !OtherSound.Unsettled && !OtherSound.UncertainDuring(audio.Length/16));
 
     // A final carries the answer from the moment it arrived, because decoding can outlast the sound.
     bool OtherSoundDuring(float[] audio)=>
@@ -30,16 +30,23 @@ public partial class Popup
     {
         clickTurns.RemoveWhere(x=>x<id-32);
         // Keep the original approval requirement through delayed decoding.
-        if(!TrustsVoice(audio,SpeakerFilter.Enabled))clickTurns.Add(id);
+        if(OtherSoundDuring(audio) || AnswerExpected && !TrustsVoice(audio,SpeakerFilter.Enabled))clickTurns.Add(id);
     }
     // Push to talk. The answer is kept when the microphone closes, because readings stop
     // while the words are decoded.
     long micOpened;
-    volatile bool micSound;
-    void OpenSpokenTurn(){micOpened=Now;micSound=true;}
-    void EndSpokenTurn()=>micSound=OtherSound.Unsettled || OtherSound.Within(Now-micOpened);
-    bool SpokenTurnNeedsClick=>!check && (micSound || OtherSound.Unsettled);
-
+    volatile bool micSound,micUncertain;
+    void OpenSpokenTurn(Func<bool>? firstReading=null){
+        micOpened=Now;micSound=false;micUncertain=true;
+        OtherSound.Check(firstReading??OtherSound.Playing);
+    }
+    void EndSpokenTurn(){
+        long elapsed=Now-micOpened;
+        micSound=OtherSound.Within(elapsed);
+        micUncertain=OtherSound.Unsettled || OtherSound.UncertainDuring(elapsed);
+    }
+    bool SpokenTurnClick(bool approval)=>!check && (micSound || approval && (micUncertain || OtherSound.Unsettled));
+    bool SpokenTurnNeedsClick=>SpokenTurnClick(true);
     // Refusing is always safe, so these count from any voice and over any sound.
     const string No=@"(?:no+|nope|nah|no (?:way|thanks|thank you)|(?:absolutely|certainly|definitely|of course|please|not|rather|better|let'?s) not|not (?:now|yet|that|this|today|really)|"+
         @"(?:please )?(?:don'?t|do not|never)(?: (?:you )?(?:do|approve|allow|continue|open|run|confirm|click|press|accept|proceed|want|bother|need|like)(?: (?:it|that|this|to|anything|(?:this|that) step))*)?|"+
@@ -96,71 +103,142 @@ internal static class OtherSound
         internal void Reset(){first=last=Never;Pending=false;}
     }
     static readonly PeakWindow peaks=new();
+    static readonly PeakWindow approvalPeaks=new();
+    static readonly PlaybackRelay relay=new();
+    static long unsafeAt=Never;
     // A single tick does not classify a sentence as background sound, but
     // cannot be used to approve an action or launch an app speculatively.
     internal static bool Unsettled{get{lock(peaks)return peaks.Pending;}}
-    // A reading that failed or stopped coming counts as sound.
-    internal static bool Within(long ms)
-    {
-        long now=Environment.TickCount64;
-        return now-Interlocked.Read(ref read)>1500 || now-Interlocked.Read(ref heard)<=ms;
+    static long fault=Never;
+    static bool failed;
+    static int generation;
+    static string source="app";
+    internal static bool Within(long ms){
+        lock(peaks)return heard!=Never && Environment.TickCount64-heard<=ms;
+    }
+    internal static bool Uncertain=>UncertainDuring(0);
+    internal static bool UncertainDuring(long ms){
+        lock(peaks){
+            long now=Environment.TickCount64;
+            return read==Never || now-read>1500 || failed || fault!=Never && now-fault<=ms ||
+                unsafeAt!=Never && now-unsafeAt<=ms+2000;
+        }
+    }
+    internal static string Reason(long ms){
+        lock(peaks){
+            if(Within(ms))return "audio playing "+source;
+            if(read==Never || Environment.TickCount64-read>1500)return "audio no reading yet";
+            return failed?"audio failed reading":"audio quiet";
+        }
+    }
+    // Collect all sessions into one observation. A broken endpoint must not
+    // hide a working one, or turn an incomplete scan into permission to approve.
+    internal sealed class Scan{
+        internal bool Failed;
+        internal readonly Dictionary<uint,float> Observed=new();
+        internal float Peak;
+        internal uint Owner;
+        internal void Each(int count,Action<int> inspect){
+            for(int i=0;i<count;i++){
+                try{inspect(i);}catch(Exception){Failed=true;}
+            }
+        }
+        internal void Add(float value,uint pid){
+            if(!float.IsFinite(value) || value<0 || value>1){Failed=true;return;}
+            if(!Observed.TryGetValue(pid,out float previous) || value>previous)Observed[pid]=value;
+        }
+    }
+    [ThreadStatic] static Scan? sample;
+    internal static bool Observe(Scan scan){
+        sample=scan;
+        foreach(var (pid,value) in scan.Observed)
+            if(pid!=(uint)Environment.ProcessId && value>=.01f)return true;
+        return false;
+    }
+    static string SafeName(uint pid){
+        if(pid==0)return "app";
+        try{
+            using var process=System.Diagnostics.Process.GetProcessById(checked((int)pid));
+            string name=process.ProcessName;
+            if(Regex.IsMatch(name,@"\A[a-zA-Z0-9_ .-]{1,40}\z"))return name;
+        }catch(Exception){}
+        return "app";
     }
     internal static void Check(Func<bool> playing)
     {
         if(Interlocked.Exchange(ref busy,1)!=0)return;
         try{
-            bool sound;
-            try{sound=playing();}
-            // This runs on a timer thread, where any escaped exception would close the app.
-            catch(Exception){sound=true;}
-            long now=Environment.TickCount64;
-            long last=Interlocked.Read(ref read);
-            // Nothing is known about a gap between two readings.
-            if(sound || last!=Never && now-last>1500)Interlocked.Exchange(ref heard,now);
-            Interlocked.Exchange(ref read,now);
-        }finally{Volatile.Write(ref busy,0);}
+            int started;
+            lock(peaks)started=generation;
+            sample=null;
+            bool sound=false,error=false;
+            try{sound=playing();}catch(Exception){error=true;}
+            var scan=sample;
+            lock(peaks){
+                if(started!=generation)return;
+                long now=Environment.TickCount64;
+                failed=error || scan?.Failed==true;
+                if(failed || read!=Never && now-read>1500)fault=now;
+                if(scan!=null){
+                    // Keep the unfiltered evidence for approvals. Even an excellent
+                    // playback match must never make a recorded "yes" trustworthy.
+                    if(approvalPeaks.Observe(sound?1f:0f,now))unsafeAt=now;
+                    var self=(uint)Environment.ProcessId;
+                    bool observedPrior=lastOwner!=0 && scan.Observed.ContainsKey(lastOwner);
+                    relay.Filter(scan.Observed,self,now);
+                    foreach(var (pid,value) in scan.Observed)
+                        if(pid!=self && value>scan.Peak){scan.Peak=value;scan.Owner=pid;}
+                    if(observedPrior && !scan.Observed.ContainsKey(lastOwner) && scan.Peak<.01f)heard=Never;
+                    sound=peaks.Observe(scan.Peak,now);
+                }else{peaks.Reset();approvalPeaks.Reset();relay.Reset();}
+                if(sound){heard=now;lastOwner=scan?.Owner??0;source=SafeName(lastOwner);}
+                read=now;
+            }
+        }finally{sample=null;Volatile.Write(ref busy,0);}
     }
 
-    // The microphone is closed, so a later gap means nothing.
+    static uint lastOwner;
     internal static void Rest(){
-        lock(peaks)peaks.Reset();
-        Interlocked.Exchange(ref read,Never);
+        lock(peaks){
+            approvalPeaks.Reset();unsafeAt=Never;relay.Reset();lastOwner=0;
+            generation++;peaks.Reset();heard=read=fault=Never;failed=false;source="app";
+        }
     }
-
     internal static bool Playing()
     {
         var used=new List<object>();
-        float loudest=0;
+        var scan=new Scan();
         T Keep<T>(T item){if(item!=null)used.Add(item);return item;}
         try{
             var devices=Keep((IDevices)Activator.CreateInstance(Type.GetTypeFromCLSID(new("BCDE0395-E52F-467C-8E3D-C4579291692E"))!)!);
             // Every active output: a call often uses another one than music.
             devices.EnumAudioEndpoints(0,1,out var outputs);Keep(outputs);
             outputs.GetCount(out int count);
-            for(int i=0;i<count;i++){
+            if(count==0)scan.Failed=true;
+            scan.Each(count,i=>{
                 outputs.Item(i,out var device);Keep(device);
                 var iid=typeof(ISessions).GUID;
                 device.Activate(ref iid,23,IntPtr.Zero,out object opened);Keep(opened);
                 ((ISessions)opened).GetSessionEnumerator(out var list);Keep(list);
                 list.GetCount(out int sessions);
-                for(int j=0;j<sessions;j++){
+                scan.Each(sessions,j=>{
                     list.GetSession(j,out object item);Keep(item);
                     var session=(ISession)item;
                     session.GetState(out int state);
-                    // Skip silent programs, GODVIEW itself and Windows' own notification sounds.
-                    if(state!=1 || session.IsSystemSoundsSession()==0)continue;
-                    if(session.GetProcessId(out uint owner)>=0 && owner==(uint)Environment.ProcessId)continue;
+                    // Skip inactive programs and Windows notification sounds.
+                    if(state!=1 || session.IsSystemSoundsSession()==0)return;
+                    if(session.GetProcessId(out uint owner)<0){scan.Failed=true;owner=0;}
                     ((IMeter)item).GetPeakValue(out float peak);
-                    if(!float.IsFinite(peak) || peak<0 || peak>1)throw new InvalidOperationException("Invalid audio meter reading.");
-                    loudest=Math.Max(loudest,peak);
-                }
-            }
-            lock(peaks)return peaks.Observe(loudest,Environment.TickCount64);
+                    scan.Add(peak,owner);
+                });
+            });
+            return Observe(scan);
         }finally{
-            for(int i=used.Count-1;i>=0;i--)Marshal.ReleaseComObject(used[i]);
+            for(int i=used.Count-1;i>=0;i--){
+                try{Marshal.ReleaseComObject(used[i]);}catch(Exception){scan.Failed=true;}
+            }
         }
     }
-
     [ComImport,Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IDevices{void EnumAudioEndpoints(int flow,int states,out IOutputs outputs);}
     [ComImport,Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

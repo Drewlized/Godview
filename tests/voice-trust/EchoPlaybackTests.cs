@@ -3,6 +3,7 @@ namespace DrewOrbit;
 partial class Popup
 {
     static void EchoPlaybackTests(){
+        RelayTests();
         var prior=Heard.Level;
         Heard.Level=null;
         try{

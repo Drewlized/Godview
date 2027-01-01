@@ -11,6 +11,8 @@
   <ItemGroup>
     <Compile Include="Program.cs"/>
     <Compile Include="EchoPlaybackTests.cs"/>
+    <Compile Include="RelayTests.cs"/>
+    <Compile Include="$(Godview)/src/PlaybackRelay.cs"/>
     <Compile Include="$(Godview)/src/SecondCheck.cs"/>
     <Compile Include="$(Godview)/src/PersonalIntent.cs"/>
     <Compile Include="$(Godview)/src/PlaybackRisk.cs"/>
@@ -111,7 +113,7 @@
         Cut("HandsFree.cs","bool MatchesReview(")+Cut("SteeringTurn.cs","void KeepTaskWithMic(")+Cut("SteeringTurn.cs","void ForgetHearing(")+Cut("FilesTurn.cs","async Task<string?> FileReply(")+Cut("FilesTurn.cs","async Task<string> OpenFile(")+Cut("EverydayTurn.cs","sealed record EverydayAsk(")+Cut("Popup.cs","bool HoldNegatedSpeech(")+Cut("Popup.cs","const string ClickHint")+Cut("Popup.cs","bool clickOnly;")+Cut("CloseRequest.cs","async Task<string?> CloseReply(")+Cut("Popup.cs","async Task Review(");
       // Push to talk: the answer is taken when the microphone closes, before the mode changes.
       all+="bool askedOverSound;\n"+Cut("Popup.cs","internal static string? ChatReason(")+Cut("Popup.cs","static bool PlainAction(")+Cut("SecondCheckTurn.cs","async Task Agree(")+Cut("SecondCheckTurn.cs","bool AnswersSecondLook(");
-      foreach(var wired in new[]{"voice.Transcribing+=()=>{EndSpokenTurn();","OpenSpokenTurn();","with{Click=SpokenTurnNeedsClick}"})
+      foreach(var wired in new[]{"voice.Transcribing+=()=>{EndSpokenTurn();","OpenSpokenTurn();","with{Click=SpokenTurnClick(windowsAsked!=nothingOpen)}"})
         if(File.ReadAllText(Path.Combine(Root,"src","Popup.cs")).IndexOf(wired,StringComparison.Ordinal)<0)throw new Exception("Popup.cs no longer has "+wired);
       // The one line in Run that decides whether a reply can approve by itself.
       var popup=File.ReadAllText(Path.Combine(Root,"src","Popup.cs"));int line=popup.IndexOf("var windowsAsked=",StringComparison.Ordinal);

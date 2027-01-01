@@ -116,6 +116,7 @@ public static partial class Desktop{
         // No enumeration, including other tab strips, before an unqualified
         // click has first had a chance to bind to the active window.
         if(front!=null && command.Target.Length==0){
+            if(command.Verb=="scroll")return [front];
             if(command.Verb=="back" && command.Value=="" && Browser(front.Handle))return [front];
             if(click?.Question!=null)return [front];
             if(search && FindPersonal(front.Handle,click!,ct)!=null)return [front];

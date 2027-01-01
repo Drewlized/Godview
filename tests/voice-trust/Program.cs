@@ -158,11 +158,11 @@ partial class Popup{
     // The steps of Run around ListenAsync, with the timer's readings.
     async Task PushToTalk(string words,Room room,int decoding){
         void Tick(){Clock.Skip(200);if(room!=Room.Unknown || mode!=1)ReadOtherSound(()=>room==Room.Playing);}
-        EndTurn();var asked=TakeWindowsTurn();var current=session=new();mode=1;OpenSpokenTurn();
+        EndTurn();var asked=TakeWindowsTurn();var current=session=new();mode=1;OpenSpokenTurn(()=>room==Room.Unknown?throw new InvalidOperationException():room==Room.Playing);
         for(int i=0;i<8;i++)Tick();
         EndSpokenTurn();mode=2;
         for(int i=0;i<decoding;i+=200)Tick();
-        asked=asked with{Click=SpokenTurnNeedsClick};
+        asked=asked with{Click=SpokenTurnClick(asked!=nothingOpen)};
         try{answer=await WindowsTurn(words,0,asked,current.Token)??"";}catch(OperationCanceledException){}
         if(session==current)EndTurn();
     }
@@ -378,9 +378,33 @@ partial class Popup{
         Is(!meter.Observe(.03f,1800) && meter.Pending,"stale samples do not confirm a new peak");
         Hear(Room.Quiet);
         OtherSound.Check(()=>meter.Observe(float.NaN,2000));
-        Is(OtherSound.Within(1000),"meter failure blocks approval");
+        Is(!OtherSound.Within(1000) && OtherSound.Uncertain && OtherSound.Reason(1000)=="audio failed reading","invalid meter vetoes approval only");
+        OtherSound.Rest();
+        Is(!OtherSound.Within(1000) && OtherSound.Reason(1000)=="audio no reading yet","rest clears prior observation");
+        var first=Open();
+        first.OpenSpokenTurn(()=>false);
+        Is(!OtherSound.Uncertain && OtherSound.Reason(1000)=="audio quiet","microphone open samples immediately");
+        bool Mixed(){
+            var scan=new OtherSound.Scan();
+            scan.Each(2,output=>{
+                if(output==0)throw new InvalidOperationException();
+                scan.Each(3,session=>{
+                    if(session==0)throw new InvalidOperationException();
+                    scan.Add(session==1 ? .15f : .001f,0);
+                });
+            });
+            return OtherSound.Observe(scan);
+        }
+        OtherSound.Check(Mixed);
+        Is(OtherSound.Unsettled && OtherSound.Uncertain && !OtherSound.Within(1000),"broken output and session do not hide first valid sample");
+        Clock.Skip(200);OtherSound.Check(Mixed);
+        Is(OtherSound.Within(1000) && OtherSound.Reason(1000)=="audio playing app","working output still confirms playback");
+        OtherSound.Rest();
+        Is(!OtherSound.Within(1000) && !OtherSound.Unsettled,"rest drops confirmed playback");
+        OtherSound.Check(()=>{OtherSound.Rest();return true;});
+        Is(!OtherSound.Within(1000) && OtherSound.Uncertain,"rest invalidates an in-flight sample");
         SpeakerFilter.Enabled=false;SpeakerFilter.Same=true;
-        foreach(var room in new[]{Room.Quiet,Room.Playing}){
+        foreach(var room in Enum.GetValues<Room>()){
             foreach(string words in new[]{"open YouTube","scroll down","switch to Discord","click the first video","pause"}){
                 var p=Open();
                 for(int pass=1;pass<=2;pass++){
@@ -401,7 +425,7 @@ partial class Popup{
                 await p.Say("delete these files");
                 Is(p.windowsOpen.Direct!=null && p.Done.Count==0,$"delete asks first: {room}, trained={trained}");
                 Hear(room);await p.Say("yes");
-                bool requireClick=room==Room.Playing;
+                bool requireClick=room!=Room.Quiet;
                 Is(p.Card==requireClick && p.Done.Contains("recycled")!=requireClick,
                     $"delete plus yes: {room}, trained={trained}");
                 if(requireClick && p.Card){
@@ -666,10 +690,10 @@ partial class Popup{
         // How long a sound counts.
         Hear(Room.Playing);Clock.Skip(1400);Meter(false);Clock.Skip(1400);Meter(false);
         Is(OtherSound.Within(3000) && !OtherSound.Within(2500),"a sound is remembered for its age");
-        Clock.Skip(1600);Is(OtherSound.Within(1),"missing readings count as sound");
-        Meter(false);Is(OtherSound.Within(1),"a gap counts as sound");
+        Clock.Skip(1600);Is(!OtherSound.Within(1) && OtherSound.Uncertain && OtherSound.Reason(1)=="audio no reading yet","missing readings veto approval only");
+        Meter(false);Is(!OtherSound.Within(1) && OtherSound.UncertainDuring(500),"gap vetoes overlapping approval only");
         OtherSound.Rest();Clock.Skip(60000);Meter(false);Is(!OtherSound.Within(3000),"a closed microphone leaves no gap");
-        OtherSound.Check(()=>throw new InvalidOperationException());Is(OtherSound.Within(1),"a failed reading counts as sound");
+        OtherSound.Check(()=>throw new InvalidOperationException());Is(!OtherSound.Within(1) && OtherSound.Uncertain && OtherSound.Reason(1)=="audio failed reading","failed reading vetoes approval only");
         // Switching the microphone back on during a task keeps the click.
         Hear(Room.Playing);var back=Open();_=back.Ask(true);back.KeepTaskWithMic();Is(back.reviewCode==0 && back.CodeHint.Text==ClickHint,"the microphone does not turn a click card into a spoken one");
         // An unsure "close chrome" after a delete question. "No" and then "yes" must not reach the delete.

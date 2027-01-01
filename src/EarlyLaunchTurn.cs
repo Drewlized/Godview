@@ -24,7 +24,7 @@ public partial class Popup
     }
     // Both immediate and delayed guesses need quiet. Recheck on the worker
     // because playback can start while the launch is waiting to run.
-    bool EarlyQuiet()=>!voice.RecentOutput && !OtherSound.Unsettled && !OtherSound.Within(2000);
+    bool EarlyQuiet()=>!voice.RecentOutput && !PlaybackWindow() && !OtherSound.Unsettled && !OtherSound.Uncertain && !OtherSound.Within(2000);
     bool EarlyAllowed(string words)=>Live && !check && !fieldMode && !standby && mode==1 && session==null && consent==null && pendingChoice==null &&
         pausedTask==null && possibleStop==null && numberBoard==null && attach==0 && Navigate.IsChecked==true && !SpeakerFilter.Enabled && !IsEcho(words) && EarlyQuiet();
     bool StartEarly(string words,bool settled,CancellationToken token)

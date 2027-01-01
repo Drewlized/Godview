@@ -681,7 +681,8 @@ public partial class Popup : Window
                 State(1,"Mic on");TalksNow();OpenSpokenTurn();
                 text=await voice.ListenAsync(v=>{if(!token.IsCancellationRequested)hearMeter.Offer(Orb.Input=SmallOrb.Input=v);},token);
                 token.ThrowIfCancellationRequested();
-                windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
+                windowsAsked=windowsAsked with{Click=SpokenTurnClick(windowsAsked!=nothingOpen)};
+                TraceStep(OtherSound.Reason(Now-micOpened));
                 if(string.IsNullOrWhiteSpace(text)){Home("I couldn’t make out any words","Nothing was changed");noWords=true;return;}
                 if(PrivateInput(text)){Home("Enter credentials directly in their field.","Nothing was saved.");return;}
                 var said=SpokenRepair.Resolve(text);
@@ -723,7 +724,7 @@ public partial class Popup : Window
             // review. Require a real click before any of the fixed close paths.
             if(askedOverSound && !conversationOnly && request!=1 && !check && !fieldMode &&
                !AssistantAddress.Discussion(q) && !SpokenRepair.IsConversation(q) &&
-               PlaybackRisk.Closes(q)){
+               (PlaybackRisk.Closes(q) || PhraseGuard.Lasting(q))){
                 await Review(q,"Close or discard this work?","Confirm",token,click:true);
             }
             // Bind this path to actual user input before resolving suggestions,

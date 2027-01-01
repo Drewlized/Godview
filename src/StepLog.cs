@@ -24,6 +24,8 @@ internal sealed class StepLog
     internal static string? Kept(string stage){
         if(stage.StartsWith("window sample",StringComparison.Ordinal))return null; // Every five seconds, about pictures.
         // Closed vocabulary. Never log the requested site, app or transcript.
+        if(stage is "audio quiet" or "audio failed reading" or "audio no reading yet")return stage;
+        if(System.Text.RegularExpressions.Regex.IsMatch(stage,@"\Aaudio playing [a-zA-Z0-9_ .-]{1,40}\z"))return stage;
         if(stage is "chat reported command" or "chat read-only" or "chat other sound" or "chat conversation" or
            "route other sound" or "route unresolved" or "site dispatch" or "installed dispatch")return stage;
         if(stage.StartsWith("route ",StringComparison.Ordinal))return "route";

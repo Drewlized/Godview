@@ -1,0 +1,84 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace DrewOrbit;
+
+public partial class Popup
+{
+    // Fixture-only constructor. No XAML, Loaded handler, tray or listening session.
+    readonly struct ReplayOnly { }
+    Popup(ReplayOnly _) { }
+
+    internal static bool PlaybackProbe(StreamWriter log)
+    {
+        bool prior=fieldMode;
+        fieldMode=true;
+        try{
+            var probe=new Popup(new ReplayOnly());
+            try{return probe.CheckReplay(log);}
+            finally{probe.voice.Dispose();probe.brain.Dispose();}
+        }finally{fieldMode=prior;}
+    }
+
+    bool CheckReplay(StreamWriter log)
+    {
+        const string reply="Here are the results for tomorrow morning.";
+        const string misheard="open YouTube";
+        echo=reply;
+        var reference=voice.OutputReference;
+        var writer=new PlaybackReference.Writer(reference,24000);
+        // The production writer converts Kokoro PCM16 to the 16 kHz reference.
+        voice.GenerateKokoro(reply,0,1,(bytes,bytesUsed)=>{
+            writer.Add(MemoryMarshal.Cast<byte,short>(bytes.AsSpan(0,bytesUsed)));
+            ObservePlayback();
+        },CancellationToken.None);
+        long count=reference.Position,played=reference.LastSound;
+        if(count<4800 || count>16000*20)throw new InvalidDataException("Unexpected Kokoro reference duration.");
+        float[] source=new float[(int)count];
+        if(!reference.Copy(count,source))throw new InvalidDataException("Playback reference was not available.");
+        static double Rms(float[] samples)=>Math.Sqrt(samples.Average(v=>(double)v*v));
+        double rms=Rms(source);
+        if(!(rms>0))throw new InvalidDataException("Kokoro generated no sound.");
+        float[] AtLevel(int db){
+            double gain=Math.Pow(10,db/20d)/rms;
+            return source.Select(s=>(float)Math.Clamp(s*gain,-1,1)).ToArray();
+        }
+        bool ok=true;
+        void Check(bool result,string name){
+            ok&=result;
+            log.WriteLine($"REPLAY {(result?"PASS":"FAIL")} {name}");
+        }
+        echoEnd=Now+1200;
+        Check(!IsEcho(misheard),"unrelated transcript cannot match text alone");
+        long duration=(count+15)/16;
+        foreach(int db in new[]{-51,-53,-55,-37,-30,-22}){
+            bool soft=db<=-51;
+            var samples=AtLevel(db);
+            double measured=20*Math.Log10(Rms(samples));
+            double peak=20*Math.Log10(samples.Max(s=>Math.Abs(s)));
+            NotePlayback(samples,played);
+            bool during=LowPlaybackEcho(misheard,samples);
+            // Simulate capture starting 1.5 seconds after the last audible
+            // output. Include the entire clip duration in the endpoint time.
+            var delayed=(float[])samples.Clone();
+            NotePlayback(delayed,played+1500+duration);
+            bool after=LowPlaybackEcho(misheard,delayed);
+            Check(Math.Abs(measured-db)<.5 && during==soft && after==soft &&
+                IsMine(misheard,delayed)==soft,
+                FormattableString.Invariant($"Kokoro rms={measured:F1}dB peak={peak:F1}dB during={during} delayed={after}"));
+        }
+        var quiet=AtLevel(-53);
+        NotePlayback(quiet,played+duration+500);
+        reference.Clear();
+        Check(LowPlaybackEcho(misheard,quiet),"queued endpoint retains playback after reference clear");
+        Check(!IsMine("stop",quiet) && !IsMine("no",quiet) && !IsMine("don't delete it",quiet),
+            "stop and refusal pass during the echo tail");
+        var later=AtLevel(-53);
+        NotePlayback(later,played+duration+PlaybackTailMs+500);
+        Check(!LowPlaybackEcho(misheard,later),"same quiet command after playback tail passes");
+        return ok;
+    }
+}

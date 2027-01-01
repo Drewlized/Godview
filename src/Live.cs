@@ -376,6 +376,10 @@ public partial class Popup
         Caption("Getting ready  ·  you can start talking");
         }
         Flow(phrase,"live voice started");
+        if(!check){
+            OtherSound.Check(OtherSound.Playing);
+            Flow(phrase,OtherSound.Reason(0));
+        }
         try
         {
             _=brain.WakeIfResting();
@@ -719,6 +723,7 @@ public partial class Popup
     {
         if(token.IsCancellationRequested)return;
         if(!CurrentStream(token) || (final && ReplayedFinal(samples,token)))return; if(final || words.Length!=0)onset.Known(); Flow(phrase+1,final?"endpoint samples="+samples.Length+" "+StepLog.Level(samples):"interim characters="+words.Length);
+        if(final && !check)Flow(phrase+1,OtherSound.Reason(samples.Length/16+2000));
         // Don't interrupt, queue, speculate or approve on a quiet return of
         // our output. A partial stop is always handled without waiting.
         if(!final && WaitForEchoAudio(words,samples))return;
