@@ -8,4 +8,5 @@
   <ItemGroup>
     <Compile Include="../../src/TaskHistory.cs" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../../src/CredentialText.cs" /></ItemGroup>
 </Project>

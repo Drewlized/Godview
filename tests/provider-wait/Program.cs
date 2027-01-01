@@ -26,6 +26,27 @@ class Program{
     static async Task Main(){
         const string json="""{"content":[{"type":"text","text":"Hi"},{"type":"text","text":" there"}],"stop_reason":"end_turn"}""";
         var claude=new Remote(Remote.Claude,"claude-test",false,false,"fixture");
+        foreach(var provider in new[]{claude,new Remote(Remote.OpenAI,"gpt-test",false,false,"fixture")}){
+            foreach(object item in new object[]{
+                new{role="user",content="my password is sunflower"},
+                new{role="assistant",content="OTP 598 123"},
+                new{role="user",content=new[]{new{type="text",text="my pin is 2578"}}}
+            }){
+                bool blocked=false;
+                try{provider.Payload([item],false);}catch(IOException e){blocked=e.Message=="Private text cannot be sent to a provider.";}
+                Check(blocked,"reject private provider text before submission");
+            }
+            foreach(object image in new object[]{
+                new{type="image_url",image_url=new{url="data:image/jpeg;base64,AA=="}},
+                new{type="image",source=new{data="AA=="}},
+                new{type="input_image",text="safe label"}
+            }){
+                bool blocked=false;
+                try{provider.Payload([new{role="user",content=new[]{image}}],true);}catch(IOException){blocked=true;}
+                Check(blocked,"refuse unverified pictures before serialization");
+            }
+            Check(provider.Payload([new{role="user",content="click the password box"}],false).Length>0,"allow a field navigation instruction");
+        }
         using(var client=Client(()=>Task.FromResult(Ok(new StringContent(json)))))
             Check(await claude.ClaudeReply(client,[],default)=="Hi there","complete message");
         using(var client=Client(()=>Task.FromResult(Ok(new StringContent(json.Replace("end_turn","max_tokens")))))){

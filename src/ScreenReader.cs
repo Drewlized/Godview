@@ -16,6 +16,7 @@ namespace DrewOrbit;
 // Both run on the processor, so they may run while the person is still talking.
 internal sealed record ScreenReading(Desktop.Snapshot View,ScreenNotes Notes,byte[] Digest,IReadOnlyList<ScreenNotes.Word> Words,Rectangle[] Secrets)
 {
+    internal bool Requested {get;init;}
     internal bool Shows(IntPtr window)=>View.Window==window && Desktop.Current(View);
     // A small picture of the part that a question is about.
     internal string Picture(Rectangle part){
@@ -42,14 +43,15 @@ internal static class ScreenReader
     // A window that answers slowly must not hold up the answer. The words in the picture are then enough.
     static readonly BoundedReader controls=new();
     static readonly TimeSpan ControlTime=TimeSpan.FromMilliseconds(900);
-    internal static async Task<ScreenReading> Read(IntPtr window,ScreenReading? prior,CancellationToken token){
-        // Before anything is read. The question then goes the ordinary way.
-        if(await Desktop.MayBePrivate(window,token).ConfigureAwait(false))throw new InvalidOperationException("That window may be private.");
+    internal static async Task<ScreenReading> Read(IntPtr window,ScreenReading? prior,CancellationToken token,bool requested=false){
+        // Only a confirmed local question may read a private or unclassified browser window.
+        if(!requested && await Desktop.MayBePrivate(window,token).ConfigureAwait(false))throw new InvalidOperationException("That window may be private.");
         var parts=controls.TryRead(ct=>Controls(window,ct),ControlTime,token);
         var view=await Task.Run(()=>Desktop.CaptureMoment(window,true),token).ConfigureAwait(false);
         var digest=SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(view.Image));
         // The same picture has the same words.
-        IReadOnlyList<ScreenNotes.Word> words=prior!=null && prior.View.Window==window && prior.View.Area==view.Area && prior.Digest.AsSpan().SequenceEqual(digest)?prior.Words:
+        bool reuse=prior!=null && prior.Requested==requested && prior.View.Window==window && prior.View.Area==view.Area && prior.Digest.AsSpan().SequenceEqual(digest);
+        IReadOnlyList<ScreenNotes.Word> words=reuse?prior!.Words:
             await Words(view,token).ConfigureAwait(false);
         ScreenNotes.Control[]? seen=null;
         try{seen=await parts.ConfigureAwait(false);}
@@ -58,9 +60,11 @@ internal static class ScreenReader
         // Without the controls nobody knows which words belong to a password.
         if(seen==null)throw new InvalidOperationException("The controls could not be read.");
         (seen,var secrets)=ScreenSecrets.Hide(seen,words);
+        // Cached words already exclude credentials. Retain their original image masks as well.
+        if(reuse)secrets=secrets.Union(prior!.Secrets).ToArray();
         words=words.Where(w=>!secrets.Any(s=>s.IntersectsWith(w.Box))).ToArray();
         if(!Desktop.Current(view))throw new InvalidOperationException("The active window changed.");
-        return new(view,ScreenNotes.Build(view.Title,view.Area,seen,words),digest,words,secrets);
+        return new(view,ScreenNotes.Build(CredentialText.Redact(view.Title),view.Area,seen,words),digest,words,secrets){Requested=requested};
     }
     static async Task<IReadOnlyList<ScreenNotes.Word>> Words(Desktop.Snapshot view,CancellationToken token){
         try{
@@ -91,7 +95,7 @@ internal static class ScreenReader
             if(box.IsEmpty || double.IsInfinity(box.Width) || box.Width<2 || box.Height<2)continue;
             string kind=c.ControlType.ProgrammaticName.Replace("ControlType.","");
             // Never even hold what a password box contains. "Show password" can turn it into an ordinary box.
-            bool secret=c.IsPassword || kind=="Edit" && ScreenSecrets.Name.IsMatch(c.Name??"");
+            bool secret=c.IsPassword || (kind is "Edit" or "ComboBox") && (ScreenSecrets.Name.IsMatch(c.Name??"") || ScreenSecrets.Name.IsMatch(c.HelpText??""));
             string value=secret?"":e.GetCachedPropertyValue(ValuePattern.ValueProperty,true) as string??"";
             // A whole document as one value has no rows. The picture's words have them.
             if(value.Length>200 || value.Contains('\n')){value="";if(kind=="Edit")kind="Document";}

@@ -48,6 +48,7 @@ internal static class TaskHistoryRules{
         @"|\blook(?:ing)?\b(?: (?:up|for|into)\b)?|\b(?:find|show) me\b|\b(?:find|browse|research|play|watch|listen to|shop for|buy|order|book)\b"+
         @"|\b(?:pictures?|images?|photos?|videos?|songs?|articles?|pages?|websites?|sites?|info|information|news|results|directions|reviews?) (?:of|for|about|on|to|by)\b|\babout\b",Options);
     internal static (string Text,bool Whole) Keep(string request){
+        if(CredentialText.Contains(request))return (string.Empty,false);
         string text=Regex.Replace(request,"[\"“”][^\"“”]*(?:[\"“”]|$)","“…”");
         // Whichever comes first, so nothing after it is kept.
         int cut=new[]{Writing.Match(text),Looking.Match(text)}.Where(m=>m.Success && m.Index+m.Length<text.Length)
@@ -169,12 +170,15 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
         if(file?.Version!=1 || file.Items==null || file.Items.Any(t=>t==null || t.Id==Guid.Empty || string.IsNullOrWhiteSpace(t.Request) || t.Steps==null))
             throw new InvalidDataException("Task history is not readable.");
         var oldest=Time-Retention;
-        var kept=file.Items.Where(t=>t.Updated>=oldest).Select(TaskHistoryRules.Tidy).ToList();
+        var kept=file.Items.Where(t=>t.Updated>=oldest && Safe(t)).Select(TaskHistoryRules.Tidy).ToList();
         stale=!kept.SequenceEqual(file.Items);
         return kept;
     }
 
+    static bool Safe(PastTask task)=>!CredentialText.Contains(task.Request) && !CredentialText.Contains(task.Said) &&
+        !task.Steps.Any(CredentialText.Contains);
     void Save(List<PastTask> items){
+        items.RemoveAll(t=>!Safe(t));
         items=items.OrderByDescending(t=>t.Updated).Take(Capacity).ToList();
         var data=protect(JsonSerializer.SerializeToUtf8Bytes(new PastTasks(1,items)));
         string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -215,6 +219,8 @@ internal sealed class TaskHistory(string path,Func<byte[],byte[]> protect,Func<b
     }
 
     internal Guid? Begin(string request,string? said=null){
+        if(CredentialText.Contains(request))return null;
+        if(CredentialText.Contains(said))said="";
         using var lease=Lease();
         if(!File.Exists(path))return null;
         var items=Load();

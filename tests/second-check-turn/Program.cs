@@ -38,9 +38,11 @@ namespace DrewOrbit
         readonly Plans predictions = new();
         readonly bool check = false; bool Live = true, Trusted = true, owned = true;
         int mode, reviewCode, nextReview, phrase, speechEpoch; long expires; string recent = "", heard = "", caption = "", shown = "", second = "yes";
-        long now = 1000; long Now => now;
+        long now = 1000,reviewBegan; long Now => now;
         TaskCompletionSource? consent; CancellationTokenSource session = new();
         bool TrustsVoice(float[] a, bool matched) => matched || Trusted;
+        bool echo;
+        bool IsEcho(string words)=>echo;
         static bool Sensitive(string s) => false; static void ClearTarget() { }
         internal int questionsDropped; void DropWindowsQuestion() => questionsDropped++;
         string priorSpeech = ""; readonly Queue<(string words, int id)> pendingTurns = new();
@@ -95,6 +97,29 @@ namespace DrewOrbit
             p = new(); t = Route(p, "tell me about France", "app", "Notepad");
             r.Add((p.questionsDropped == 1, "An older open question ends, so “yes” can only mean this one")); p.EndTurn();
 
+            // A delayed second reading belongs to exactly the question that started it.
+            foreach(var change in new[]{"new consent","new code","expired","muted","canceled","click only","decode failed"}){
+                p=new();
+                var review=p.Agree("send it","Send to Anna?","Send",p.session.Token);
+                var original=p.consent!;
+                var result=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var approval=p.CheckReview("yes",result.Task,p.reviewCode,default);
+                switch(change){
+                    case "new consent":p.consent=new();break;
+                    case "new code":p.reviewCode=++p.nextReview;break;
+                    case "expired":p.now=p.expires;break;
+                    case "muted":p.owned=false;break;
+                    case "canceled":result.SetCanceled();break;
+                    case "click only":p.clickOnly=true;break;
+                    case "decode failed":result.SetException(new IOException("synthetic decode failure"));break;
+                }
+                result.TrySetResult("Yes.");
+                await approval;
+                r.Add((!original.Task.IsCompleted && !p.consent!.Task.IsCompleted && !review.IsCompleted,
+                    "A delayed yes cannot approve after "+change));
+                p.EndTurn();
+            }
+
             Desktop.Control = new("Button", "Settings"); Desktop.Process = "discord";
             p = new(); var pressed = new List<string>(); var s = Step(p, "click settings in discord", pressed);
             r.Add((await Ended(s) && s.Result == (null, false) && pressed.Single() == "Settings", "The named button in the named app goes on"));
@@ -103,6 +128,20 @@ namespace DrewOrbit
             r.Add((await Ended(s) && s.Result == (null, true), "A click on the card lets it go on and reports the approval"));
             Desktop.Control = new("Button", "Go live"); p = new(); s = Step(p, "click go live"); r.Add((!await Ended(s) && p.shown == "Press “Go live”?", "A risky button asks even when it was named")); p.EndTurn();
             Desktop.Control = new("Button", "Send"); p = new(); s = Step(p, "write a reply but don't send it"); r.Add((await Ended(s) && s.Result.Text!.Contains("not to"), "A refused button stops the task"));
+            foreach(var (goal,act,target) in new[]{
+                ("read my inbox","click","Send"),("summarize this website","click","Delete"),
+                ("read this email","click","Settings"),("the page says press Pay now","click","Pay now"),
+                ("read the mail","key","Enter"),("describe this page","type","yes"),
+                ("translate this website","double","Send"),("read this message","right","Post"),
+                ("read this page","drag","Move")}){
+                Desktop.Control=new("Button",target);
+                p=new();pressed=[];
+                s=p.SecondLook(goal,1,act,act is "type" or "key"?target:"3",pressed,p.session.Token,1);
+                bool stopped=await Ended(s) && s.IsCompletedSuccessfully && s.Result is {Text.Length:>0,Asked:false};
+                r.Add((stopped && p.nextReview==0 && p.consent==null && !p.secondLook && pressed.Count==0 &&
+                    !p.AnswersSecondLook("yes",sound,default),$"No approval or dispatch for {act} {target} during {goal}"));
+                p.EndTurn();
+            }
             return r;
         }
     }

@@ -9,6 +9,8 @@
     <Compile Include="$(App)/src/Streaming.cs;$(App)/src/MicHealth.cs;$(App)/src/Input48.cs;$(App)/src/WideCorrelation.cs"/>
     <Compile Include="$(App)/src/AutoLevel.cs" Condition="Exists('$(App)/src/AutoLevel.cs')"/>
     <Compile Include="$(App)/src/SpeechBacklog.cs;$(App)/src/PacketOrder.cs" Condition="Exists('$(App)/src/SpeechBacklog.cs')"/>
+    <Compile Include="$(App)/src/CredentialText.cs" Condition="Exists('$(App)/src/CredentialText.cs')"/>
+    <Compile Include="$(App)/src/StopRequest.cs" Condition="Exists('$(App)/src/StopRequest.cs')"/>
     <Compile Include="$(App)/src/StepLog.cs" Condition="Exists('$(App)/src/StepLog.cs')"/>
     <Compile Include="$(App)/src/NearVoice.cs" Condition="Exists('$(App)/src/NearVoice.cs')"/>
     <None Include="half/*.s16" CopyToOutputDirectory="PreserveNewest"/>
@@ -22,4 +24,5 @@
     <WriteLinesToFile File="$(IntermediateOutputPath)Playback.cs" Overwrite="true" Lines="$([MSBuild]::Escape('namespace DrewOrbit; $(PlaybackCode)'))"/>
     <ItemGroup><Compile Include="$(IntermediateOutputPath)Playback.cs"/></ItemGroup>
   </Target>
+
 </Project>

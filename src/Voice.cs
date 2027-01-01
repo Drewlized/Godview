@@ -849,6 +849,7 @@ public sealed class Voice : IDisposable
         string selected;
         CancellationTokenSource generation,binding;
         lock(selectionLock) { selected=selectedVoice; generation=selection; binding=route; }
+        if(CredentialText.Contains(text))return;
         string spoken=PrepareSpeech(text);
         if (spoken.Length == 0) return;
         void CheckSelection()
@@ -983,7 +984,9 @@ public sealed class Voice : IDisposable
                     if(continuation==null || !await continuation.WaitToReadAsync(ct))break;
                     var rest=new StringBuilder();
                     while(continuation.TryRead(out var piece))rest.Append(piece).Append(' ');
-                    spoken=PrepareSpeech(rest.ToString());
+                    string next=rest.ToString();
+                    if(CredentialText.Contains(next))break;
+                    spoken=PrepareSpeech(next);
                     }while(spoken.Length!=0);
                     buffer.ReadFully = false;
                     if (!started) throw new IOException("The local voice produced no sound.");

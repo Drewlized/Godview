@@ -114,7 +114,7 @@ public partial class Popup{
     SpokenReply StartReply(string text,bool whole){
         CheckReplyScope();
         if(lastReply is {Finished:false})cutReply=lastReply;
-        return lastReply=new SpokenReply{Text=text,Whole=whole};
+        return lastReply=new SpokenReply{Text=CredentialText.Redact(text),Whole=whole};
     }
     void ForgetReplies()=>lastReply=cutReply=null;
     string? ReplyAgain(string request){
@@ -141,6 +141,7 @@ public partial class Popup{
         }finally{reply.Over(done,Now);}
     }
     async Task ReadAloud(string text,CancellationToken token){
+        if(CredentialText.Contains(text))return;
         State(3,"Speaking");FollowWords(text);
         echo=text;echoEnd=Now+1300;
         var choice=brain.Selection;

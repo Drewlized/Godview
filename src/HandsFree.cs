@@ -17,7 +17,9 @@ public partial class Popup
     bool standby;
     int reviewCode;
     int nextReview;
-    bool MatchesReview(string q,int expected)=>expected==reviewCode && CodeMatches(q,expected,Now,expires);
+    bool MatchesReview(string q,int expected)=>expected==reviewCode && !clickOnly &&
+        (CodeMatches(q,expected,Now,expires) ||
+         secondLook && expected!=0 && Now<expires && WindowsControl.YesNo(q)==true);
     long expires;
     static bool Wake(string q)=>Regex.IsMatch(Actions.CommandText(q).ToLowerInvariant().Replace("i'm","i m").Replace("i\u2019m","i m"),@"^(?:(?:hey |okay )?(?:drew )?orbit[ ,]*)?(?:wake up|resume listening|start listening|i m back)$");
     static bool SleepMic(string q)=>Regex.IsMatch(q,@"^(?:go on standby|pause listening|take a break|stand by|standby|pause (?:orbit|god ?view))$");
@@ -27,7 +29,7 @@ public partial class Popup
     bool ReviewWords(string words,bool final,bool verified=false){
         if(mode!=4 || reviewCode==0)return false;
         string q=Actions.CommandText(words).ToLowerInvariant();
-        if(!Regex.IsMatch(q,@"^(confirm|approve)\b"))return false;
+        if(!Regex.IsMatch(q,@"^(confirm|approve)\b") && !(verified && secondLook && WindowsControl.YesNo(q)==true))return false;
         if(final && verified && MatchesReview(q,reviewCode)){
             reviewCode=0;phrase++;heard="";DropDraft();predictions.Reset();consent?.TrySetResult();
         }else if(final && Now>=expires){
@@ -43,8 +45,13 @@ public partial class Popup
     async Task CheckReview(string partial,Task<string> decode,int expected,CancellationToken token){
         int epoch=speechEpoch;
         var pending=consent;
-        var refined=await decode;
-        if(!StillOwned(null,epoch,token) || mode!=4 || reviewCode!=expected || !ReferenceEquals(pending,consent))return;
+        bool answering=secondLook;
+        string refined;
+        try{refined=await decode;}
+        catch(OperationCanceledException){return;}
+        catch(Exception){refined="";}
+        if(!StillOwned(null,epoch,token) || mode!=4 || expected==0 || reviewCode!=expected || clickOnly ||
+           answering!=secondLook || pending is not {Task.IsCompleted:false} || !ReferenceEquals(pending,consent))return;
         var first=Actions.CommandText(partial).ToLowerInvariant();
         var final=Actions.CommandText(refined).ToLowerInvariant();
         if(MatchesReview(first,expected) && MatchesReview(final,expected))

@@ -9,4 +9,5 @@
     <Compile Include="../../src/TaskHistory.cs" />
     <Compile Include="../../src/TaskNotesWindow.cs" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../../src/CredentialText.cs" /></ItemGroup>
 </Project>

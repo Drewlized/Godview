@@ -562,6 +562,7 @@ internal sealed class Brain : IDisposable
     // Keep the latest exchange even when it alone is over the budget. Each half
     // may use what the other leaves, at least a share, and keeps both its ends.
     internal static void Remember(List<(string q,string a)> turns,string question,string answer){
+        if(CredentialText.Contains(question) || CredentialText.Contains(answer))return;
         const int budget=5500,share=budget/2;
         if(question.Length+answer.Length>budget){
             question=Shorten(question,Math.Max(share,budget-answer.Length));
@@ -622,10 +623,13 @@ internal sealed class Brain : IDisposable
         if(offlineOnly && remote!=null)throw new OperationCanceledException("Local vision is no longer selected.");
         var context=SynchronizationContext.Current;
         bool send=remote!=null;
+        // A raw frame has no proof that every sensitive pixel was obscured.
+        if(send && picture!=null)throw new IOException("Screen images stay on this PC. Use a local model for pictures.");
+        if(CredentialText.Contains(prompt))throw new IOException("Private text cannot be sent to a model.");
         string preferences=Preferences==null?"":await Preferences.Read(send,planner!=null,localFrame||picture!=null,token);
         token.ThrowIfCancellationRequested();
         RequireSelection(destination);
-        if(send && (picture!=null || planner!=null || localFrame) && !OnlineVision)
+        if(send && (planner!=null || localFrame) && !OnlineVision)
             throw new IOException("Use a local model or enable vision and desktop context for this provider.");
         int requestGeneration=0;
         if(!send){
@@ -643,6 +647,7 @@ internal sealed class Brain : IDisposable
         bool CurrentRequest()=>ReferenceEquals(destination,Selection) && (send || Volatile.Read(ref generation)==requestGeneration);
         if(!CurrentRequest())throw new OperationCanceledException("Provider changed.");
         using var progress=new BrainProgress(context,stream,token,CurrentRequest);
+        int previewLength=0;
         string identity=send?remote!.Model:ModelSafety.IsQwen4(wanted)?"Qwen4-35B-A3B":wanted=="27B"?"Qwen3.8-27B":$"Qwen3-VL-{wanted}";
         string userWords=planner==null && !localFrame?UserWords(prompt,picture!=null):prompt;
         var messages = new List<object> {
@@ -665,6 +670,7 @@ internal sealed class Brain : IDisposable
                 RequireSelection(destination);
                 var output=await remote!.Send(messages,planner!=null,planner!=null?null:s=>{started=true;Report(s);},token);
                 progress.Dispose();
+                output=Checked(output);
                 token.ThrowIfCancellationRequested();
                 if(!CurrentRequest())throw new OperationCanceledException("Provider changed.");
                 CloudNotice=null;
@@ -721,6 +727,7 @@ internal sealed class Brain : IDisposable
             throw;
         }finally{Volatile.Write(ref used,Environment.TickCount64);Interlocked.Decrement(ref running);}
         progress.Dispose();
+        response=Checked(response);
         if(!CurrentRequest())throw new OperationCanceledException("The local model changed while this response was running.");
         token.ThrowIfCancellationRequested();
         if(planner!=null)return response;
@@ -728,7 +735,14 @@ internal sealed class Brain : IDisposable
         if(!localFrame)Remember(history,userWords,WithoutNotice(response));
         return response;
 
-        void Report(string text)=>progress.Report(text);
+        void Report(string text){
+            string safe=CredentialText.Preview(text);
+            if(safe.Length<=previewLength)return;
+            previewLength=safe.Length;
+            progress.Report(safe);
+        }
+        static string Checked(string text)=>CredentialText.Contains(text)
+            ?throw new IOException("A private reply was withheld."):text;
     }
 
     internal readonly record struct DecodeTiming(int Tokens,double Milliseconds){

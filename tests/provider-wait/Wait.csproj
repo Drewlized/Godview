@@ -10,4 +10,5 @@
     <Compile Include="../../src/Providers.cs" />
     <Compile Include="obj/Brain.g.cs" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../../src/CredentialText.cs" /></ItemGroup>
 </Project>

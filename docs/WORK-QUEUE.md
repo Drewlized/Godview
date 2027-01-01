@@ -1,6 +1,6 @@
 # GODVIEW work queue
 
-**First priority · IN-21** Stop a looping reply on its second identical sentence. Replay 40 repeats and the 800-event speed test.
+**First priority · IN-22** Resolve the requested window before acting. Restore it, check it again immediately before input and retry focus once. Verify clicks, typing, scrolling and returning to the previous target on real windows.
 
 Use one row at a time. The lead assigns the next open ID in each lane. Read its note, the named code and the relevant test. Skip past conversations. Return the ID, change, check and remaining risk before picking up the next row. Only the lead integrates and pushes.
 
@@ -10,7 +10,13 @@ The **Check** column names a test group on the [local dashboard](../tools/live/R
 
 | ID | Lane | Check | Task | Short note |
 | --- | --- | --- | --- | --- |
+| IN-22 | Lead | Follow-up | Recover the intended target | Rank named apps, sites and tabs first, then visible controls, recent targets and eligible visible windows. Ask about ties and never replay a committed action. |
 | IN-21 | Lead | stream | Cut off repeated sentences | In Brain.cs compare adjacent sentences across event boundaries. Keep one copy, suppress repeated speech and preserve provider failures. Replay 40 copies and time 800 unique events. |
+| IN-23 | Lead | Reviewed | Use private windows on request | Test the local mail, account, password and private chat paths with a disposable window. A label cannot become a command. |
+| VO-14 | Voice | voice-trust | Accept one spoken yes | Bind both recognition results to one pending review. Reject a second yes, a late one or speech from media. |
+| VO-15 | Voice | Reviewed | Keep reading passive | A proposed click or Enter during a read-only task must stop before a confirmation can open. Exercise mail and website instructions. |
+| QA-08 | Checks | provider-wait | Filter provider payloads | Refuse credential-bearing requests and unverified screen images before serialization and transmission. Keep installed settings unchanged. |
+| UI-18 | Interface | Reviewed | Check late screen replies | In tests/screen-current verify early and ordinary replies against changed titles and targets before showing or remembering them. |
 | IN-01 | Lead | Reviewed | Account for the reference | Inventory the supplied folder by relative path and hash. Check all ten XAML templates and the three demo clips. Keep third-party assets out of the app. |
 | IN-02 | Lead | Reviewed | Apply the research | Match the Knowledge ledger T-059, T-087, T-128 and T-153 to dispatch, interruption, pointing and queue behavior. Review the actual code before editing. |
 | IN-03 | Lead | offline | Offer a Quick layout | In QuickBar.cs default new profiles to Quick. Preserve saved mini styles and check the old layouts in Verify.cs. |

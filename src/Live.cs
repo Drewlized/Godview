@@ -248,7 +248,7 @@ public partial class Popup
         bool finished;
         bool Current=>!token.IsCancellationRequested && (choice==null || ReferenceEquals(choice,popup.brain.Selection));
         public void Report(string text){
-            if(finished || !Current)return;
+            if(finished || !Current || CredentialText.Contains(text))return;
             choice??=popup.brain.Selection;
             popup.Answer.Text=text;
             popup.Caption(text);
@@ -256,7 +256,7 @@ public partial class Popup
         }
         public void Push(string text)
         {
-            if(finished || !Current)return;
+            if(finished || !Current || CredentialText.Contains(text))return;
             choice??=popup.brain.Selection;
             if(reply!=null)reply.Text=text;
             if(popup.Speak.IsChecked!=true || text.Length<=sent || text.Contains('`'))return;
@@ -279,7 +279,7 @@ public partial class Popup
         {
             if(playback==null || finished)return;
             finished=true;
-            if(Current){
+            if(Current && !CredentialText.Contains(text)){
                 popup.echo=text;reply!.Text=text;reply.Whole=true;
                 if(sent<text.Length)chunks.Writer.TryWrite(text[sent..].Trim());
             }
@@ -320,6 +320,7 @@ public partial class Popup
     }
     void Caption(string text)
     {
+        text=CredentialText.Redact(text);
         FollowWords(text);
         PillText.Text=text.Length>98?"…"+text[^96..]:text;
         PillText.ToolTip=text;
@@ -649,6 +650,7 @@ public partial class Popup
     int speechEpoch,typedId;
     readonly Queue<string> turnLog=new();
     internal void Flow(int id,string stage){
+        stage=CredentialText.Redact(stage);
         lock(turnLog){while(turnLog.Count>=256)turnLog.Dequeue();turnLog.Enqueue($"{Environment.TickCount64}ms {id} {stage}");}
         if(!check && !fieldMode)(steps??=new(Path.Combine(Folder,"voice-steps.log"))).Add(id,stage);
     }
@@ -808,6 +810,7 @@ public partial class Popup
     async Task CheckSpeaker(Task prior,string words,float[] samples,CancellationToken token,int epoch,
         SpeechDraft? prepared,Desktop.Pointing? point,int ticket,bool verifySpeaker,CancellationTokenSource? owner,TaskCompletionSource? held,long revision){
         var questionAtArrival=heardOpen;
+        int codeAtArrival=reviewCode;
         try{
             await prior; // A canceled follower must not report the queue drained ahead of its predecessor.
             if(!StillOwned(owner,epoch,token) && !Outlived(ref owner,epoch,token,words,ticket))return;
@@ -853,6 +856,8 @@ public partial class Popup
             }
             if(!standby && mode==3 && session!=null && !IsEcho(words))EndTurn();
             if(StaleApproval(questionAtArrival,words)){Flow(ticket,"stale queued confirmation");return;}
+            // Verification may finish after another action has opened its own review.
+            if(StaleReview(codeAtArrival,words)){Flow(ticket,"stale queued review");return;}
             Task completion=Task.CompletedTask;
             var nextPartial=new SpeechPartial(heard,draft);var nextPoint=spokenPoint;
             draft=SpeechDraft.Take(ref prepared);spokenPoint=point;
@@ -877,6 +882,10 @@ public partial class Popup
     void HandleWords(string words,bool final,float[] samples,CancellationToken token,Action<Task>? track=null,CancellationTokenSource? owner=null)
     {
         if(token.IsCancellationRequested)return;
+        if(CredentialText.Contains(words)){
+            if(final){heard="";DropDraft();predictions.Reset();Caption("Enter credentials directly in their field.");}
+            return;
+        }
         // A prefix can still become a noun or discussion. Only mute speech on barge-in.
         if(!final && StopWords(words) && mode!=3)return;
         if(standby){
@@ -903,7 +912,9 @@ public partial class Popup
             return;
         }
         string cmd=Actions.CommandText(words).ToLowerInvariant();
-        if(session!=null && Regex.IsMatch(cmd,@"^(?:yeah|okay|ok|mhm|mm hmm|uh huh|thanks|thank you|all right|got it|keep going then)$")){
+        // After a review closes, another yes must not queue up for the next step.
+        if(session!=null && (mode==2 && cmd=="yes" && !AnswerExpected ||
+            Regex.IsMatch(cmd,@"^(?:yeah|okay|ok|mhm|mm hmm|uh huh|thanks|thank you|all right|got it|keep going then)$"))){
             if(final){heard="";DropDraft();}return;
         }
         if(mode==2 && session!=null && cmd is ("pause task" or "pause the task" or "hold the task" or "pause work")){

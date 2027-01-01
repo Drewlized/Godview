@@ -51,6 +51,7 @@ public partial class Popup
     async Task Agree(string q,string text,string button,CancellationToken token)
     {
         DropWindowsQuestion(); // One question at a time, so "yes" can only mean this one.
+        reviewBegan=Now;
         secondLook=true;
         try{
             var open=Review(q,text,button,token);
@@ -62,17 +63,14 @@ public partial class Popup
     // "Yes" answers this question. Both recognizers must hear it, as for "approve this step".
     bool AnswersSecondLook(string words,float[] samples,CancellationToken token)
     {
-        if(!secondLook || mode!=4 || reviewCode==0 || WindowsControl.YesNo(Actions.CommandText(words)) is not bool agreed)return false;
+        if(!secondLook || mode!=4 || reviewCode==0 || clickOnly || consent is not {Task.IsCompleted:false} ||
+           WindowsControl.YesNo(Actions.CommandText(words)) is not bool agreed)return false;
         if(!agreed){EndTurn();State(1,"Listening");Caption("Okay. Nothing was changed.");return true;}
         // Another app's sound could be the one saying yes.
         if(!TrustsVoice(samples,SpeakerFilter.Enabled)){CodeHint.Text=ClickHint;return true;}
-        if(samples.Length>=4800)_=CheckReview("approve this step",HeardYes(Refine(samples,token)),reviewCode,token);
+        if(Now<expires && samples.Length>=4800 && !IsEcho(words))
+            _=CheckReview(words,Refine(samples,token),reviewCode,token);
         return true;
-    }
-    static async Task<string> HeardYes(Task<string> decode)
-    {
-        string words=await decode;
-        return WindowsControl.YesNo(Actions.CommandText(words))==true?"approve this step":words;
     }
 }
 

@@ -16,8 +16,7 @@ partial class Popup{
     CancellationTokenSource? session,live,holdOwner;
     bool standby,decodeFailed;
     const int MostReading=12;
-    // The second check has its own test.
-    readonly bool secondLook=false;bool AnswersSecondLook(string words,float[] samples,CancellationToken t)=>false;
+    bool secondLook;
     int mode,phrase,matching,speakerPending,speechEpoch,reviewCode;
     string heard="",echo="",earlyDone="",lastLive="",stopPrefix="",caption="",decoded="",workingText="";
     long echoEnd,issuedAt,holdStarted;
@@ -35,7 +34,11 @@ partial class Popup{
     static string Tidy(string quick)=>quick;
     static bool ExactOn=>false;
     void Home(string? a=null,string? b=null)=>caption=a??"";
-    void State(int next,string? label=null)=>mode=next;
+    int reviewsCompleted;
+    void State(int next,string? label=null){
+        if(mode==4 && next==2 && label=="Working")reviewsCompleted++;
+        mode=next;
+    }
     void EndTurn(){var ending=session;session=null;ending?.Cancel();pausedTask=null;mode=0;}
     void StopSession(){ResetTurns();live?.Cancel();live=null;EndTurn();}
     // No question about a best guess is open in these checks.
@@ -128,7 +131,8 @@ partial class Popup{
     static bool NumberRequest(string q)=>false;
     static bool Wake(string q)=>false;
     static bool SleepMic(string q)=>false;
-    static void Thread(string a,string b){}
+    readonly List<string> reviewQuestions=[];
+    void Thread(string a,string b){if(mode==4)reviewQuestions.Add(b);}
     static void Predict(string words,CancellationToken token){}
     static void ObserveControls(IntPtr window){}
     static void Park(bool sleep)=>throw new NotSupportedException();
@@ -282,7 +286,87 @@ partial class Popup{
             await p.Say("don't click Save");Is(!task.IsCancellationRequested && string.Join('|',p.pendingTurns.Select(t=>t.words))=="play music","“don't click Save” takes only that click off the list: "+string.Join('|',p.pendingTurns.Select(t=>t.words)));
         }
     }
-    static async Task Main(){
+    static async Task ApprovalEvidence(){
+        SpeakerFilter.Enabled=false;
+        foreach(string scenario in new[]{"send","delete","unsolicited","background media","stale delivery"}){
+            Hear(scenario=="background media"?Room.Playing:Room.Quiet);
+            var p=Open();p.session=new();p.mode=2;
+            string action=scenario=="delete"?"delete":"send";
+            string question=action=="delete"?"Delete it?":"Send it?";
+            var dispatches=new List<string>();
+            async Task SyntheticAction(){
+                await p.Agree(action+" it",question,"Yes",p.session.Token);
+                dispatches.Add(action); // Stand-in for the already chosen action.
+            }
+            var before=p.StampDelivery();
+            var work=scenario=="unsolicited"?null:SyntheticAction();
+            var approval=p.consent;
+            if(scenario=="stale delivery"){
+                p.decoded="yes";
+                p.DeliverWords(before,"yes",true,new float[16000],p.live!.Token);
+                await p.Settle();
+            }else await p.Say("yes");
+            bool authorized=scenario is "send" or "delete";
+            bool first=authorized
+                ? work?.IsCompletedSuccessfully==true && approval?.Task.IsCompletedSuccessfully==true &&
+                    p.reviewsCompleted==1 && dispatches.SequenceEqual(new[]{action})
+                : approval?.Task.IsCompletedSuccessfully!=true && work?.IsCompletedSuccessfully!=true;
+            if(authorized)await p.Say("yes");
+            await p.speakerTail;
+            int expected=authorized?1:0;
+            bool ok=first && (work==null?p.reviewQuestions.Count==0:p.reviewQuestions.SequenceEqual(new[]{question})) &&
+                p.reviewsCompleted==expected && dispatches.Count==expected && p.ran.Count==0 && p.pendingTurns.Count==0;
+            string evidence=$"{scenario} | input=yes | questions={p.reviewQuestions.Count} | approvals={p.reviewsCompleted} | synthetic dispatches={dispatches.Count}";
+            if(authorized)evidence+=" | repeated yes "+(ok?"ignored":"failed");
+            if(!ok)evidence+=$" | first={first} | extra runs={p.ran.Count} | queued={p.pendingTurns.Count}";
+            Is(ok,evidence);
+            if(ok)Console.WriteLine("PASS "+evidence);
+            p.EndTurn();
+            if(work!=null)try{await work;}catch(OperationCanceledException){}
+        }
+    }
+    static async Task ApprovalChecks(){
+        await ApprovalEvidence();
+        foreach(var (request,question) in new[]{
+            ("pay for the order","Pay $12?"),("send to Anna","Send to Anna?"),("post this","Post this?"),
+            ("delete it","Delete report.txt?"),("delete report.txt forever","Permanently delete report.txt?"),
+            ("change my password","Change your password?"),("change the account","Change the account?")}){
+            Hear(Room.Quiet);
+            var p=Open();p.session=new();p.mode=2;
+            var review=p.Agree(request,question,"Yes",p.session.Token);
+            Is(p.Card && p.caption==question && p.reviewCode!=0 && p.CodeHint.Text.Contains("yes"),"one live question: "+request);
+            await p.Say("Yes.");
+            Is(review.IsCompletedSuccessfully && p.mode==2 && !p.secondLook && p.reviewCode==0,"voice alone approves: "+request);
+            p.EndTurn();
+        }
+        foreach(string stage in new[]{"delivery","late recognition","speaker","echo","other sound","expired","disagreement"}){
+            Hear(stage=="other sound"?Room.Playing:Room.Quiet);
+            var p=Open();p.session=new();p.mode=2;p.decoded="yes";
+            var token=p.live!.Token;
+            var stamp=p.StampDelivery();
+            var held=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if(stage=="speaker"){
+                p.speakerTail=held.Task;
+                p.QueueSpeakerFinal("yes",new float[16000],token,false,false);
+            }
+            var review=p.Agree("send it","Send to Anna?","Yes",p.session.Token);
+            if(stage=="speaker")held.SetResult();
+            else if(stage=="delivery")p.DeliverWords(stamp,"yes",true,new float[16000],token);
+            else if(stage=="late recognition")p.DeliverWords(p.StampDelivery(),"yes",true,new float[16000],token,1500);
+            else{
+                if(stage=="echo"){p.echo="yes";p.echoEnd=Now+1000;}
+                if(stage=="expired")Clock.Skip(45000);
+                if(stage=="disagreement")p.decoded="no";
+                p.OnWords("yes",true,new float[16000],token);
+            }
+            await p.speakerTail;await p.Settle();
+            Is(!review.IsCompletedSuccessfully && p.consent?.Task.IsCompletedSuccessfully!=true,"no voice approval: "+stage);
+            p.EndTurn();
+        }
+    }
+    static async Task Main(string[] args){
+        await ApprovalChecks();
+        if(args.Contains("--approval")){Console.WriteLine($"{passed} passed, {failed} failed");Environment.Exit(failed==0?0:1);}
         await SaidTwice();await DontDoThat();await TaskEndsMeanwhile();
         await WordsDuringAChange();
         // The question asked before Wi-Fi goes off.

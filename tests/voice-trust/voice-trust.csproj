@@ -106,6 +106,7 @@
       all+=Cut("Live.cs","async Task OtherLanguage(")+Cut("HandsFree.cs","bool ReviewWords(")+Cut("HandsFree.cs","async Task CheckReview(")+Cut("HandsFree.cs","static bool CodeMatches(")+
         Cut("HandsFree.cs","bool MatchesReview(")+Cut("SteeringTurn.cs","void KeepTaskWithMic(")+Cut("SteeringTurn.cs","void ForgetHearing(")+Cut("FilesTurn.cs","async Task<string?> FileReply(")+Cut("FilesTurn.cs","async Task<string> OpenFile(")+Cut("EverydayTurn.cs","sealed record EverydayAsk(")+Cut("Popup.cs","bool HoldNegatedSpeech(")+Cut("Popup.cs","const string ClickHint")+Cut("Popup.cs","bool clickOnly;")+Cut("CloseRequest.cs","async Task<string?> CloseReply(")+Cut("Popup.cs","async Task Review(");
       // Push to talk: the answer is taken when the microphone closes, before the mode changes.
+      all+=Cut("SecondCheckTurn.cs","async Task Agree(")+Cut("SecondCheckTurn.cs","bool AnswersSecondLook(");
       foreach(var wired in new[]{"voice.Transcribing+=()=>{EndSpokenTurn();","OpenSpokenTurn();","with{Click=SpokenTurnNeedsClick}"})
         if(File.ReadAllText(Path.Combine(Root,"src","Popup.cs")).IndexOf(wired,StringComparison.Ordinal)<0)throw new Exception("Popup.cs no longer has "+wired);
       // The one line in Run that decides whether a reply can approve by itself.
@@ -120,4 +121,5 @@
     ]]></Code></Task>
   </UsingTask>
   <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Root="$(Godview)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+  <ItemGroup><Compile Include="../../src/CredentialText.cs" /></ItemGroup>
 </Project>

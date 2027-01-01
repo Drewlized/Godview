@@ -39,4 +39,5 @@
     ]]></Code></Task>
   </UsingTask>
   <Target Name="TakeSources" BeforeTargets="CoreCompile;BeforeCompile"><Take Root="$(Godview)" Target="$(IntermediateOutputPath)Taken.cs"/></Target>
+  <ItemGroup><Compile Include="../../src/CredentialText.cs" /></ItemGroup>
 </Project>

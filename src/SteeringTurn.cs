@@ -110,9 +110,11 @@ public partial class Popup{
     void KeepTaskWithMic(){
         ForgetHearing();
         if(mode==4 && consent!=null){
-            expires=Now+45000;
-            // A step that needs a click still needs it after the microphone comes back.
-            if(!clickOnly){reviewCode=++nextReview;CodeHint.Text="Say “approve this step”";}
+            // Restoring the microphone cannot extend consent or change a click-only card.
+            if(!clickOnly && Now<expires){
+                reviewCode=++nextReview;
+                CodeHint.Text=secondLook?"Say “yes” or “no”":"Say “approve this step”";
+            }
         }
         Typing(null,null);RefreshPill();
         Caption("Mic on · the task goes on · Esc stops");

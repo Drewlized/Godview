@@ -339,7 +339,8 @@ public partial class Popup : Window
     }
     void Thread(string question,string answer)
     {
-        question=asSaid.Show(question);
+        question=CredentialText.Redact(asSaid.Show(question));
+        answer=CredentialText.Redact(answer);
         CardFor(question,answer);
         Caption(answer.Replace("\n"," "));
         Welcome.Visibility=Visibility.Collapsed;
@@ -436,7 +437,35 @@ public partial class Popup : Window
         Attach(0);State(0);Desktop.Forget();
         if(Live){Orb.Mode=SmallOrb.Mode=1;Dot.Fill=Brush("#65FAD1");}
     }
-    void Accept(object s,RoutedEventArgs e){consent?.TrySetResult();}
+    void Accept(object s,RoutedEventArgs e){if(mode==4 && Now<expires)consent?.TrySetResult();}
+    // One-shot microphone requests can answer the same prompt hands-free.
+    // A typed request never turns the microphone on by itself.
+    async Task ConfirmDirect(string q,string question,bool spoken,CancellationToken token){
+        var review=Agree(q,question,"Yes",token);
+        if(!spoken || Live || review.IsCompleted){await review;return;}
+        var pending=consent;
+        if(pending==null){await review;return;}
+        using var wait=CancellationTokenSource.CreateLinkedTokenSource(token);
+        wait.CancelAfter(TimeSpan.FromSeconds(45));
+        CodeHint.Text="Say “yes” or “no”";
+        OpenSpokenTurn();
+        var listen=voice.ListenAsync(_=>{},wait.Token);
+        try{
+            if(await Task.WhenAny(review,listen)==listen){
+                string reply=await listen;
+                token.ThrowIfCancellationRequested();
+                if(ReferenceEquals(consent,pending) && mode==4 && !pending.Task.IsCompleted){
+                    if(Now<expires && !SpokenTurnNeedsClick && !IsEcho(reply) && WindowsControl.YesNo(Actions.CommandText(reply))==true)
+                        pending.TrySetResult();
+                    else EndTurn();
+                }
+            }
+            await review;
+        }finally{
+            wait.Cancel();
+            try{await listen;}catch(Exception)when(wait.IsCancellationRequested){}
+        }
+    }
     void ClearTarget()
     {
         ReviewTarget.Source=null;ReviewTarget.Visibility=Visibility.Collapsed;
@@ -566,6 +595,7 @@ public partial class Popup : Window
     }
     async void Run(string? text,bool conversationOnly=false,bool fromMic=false,Desktop.Pointing? point=null,int turn=0,bool reopen=false)
     {
+        if(CredentialText.Contains(text)){Caption("Enter credentials directly in their field.");return;}
         bool stopTaken=StopIsForSomethingElse;
         bool partStart=parts?.Starting==true;
         var windowsAsked=TakeWindowsTurn() with{Click=fromMic && clickTurns.Remove(turn)};
@@ -636,6 +666,7 @@ public partial class Popup : Window
                 token.ThrowIfCancellationRequested();
                 windowsAsked=windowsAsked with{Click=SpokenTurnNeedsClick};
                 if(string.IsNullOrWhiteSpace(text)){Home("I couldn’t make out any words","Nothing was changed");noWords=true;return;}
+                if(CredentialText.Contains(text)){Home("Enter credentials directly in their field.","Nothing was saved.");return;}
                 var said=SpokenRepair.Resolve(text);
                 if(said.Kind==SpokenRepair.Kind.Withdrawn){Home("Request cleared","Nothing was changed");return;}
                 if(said.Kind is SpokenRepair.Kind.Unclear or SpokenRepair.Kind.Unfinished){Home("I couldn’t tell what to change","Nothing was changed");unclear=text;return;}
@@ -648,6 +679,33 @@ public partial class Popup : Window
             string q=AssistantAddress.Body(text!.Trim());
             if(q.Length==0)return;
             if(q.Length>2000)throw new InvalidOperationException("Try a shorter request.");
+            if(CredentialText.Contains(q)){Caption("Enter credentials directly in their field.");return;}
+            if(!check && !fieldMode && !conversationOnly && request==0 && !mine &&
+               (windowsAsked.Click || SpokenRepair.ReportsCommand(q) || SecondCheck.ReadOnlyRequest(q) && !LocalReading(q))){
+                // Keep the original sentence out of command splitting and all
+                // action routes. Never execute a reported or overheard imperative.
+                conversationOnly=true;
+                predictions.Reset();DropEarlyAnswer();
+            }
+            // Bind this path to actual user input before resolving suggestions,
+            // model plans, app content, prompts or scheduled tasks.
+            if(!mine && !partStart && !check && !fieldMode && !conversationOnly && request==0 &&
+               due==null && !AssistantAddress.Discussion(q) && !SpokenRepair.IsConversation(q) &&
+               (PersonalIntent.Parse(q)!=null || LocalReading(q))){
+                if(windowsAsked.Click){predictions.Reset();Caption("I heard other audio. Nothing was changed.");return;}
+                predictions.Reset();DropEarlyAnswer();
+                State(2,"Working");
+                bool reading=LocalReading(q);
+                string? directResult=reading?await ReadRequestedWindow(target,token):
+                    await Desktop.PersonalAction(target,q,question=>ConfirmDirect(q,question,spoken,token),token);
+                token.ThrowIfCancellationRequested();
+                if(directResult!=null){
+                    TraceStep(reading?"local screen read":"direct user control");
+                    Thread(q,directResult);if(Live)Caption(directResult);
+                    if(reading && Speak.IsChecked==true)await ReadAloud(directResult,token);
+                    return;
+                }
+            }
             // Several presses in this window stay together, because a later button may only be there after an earlier one.
             bool presses=!mine && !check && !fieldMode && !conversationOnly && request==0 && !AssistantAddress.Discussion(q) && await KnownPresses(q,target,token);
             // "Open Chrome, go to YouTube and make it louder" runs as three requests, one after the other.
@@ -1286,6 +1344,7 @@ public partial class Popup : Window
             }
             }
             token.ThrowIfCancellationRequested();
+            answer=CredentialText.Redact(answer);
             string done=answer; // What this part alone did.
             // From here the part is over. Talking while the answer is read aloud must not end the sentence.
             if(mine){answer=PartAnswered(answer,answer.StartsWith("Stopped · ",StringComparison.Ordinal),ref read);partList=null;}
@@ -1439,6 +1498,7 @@ public partial class Popup : Window
     }
     async Task<string> Operate(string goal,IntPtr h,CancellationToken token,int traceId,string? intended=null,Desktop.Pointing? anchor=null,List<string>? done=null,List<string>? before=null,LongTask? going=null)
     {
+        if(SecondCheck.ReadOnlyRequest(goal))return "No action taken. The request was read-only.";
         if(intended==null && !SkillHint.Has){
             var picked=anchor==null?await PickSkill(goal,h,token,traceId):null;
             if(picked is {Asks:true})return await OfferSkill(goal,picked,h,token,traceId);
@@ -1542,6 +1602,12 @@ public partial class Popup : Window
             string? destination=act=="click" && !Operator.Sequence(goal)?await Task.Run(()=>Desktop.LinkDestination(h,value),token):null;
             var mouse=plan.Mouse?await Task.Run(()=>Desktop.JudgeMouse(h,act,value,plan.To,goal,gesture),token):null;
             if(mouse?.Refuse!=null)return mouse.Refuse;
+            if(act is "click" or "double" or "right" or "drag"){
+                var observed=await Task.Run(()=>Desktop.Facts(h,act,value),token);
+                // Only a direct request can start a consequential action. Neither a
+                // page label nor a model-generated intermediate step can request it.
+                if(PersonalIntent.Consequential(observed.Target))return "I need a direct request for that action.";
+            }
             bool auto=mouse!=null?Navigate.IsChecked==true && (mouse.Auto || mouse.Place!="" && mouse.Place==dropsAllowed):(Navigate.IsChecked==true || routineApproved) && await Task.Run(()=>Desktop.Automatic(h,act,value,purpose) || act=="open" && Apps.NamedLaunch(value,goal),token);
             // A yes to "The “Save” in the toolbar?" says which one. What can send, buy, delete or close is still reviewed below.
             bool said=mouse==null && act=="click" && await Task.Run(()=>Desktop.DecidedOn(h,purpose,value,x,y),token);

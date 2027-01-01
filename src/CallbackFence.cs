@@ -10,9 +10,16 @@ partial class Popup {
     // The single Feed reader stamps events before dispatch. Do not infer identity from text.
     long callbackSequence, lastDelivery;
     long holdRevision;
-    readonly record struct Delivery(long Sequence,int Epoch,CancellationTokenSource? Owner);
+    long reviewBegan;
+    readonly record struct Delivery(long Sequence,int Epoch,CancellationTokenSource? Owner,int Review,long At);
     Delivery StampDelivery()=>new(Interlocked.Increment(ref callbackSequence),
-        Volatile.Read(ref speechEpoch),Volatile.Read(ref session));
+        Volatile.Read(ref speechEpoch),Volatile.Read(ref session),Volatile.Read(ref reviewCode),Now);
+    // A task can open several questions without changing session or microphone.
+    bool StaleReview(int code,string words){
+        if(mode!=4 || code==reviewCode)return false;
+        string cmd=Actions.CommandText(words);
+        return WindowsControl.YesNo(cmd)==true || Regex.IsMatch(cmd,@"(?i)^(?:approve|confirm)\b");
+    }
     bool CurrentStream(CancellationToken token)=>
         !token.IsCancellationRequested && (check || !token.CanBeCanceled || (live!=null && live.Token==token));
     bool AcceptDelivery(Delivery stamp,CancellationToken token){
@@ -25,6 +32,8 @@ partial class Popup {
     int late;
     void DeliverWords(Delivery stamp,string words,bool final,float[] samples,CancellationToken token,int waited=0,bool half=false){
         if(!AcceptDelivery(stamp,token) && !AcceptLate(stamp,words,final,token))return;
+        // A delayed recognizer can first report the words after the question opened.
+        if(final && StaleReview(stamp.At-waited<reviewBegan?0:stamp.Review,words)){Flow(phrase,"stale review delivery");return;}
         if(half){HalfSentence(words,final,samples,token);return;}
         if(final && waited>=300){
             // A busy PC can deliver words long after they were said. They can't answer a question that came later.

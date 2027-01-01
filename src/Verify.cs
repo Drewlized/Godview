@@ -1476,7 +1476,7 @@ data: {"choices":[{"delta":{"content":"passed"},"finish_reason":"stop"}],"timing
                 Assert(await Brain.Complete(stub,free.Payload(new(),false),null,default)=="test passed","Provider stream replay with finish reason");
                 var claude=new Remote(Remote.Claude,"claude-sonnet-4-6",true,true,"placeholder");
                 var oa=new Remote(Remote.OpenAI,"gpt-4.1-mini",true,true,"placeholder");
-                var body=claude.Payload(new(){new{role="user",content="test"}},false);
+                var body=new System.Collections.Generic.List<object>{new{role="user",content="test"}};
                 Assert(await claude.ClaudeReply(stub,body,default)=="claude ok" && await Brain.Complete(stub,oa.Payload(new(),false),null,default)=="test passed","Claude Messages and OpenAI chat mock adapters");
                 using(var switching=new Brain()){
                     switching.Use(oa);switching.Use(claude);Assert(switching.Online==claude,"Provider switch");

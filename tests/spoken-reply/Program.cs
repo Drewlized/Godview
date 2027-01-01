@@ -15,6 +15,15 @@ using Ask=DrewOrbit.SpokenReply.Ask;
 int failed=0,passed=0;
 void Check(bool ok,string what){if(ok)passed++;else{failed++;Console.WriteLine("FAIL "+what);}}
 
+var guardedVoice=new Voice{Choice=0,Seed=1};
+guardedVoice.TestPlayer=_=>throw new Exception("A private reply reached playback");
+await guardedVoice.SpeakAsync("Your password is meadow.",_=>throw new Exception("Unexpected level"),CancellationToken.None);
+Check(true,"withhold private reply before playback");
+if(args.Contains("--credential-only")){
+    Console.WriteLine("Private reply blocked before playback.");
+    return 0;
+}
+
 // What counts as asking.
 void Is(Ask ask,params string[] all){foreach(string s in all)Check(SpokenReply.Read(s)==ask,$"\"{s}\" is {SpokenReply.Read(s)}, wanted {ask}");}
 Is(Ask.GoOn,"go on","Go on.","Okay, go on.","Sorry, go on.","Sorry. Go on.","continue","please continue","keep going","carry on","I'm listening","I’m listening.","No, go on please","can you continue?","Okay, keep talking.");

@@ -91,33 +91,44 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
     }
     public byte[] Payload(List<object> messages,bool plan){
         if(!Valid)throw new IOException("Unsupported model ID.");
-        var body=new Dictionary<string,object>{{"messages",messages},{"model",Model},{"stream",true},{"max_tokens",plan?480:1200}};
-        if(Provider==Claude)return ClaudeBody(messages,plan);
+        // Rebuild from checked strings only. No image blocks, additional fields,
+        // or second serialization of the original (potentially mutable) message.
+        var safe=new List<object>();
+        string system="";
+        foreach(var message in messages){
+            var item=JsonSerializer.SerializeToElement(message);
+            string? role=item.GetProperty("role").GetString();
+            if(role is not ("system" or "user" or "assistant"))throw new IOException("Unsupported message role.");
+            var content=item.GetProperty("content");
+            string text;
+            if(content.ValueKind==JsonValueKind.String)text=content.GetString()!;
+            else{
+                if(content.ValueKind!=JsonValueKind.Array)throw new IOException("Only text can be sent to a provider.");
+                var parts=new StringBuilder();
+                foreach(var part in content.EnumerateArray()){
+                    if(!part.TryGetProperty("type",out var kind) || kind.GetString()!="text" ||
+                        !part.TryGetProperty("text",out var value) || value.ValueKind!=JsonValueKind.String)
+                        throw new IOException("Only text can be sent to a provider.");
+                    parts.Append(value.GetString());
+                }
+                text=parts.ToString();
+            }
+            if(CredentialText.Contains(text))throw new IOException("Private text cannot be sent to a provider.");
+            if(text.Contains("data:image/",StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Only text can be sent to a provider.");
+            if(Provider==Claude && role=="system"){system=text;continue;}
+            safe.Add(new{role,content=text});
+        }
+        if(Provider==Claude)return JsonSerializer.SerializeToUtf8Bytes(new{model=Model,system,messages=safe,max_tokens=plan?600:1200});
+        var body=new Dictionary<string,object>{{"messages",safe},{"model",Model},{"stream",true},{"max_tokens",plan?480:1200}};
         if(Provider==OpenAI){body.Remove("max_tokens");body["max_completion_tokens"]=plan?1400:2400;}
         if(Provider==Router)body["provider"]=new {max_price=new {prompt=0,completion=0,request=0,image=0}};
         if(plan)body["response_format"]=new {type="json_object"};
         return JsonSerializer.SerializeToUtf8Bytes(body);
     }
-    byte[] ClaudeBody(List<object> input,bool plan){
-        var messages=new List<object>();string system="";
-        foreach(var m in input){
-            var node=JsonSerializer.SerializeToElement(m);
-            var role=node.GetProperty("role").ToString();var content=node.GetProperty("content");
-            if(role=="system"){system=content.ToString();continue;}
-            var blocks=new List<object>();
-            if(content.ValueKind==JsonValueKind.String)blocks.Add(new{type="text",text=content.ToString()});
-            else foreach(var b in content.EnumerateArray()){
-                if(b.GetProperty("type").ToString()=="text"){blocks.Add(b);continue;}
-                string uri=b.GetProperty("image_url").GetProperty("url").ToString();
-                if(!uri.StartsWith("data:image/jpeg;base64,"))throw new IOException("Claude needs a JPEG frame.");
-                blocks.Add(new{type="image",source=new{type="base64",media_type="image/jpeg",data=uri.Split(',')[1]}});
-            }
-            messages.Add(new{role,content=blocks});
-        }
-        return JsonSerializer.SerializeToUtf8Bytes(new{model=Model,system,messages,max_tokens=plan?600:1200});
-    }
     internal static string Failure(int status)=>status switch{401 or 403=>"Check key and model access.",429=>"Rate limit or quota reached.",404=>"Model unavailable.",400=>"Check model ID, image and JSON support.",_=>"Service unavailable."};
-    internal async Task<string> ClaudeReply(HttpClient client,byte[] body,CancellationToken ct,bool partial=false){
+    internal async Task<string> ClaudeReply(HttpClient client,List<object> messages,CancellationToken ct,bool partial=false){
+        byte[] body=Payload(messages,!partial);
         using var data=await BufferedJson(client,"v1/messages",body,4*1024*1024,ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         var result=string.Concat(data.RootElement.GetProperty("content").EnumerateArray().Where(b=>b.GetProperty("type").ToString()=="text").Select(b=>b.GetProperty("text").ToString()));
@@ -136,7 +147,7 @@ internal sealed record Remote(string Provider,string Model,bool Vision,bool Allo
         wait.CancelAfter(TimeSpan.FromSeconds(24));
         if(Provider==Claude){
             http.DefaultRequestHeaders.Add("x-api-key",Secret);http.DefaultRequestHeaders.Add("anthropic-version","2023-06-01");
-            return await ClaudeReply(http,Payload(messages,plan),wait.Token,!plan);
+            return await ClaudeReply(http,messages,wait.Token,!plan);
         }
         return await Brain.Complete(http,Payload(messages,plan),report,wait.Token,Provider==Google?"chat/completions":"v1/chat/completions",Provider,partial:!plan);
     }

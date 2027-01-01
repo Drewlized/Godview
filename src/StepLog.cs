@@ -23,6 +23,7 @@ internal sealed class StepLog
         "uncorroborated unresolved verified voice waiting window windows").Split(' ')];
     internal static string? Kept(string stage){
         if(stage.StartsWith("window sample",StringComparison.Ordinal))return null; // Every five seconds, about pictures.
+        if(CredentialText.Contains(stage))return null;
         string first=stage.Split(' ')[0];
         if(!known.Contains(first))return "other step";
         // These two go on with the site and the place of the click.

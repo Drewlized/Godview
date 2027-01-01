@@ -38,17 +38,31 @@ foreach (var set in cases.Select(c => c.Set).Distinct())
 string[] goals = ["turn on dark mode","change the playback speed","show me the comments","find my order history","make the text bigger","change my profile picture","check my notifications","show me cheaper flights","only show nonstop flights","turn off autoplay","find the export button","put this video in 1080p","change the quality to 1080p","look for shoes under fifty dollars","see who liked this","show me my saved posts","take me to my playlists","show the transcript","mute this tab","change the language to Spanish","get me to the privacy page","find the newest video on this channel","sort these by price","help me find the download page","open my account page","view the full description","set up two factor","read me the description","find where I change my password","show older messages","jump to the part about pricing","I can't find the billing page, can you get me there","see the rest of this","pull up the details on this product","translate this page","turn the captions on","skip the intro","get rid of the sidebar","open the menu","check the weather for tomorrow","play the next episode","show me what's trending","start the second video","switch to the monthly plan view","enable developer mode","scroll down and open the third video"];
 string[] views = ["Settings", "More options", "Show more", "Filters", "Sort by", "Options", "Preferences", "Menu", "More", "Navigation menu", "Details", "Library", "Expand", "Comments", "Search", "Find", "Sidebar", "Preview", "Chapters", "History", "Show filters", "Settings…"];
 string[] more = ["where are my orders", "is there a dark mode", "hide the comments from this person", "hide the sidebar", "what's my order history", "I can't see the captions", "my screen is too bright, fix it", "make it play faster"];
-int stalls = 0, pairs = 0;
+int stalls = 0, pairs = 0, blockedViews=0;
 foreach (var goal in goals.Concat(more))
     foreach (var view in views)
         foreach (var before in new[] { Array.Empty<string>(), new[] { view } })
         {
-            pairs++;
             var seen = SecondCheck.Examine(goal, new("click", view, "Button", "chrome", "Page - Google Chrome"), before, "", true);
+            if(goal is "read me the description" or "translate this page"){
+                Check(seen.Look==SecondCheck.Look.Stop && seen.Button=="",$"reading cannot authorize {view}");
+                blockedViews++;
+                continue;
+            }
+            pairs++;
             if (seen.Look == SecondCheck.Look.Fine) continue;
             stalls++; Check(false, $"“{goal}” → {view}: {seen.Look} {seen.Why}");
         }
 Console.WriteLine($"in-between views: objected to {stalls} of {pairs}");
+Console.WriteLine($"read-only view checks: {blockedViews}");
+foreach(var words in new[]{"send","send it","delete","delete it","post it","pay now","change my password",
+    "change my account","open my newest mail","click a private chat","open my account page","click the password box",
+    "press Sign in","close a private window","please open this website","type read my inbox","scroll down",
+    "click the button that says Read","press Enter","send a summary of this email","delete the email I read",
+    "please press the button that says Send","can you click Read on this page","type the website says delete it",
+    "type read this and press Enter","open this email","search for how to read mail","check the email checkbox",
+    "please send the message I just read","open the site and click Sign in","select all the messages"})
+    Check(!SecondCheck.ReadOnlyRequest(words),"direct request stays distinct from reading: "+words);
 foreach (var (goal, view, title, look) in new[] {
     ("turn on dark mode but don't open settings", "Settings", "Page - Google Chrome", SecondCheck.Look.Stop), ("don't press more options", "More options", "Page - Google Chrome", SecondCheck.Look.Stop),
     ("turn on dark mode in Discord", "Settings", "Page - Google Chrome", SecondCheck.Look.Ask), ("collapse the menu", "Expand", "Page - Google Chrome", SecondCheck.Look.Ask), ("hide the filters", "Show filters", "Page - Google Chrome", SecondCheck.Look.Ask) })

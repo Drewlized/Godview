@@ -15,7 +15,7 @@ public partial class Popup{
     CancellationTokenSource? firstTask;
     bool Live=>live!=null;
     const string ClickHint="Another app is playing sound. Click to approve.";
-    bool clickOnly;
+    bool clickOnly,secondLook;
     TaskCompletionSource? pausedTask,possibleStop,consent;
     Task? checkingEndpoint;
     bool TakenBack(string words,string streaming,string decoded,int id)=>false; // tests/heard-replies reads the real rule.
@@ -163,8 +163,12 @@ public partial class Popup{
             var p=Working();p.MuteMic();
             Check(p.UnmuteMic() && p.Live && p.Kept,"the microphone comes back without ending the task");
             Check(!p.UnmuteMic(),"already on");
-            p.MuteMic();p.mode=4;p.consent=new();p.UnmuteMic();
+            p.MuteMic();p.mode=4;p.consent=new();p.expires=p.Now+1000;p.UnmuteMic();
             Check(p.reviewCode!=0 && !p.consent!.Task.IsCompleted,"a waiting step asks for the spoken phrase again");
+            p.MuteMic();p.secondLook=true;p.Now+=900;p.UnmuteMic();
+            Check(p.reviewCode!=0 && p.CodeHint.Text.Contains("yes") && p.expires==p.Now+100,"a yes question keeps its original deadline");
+            p.MuteMic();p.Now+=100;p.UnmuteMic();
+            Check(p.reviewCode==0 && !p.consent.Task.IsCompleted,"unmuting cannot revive an expired question");
             p.MuteMic();p.missing=true;Check(!p.UnmuteMic(),"missing speech files use the normal path");
             p.missing=false;p.session=null;Check(!p.UnmuteMic(),"no task: talking starts as before");
         }

@@ -137,5 +137,18 @@ foreach(var (what,c,w,text) in new (string,ScreenNotes.Control[],ScreenNotes.Wor
     ("a number beside another word",[C("Text","Order",50,100),C("Text","4711",250,100,200)],[],"4711"),
     ("a small number after the word",[C("Text","Pin 3 notes",50,100,200)],[],"Pin 3 notes")})
     {string t=Seen(c,w);Is(t.Contains(text),"can be read: "+what+"\n"+t);}
+var (clean,masks)=ScreenSecrets.Hide([
+    C("Edit","pebble",50,50,value:"pebble",secret:true,help:"pebble"),
+    C("ComboBox","Verification code",50,150,value:"3298"),
+    C("Text","Your security code is 882211",50,200),
+    C("Edit","Account",50,250,value:"OTP: 812354")],[]);
+Is(clean.All(c=>c.Secret && c.Name=="" && c.Value=="" && c.Help==""),"Secret fields leave no name, value or help text");
+Is(clean.All(c=>masks.Contains(c.Box)),"Every secret field masks its image and OCR area");
+var (_,drawn)=ScreenSecrets.Hide([], [W("Security",10,10),W("code",100,10),W("128",190,10),W("912",280,10),W("OTP:123456",10,90)]);
+Is(drawn.Any(r=>r.Left==190) && drawn.Any(r=>r.Left==280) && drawn.Any(r=>r.Top==90),"Split and inline OCR codes are masked");
+var (split,parts)=ScreenSecrets.Hide([C("Edit","",100,10,30,20,value:"7"),C("Edit","",135,10,30,20,value:"9")],
+    [W("OTP",10,10),W("7",100,10,30),W("9",135,10,30)]);
+Is(parts.Length==2 && split.All(c=>c.Secret && c.Value==""),"An OCR label protects split digits in otherwise unnamed controls");
+Is(Seen([C("Text","Inbox",40,40),C("Text","Photos",40,90)]).Contains("Photos"),"Personal app labels remain readable");
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed==0?0:1;

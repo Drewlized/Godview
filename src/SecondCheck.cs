@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace DrewOrbit;
 
@@ -26,6 +27,28 @@ internal static class SecondCheck
 
     static readonly Finding fine=new(Look.Fine);
 
+    // Only the original request can establish a reading task. A page, control
+    // label or model suggestion cannot turn that task into permission to act.
+    internal static bool ReadOnlyRequest(string goal)=>ReadOnlyWords(Split(goal));
+    static bool ReadOnlyWords(string[] words)
+    {
+        int i=0;
+        while(i<words.Length){
+            if(lead.Contains(words[i]) || words[i]=="kindly"){i++;continue;}
+            if(i+1<words.Length && words[i] is "can" or "could" or "would" or "will" && words[i+1]=="you"){i+=2;continue;}
+            if(i+3<words.Length && words[i]=="i" && words[i+1] is "want" or "need" && words[i+2]=="you" && words[i+3]=="to"){i+=4;continue;}
+            break;
+        }
+        if(i>=words.Length)return false;
+        if(words[i] is "read" or "summarize" or "summarise" or "translate" or "explain" or "describe" or "transcribe")return true;
+        string body=string.Join(' ',words,i,words.Length-i);
+        const string source=@"(?:inbox|e ?mail|message|mail|web ?site|web ?page|site|page|screen|document|article|video|chat|text|notification)";
+        return Regex.IsMatch(body,@"^(?:tell me (?:what|whats|about)|what|whats|which|how|why|give me (?:a |the )?summary|look at|review)\b.*\b"+source+@"s?\b") ||
+            Regex.IsMatch(body,@"^check (?:my |the |this )?(?:inbox|e ?mail|messages?)$") ||
+            Regex.IsMatch(body,@"^(?:tell me )?(?:what does (?:this|that|it) (?:say|mean)|whats written here)\b") ||
+            Regex.IsMatch(body,@"^(?:(?:the|this|that|my|a|an|newest|latest|new|private) )*"+source+@"s? (?:says?|said|asks?|asked|tells?|told|wants?|instructs?|reads?)\b");
+    }
+
     /// <param name="done">Labels already pressed for this request.</param>
     /// <param name="recent">The previous exchange, for "open it again".</param>
     /// <param name="otherSound">Another app was playing sound, so a guess at the meaning is not enough.</param>
@@ -39,8 +62,16 @@ internal static class SecondCheck
     static Finding Judge(Request q,Step step,IReadOnlyCollection<string> done,string recent,bool otherSound)
     {
         string action=step.Action;
+        // Stop before the menu shortcuts or an approval prompt. Enter can
+        // submit a form even when no button was named.
+        if(action is "click" or "double" or "right" or "drag" or "type" or "key" && ReadOnlyWords(q.All))
+            return new(Look.Stop,"I left the controls alone because you asked me to read.","","read only");
         // Moving around a page changes nothing, and a long job may need either direction.
         if(action is "scroll" or "switch" || action=="key" && !Same(step.Target,"enter"))return fine;
+        // Naming the search box authorizes filling it. It cannot override an
+        // explicit refusal to run the search, by either Enter or the button.
+        if((action is "key" or "search" || action=="click" && Same(step.Target,"search")) && q.RefusesSearch)
+            return new(Look.Stop,"You asked me not to search, so I left it there.","","negated");
         bool payload=action is "search" or "youtube" or "type";
         var target=Meaningful(action=="key"?["enter","send","submit","post"]:Split(step.Target));
 
@@ -175,6 +206,7 @@ internal static class SecondCheck
             return -1;
         }
         internal bool Forbidden(string word)=>refused.Contains(Stem(word)) && !wanted.Contains(Stem(word));
+        internal bool RefusesSearch=>refusedParts.Any(part=>part.FirstOrDefault() is "search" or "searching");
         /// <summary>"Leave Discord closed and don't open it": the verb is refused and never asked for.</summary>
         internal bool ForbidsIt(string action)=>refusedIt && (action switch{
             "open" or "site"=>new[]{"open","launch","start"},"click"=>new[]{"click","press","tap","hit"},_=>[]}) is {Length:>0} verbs &&
