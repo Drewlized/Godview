@@ -23,6 +23,7 @@ internal sealed class StepLog
         "uncorroborated unresolved verified voice waiting window windows").Split(' ')];
     // Exact labels only. Never allow all strings starting with e.g. "read" or "not".
     static readonly System.Collections.Generic.HashSet<string> events=[
+        "thumbnail timed out","thumbnail matched","thumbnail not matched","request timed out",
         "classifying request","page choice required",
         "site observed Browser","site observed Address","site observed Destination","site observed FocusLost",
         "site timeout Waiting","site timeout Browser","site timeout Address","site timeout Destination","site timeout FocusLost",

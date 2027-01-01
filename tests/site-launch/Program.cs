@@ -32,3 +32,16 @@ Check(ActivitySummary.Describe("click input returned").Contains("unverified"));
 Check(ActivitySummary.Describe("site timeout Address https://private.invalid")=="");
 Check(ActivitySummary.Describe("request")=="Request started");
 Console.WriteLine("PASS five timeout explanations, sent versus verified, unmatched and existing events");
+
+string[] outcomes=[
+    "focus verified","focus unavailable","focus choice required","focus launch requested","focus cancelled","focus deferred",
+    "scroll verified","scroll unconfirmed","scroll unavailable","scroll cancelled","scroll deferred",
+    "control planning timed out","control queue cleared","echo quiet playback",
+    "thumbnail timed out","thumbnail matched","thumbnail not matched","request timed out"
+];
+var descriptions=outcomes.Select(ActivitySummary.Describe).ToArray();
+Check(descriptions.All(s=>s.Length>0) && descriptions.Distinct().Count()==outcomes.Length);
+Check(outcomes.All(s=>ActivitySummary.Describe(s+" Private title")==""));
+Check(ActivitySummary.Describe("scroll unconfirmed").Contains("Couldn’t confirm"));
+Check(ActivitySummary.Describe("focus launch requested").StartsWith("Asked Windows"));
+Console.WriteLine("PASS distinct activity summaries for focus, scroll, control, echo and thumbnails");

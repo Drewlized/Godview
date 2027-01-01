@@ -14,6 +14,26 @@ public partial class Popup
 
     internal static bool PlaybackProbe(StreamWriter log)
     {
+        // No screen capture. Check that the compact model frame preserves
+        // both sides of the image and leaves the original available to verify.
+        using(var bitmap=new System.Drawing.Bitmap(1920,1080))
+        using(var encoded=new MemoryStream()){
+            using(var graphics=System.Drawing.Graphics.FromImage(bitmap)){
+                graphics.Clear(System.Drawing.Color.White);
+                graphics.FillRectangle(System.Drawing.Brushes.Red,0,0,96,96);
+                graphics.FillRectangle(System.Drawing.Brushes.Blue,1824,984,96,96);
+            }
+            bitmap.Save(encoded,System.Drawing.Imaging.ImageFormat.Jpeg);
+            string original=Convert.ToBase64String(encoded.ToArray());
+            var view=new Desktop.Snapshot(0,0,"",new(0,0,1920,1080),0,original);
+            using var preview=new MemoryStream(Convert.FromBase64String(CardPreview(view,CancellationToken.None)));
+            using var image=new System.Drawing.Bitmap(preview);
+            if(image.Width!=1280 || image.Height!=720 || image.GetPixel(20,20).R<225 || image.GetPixel(20,20).B>40 ||
+               image.GetPixel(1260,700).B<225 || image.GetPixel(1260,700).R>40 || view.Image!=original ||
+               image.RawFormat.Guid!=System.Drawing.Imaging.ImageFormat.Jpeg.Guid)
+                throw new InvalidDataException("Video preview changed its field of view or format.");
+            log.WriteLine("PREVIEW PASS 1920x1080 to 1280x720, both corners retained, full source unchanged");
+        }
         bool prior=fieldMode;
         fieldMode=true;
         try{

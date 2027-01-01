@@ -38,7 +38,9 @@ public partial class Popup{
     // a confirmation or a human pause on a timer.
     // Ordinary UIA timeouts may be handled by the focus router. This one
     // must unwind to the turn owner to invalidate dependent requests.
-    sealed class PlanningTimeout : Exception { }
+    sealed class PlanningTimeout(bool thumbnail=false) : Exception {
+        internal bool Thumbnail=>thumbnail;
+    }
     static async Task<T> ControlPlan<T>(Func<CancellationToken,Task<T>> read,CancellationToken owner,int limitMs=12000){
         owner.ThrowIfCancellationRequested();
         using var budget=CancellationTokenSource.CreateLinkedTokenSource(owner);

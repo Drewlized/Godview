@@ -1114,7 +1114,10 @@ public partial class Popup : Window
                 answer=await ReadVisible(copySource,target,token);read=false;
             }
             else if(direct && pageRequest?.Detail==null && pageRequest?.Menu!=true && Desktop.VisualCardRequest(q) && Desktop.Browser(target) && brain.Online==null){
-                answer=await PickVisualCard(q,target,token,traceId);
+                try{answer=await PickVisualCard(q,target,token,traceId);}
+                catch(Exception ex) when(!token.IsCancellationRequested && (ex is PlanningTimeout || ShowTimeout(ex))){
+                    throw new PlanningTimeout(thumbnail:true);
+                }
             }
             else if(pageRequest!=null && Desktop.Browser(target)){
                 answer=await RunPageRequest(target,pageRequest,point,replyTo,token,traceId,priorPage);
@@ -1412,14 +1415,17 @@ public partial class Popup : Window
             // Nothing else has started. Say how far the sentence got.
             if(partList!=null && session==null){if(ReferenceEquals(parts,partList))parts=null;Caption(partList.Stopped()+partList.UnderWay);}
         }
-        catch(PlanningTimeout)
+        catch(Exception ex) when(ex is PlanningTimeout || ShowTimeout(ex))
         {
             HistoryEnded(traceId,TaskOutcome.Failed);
             bool queued=pendingTurns.Count>0;
             if(!EndForTakeover(current))return;
-            TraceStep("control planning timed out");
+            bool thumbnail=ex is PlanningTimeout {Thumbnail:true};
+            TraceStep(thumbnail?"thumbnail timed out":ex is PlanningTimeout?"control planning timed out":"request timed out");
             if(queued)TraceStep("control queue cleared");
-            string message=queued?"Planning took too long, so I stopped and cleared queued requests.":"Planning took too long, so I stopped.";
+            string message=thumbnail?"I couldn't check the video in time. Which title or position do you mean?":
+                ex is PlanningTimeout?"Planning took too long, so I stopped.":"That took too long. Please try again.";
+            if(queued)message="I cleared queued requests. "+message;
             Thread(text??"Voice input",message);
             if(Live)Caption(message);
         }
@@ -1437,11 +1443,10 @@ public partial class Popup : Window
         {
             TraceStep("error "+ex.GetType().Name);HistoryEnded(traceId,TaskOutcome.Failed);
             if(ex is InvalidOperationException)RecordStop(ex);
-            bool timeout=ShowTimeout(ex);
-            string problem=timeout?"That took too long. Please try again.":ex is JsonException?NoSafeStep(text,target):ex.Message;
+            string problem=ex is JsonException?NoSafeStep(text,target):ex.Message;
             Thread(text??"Voice input",mine?PartFailed(problem):problem);
             needsAi=AiMissing && ex.GetBaseException() is FileNotFoundException;
-            if(!needsAi)BarAnswers(timeout?"That took too long":"Stopped · "+ex.Message);
+            if(!needsAi)BarAnswers("Stopped · "+ex.Message);
         }
         finally
         {

@@ -41,6 +41,33 @@ public partial class Popup{
         Console.WriteLine("PASS "+name);
     }
     static async Task Main(){
+        Check(ThumbnailTiming.PreviewSize(1920,1080)==(1280,720),"thumbnail model receives a smaller whole frame");
+        Check(ThumbnailTiming.PreviewSize(1080,1920)==(720,1280),"portrait preview preserves aspect");
+        Check(ThumbnailTiming.PreviewSize(960,600)==(960,600),"small preview unchanged");
+        foreach(bool slow in new[]{false,true}){
+            int cap=slow?37000:15000;
+            Check(ThumbnailTiming.ReadBudget(0,slow)==cap && ThumbnailTiming.ReadBudget(cap-1,slow)==1 &&
+                  ThumbnailTiming.ReadBudget(cap,slow)==0 && ThumbnailTiming.ReadBudget(-1,slow)==0,
+                  "reserve time to recheck the tab and video before clicking, slow="+slow);
+            var p=new Popup();
+            using var owner=p.session!;
+            p.QueueSpeech("queued after thumbnail",null,5);
+            var late=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int inputs=0;
+            CancellationToken read=default;
+            try{
+                inputs+=await ReadThumbnail(ct=>{read=ct;return late.Task;},Environment.TickCount64-cap+90,slow,owner.Token)
+                    .WaitAsync(TimeSpan.FromSeconds(2));
+            }catch(PlanningTimeout){p.EndForTakeover(owner);}
+            late.SetResult(1);
+            Check(read.IsCancellationRequested && inputs==0 && p.dispatches==0 && p.pendingTurns.Count==0 &&
+                p.ends==1,"late thumbnail cannot act or replay a queued request, slow="+slow);
+            try{
+                await ReadThumbnail<int>(_=>throw new Exception("stale frame reached inference"),Environment.TickCount64-cap,slow,default);
+                throw new Exception("stale frame accepted");
+            }catch(PlanningTimeout){Check(true,"expired thumbnail rejected before inference, slow="+slow);}
+            Check(await ReadThumbnail(_=>Task.FromResult(1),Environment.TickCount64,slow,default)==1,"timely thumbnail, slow="+slow);
+        }
         foreach(string outcome in new[]{"late","takeover","replace","inner timeout","ready"}){
             var p=new Popup();
             using var owner=p.session!;
